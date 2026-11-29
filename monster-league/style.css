@@ -1860,32 +1860,39 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #sobreCapa.done .sbCont{display:block}
 #sobreCapa.done .sbSkip{display:none}
 #sobreCapa .sbHint{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;font:800 14px/1.2 Lilita,sans-serif;letter-spacing:.08em;text-shadow:0 2px 0 #14193a,-1px -1px 0 #14193a,1px 1px 0 #14193a;pointer-events:none}
-#sobreCapa:not(.espera) .sbHint,#sobreCapa.done .sbHint{display:none}
 #sobrePack{position:relative;width:auto;height:min(68vh,300px);max-width:min(46vw,220px);z-index:2;transform-origin:50% 60%;touch-action:none;filter:drop-shadow(0 10px 16px rgba(0,0,0,.45))}
 #sobrePack img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #sobreCapa.shake #sobrePack{animation:sbShake .55s ease-in-out}
 #sobreCapa.tear #sobrePack{animation:sbTear .45s ease-in forwards}
-#sobreCartas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
-#sobreCartas .sbCard{position:absolute;width:min(42vw,160px);height:min(64vh,230px);transform-style:preserve-3d;perspective:600px}
-#sobreCartas .sbInner{position:absolute;inset:0;transform-style:preserve-3d;border-radius:14px}
+#sobreCartas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3;padding:52px 8px 56px;box-sizing:border-box}
+#sobreCartas .sbCard{position:relative;width:min(58vw,280px);height:min(70vh,300px);max-width:calc(100vw - 24px);max-height:calc(100vh - 108px);transform-style:preserve-3d;perspective:800px;flex:none}
+#sobreCapa.carta #sobreCartas .sbCard.act{width:min(58vw,280px);height:min(70vh,300px);max-height:calc(100vh - 108px)}
+#sobreCartas .sbInner{position:absolute;inset:0;transform-style:preserve-3d;border-radius:16px}
 #sobreCartas .sbCard.flip .sbInner{animation:sbFlip .55s ease forwards}
-#sobreCartas .sbCara{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;border:3px solid #14193a;box-shadow:0 8px 0 #14193a,0 12px 24px rgba(0,0,0,.35);overflow:hidden}
+#sobreCartas .sbCara{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;border:4px solid #14193a;box-shadow:0 8px 0 #14193a,0 14px 28px rgba(0,0,0,.4);overflow:hidden}
 #sobreCartas .sbCara.back{background:repeating-linear-gradient(135deg,#1a2150 0 10px,#14193a 10px 20px);display:flex;align-items:center;justify-content:center}
 #sobreCartas .sbCara.back::after{content:'';width:46%;aspect-ratio:1;border-radius:50%;border:4px solid #ffd23f;box-shadow:0 0 0 4px #14193a,0 0 18px #ffd23f;background:radial-gradient(circle at 40% 35%,#fff8,#0000 40%),var(--rc,#3d8bff)}
-#sobreCartas .sbCara.front{transform:rotateY(180deg);background:#1b2248;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;color:#fff}
-#sobreCartas .sbCard.flip .sbCara.front{ /* visible after flip */ }
-#sobreCartas .sbCara.front .mlCard{width:100%;height:100%;transform:none}
-#sobreCartas .sbPay{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;text-align:center}
-#sobreCartas .sbPay b{font:800 clamp(22px,7vh,36px)/1 Lilita,sans-serif;letter-spacing:.04em;-webkit-text-stroke:1px #14193a;text-shadow:0 3px 0 #14193a}
-#sobreCartas .sbPay small{font:700 11px/1 Lilita,sans-serif;letter-spacing:.08em;opacity:.9}
-#sobreCartas .sbPay img.icoUi{width:clamp(36px,10vh,56px);height:clamp(36px,10vh,56px)}
-#sobreCartas .sbPay .sbSkin{width:78%;height:auto;border-radius:10px;border:2px solid #14193a}
-#sobreCartas .sbDupe{position:absolute;top:10px;left:50%;transform:translateX(-50%) rotate(-8deg);background:#ff3a3a;color:#fff;border:2px solid #14193a;border-radius:8px;font:800 11px/1 Lilita,sans-serif;padding:4px 8px;z-index:4}
-#sobreCartas .sbShine{position:absolute;inset:0;pointer-events:none;border-radius:14px;overflow:hidden;z-index:5}
+#sobreCartas .sbCara.front{transform:rotateY(180deg);background:linear-gradient(180deg,#242c5c,#161b3c);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 8px 10px;color:#fff;box-shadow:inset 0 0 0 5px var(--rc,#3d8bff)}
+#sobreCartas .sbPay,#sobreCartas .sbChar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;width:100%;text-align:center;min-height:0}
+#sobreCartas .sbPay b,#sobreCartas .sbNom{font:800 clamp(22px,8vh,44px)/1 Lilita,sans-serif;letter-spacing:.04em;-webkit-text-stroke:1px #14193a;text-shadow:0 3px 0 #14193a;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sobreCartas .sbPay small,#sobreCartas .sbRar{font:800 clamp(11px,3.6vh,16px)/1 Lilita,sans-serif;letter-spacing:.08em;color:#fff}
+#sobreCartas .sbRar{background:var(--rc,#3d8bff);border:2px solid #14193a;border-radius:8px;padding:3px 8px;margin-top:2px}
+#sobreCartas .sbIco{display:flex;align-items:center;justify-content:center}
+#sobreCartas .sbPay img.icoUi{width:clamp(44px,16vh,84px);height:clamp(44px,16vh,84px)}
+#sobreCartas .sbBadge{width:min(78%,22vh,180px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;border:3px solid #14193a;box-shadow:0 4px 0 #14193a,0 0 0 3px var(--rc,#3d8bff);background:var(--rc,#3d8bff)}
+#sobreCartas .sbBadgeOff{display:flex;align-items:center;justify-content:center;background:var(--rc,#3d8bff);font:800 42px/1 Lilita,sans-serif}
+#sobreCartas .sbPay .sbSkin{width:min(78%,22vh,180px);height:auto;border-radius:12px;border:3px solid #14193a}
+#sobreCartas .sbDupe{position:absolute;top:8px;left:50%;transform:translateX(-50%) rotate(-7deg);background:#ff3a3a;color:#fff;border:2px solid #14193a;border-radius:8px;font:800 clamp(9px,2.8vh,12px)/1 Lilita,sans-serif;padding:3px 7px;z-index:4;white-space:nowrap}
+#sobreCartas .sbShine{position:absolute;inset:0;pointer-events:none;border-radius:16px;overflow:hidden;z-index:5}
 #sobreCartas .sbCard.flip .sbShine::after{content:'';position:absolute;top:-20%;left:-40%;width:40%;height:140%;background:linear-gradient(90deg,#0000,#fff8,#0000);transform:rotate(20deg);animation:sbShine .7s .2s ease-out forwards}
-#sobreCartas.fila{align-items:flex-end;justify-content:center;gap:0;padding:0 8px 18px;pointer-events:none}
-#sobreCartas.fila .sbCard{position:relative;inset:auto;width:min(22vw,110px);height:min(42vh,160px);flex:none;transform:none}
-#sobreCapa.spec #sobreCartas:not(.fila) .sbCard.act{width:min(52vw,200px);height:min(72vh,270px);animation:sbSpec .8s ease}
+#sobreCartas.fila{align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:48px 8px 60px;overflow:auto;pointer-events:none}
+#sobreCartas.fila .sbCard{position:relative;inset:auto;width:min(18vw,118px);height:min(42vh,150px);max-height:calc((100vh - 120px) / 2);flex:none;transform:none}
+#sobreCartas.fila .sbBadge,#sobreCartas.fila .sbPay .sbSkin{width:min(72%,14vh,86px);border-width:2px;box-shadow:0 2px 0 #14193a,0 0 0 2px var(--rc,#3d8bff)}
+#sobreCartas.fila .sbNom,#sobreCartas.fila .sbPay b{font-size:clamp(11px,3.2vh,16px);-webkit-text-stroke:0.6px #14193a}
+#sobreCartas.fila .sbRar,#sobreCartas.fila .sbPay small{font-size:clamp(8px,2.4vh,11px);padding:2px 5px}
+#sobreCapa.spec #sobreCartas:not(.fila) .sbCard.act{animation:sbSpec .8s ease}
+#sobreCapa.carta .sbHint{display:block}
+#sobreCapa:not(.espera):not(.carta) .sbHint,#sobreCapa.done .sbHint{display:none}
 #sobreCapa .sbBurst{position:absolute;left:50%;top:18%;transform:translateX(-50%);font:800 clamp(22px,6vh,40px)/1 Lilita,sans-serif;color:#fff;letter-spacing:.1em;-webkit-text-stroke:1.4px #14193a;text-shadow:0 0 18px var(--rc,#ffd23f),0 4px 0 #14193a;opacity:0;pointer-events:none;z-index:5}
 #sobreCapa.spec .sbBurst{animation:sbBurst .9s ease forwards}
 #sobreCapa .sbSparks{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
@@ -1900,8 +1907,12 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 @keyframes sbBurst{0%{opacity:0;transform:translateX(-50%) scale(.4)}30%{opacity:1;transform:translateX(-50%) scale(1.15)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 @keyframes sbSpark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
 @media (max-height:400px){
-  #sobrePack{height:min(62vh,220px);max-width:min(38vw,170px)}
-  #sobreCartas .sbCard{width:min(36vw,130px);height:min(70vh,200px)}
+  #sobrePack{height:min(58vh,200px);max-width:min(36vw,160px)}
+  #sobreCapa.carta #sobreCartas .sbCard.act,#sobreCartas .sbCard{width:min(52vw,230px);height:min(66vh,240px);max-height:calc(100vh - 96px)}
+  #sobreCartas{padding:44px 6px 48px}
+  #sobreCartas.fila{padding:44px 6px 52px;gap:6px}
+  #sobreCartas.fila .sbCard{width:min(17vw,104px);height:min(36vh,124px)}
+  #sobreCapa .sbHint{font-size:12px;bottom:max(8px,env(safe-area-inset-bottom))}
   #tienda .tiSobreArt{height:clamp(86px,28vh,140px)}
 }
 
@@ -1909,3 +1920,9 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #tienda .tiTab{min-height:clamp(34px,10vh,50px)}
 #tienda .tiTabs{gap:clamp(3px,1vh,7px);padding-top:clamp(4px,1.2vh,10px);padding-bottom:clamp(4px,1.2vh,10px)}
 
+/* u53: VOLVER del panel de modos ≥ 44 px y visible (la lista hace scroll si no cabe) */
+#lbModos .lbPanelCaja{overflow:hidden}
+#lbModos .lbModosLista{overflow-y:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+#menu.lobby #lbModos .lbCerrar.ajVolver,#menu.lobby #lbModos .ajVolver{
+  flex:0 0 auto;min-height:44px;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center
+}

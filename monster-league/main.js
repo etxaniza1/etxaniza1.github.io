@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=52';   // update 39
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=53';   // update 39
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
 const P = new URLSearchParams(location.search);
@@ -15,11 +15,14 @@ const VERTICAL = (P.has('vertical') && P.get('vertical') !== '0')
 const HORIZONTAL = !VERTICAL;
 const CAM_MODE = (P.get('camara') || (HORIZONTAL ? 'G' : 'A')).toUpperCase();
 if (HORIZONTAL) document.body.classList.add('horizontal');
-const HW = 19, HL = 24;                    // medio ancho / medio largo entre líneas (campo v5 38×48 m)
-const WX = 21.2, WY = 28.0;
-const SIDE_X = HW;                        // update 37: pared invisible de banda (centro del balón / límite de jugadores de campo)                // cara interior de las vallas (RUN_X 2.2 / RUN_Y 3.3)
-const GW = 5.0, POST_X = 5.28, POST_R = 0.28, GH = 4.0, GD = 2.8;   // v6: portería de caja (techo horizontal)
-const NET_X = POST_X - 0.11, NET_Z = GH - 0.08;   // caras interiores de la red (laterales / techo)
+// update 53: campo +12,5 % (largo y ancho, misma proporción). Porterías +17,5 % y modeladas de nuevo (toon+outline).
+const F_SCALE = 1.125, G_SCALE = 1.175;
+const HW = 19 * F_SCALE, HL = 24 * F_SCALE;   // 21,375 × 27  (jugable 42,75 × 54 m)
+const WX = 21.2 * F_SCALE, WY = 28.0 * F_SCALE;
+const SIDE_X = HW;                        // update 37: pared invisible de banda (centro del balón / límite de jugadores de campo)
+const GW = 5.0 * G_SCALE, POST_R = 0.33, GH = 4.0 * G_SCALE, GD = 2.8 * G_SCALE;   // u53: portería más grande, postes más gordos
+const POST_X = GW + POST_R;
+const NET_X = POST_X - 0.12, NET_Z = GH - 0.09;   // caras interiores de la red (laterales / techo)
 const BR = 0.35;                           // radio del balón (un pelín mayor que el 0,30 del glb para que se lea en móvil)
 // update 14: física del balón más realista. Gravedad algo por encima de 9,81 (balón y personajes a escala ×1,3) para que pese;
 // rozamiento del aire cuadrático (a = -k·|v|·v), bote con restitución 0,65 y pérdida por fricción en el impacto, rodadura en césped.
@@ -35,7 +38,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=52';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=53';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -51,8 +54,8 @@ const CHAR_RAREZA = {
   conazo: 'raro', pepi: 'raro', ladri: 'raro', tubi: 'raro',
   buton: 'especial', cacutu: 'especial', conejo: 'especial', frogetto: 'especial', mushom: 'especial',
   calcetrol: 'epic', carnero: 'epic', rubibot: 'epic', turtobola: 'epic',
-  mofeta: 'icon', gecko: 'icon', tiburon: 'icon',
-  kaledy: 'superstar', pantera: 'superstar', zora: 'superstar',
+  mofeta: 'icon', gecko: 'icon', tiburon: 'icon', murcielago: 'icon',
+  kaledy: 'superstar', pantera: 'superstar', zora: 'superstar', dante: 'superstar',
 };
 const TIER_A_RAREZA = { bronce: 'raro', plata: 'especial', oro: 'epic', diamante: 'icon', leyenda: 'superstar' };
 function rarezaDe(k) {
@@ -111,27 +114,27 @@ const BADGE_PRE = ALL_CHARS.filter((c) => c.badge).map((c) => { const im = new I
 // DEFENSA: ent (entrada/robo), fis (físico: aguantar entradas y choques), ref (reflejos: su portero).
 // Todos suman 556 puntos (nadie es mejor en total); la MEDIA premia la especialidad (como en las cartas de fútbol).
 const STATS = {   // update 31: rehechas. Más variedad: nadie es bueno en todo. cur = EFECTO (curva del balón al chutar/centrar, 0 recto - 100 mucha curva)
-  conazo: { vel: 64, tir: 62, pre: 70, reg: 60, ent: 72, fis: 74, ref: 68, cur: 10, pos: 'MC', lema: 'Del montón: hace un poco de todo, nada brillante' },
+  conazo: { vel: 64, tir: 62, pre: 70, reg: 60, ent: 72, fis: 74, ref: 68, cur: 0, pos: 'MC', lema: 'Del montón: hace un poco de todo, nada brillante' },
   calcetrol: { vel: 88, tir: 58, pre: 76, reg: 95, ent: 62, fis: 52, ref: 84, cur: 35, pos: 'EXT', lema: 'Escurridizo: se estira y se escapa, pero chuta flojo' },
   buton: { vel: 52, tir: 90, pre: 68, reg: 48, ent: 84, fis: 90, ref: 76, cur: 0, pos: 'DFC', lema: 'Lento como un armario, pero su zambombazo lejano duele' },
   gecko: { vel: 99, tir: 54, pre: 78, reg: 94, ent: 68, fis: 48, ref: 90, cur: 30, pos: 'EI', lema: 'Eléctrico: el más rápido, pero de lejos no hace daño' },
   turtobola: { vel: 42, tir: 78, pre: 64, reg: 46, ent: 80, fis: 93, ref: 92, cur: 0, pos: 'POR', lema: 'Blindado: lentísimo, pero bajo palos no pasa nada' },
   conejo: { vel: 82, tir: 60, pre: 96, reg: 88, ent: 58, fis: 50, ref: 97, cur: 45, pos: 'MCO', lema: 'Señal perfecta: lo capta todo antes que nadie' },
   carnero: { vel: 66, tir: 96, pre: 80, reg: 86, ent: 72, fis: 90, ref: 60, cur: 40, pos: 'SD', lema: 'Pincha el ritmo: aguanta, gira y suelta el bajo' },
-  pepi: { vel: 95, tir: 66, pre: 64, reg: 94, ent: 76, fis: 46, ref: 84, cur: 20, pos: 'ED', lema: 'Avinagrado: rapidísimo y escurridizo, pero se cae solo' },
-  mofeta: { vel: 54, tir: 68, pre: 60, reg: 50, ent: 93, fis: 94, ref: 82, cur: 5, pos: 'DFC', lema: 'Muro apestoso: nadie quiere acercarse' },
+  pepi: { vel: 95, tir: 66, pre: 64, reg: 94, ent: 76, fis: 46, ref: 84, cur: 0, pos: 'ED', lema: 'Avinagrado: rapidísimo y escurridizo, pero se cae solo' },
+  mofeta: { vel: 54, tir: 68, pre: 60, reg: 50, ent: 93, fis: 94, ref: 82, cur: 0, pos: 'DFC', lema: 'Muro apestoso: nadie quiere acercarse' },
   pantera: { vel: 98, tir: 96, pre: 88, reg: 92, ent: 66, fis: 68, ref: 58, cur: 50, pos: 'DC', lema: 'Sombra letal: aparece de la nada y la clava (no defiende)' },
   murcielago: { vel: 98, tir: 62, pre: 76, reg: 97, ent: 76, fis: 44, ref: 90, cur: 35, pos: 'EI', lema: 'Cazador nocturno: vuela por la banda, pero es de papel' },
   ladri: { vel: 46, tir: 72, pre: 66, reg: 48, ent: 94, fis: 95, ref: 86, cur: 0, pos: 'DFC', lema: 'Muro de ladrillo: por aquí no pasa ni el aire' },
-  tubi: { vel: 58, tir: 70, pre: 80, reg: 72, ent: 86, fis: 84, ref: 50, cur: 15, pos: 'MCD', lema: 'Ventosa: lo que toca, se queda pegado' },
-  // update 36: personajes nuevos (EFECTO 0-50, ninguno por debajo de Conazo)
+  tubi: { vel: 58, tir: 70, pre: 80, reg: 72, ent: 86, fis: 84, ref: 50, cur: 0, pos: 'MCD', lema: 'Ventosa: lo que toca, se queda pegado' },
+  // update 53: la mitad de los 19 de campo tienen EFECTO 0 (tiro recto); el resto, rosca de trompa elegante según perfil
   rubibot: { vel: 84, tir: 70, pre: 90, reg: 82, ent: 60, fis: 58, ref: 86, cur: 42, pos: 'MI', lema: 'Mariposa mecánica: vuela entre líneas y la pone con escuadra' },
   frogetto: { vel: 68, tir: 76, pre: 86, reg: 74, ent: 72, fis: 64, ref: 93, cur: 48, pos: 'LIB', lema: 'Mago del área: lee la jugada antes de que pase' },
-  zora: { vel: 96, tir: 80, pre: 70, reg: 88, ent: 74, fis: 60, ref: 72, cur: 22, pos: 'LI', lema: 'Relámpago: arranca como un rayo y sube la banda sin parar' },
-  tiburon: { vel: 72, tir: 86, pre: 64, reg: 58, ent: 91, fis: 92, ref: 64, cur: 8, pos: 'LD', lema: 'Huele la sangre: va a por el balón y no lo suelta' },
+  zora: { vel: 96, tir: 80, pre: 70, reg: 88, ent: 74, fis: 60, ref: 72, cur: 0, pos: 'LI', lema: 'Relámpago: arranca como un rayo y sube la banda sin parar' },
+  tiburon: { vel: 72, tir: 86, pre: 64, reg: 58, ent: 91, fis: 92, ref: 64, cur: 0, pos: 'LD', lema: 'Huele la sangre: va a por el balón y no lo suelta' },
   mushom: { vel: 70, tir: 74, pre: 88, reg: 84, ent: 66, fis: 62, ref: 90, cur: 38, pos: 'MD', lema: 'Seta misteriosa: aparece entre esporas y te deja mareado' },   // update 37
-  cacutu: { vel: 60, tir: 72, pre: 78, reg: 64, ent: 88, fis: 91, ref: 70, cur: 18, pos: 'PIV', lema: 'Pivote espinoso: planta la maceta en el centro y nadie se le acerca sin pincharse' },   // update 37 (t83u)
-  kaledy: { vel: 90, tir: 99, pre: 84, reg: 88, ent: 50, fis: 82, ref: 64, cur: 44, pos: 'DC', lema: 'El cañonero: dispara desde cualquier sitio y remata de cabeza como nadie (no baja a defender)' },   // update 47 (t101u)
+  cacutu: { vel: 60, tir: 72, pre: 78, reg: 64, ent: 88, fis: 91, ref: 70, cur: 0, pos: 'PIV', lema: 'Pivote espinoso: planta la maceta en el centro y nadie se le acerca sin pincharse' },   // update 37 (t83u) / u53: sin efecto
+  kaledy: { vel: 90, tir: 99, pre: 84, reg: 88, ent: 50, fis: 82, ref: 64, cur: 0, pos: 'DC', lema: 'El cañonero: dispara desde cualquier sitio y remata de cabeza como nadie (no baja a defender)' },   // update 47 (t101u) / u53: cañón recto, efecto 0
   dante: { vel: 91, tir: 90, pre: 96, reg: 99, ent: 44, fis: 42, ref: 80, cur: 50, pos: 'MP', lema: 'El mago: el mejor regate de la liga, el balón pegado al pie y una rosca de seda; pierde los choques' },   // update 47 (t104u)
 };
 const STAT_KEYS = ['vel', 'tir', 'pre', 'reg', 'ent', 'fis', 'ref'];
@@ -145,6 +148,11 @@ for (const k in STATS) {
 }
 // update 31: rango más amplio (stats 40-99): 75 -> ×1, 97 -> ×(1+amp), 53 -> ×(1-amp), 42 -> ×(1-1,5·amp)
 function statF(v, amp = 0.15) { return THREE.MathUtils.clamp(1 + amp * (v - 75) / 22, 1 - 1.5 * amp, 1 + 1.1 * amp); }
+// update 53: TIR -> velocidad del chut claramente distinta (TIR 54 ≈ 0,77, 75 = 1,00, 99 ≈ 1,28)
+function shotTirK(a) {
+  const tir = (a && a.sf && a.sf.t && a.sf.t.tir != null) ? a.sf.t.tir : 75;
+  return THREE.MathUtils.clamp(0.72 + (tir - 50) * (0.56 / 49), 0.70, 1.30);
+}
 // ===================== CARTAS Y PROGRESIÓN (update 37) =====================
 // STATS de arriba = la IDENTIDAD de cada personaje (su forma de jugar). Cada carta sube de nivel 0 a LV_MAX con MONEDAS:
 // nivel 0 = BRONCE (media 56-60), LV_MAX = LEYENDA (media 90-96, más alta cuanto mejor es su identidad). La media sube regular por nivel.
@@ -441,24 +449,27 @@ function sbMaxRar(items) {
 }
 function sbCol(r) { return (RAREZAS.find((x) => x.k === r) || RAREZAS[0]).col; }
 function sbHtmlItem(it) {
-  if (it.tipo === 'mon') return `<div class="sbPay">${MONEDA_SVG}<b>+${it.n}</b><small>MONEDAS</small></div>`;
-  if (it.tipo === 'chapa') return `<div class="sbPay">${CHAPA_ICO}<b>+${it.n}</b><small>CHAPAS</small></div>`;
+  if (it.tipo === 'mon') return `<div class="sbPay"><div class="sbIco">${MONEDA_SVG}</div><b>+${it.n}</b><small>MONEDAS</small></div>`;
+  if (it.tipo === 'chapa') return `<div class="sbPay"><div class="sbIco">${CHAPA_ICO}</div><b>+${it.n}</b><small>CHAPAS</small></div>`;
   if (it.tipo === 'skin') {
     const ch = ALL_CHARS.find((c) => c.key === it.c);
-    return `<div class="sbPay"><img class="sbSkin" src="${skArte(it.c, it.k)}" alt=""><b>${it.name || ''}</b><small>SKIN${ch ? ' · ' + ch.name : ''}</small></div>`;
+    return `<div class="sbPay sbSkinPay"><img class="sbSkin" src="${skArte(it.c, it.k)}" alt=""><b>${it.name || ''}</b><small>SKIN${ch ? ' · ' + ch.name : ''}</small></div>`;
   }
   const dupe = it.dupe ? `<i class="sbDupe">DUPLICADO · +${it.chapa} CHAPAS</i>` : '';
-  try { return dupe + cardHTML(it.k); } catch (_) {
-    const ch = ALL_CHARS.find((c) => c.key === it.k);
-    return dupe + `<div class="sbPay"><b>${ch ? ch.name : it.k}</b><small>${(rarInfo(it.rareza) || {}).n || ''}</small></div>`;
-  }
+  const ch = ALL_CHARS.find((c) => c.key === it.k) || { name: (it.k || '').toUpperCase(), key: it.k };
+  const rar = (rarInfo(it.rareza) || {}).n || '';
+  const badge = BADGES.includes(it.k) ? `<img class="sbBadge" src="assets/badges/${it.k}.webp?${ASSET_V}" alt="">` : `<div class="sbBadge sbBadgeOff">${(ch.name || '?')[0]}</div>`;
+  return `${dupe}<div class="sbChar">${badge}<b class="sbNom">${ch.name}</b><em class="sbRar">${rar}</em></div>`;
 }
 function sbMkCard(it, act) {
   const r = it.tipo === 'char' ? it.rareza : it.tipo === 'skin' ? 'especial' : (it.tipo === 'chapa' ? 'especial' : 'raro');
   const d = document.createElement('div');
-  d.className = 'sbCard' + (act ? ' act' : ''); d.dataset.rar = r; d.style.setProperty('--rc', sbCol(r));
+  d.className = 'sbCard' + (act ? ' act' : '') + (it.tipo ? ' t-' + it.tipo : ''); d.dataset.rar = r; d.dataset.tipo = it.tipo || ''; d.style.setProperty('--rc', sbCol(r));
   d.innerHTML = `<div class="sbInner"><div class="sbCara back"></div><div class="sbCara front">${sbHtmlItem(it)}</div><i class="sbShine"></i></div>`;
   return d;
+}
+function sbSetHint(txt) {
+  const h = sbEl() && sbEl().querySelector('.sbHint'); if (h) { h.textContent = txt || ''; }
 }
 function sbSparks(n, col) {
   const box = sbEl().querySelector('.sbSparks'); if (!box) return;
@@ -489,33 +500,31 @@ function sobreCerrar() {
 function sobreSkip() {
   if (!SB.on || SB.fase === 'done') return;
   SB.skip = true; sbClearT();
-  const el = sbEl(), box = document.getElementById('sobreCartas');
-  el.classList.remove('espera', 'shake', 'tear', 'flasha', 'carta', 'spec');
   const pack = document.getElementById('sobrePack'); if (pack) pack.style.visibility = 'hidden';
+  sbShowResumen();
+  sfx.dribble && actx && sfx.dribble();
+}
+function sbShowResumen() {
+  const el = sbEl(), box = document.getElementById('sobreCartas');
+  SB.fase = 'done';
+  el.classList.remove('carta', 'spec', 'flasha', 'espera', 'shake', 'tear');
+  el.classList.add('visible', 'done');
   box.className = 'fila'; box.innerHTML = '';
   for (const it of SB.items) { const c = sbMkCard(it); c.classList.add('flip'); box.appendChild(c); }
-  SB.fase = 'done'; el.classList.add('visible', 'done');
-  sfx.dribble && actx && sfx.dribble();
+  sbSetHint('');
 }
 function sbNextCarta() {
   const el = sbEl(), box = document.getElementById('sobreCartas');
   if (SB.skip) return sobreSkip();
-  if (SB.i >= SB.items.length) {
-    SB.fase = 'done';
-    el.classList.remove('carta', 'spec', 'flasha');
-    el.classList.add('done');
-    box.classList.add('fila');
-    box.innerHTML = '';
-    for (const it of SB.items) { const c = sbMkCard(it); c.classList.add('flip'); box.appendChild(c); }
-    return;
-  }
+  if (SB.i >= SB.items.length) { sbShowResumen(); return; }
   const it = SB.items[SB.i++], rar = it.tipo === 'char' ? it.rareza : '';
   const spec = rar === 'icon' || rar === 'superstar';
   el.classList.remove('spec', 'flasha'); el.classList.add('carta');
   box.classList.remove('fila'); box.innerHTML = '';
   const card = sbMkCard(it, true); box.appendChild(card);
-  const col = sbCol(rar || sbMaxRar([it]));
+  const col = sbCol(rar || (it.tipo === 'chapa' ? 'especial' : 'raro'));
   el.style.setProperty('--rc', col);
+  sbSetHint(SB.i < SB.items.length ? 'TOCA PARA SEGUIR' : 'TOCA PARA VER EL RESUMEN');
   if (spec) {
     el.classList.add('spec');
     const b = el.querySelector('.sbBurst'); if (b) { b.textContent = rar === 'superstar' ? 'SUPERSTAR' : 'ICON'; b.style.setProperty('--rc', col); }
@@ -523,7 +532,7 @@ function sbNextCarta() {
     sfx.whistle && actx && sfx.whistle();
   } else { sfx.dribble && actx && sfx.dribble(); sbSparks(14, col); }
   requestAnimationFrame(() => { requestAnimationFrame(() => card.classList.add('flip')); });
-  sbLater(spec ? 1450 : 850, sbNextCarta);
+  // u53: cada premio se revela UNO A UNO y espera un toque (SALTAR va al resumen)
 }
 function sbTrasRotura() {
   const el = sbEl(), pack = document.getElementById('sobrePack');
@@ -554,7 +563,7 @@ function sobreAbrir(tipo, items) {
   const pack = document.getElementById('sobrePack');
   if (pack) { pack.style.visibility = ''; pack.querySelector('img').src = SOBRE_ART(def.art); }
   document.getElementById('sobreCartas').innerHTML = ''; document.getElementById('sobreCartas').className = '';
-  const h = el.querySelector('.sbHint'); if (h) h.textContent = 'TOCA O DESLIZA PARA ABRIR';
+  sbSetHint('TOCA O DESLIZA PARA ABRIR');
   return true;
 }
 function sobreComprarYAbrir(tipo) {
@@ -589,15 +598,15 @@ function bindSobreUI() {
   el.querySelector('.sbSkip').addEventListener('click', (e) => { e.stopPropagation(); sobreSkip(); });
   el.querySelector('.sbCont').addEventListener('click', (e) => { e.stopPropagation(); sobreCerrar(); });
   const pack = document.getElementById('sobrePack');
-  const go = () => { if (SB.fase === 'espera') sbAbrirPack(); };
+  const go = () => { if (SB.fase === 'espera') sbAbrirPack(); else if (SB.fase === 'carta') sbNextCarta(); };
   const ptr = { y0: 0, on: false };
-  const down = (e) => { if (SB.fase !== 'espera') return; ptr.on = true; ptr.y0 = (e.touches ? e.touches[0].clientY : e.clientY); };
+  const down = (e) => { if (SB.fase !== 'espera' && SB.fase !== 'carta') return; if (e.target && e.target.closest && e.target.closest('.sbSkip,.sbCont')) return; ptr.on = true; ptr.y0 = (e.touches ? e.touches[0].clientY : e.clientY); };
   const move = (e) => {
     if (!ptr.on || SB.fase !== 'espera') return;
     const y = (e.touches ? e.touches[0].clientY : e.clientY);
     if (ptr.y0 - y > 36) { ptr.on = false; go(); }
   };
-  const up = (e) => { if (!ptr.on) return; ptr.on = false; const y = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY); if (Math.abs(y - ptr.y0) < 12) go(); };
+  const up = (e) => { if (!ptr.on) return; ptr.on = false; const y = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY); if (Math.abs(y - ptr.y0) < 24) go(); };
   for (const n of [pack, el]) {
     n.addEventListener('pointerdown', down);
     n.addEventListener('pointermove', move);
@@ -621,11 +630,11 @@ function actorStats(a) {
   const k = STATS[a.charKey] ? a.charKey : 'conazo', lv = a.lv ?? 'ref';
   if (isGK(k) && a.keeper) {   // portero de verdad: stats de portero -> IA del portero
     const g = statsAt(k, lv), t = Object.assign({}, STATS[k], { tir: g.saq, pre: g.saq, ref: g.ref, gk: g, media: g.media, rareza: g.rareza });
-    return { t, vel: 1, tir: statF(g.saq, 0.12), reg: 1, ent: 1, fis: statF(90), ref: statF(g.ref), jitterDeg: (100 - g.saq) * 0.09, cur: 0, lejos: statF(g.saq, 0.10),
+    return { t, vel: 1, tir: statF(g.saq, 0.12), reg: 1, ent: 1, fis: statF(90), ref: statF(g.ref), jitterDeg: (100 - g.saq) * 0.28, cur: 0, lejos: statF(g.saq, 0.10),
       est: statF(g.est), pos: statF(g.col, 0.2), sal: statF(g.sal, 0.08), saq: statF(g.saq, 0.2) };
   }
   const t = isGK(k) ? STATS[k] : Object.assign({}, STATS[k], statsAt(k, lv));
-  return { t, vel: statF(t.vel), tir: statF(t.tir, 0.12), reg: statF(t.reg), ent: statF(t.ent), fis: statF(t.fis), ref: statF(t.ref), jitterDeg: (100 - t.pre) * 0.09, cur: (t.cur || 0) / 100, lejos: statF(t.tir, 0.10),
+  return { t, vel: statF(t.vel), tir: statF(t.tir, 0.12), reg: statF(t.reg), ent: statF(t.ent), fis: statF(t.fis), ref: statF(t.ref), jitterDeg: (100 - t.pre) * 0.28, cur: (t.cur || 0) / 100, lejos: statF(t.tir, 0.10),
     est: statF(t.ref), pos: 1, sal: 1, saq: 1 };
 }
 const GLB = {};          // key -> gltf
@@ -944,18 +953,18 @@ function mergeStatic(root) {
 // (portería rival ARRIBA), scroll en Y. F=60° cenital; G=45° más perspectiva, desde detrás
 // de tu portería, con horizonte / gradas de fondo arriba.
 // D,H,look en metros, coords Blender (x derecha, y hacia la portería rival, z arriba).
-const CAMS = {
-  A: { layout: 'side',  D: 32.0, H: 25.0, pitch: 38, fov: 40, xLook: 0.0, follow: false, viewHalfY: 26.5 },
-  B: { layout: 'side',  D: 21.0, H: 15.2, pitch: 40, fov: 40, xLook: 5.0, follow: true,  viewHalfY: 14.0 },
-  C: { layout: 'side',  D: 22.5, H:  9.0, pitch: 28, fov: 34, xLook: 5.5, follow: true,  viewHalfY: 10.8 },
-  D: { layout: 'brawl', D: 38.8, H: 61.1, pitch: 60, fov: 40, yLook: -3.5, follow: false, viewLen: 62.0 },
-  E: { layout: 'brawl', D: 10.08, H: 22.65, pitch: 60, fov: 40, lookOff: 3.00, follow: true, viewLen: 23.0, behind: 6.09, ahead: 16.91 },
-  F: { layout: 'brawl', D: 13.16, H: 29.55, pitch: 60, fov: 40, lookOff: 3.91, follow: true, viewLen: 30.0, behind: 7.94, ahead: 22.06 },
+const CAMS = {   // update 53: distancias × F_SCALE para el campo más grande (mismos ángulos)
+  A: { layout: 'side',  D: 32.0 * F_SCALE, H: 25.0 * F_SCALE, pitch: 38, fov: 40, xLook: 0.0, follow: false, viewHalfY: 26.5 * F_SCALE },
+  B: { layout: 'side',  D: 21.0 * F_SCALE, H: 15.2 * F_SCALE, pitch: 40, fov: 40, xLook: 5.0 * F_SCALE, follow: true,  viewHalfY: 14.0 * F_SCALE },
+  C: { layout: 'side',  D: 22.5 * F_SCALE, H:  9.0 * F_SCALE, pitch: 28, fov: 34, xLook: 5.5 * F_SCALE, follow: true,  viewHalfY: 10.8 * F_SCALE },
+  D: { layout: 'brawl', D: 38.8 * F_SCALE, H: 61.1 * F_SCALE, pitch: 60, fov: 40, yLook: -3.5 * F_SCALE, follow: false, viewLen: 62.0 * F_SCALE },
+  E: { layout: 'brawl', D: 10.08 * F_SCALE, H: 22.65 * F_SCALE, pitch: 60, fov: 40, lookOff: 3.00 * F_SCALE, follow: true, viewLen: 23.0 * F_SCALE, behind: 6.09 * F_SCALE, ahead: 16.91 * F_SCALE },
+  F: { layout: 'brawl', D: 13.16 * F_SCALE, H: 29.55 * F_SCALE, pitch: 60, fov: 40, lookOff: 3.91 * F_SCALE, follow: true, viewLen: 30.0 * F_SCALE, behind: 7.94 * F_SCALE, ahead: 22.06 * F_SCALE },
   // G: base F pero 45° bajo la horizontal, cámara detrás del jugador (y de tu portería al defender),
   //    se ve el estadio de fondo y el cielo arriba. Sigue en Y, personajes legibles.
-  G:  { layout: 'brawl', D: 20.3, H: 23.5, pitch: 45, fov: 50, lookOff: 3.2, follow: true, viewLen: 27.5, behind: 12.5, ahead: 18.5, aheadPlay: 7.5, showBoard: false },
+  G:  { layout: 'brawl', D: 20.3 * F_SCALE, H: 23.5 * F_SCALE, pitch: 45, fov: 50, lookOff: 3.2 * F_SCALE, follow: true, viewLen: 27.5 * F_SCALE, behind: 12.5 * F_SCALE, ahead: 18.5 * F_SCALE, aheadPlay: 7.5 * F_SCALE, showBoard: false },
   // G2: 40°, un poco más alejada, aún más horizonte. El videomarcador 3D se oculta (choca con el HUD y muestra 0-0 fijo).
-  G2: { layout: 'brawl', D: 27.09, H: 26.75, pitch: 40, fov: 50, lookOff: 4.79, follow: true, viewLen: 32.0, behind: 14.62, ahead: 22.0, aheadPlay: 8, showBoard: false },
+  G2: { layout: 'brawl', D: 27.09 * F_SCALE, H: 26.75 * F_SCALE, pitch: 40, fov: 50, lookOff: 4.79 * F_SCALE, follow: true, viewLen: 32.0 * F_SCALE, behind: 14.62 * F_SCALE, ahead: 22.0 * F_SCALE, aheadPlay: 8 * F_SCALE, showBoard: false },
 };
 let camMode = CAMS[CAM_MODE] ? CAM_MODE : 'A';
 let camFollowY = 0;
@@ -1393,8 +1402,7 @@ class Actor {
     else if (this.kickAnimT > 0) { want = 'Kick'; ts = KICK_RATE; }
     else if (this.stun > 0) want = this.keeper ? 'GK_Idle' : 'Idle';
     else if (this.pm) { [want, ts] = patAnim(this); if (this.pm.k !== this._pmK || this.pm.t < this._pmT) { this._pmK = this.pm.k; if (want === 'Kick') this.play('Kick', 0.06, true); } this._pmT = this.pm.t; }   // update 35
-    else if (this.dribbleT > 0) { want = 'Dribble'; ts = sp / (M.Dribble.speed * E); }
-    else if (ball.owner === this && !this.keeper && sp > 0.4) { want = 'Dribble'; ts = sp / (M.Dribble.speed * E); }
+    else if (this.dribbleT > 0) { want = 'Dribble'; ts = sp / (M.Dribble.speed * E); }   // solo el truco / patrón (u53: conducir = misma carrera / turbo que sin balón)
     else if (this.keeper && sp > 0.35) {
       // portero: si se mueve de lado (mirando al balón) hace pasitos de espera; si va de frente, corre
       const along = Math.abs(this.vel.x * this.face.x + this.vel.y * this.face.y) / sp;
@@ -2444,7 +2452,7 @@ function effectPlan(a, dir, sp, k = 1, toward = null, Lfix = null, o = null) {
     if (toward) L = Math.hypot(toward.x - o.x, toward.y - o.y);
     else L = Math.abs((g.y - o.y) / dir.y);   // hasta la línea de gol en la dirección apuntada
   }
-  L = THREE.MathUtils.clamp(L, 5, 36);
+  L = THREE.MathUtils.clamp(L, 5, 42);   // u53: campo más largo
   const th = Math.min(2.3, EF_THETA * 1.08 * Math.pow(c0, 0.85) * k * THREE.MathUtils.clamp(L / 14, 0.55, 1));   // update 44
   if (th < 0.01) return null;
   // sentido del giro: el que hace que el balón llegue a la línea de gol menos 'tumbado' (más fácil de meter y de leer para el portero);
@@ -2507,7 +2515,7 @@ function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
       if (Math.abs(xh) < 10) { dir.set(THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8) - a.pos.x, gy - a.pos.y).normalize(); }
     }
   }
-  let sp = hspeed !== undefined ? hspeed : soft ? (TP_V0 + TP_V1 * power) * Math.sqrt(a.sf.tir) : (13 + 19 * power) * (a.keeper ? 1 : a.sf.tir);   // TIRO: potencia (las vaselinas no cambian); update 32: TIRO/PASE controlado
+  let sp = hspeed !== undefined ? hspeed : soft ? (TP_V0 + TP_V1 * power) * (a.keeper ? 1 : shotTirK(a)) : (13 + 19 * power) * (a.keeper ? 1 : shotTirK(a));   // u53: TIR = velocidad claramente distinta (también en TIRO/PASE)
   if (!a.keeper) {   // PRECISIÓN: pequeña dispersión aleatoria (menos con más precisión; la mitad en vaselinas)
     const j = THREE.MathUtils.degToRad(a.sf.jitterDeg * (hspeed !== undefined ? 0.5 : 1)) * (Math.random() * 2 - 1);
     if (j) dir.rotateAround(new THREE.Vector2(), j);
@@ -2728,7 +2736,7 @@ function netImpact(b, ax, sgn, pen) {
   im.d.set(ax === 'x' ? sgn : 0, ax === 'z' ? 1 : 0, ax === 'y' ? -sgn : 0);
   im.amp = Math.max(im.amp * 0.6, pen + BR * 0.6); im.vel = 0; im.touched = 2;
 }
-function setupNet() {
+function setupNet__legacy_start() {
   const o = NET_MESHES[0]; if (!o) return;
   o.updateWorldMatrix(true, false);
   const pa = o.geometry.attributes.position, n = pa.count, P = new Float32Array(n * 3), v = new THREE.Vector3();
@@ -2900,7 +2908,7 @@ function ballOffset(o) {
 // del área, en la línea del saque) y solo vuelve a presionar cuando lo suelta. Presión de contención (lado de su portería, a ~1,5 m)
 // en vez de pegarse; tiros con criterio (ángulo/distancia) y errores según su PRECISIÓN. Velocidades sin cambios.
 const tmp2 = new THREE.Vector2();
-const AI = { keeperGap: 9.0, boxDepth: 10.5, standOff: 1.5, react: [0.16, 0.34] };
+const AI = { keeperGap: 9.0 * F_SCALE, boxDepth: 10.5 * F_SCALE, standOff: 1.5, react: [0.16, 0.34] };
 function aiField(a, opp, dt, rawFn = aiFieldRaw) {
   if (!a.aiS) { a.aiS = new THREE.Vector2(); a.aiOwner = ball.owner; a.reactT = 0; }
   if (ball.owner !== a.aiOwner) { a.aiOwner = ball.owner; a.reactT = AI.react[0] + Math.random() * (AI.react[1] - AI.react[0]); }
@@ -3642,7 +3650,7 @@ function espAI(a, opp, dt) {
     case 'tiburon': want = oppBall && d < 11; break;
     case 'mushom': want = opp && d < 7.5 && (oppBall || (myBall && d < 3.5)); break;   // update 37
     case 'cacutu': want = opp && ((oppBall && d < 3.0) || (myBall && d < 3.2) || (opp.dashT > 0 && d < 4.5) || (!ball.owner && bD < 3 && d < 3)); break;   // update 37 (t83u)
-    case 'tubi': want = (oppBall && d > 1.5 && d < 8.5) || (myBall && d < 3 && dG < 24); break;
+    case 'tubi': want = (oppBall && d > 1.5 && d < 8.5) || (myBall && d < 3 && dG < HL); break;
     case 'kaledy': want = myBall && dG > 7 && dG < 26; break;   // update 47
     case 'dante': want = myBall && d < 4.5 && dG < 34; break;   // update 47: con el rival encima
   }
@@ -3665,7 +3673,7 @@ function gkEspUpdate(dt, playing) {
     const s = k.team === 0 ? -1 : 1, goalY = s * HL;
     {   // update 42: Butón y Turtobola se activan con un tiro rival a su portería (Butón ya no congela a nadie)
       const lt = ball.lastTouch;
-      if (!ball.owner && lt && lt.team !== k.team && ball.vel.y * s > 6 && Math.abs(goalY - ball.pos.y) < 24 && Math.abs(ball.pos.x) < GW + 8) gkEspFire(k, null);
+      if (!ball.owner && lt && lt.team !== k.team && ball.vel.y * s > 6 && Math.abs(goalY - ball.pos.y) < HL && Math.abs(ball.pos.x) < GW + 8) gkEspFire(k, null);
     }
   }
 }
@@ -3903,8 +3911,8 @@ function kickoff(first) {
   espClear();
   if (S.practice) { practiceBall(true); return; }
   if (first) { S.vsT = 1.5; showVsCards(true); }   // update 17: cartas enfrentadas 1,5 s antes del saque
-  user.place(0, -3.2); rival.place(0, 3.2);
-  if (is2v2()) { user.place(-3, -3.2); mateA.place(5, -9); rival.place(3, 3.2); mateB.place(-5, 9); }   // update 30
+  user.place(0, -3.2 * F_SCALE); rival.place(0, 3.2 * F_SCALE);
+  if (is2v2()) { user.place(-3 * F_SCALE, -3.2 * F_SCALE); mateA.place(5 * F_SCALE, -9 * F_SCALE); rival.place(3 * F_SCALE, 3.2 * F_SCALE); mateB.place(-5 * F_SCALE, 9 * F_SCALE); }   // update 30 / u53: saque a escala
   gkA.place(0, -HL + 0.9); gkB.place(0, HL - 0.9);
   if (first) for (const a of fieldPlayers()) a.introT = a.actions.Intro ? a.actions.Intro.getClip().duration - 0.15 : 0;   // update 21
   ball.pos.set(0, 0, BR); ball.vel.set(0, 0, 0); ball.owner = null; ball.noCatch = null;
@@ -5611,6 +5619,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'CAMPO MÁS GRANDE, SOBRES Y TIROS', d: 'Los 4 campos son un poco más largos y anchos, con porterías más grandes y una red de verdad. Al abrir un sobre, cada premio sale uno a uno, grande y claro. El chute nota de verdad el TIRO, la PRECISIÓN y el EFECTO (trompa elegante: sale abierto y se cierra a portería); la mitad de las bestias chutan recto (efecto 0). Badges nuevos de Murciélago (ICON) y Dante (SUPERSTAR).', c: '#ff8a1e' },   // update 53 (t115u)
   { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
   { t: 'SOBRES Y TIENDA NUEVA', d: 'En la TIENDA solo se compran con monedas los personajes RARO y ESPECIAL (precio alto). Épico, Icon y Superstar salen en los SOBRES: diario gratis, básico y premium, con monedas, chapas, skins y personajes. Si te toca uno que ya tienes, se convierte en chapas. Mejorar una carta cuesta más chapas y la curva sube de verdad con el nivel y la rareza.', c: '#5dff8a' },   // update 52 (t113u)
   { t: 'BADGES, CHAPAS Y MENÚ NUEVO', d: 'Badges nuevos con rareza de verdad: verde RARO, azul ESPECIAL, morado ÉPICO, rojo ICON y amarillo SUPERSTAR, visibles en cartas, colección y tienda. El menú estrena iconos dibujados. Las CHAPAS sirven para mejorar cartas; las monedas, para skins y la tienda. En AJUSTES: regate con deslizamiento de dedo, y en EDITAR CONTROLES puedes ocultar los botones que no quieras.', c: '#ffd23f' },   // update 51 (t110u)
@@ -6194,11 +6203,12 @@ function ligaHTML(c) {
     return o + '</div>';
   };
   const L = c.last;
+  // u53: la jornada actual va primero (tras un descanso los resultados no empujan los partidos fuera de vista en 740x360)
+  if (!c.done) h += `<div class="coSub">JORNADA ${c.jornada + 1} DE ${J}</div>` + jorHTML(c.jornada, true);
   if (L && L.jornada !== null && L.jornada !== undefined) {
     const js = [L.jornada, ...(L.descanso || []).filter((x) => x !== L.jornada)];
     for (const j of js) h += `<div class="coSub">RESULTADOS · JORNADA ${j + 1}${c.fixtures[j].some((m) => m.bye && m.a === c.user) ? ' · DESCANSASTE' : ''}</div>` + jorHTML(j, false);
   }
-  if (!c.done) h += `<div class="coSub">JORNADA ${c.jornada + 1} DE ${J}</div>` + jorHTML(c.jornada, true);
   return h + '</div></div>';
 }
 function trophySVG() {
@@ -6364,9 +6374,183 @@ if (giraEl) {
 // ===================== INICIO =====================
 // ===================== update 39: CAMPOS TEMÁTICOS (estadio, volcán, hielo, bosque de setas) =====================
 // Solo cambia el ASPECTO: el mismo campo.glb (césped, líneas, muros, porterías, red) recoloreado + decorado exterior de campos.js.
-// Geometría jugable, colisiones (constantes HW/HL/WX/WY/SIDE_X/GW/POST_X/GH/GD), red y cámara: idénticas.
+
+// update 53: porterías nuevas (toon + outline): postes/larguero redondeados, red 3D con caída y profundidad.
+function stripOldGoals(root) {
+  const quitar = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mn = (!Array.isArray(o.material) && o.material && o.material.name) || '';
+    if (o.name === 'Postes' || o.name === 'Red_Porterias' || /^net$/i.test(mn) || /^net$/i.test(o.name || '')) quitar.push(o);
+  });
+  for (const o of quitar) o.removeFromParent();
+  // en el estadio (sin tema) también se quitan los palos del glb: triángulos altos dentro de la caja de la portería
+  const v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const g = o.geometry.index ? o.geometry.clone() : o.geometry;
+    const P = g.attributes.position, src = g.index ? g.index.array : null, n = src ? src.length : P.count, out = [];
+    const inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 * F_SCALE && Math.abs(v.z) > 23.3 * F_SCALE && Math.abs(v.z) < 27.4 * F_SCALE && v.y > 0.15; };
+    let cut = 0;
+    for (let t = 0; t < n; t += 3) {
+      const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, c = src ? src[t + 2] : t + 2;
+      if (inGoal(a) && inGoal(b) && inGoal(c)) { cut++; continue; }
+      out.push(a, b, c);
+    }
+    if (cut && out.length) { const ng = g.clone(); ng.setIndex(out); o.geometry = ng; }
+    else if (cut && !out.length) quitar.push(o);
+  });
+  for (const o of quitar) if (o.parent) o.removeFromParent();
+  NET_MESHES.length = 0;
+}
+function bindNet(mesh) {
+  if (!mesh) return;
+  mesh.updateWorldMatrix(true, false);
+  const pa = mesh.geometry.attributes.position, n = pa.count, P = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage));
+  if (mesh.geometry.attributes.normal) {
+    const na = mesh.geometry.attributes.normal, N = new Float32Array(n * 3), nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N.set([v.x, v.y, v.z], i * 3); }
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  }
+  if (mesh.geometry.index) g.setIndex(mesh.geometry.index.clone());
+  g.computeBoundingSphere();
+  const mat = mesh.material.clone(); mat.side = THREE.DoubleSide;
+  const out = new THREE.Mesh(g, mat); out.name = 'Red_Porterias'; out.receiveShadow = true; out.frustumCulled = false;
+  if (mesh.parent) mesh.removeFromParent();
+  if (mesh.geometry) mesh.geometry.dispose();
+  scene.add(out);
+  const W = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const depth = Math.abs(-P[i * 3 + 2]) - HL, gz = P[i * 3 + 1];
+    W[i] = THREE.MathUtils.clamp(depth / Math.max(0.45, GD * 0.35), 0, 1) * THREE.MathUtils.clamp(gz / 0.5, 0, 1);
+  }
+  Object.assign(NET_FX, { mesh: out, base: P.slice(), W });
+}
+function setupNet() {
+  const o = NET_MESHES[0]; if (!o) return;
+  bindNet(o);
+}
+function buildPorterias(T) {
+  const group = new THREE.Group(); group.name = 'Porterias_u53';
+  const postCol = new THREE.Color((T && T.colors && T.colors.post) || '#f3f5fa');
+  const netCol = new THREE.Color((T && T.colors && T.colors.net) || '#e8eef6');
+  const postMat = new THREE.MeshToonMaterial({ color: postCol, name: 'post' }); postMat.userData.toon = true;
+  const netSheet = new THREE.MeshBasicMaterial({ color: netCol, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, name: 'netSheet' });
+  const netRope = new THREE.MeshBasicMaterial({ color: netCol.clone().lerp(new THREE.Color('#ffffff'), 0.35), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, name: 'net' });
+  const R = POST_R, segs = 14;
+  const addOl = (mesh) => {
+    try { ensureSmoothN(mesh.geometry); } catch (_) {}
+    const ol = new THREE.Mesh(mesh.geometry, OUTLINE_MAT_EST);
+    ol.userData.outline = true; ol.name = (mesh.name || 'Palo') + '_ol';
+    ol.position.copy(mesh.position); ol.quaternion.copy(mesh.quaternion); ol.scale.copy(mesh.scale);
+    ol.castShadow = false; ol.receiveShadow = false;
+    mesh.parent.add(ol);
+  };
+  const addCyl = (parent, ax, len, r, gx, gy, gz, name) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs, 1, false), postMat);
+    mesh.name = name || 'Palo';
+    if (ax === 'x') mesh.rotation.z = Math.PI / 2;
+    else if (ax === 'y') mesh.rotation.x = Math.PI / 2;
+    mesh.position.copy(g2t(gx, gy, gz));
+    mesh.castShadow = true;
+    parent.add(mesh); addOl(mesh);
+    return mesh;
+  };
+  const addSph = (parent, r, gx, gy, gz, name) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), postMat);
+    mesh.name = name || 'Nudo'; mesh.position.copy(g2t(gx, gy, gz)); mesh.castShadow = true;
+    parent.add(mesh); addOl(mesh);
+  };
+  // red: caras (fondo, laterales, techo) con caída y panza, más malla de cuerdas
+  const netPos = [], netIdx = [], ropePos = [], ropeIdx = [];
+  const pushV = (arr, gx, gy, gz) => { const p = g2t(gx, gy, gz); arr.push(p.x, p.y, p.z); };
+  const sagPt = (x, y, z, s) => {
+    const u = THREE.MathUtils.clamp((Math.abs(y) - HL) / GD, 0, 1);
+    const ax = THREE.MathUtils.clamp(x / GW, -1, 1);
+    const hz = THREE.MathUtils.clamp(z / GH, 0, 1);
+    const belly = (1 - ax * ax) * Math.sin(Math.PI * hz);
+    const drop = 0.38 * belly * (0.25 + 0.75 * u);          // caída de la red
+    const back = 0.22 * belly * Math.sin(Math.PI * u);       // panza hacia atrás
+    return { x, y: y + s * back, z: Math.max(0.04, z - drop) };
+  };
+  const faceGrid = (sx, sy, sz, xu, yu, zu, xv, yv, zv, nu, nv, s) => {
+    const base = netPos.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv;
+      const q = sagPt(sx + xu * u + xv * v, sy + yu * u + yv * v, sz + zu * u + zv * v, s);
+      pushV(netPos, q.x, q.y, q.z);
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = base + j * (nu + 1) + i, b = a + 1, c = a + (nu + 1), d = c + 1;
+      netIdx.push(a, c, b, b, c, d);
+    }
+    // cuerdas: quads finos en u y en v
+    const thick = 0.028;
+    const ptAt = (i, j) => {
+      const u = i / nu, v = j / nv;
+      return sagPt(sx + xu * u + xv * v, sy + yu * u + yv * v, sz + zu * u + zv * v, s);
+    };
+    const addRope = (a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz) || 1;
+      // normal aproximada hacia el interior de la portería (eje X o Z)
+      let px = -dy / L, py = dx / L, pz = 0;
+      if (Math.abs(pz) + Math.abs(px) + Math.abs(py) < 1e-6) { px = 0; py = 0; pz = 1; }
+      const nL = Math.hypot(px, py, pz) || 1; px = px / nL * thick; py = py / nL * thick; pz = pz / nL * thick;
+      const i0 = ropePos.length / 3;
+      pushV(ropePos, a.x + px, a.y + py, a.z + pz);
+      pushV(ropePos, a.x - px, a.y - py, a.z - pz);
+      pushV(ropePos, b.x + px, b.y + py, b.z + pz);
+      pushV(ropePos, b.x - px, b.y - py, b.z - pz);
+      ropeIdx.push(i0, i0 + 1, i0 + 2, i0 + 2, i0 + 1, i0 + 3);
+    };
+    const stepU = 2, stepV = 2;
+    for (let j = 0; j <= nv; j += stepV) for (let i = 0; i < nu; i++) addRope(ptAt(i, j), ptAt(i + 1, j));
+    for (let i = 0; i <= nu; i += stepU) for (let j = 0; j < nv; j++) addRope(ptAt(i, j), ptAt(i, j + 1));
+  };
+
+  for (const s of [-1, 1]) {
+    const side = new THREE.Group(); side.name = s > 0 ? 'Porteria_N' : 'Porteria_S';
+    const y0 = s * HL, y1 = s * (HL + GD), ym = s * (HL + GD / 2);
+    // postes delanteros y traseros, largueros, largueros de fondo y largueros laterales del techo
+    for (const sx of [-1, 1]) {
+      addCyl(side, 'z', GH, R, sx * POST_X, y0, GH / 2, 'Palo');
+      addCyl(side, 'z', GH, R * 0.82, sx * POST_X, y1, GH / 2, 'PaloFondo');
+      addCyl(side, 'y', GD, R * 0.82, sx * POST_X, ym, GH, 'LargueroLado');
+      addSph(side, R, sx * POST_X, y0, GH, 'Esquina');
+      addSph(side, R * 0.82, sx * POST_X, y1, GH, 'EsquinaFondo');
+      addSph(side, R * 0.82, sx * POST_X, y1, 0.12, 'PieFondo');
+    }
+    addCyl(side, 'x', 2 * POST_X, R, 0, y0, GH, 'Larguero');
+    addCyl(side, 'x', 2 * POST_X, R * 0.82, 0, y1, GH, 'LargueroFondo');
+    group.add(side);
+
+    const NX = 14, NZ = 8, ND = 8;
+    // fondo (boca opuesta), laterales, techo
+    faceGrid(-GW, y1, 0,  2 * GW, 0, 0,  0, 0, GH, NX, NZ, s);           // fondo
+    faceGrid(-GW, y0, 0,  0, s * GD, 0,  0, 0, GH, ND, NZ, s);            // lateral izq
+    faceGrid( GW, y0, 0,  0, s * GD, 0,  0, 0, GH, ND, NZ, s);            // lateral der
+    faceGrid(-GW, y0, GH, 2 * GW, 0, 0,  0, s * GD, 0, NX, ND, s);        // techo
+  }
+
+  const sheetG = new THREE.BufferGeometry();
+  sheetG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(netPos), 3));
+  sheetG.setIndex(netIdx);
+  sheetG.computeVertexNormals();
+  const sheet = new THREE.Mesh(sheetG, netSheet); sheet.name = 'Red_Capa'; sheet.frustumCulled = false; group.add(sheet);
+  const ropeG = new THREE.BufferGeometry();
+  ropeG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ropePos), 3));
+  ropeG.setIndex(ropeIdx);
+  const ropes = new THREE.Mesh(ropeG, netRope); ropes.name = 'net'; ropes.frustumCulled = false; group.add(ropes);
+  return { group, net: ropes };
+}
+
+// Geometría jugable, colisiones y cámara siguen las constantes (u53: campo y porterías más grandes).
 let campoGLTF = null, campoActual = null, campoDeco = null;
-const CROP_X = 22.8, CROP_Y = 30.5, CROP_H = 6.5;   // caja de lo jugable/visible del borde (vallas, porterías, banderines)
+const CROP_X = 22.8 * F_SCALE, CROP_Y = 30.5 * F_SCALE, CROP_H = 6.5;   // caja de lo jugable/visible del borde (vallas, porterías, banderines)
 function campoElegido() { const c = AJ.campo; return c === 'aleatorio' ? CAMPOS[(Math.random() * CAMPOS.length) | 0] : (CAMPOS.includes(c) ? c : 'estadio'); }
 function buildCampo(key) {
   if (!campoGLTF) return;
@@ -6379,6 +6563,7 @@ function buildCampo(key) {
   }
   const T = TEMAS[key] || null;
   const root = campoGLTF.scene.clone(true);
+  root.scale.set(F_SCALE, 1, F_SCALE);   // update 53: campo visual al mismo +12,5 % que la física
   const mats = new Map();
   root.traverse((o) => { if (!o.isMesh) return; const one = (m) => { let c = mats.get(m); if (!c) { c = m.clone(); mats.set(m, c); } return c; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
   if (T) {
@@ -6396,10 +6581,9 @@ function buildCampo(key) {
         for (let t = 0; t < n; t += 3) { const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, c = src ? src[t + 2] : t + 2; if (ok[a] && ok[b] && ok[c]) out.push(a, b, c); }
         // los postes (material 'white', dentro de la caja de las porterías) pasan a su propio material 'post' (color propio en cada tema)
         if (o.material.name === 'white' && T.colors.post) {
-          const post = [], rest = [], inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 && Math.abs(v.z) > 23.3 && Math.abs(v.z) < 27.4; };
-          for (let t = 0; t < out.length; t += 3) (inGoal(out[t]) && inGoal(out[t + 1]) && inGoal(out[t + 2]) ? post : rest).push(out[t], out[t + 1], out[t + 2]);
-          out.length = 0; out.push(...rest);
-          if (post.length) { const pg = g.clone(); pg.setIndex(post); const pm = o.material.clone(); pm.name = 'post'; pm.color.set(T.colors.post); const pmesh = new THREE.Mesh(pg, pm); pmesh.name = 'Postes'; pmesh.matrix.copy(o.matrix); pmesh.matrix.decompose(pmesh.position, pmesh.quaternion, pmesh.scale); o.parent.add(pmesh); }
+          const rest = [], inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 * F_SCALE && Math.abs(v.z) > 23.3 * F_SCALE && Math.abs(v.z) < 27.4 * F_SCALE && v.y > 0.15; };
+          for (let t = 0; t < out.length; t += 3) if (!(inGoal(out[t]) && inGoal(out[t + 1]) && inGoal(out[t + 2]))) rest.push(out[t], out[t + 1], out[t + 2]);
+          out.length = 0; out.push(...rest);   // u53: los postes del glb se tiran; se ponen las porterías nuevas (toon+outline)
         }
         g.setIndex(out); o.geometry = g;
       }
@@ -6421,9 +6605,16 @@ function buildCampo(key) {
   window.__game.campoMerged = mergeStatic(campoRoot);
   window.__game.campoSuelos = T && T.suelos ? window.__game.campoSuelos : {};
   { let tes = 0; campoRoot.traverse((o) => { if (o.isMesh && o.name === 'Campo_Fusionado') tes += teselarSuelo(o); }); window.__game.campoTeselado = tes; }   // update 41 (los 4 campos: en el estadio también saltaba el césped)
-  setupNet();
+  stripOldGoals(campoRoot);
+  const wrap = new THREE.Group(); wrap.name = 'Campo';
+  wrap.add(campoRoot);
+  const goals = buildPorterias(T);
+  wrap.add(goals.group);
+  campoRoot = wrap;
+  if (goals.net) bindNet(goals.net);
+  else setupNet();
   campoDeco = T ? buildDeco(THREE, key, { mergeStatic, ensureSmoothN, outlineMat: OUTLINE_MAT, outlineMatEst: OUTLINE_MAT_EST, baja: AJ.quality === 'baja' }) : null;
-  if (campoDeco) campoRoot.add(campoDeco.group);
+  if (campoDeco) wrap.children[0].add(campoDeco.group);   // deco en el glb escalado, mismas unidades locales
   scene.add(campoRoot);
   scene.background = new THREE.Color(T ? T.bg : '#a8d8f5');
   if (camApron) camApron.material.color.set(T ? T.apron : 0xc4684e);
@@ -7610,7 +7801,7 @@ Object.assign(window.__game, { avisoEvento, hatVivo, MS_get, msShow, msHide, get
 Object.defineProperties(window.__game, { perf: { get: () => PERF, configurable: true }, rueda: { get: () => ({ pos: RUEDA.pos, target: RUEDA.target, sp: RUEDA.sp, n: RUEDA.items.length }), configurable: true } });   // update 35 (getters de verdad: Object.assign los congela)
 Object.defineProperty(window.__game, 'campoDeco', { get: () => campoDeco, configurable: true });   // update 39
 Object.defineProperty(window.__game, 'campoRoot', { get: () => campoRoot, configurable: true });   // update 40: para el escaneo del terreno de juego
-Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, lobDeEspaldas, LOB_BACK_DEG, precompileFx, SIDE_X, QUALITY });   // update 35
+Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, lobDeEspaldas, LOB_BACK_DEG, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
 Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS, GK_ONLY, GK_STATS, GK_STAT_KEYS, statsAt, progCurve, lvCost, LV_MAX, LV_REF, TIERS, tierDe, progMejorar, monedasPartido, monedasTitulo, MON_PARTIDO, MON_TITULO,
   rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, LOB_NERF, LOB_K_MAX, GK44, lobErrK, lobErrRoll, LOB_ERR, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
@@ -7625,7 +7816,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=52' : 'assets/audio/menu_musica.mp3?v=52'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=53' : 'assets/audio/menu_musica.mp3?v=53'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -7665,7 +7856,7 @@ Object.assign(window.__game, { skinGC, skinTexN: () => Object.keys(SKIN_TEX_R).l
   others: menuChars.filter((m) => m.root.visible).length + Object.values(GK_PROB).filter((g) => g.root.visible).length, view: menuCam.view ? { ...menuCam.view } : null }) });
 Object.assign(window.__game, { regalo: () => ({ hoy: REGALO_HOY, key: REGALO_KEY, mon: REGALO_MON }), HL, lobStatKTir: (t) => lobStatK({ sf: { t: { tir: t } } }), altoSens, altoSensU });
 Object.defineProperties(window.__game, { META: { get: () => META, configurable: true }, PROG: { get: () => PROG, configurable: true }, ALIN: { get: () => ALIN, configurable: true }, matchSig: { get: () => matchSig, configurable: true } });
-Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34
+Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, shotTirK, STATS, F_SCALE, G_SCALE, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
