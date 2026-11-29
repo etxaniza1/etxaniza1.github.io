@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=50';   // update 39
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=51';   // update 39
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
 const P = new URLSearchParams(location.search);
@@ -35,16 +35,42 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=50';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=51';   // cache busting de modelos y tarjetas
+const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
+const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
+const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
+// update 51: rareza de carta según el color del badge (verde Raro, azul Especial, morado Épico, rojo Icon, amarillo Superstar)
+const RAREZAS = [
+  { k: 'raro', n: 'RARO', col: '#3dcc3a' },
+  { k: 'especial', n: 'ESPECIAL', col: '#3d8bff' },
+  { k: 'epic', n: 'ÉPICO', col: '#a46bff' },
+  { k: 'icon', n: 'ICON', col: '#ff3a3a' },
+  { k: 'superstar', n: 'SUPERSTAR', col: '#ffd23f' },
+];
+const CHAR_RAREZA = {
+  conazo: 'raro', pepi: 'raro', ladri: 'raro', tubi: 'raro',
+  buton: 'especial', cacutu: 'especial', conejo: 'especial', frogetto: 'especial', mushom: 'especial',
+  calcetrol: 'epic', carnero: 'epic', rubibot: 'epic', turtobola: 'epic',
+  mofeta: 'icon', gecko: 'icon', tiburon: 'icon',
+  kaledy: 'superstar', pantera: 'superstar', zora: 'superstar',
+};
+const TIER_A_RAREZA = { bronce: 'raro', plata: 'especial', oro: 'epic', diamante: 'icon', leyenda: 'superstar' };
+function rarezaDe(k) {
+  if (CHAR_RAREZA[k]) return CHAR_RAREZA[k];
+  try {
+    const b = baseOf(k), ks = statKeysOf(k);
+    const m = mediaDe(ks.map((x) => b[x]));
+    return TIER_A_RAREZA[tierDe(m).k] || 'raro';
+  } catch (_) { return 'raro'; }
+}
+function rarInfo(k) { const x = RAREZAS.find((r) => r.k === (typeof k === 'string' && k.includes(' ') ? null : k)) || RAREZAS.find((r) => r.k === rarezaDe(k)) || RAREZAS[0]; return x; }
 // update 27: badges (retratos ilustrados) del selector. Añadir la clave aquí y el archivo assets/badges/<clave>.webp
 // (recortado con rig/badge.py). Los personajes sin badge siguen con su tarjeta de siempre.
-const BADGES = ['conazo', 'calcetrol', 'buton', 'lobo', 'zorro', 'gecko', 'turtobola', 'conejo', 'carnero', 'pepi', 'mofeta', 'pantera', 'murcielago', 'ladri', 'tubi', 'ajolote', 'rubibot', 'frogetto', 'zora', 'tiburon', 'mushom', 'cacutu', 'kaledy', 'dante'];
+const BADGES = ['conazo', 'calcetrol', 'buton', 'gecko', 'turtobola', 'conejo', 'carnero', 'pepi', 'mofeta', 'pantera', 'murcielago', 'ladri', 'tubi', 'rubibot', 'frogetto', 'zora', 'tiburon', 'mushom', 'cacutu', 'kaledy', 'dante'];
 const ALL_CHARS = [
   { key: 'conazo', name: 'CONAZO', color: '#F2751A', toon: true },   // update 36: modelo nuevo (Tripo) -> toon con outline
   { key: 'calcetrol', name: 'CALCETROL', color: '#E5343A', toon: true },   // update 22: nuevo modelo Tripo (mismo id/stats/carta)
   { key: 'buton', name: 'BUTÓN', color: '#F8B715', toon: true },   // update 36: modelo nuevo (Tripo) -> toon con outline
-  { key: 'lobo', name: 'LOBO', color: '#3B4FA8', toon: true },   // update 29: nuevo modelo Tripo (lobo de verdad)
-  { key: 'zorro', name: 'ZORRO', color: '#E2552D', toon: true },
   { key: 'gecko', name: 'GECKO', color: '#58A83A', toon: true },
   { key: 'turtobola', name: 'TURTOBOLA', color: '#1F7A5A', toon: true },   // update 20: personaje nuevo (Tripo)
   { key: 'conejo', name: 'CONEJO ANTENA', color: '#7A5CCF', toon: true },   // update 22: personaje nuevo (Tripo)
@@ -55,7 +81,6 @@ const ALL_CHARS = [
   { key: 'murcielago', name: 'MURCIÉLAGO', color: '#B3263A', toon: true }, // update 29: Vampire Bat (Tripo)
   { key: 'ladri', name: 'LADRI', color: '#C4502A', toon: true },           // update 29: Ladri el ladrillo (Tripo)
   { key: 'tubi', name: 'TUBI', color: '#D62839', toon: true },             // update 30: Tubi el desatascador (Tripo)
-  { key: 'ajolote', name: 'AJOLOTE', color: '#E2559F', toon: true },        // update 34: Ajolote (Tripo por piezas)
   { key: 'rubibot', name: 'RUBIBOT', color: '#4C3D8F', toon: true },        // update 36: robot mariposa (Tripo)
   { key: 'frogetto', name: 'FROGETTO', color: '#2FA39A', toon: true },      // update 36: rana maga (Tripo)
   { key: 'zora', name: 'ZORA', color: '#2BD96B', toon: true },              // update 36: loba eléctrica (Tripo)
@@ -89,8 +114,6 @@ const STATS = {   // update 31: rehechas. Más variedad: nadie es bueno en todo.
   conazo: { vel: 64, tir: 62, pre: 70, reg: 60, ent: 72, fis: 74, ref: 68, cur: 10, pos: 'MC', lema: 'Del montón: hace un poco de todo, nada brillante' },
   calcetrol: { vel: 88, tir: 58, pre: 76, reg: 95, ent: 62, fis: 52, ref: 84, cur: 35, pos: 'EXT', lema: 'Escurridizo: se estira y se escapa, pero chuta flojo' },
   buton: { vel: 52, tir: 90, pre: 68, reg: 48, ent: 84, fis: 90, ref: 76, cur: 0, pos: 'DFC', lema: 'Lento como un armario, pero su zambombazo lejano duele' },
-  lobo: { vel: 92, tir: 74, pre: 72, reg: 84, ent: 93, fis: 76, ref: 60, cur: 15, pos: 'MCD', lema: 'Cazador: rápido y muerde en la presión' },
-  zorro: { vel: 90, tir: 74, pre: 97, reg: 94, ent: 62, fis: 56, ref: 84, cur: 80, pos: 'MP', lema: 'Astuto: la pone donde quiere y con una rosca imposible' },
   gecko: { vel: 99, tir: 54, pre: 78, reg: 94, ent: 68, fis: 48, ref: 90, cur: 30, pos: 'EI', lema: 'Eléctrico: el más rápido, pero de lejos no hace daño' },
   turtobola: { vel: 42, tir: 78, pre: 64, reg: 46, ent: 80, fis: 93, ref: 92, cur: 0, pos: 'POR', lema: 'Blindado: lentísimo, pero bajo palos no pasa nada' },
   conejo: { vel: 82, tir: 60, pre: 96, reg: 88, ent: 58, fis: 50, ref: 97, cur: 45, pos: 'MCO', lema: 'Señal perfecta: lo capta todo antes que nadie' },
@@ -101,7 +124,6 @@ const STATS = {   // update 31: rehechas. Más variedad: nadie es bueno en todo.
   murcielago: { vel: 98, tir: 62, pre: 76, reg: 97, ent: 76, fis: 44, ref: 90, cur: 35, pos: 'EI', lema: 'Cazador nocturno: vuela por la banda, pero es de papel' },
   ladri: { vel: 46, tir: 72, pre: 66, reg: 48, ent: 94, fis: 95, ref: 86, cur: 0, pos: 'DFC', lema: 'Muro de ladrillo: por aquí no pasa ni el aire' },
   tubi: { vel: 58, tir: 70, pre: 80, reg: 72, ent: 86, fis: 84, ref: 50, cur: 15, pos: 'MCD', lema: 'Ventosa: lo que toca, se queda pegado' },
-  ajolote: { vel: 76, tir: 64, pre: 82, reg: 86, ent: 78, fis: 62, ref: 88, cur: 30, pos: 'CAR', lema: 'Regenerador: resbaladizo, incansable y siempre vuelve' },   // update 34
   // update 36: personajes nuevos (EFECTO 0-50, ninguno por debajo de Conazo)
   rubibot: { vel: 84, tir: 70, pre: 90, reg: 82, ent: 60, fis: 58, ref: 86, cur: 42, pos: 'MI', lema: 'Mariposa mecánica: vuela entre líneas y la pone con escuadra' },
   frogetto: { vel: 68, tir: 76, pre: 86, reg: 74, ent: 72, fis: 64, ref: 93, cur: 48, pos: 'LIB', lema: 'Mago del área: lee la jugada antes de que pase' },
@@ -183,11 +205,11 @@ function statsAt(k, lv) {
     const cb = C.base.cur || 0; o.cur = ref ? cb : Math.round(cb * (0.6 + 0.4 * lv / LV_MAX));   // EFECTO: crece hasta su identidad (Zorro, el máximo)
     o.atq = Math.round(avgA([o.vel, o.tir, o.pre, o.reg])); o.def = Math.round(avgA([o.ent, o.fis, o.ref]));
   }
-  o.media = mediaDe(C.ks.map((x) => o[x])); const T = tierDe(o.media); o.rareza = T.k; o.tier = T.n;
+  o.media = mediaDe(C.ks.map((x) => o[x])); const T = tierDe(o.media); o.mediaRar = T.k; o.rareza = rarezaDe(k); const R = RAREZAS.find((r) => r.k === o.rareza) || RAREZAS[0]; o.tier = R.n;   // u51: rareza fija del badge; mediaRar = umbral antiguo por media
   o.pos = isGK(k) ? 'POR' : C.base.pos; o.lema = C.base.lema; o.lv = ref ? '—' : lv;
   return o;
 }
-// coste en MONEDAS para pasar del nivel L al L+1 (curva suave: 20 -> ~550)
+// coste en CHAPAS para pasar del nivel L al L+1 (curva suave: 20 -> ~550)
 const lvCost = (L) => L >= LV_MAX ? Infinity : Math.round(20 * Math.pow(1.12, L) / 5) * 5;
 // guardado: niveles + monedas. Clave nueva -> todos (también los jugadores de antes) empiezan en BRONCE (nivel 0)
 const PROG_KEY = 'ml_cartas_v1', MON_BIENVENIDA = 100;
@@ -196,6 +218,9 @@ function progLoad() {
   if (!p || typeof p !== 'object' || p.v !== 1) p = { v: 1, lv: {}, mon: MON_BIENVENIDA, ganadas: 0 };
   const lv = {}; for (const c of ALL_CHARS) lv[c.key] = THREE.MathUtils.clamp(Math.round(+(p.lv || {})[c.key] || 0), 0, LV_MAX);
   p.lv = lv; p.mon = Math.max(0, Math.round(+p.mon || 0)); p.ganadas = Math.max(0, Math.round(+p.ganadas || 0));
+  // u51: chapas (solo mejorar cartas). Migración: si no había chapas, se conceden tantas como monedas tenía (no se tocan las monedas).
+  if (p.chapa == null || p.chapa === undefined) p.chapa = p.mon;
+  p.chapa = Math.max(0, Math.round(+p.chapa || 0));
   return p;
 }
 let PROG = progLoad();
@@ -223,11 +248,11 @@ const LV_REF_MODE = /[?&]lvref=1/.test(location.search);
 const progLv = (k) => LV_REF_MODE ? 'ref' : (PROG.lv[k] || 0);
 function progMejorar(k) {
   const L = PROG.lv[k] || 0, c = lvCost(L);
-  if (L >= LV_MAX || PROG.mon < c) return null;
+  if (L >= LV_MAX || PROG.chapa < c) return null;
   const antes = statsAt(k, L);
-  PROG.mon -= c; PROG.lv[k] = L + 1; progSave();
+  PROG.chapa -= c; PROG.lv[k] = L + 1; progSave();
   const desp = statsAt(k, L + 1);
-  LOG('mejora', null, { k, lv: L + 1, coste: c, media: desp.media, tier: desp.tier });
+  LOG('mejora', null, { k, lv: L + 1, coste: c, media: desp.media, tier: desp.tier, chapa: PROG.chapa });
   return { k, lv: L + 1, coste: c, antes, desp, subeTier: antes.rareza !== desp.rareza };
 }
 // MONEDAS por partido: victoria 40, empate 25, derrota 15, +5 por gol (hasta 5); título de liga 250, de torneo 300
@@ -237,6 +262,12 @@ function monedasPartido(gu, gr) {
   PROG.mon += m; PROG.ganadas += m; progSave(); LOG('monedas', null, { m, total: PROG.mon }); return m;
 }
 function monedasTitulo(tipo) { const m = MON_TITULO[tipo] || 0; if (m) { PROG.mon += m; PROG.ganadas += m; progSave(); } return m; }
+const CHAPA_PARTIDO = { v: 40, e: 25, d: 15, gol: 5, golMax: 5 }, CHAPA_TITULO = { liga: 250, torneo: 300 };
+function chapasPartido(gu, gr) {
+  const m = (gu > gr ? CHAPA_PARTIDO.v : gu === gr ? CHAPA_PARTIDO.e : CHAPA_PARTIDO.d) + CHAPA_PARTIDO.gol * Math.min(CHAPA_PARTIDO.golMax, Math.max(0, gu | 0));
+  PROG.chapa += m; progSave(); LOG('chapas', null, { m, total: PROG.chapa }); return m;
+}
+function chapasTitulo(tipo) { const m = CHAPA_TITULO[tipo] || 0; if (m) { PROG.chapa += m; progSave(); } return m; }
 // nivel de los rivales de la IA: parecido al tuyo según el modo (sin trampas: como mucho +2)
 //  amistoso / 2 VS 2 / liga: tu nivel −1..+1 (fijo por rival) · torneo: cuartos −1, semis 0, final +1 · práctica: el tuyo
 function rivalLv(base, rk) {
@@ -342,6 +373,7 @@ function loadAjustes() {
   a.largoStat = a.largoStat !== false; delete a.altoCaida; a.ocultaCaida = a.ocultaCaida === true;   // update 33: indicador del chut alto como en v31 (completo + diana) por defecto; el corto de v32 es opcional; el ajuste antiguo de v32 se descarta   // update 32: chut alto según TIR (SÍ)   // update 32: TIRO/PASE   // update 32: TURBO + REGATE en un botón   // update 31: 2 VS 2 con círculos sólidos azul (tu equipo) / rojo (rivales)   // update 31: BALÓN TRAMPA apuntado (NO = como antes: chut automático + señuelo)   // update 31: cabezazo solo dentro del círculo de caída
   a.musica = a.musica !== false;   // update 48: música del menú (SÍ por defecto)
   a.fusionTR = a.fusionTR === true;   // update 48: FUSIONAR REGATE Y TURBO (NO por defecto)
+  a.swipeRegate = a.swipeRegate === true;   // update 51: regate con deslizamiento (NO por defecto, como el chut por deslizamiento)
   if (!a.ctrl || typeof a.ctrl !== 'object') a.ctrl = {};
   return a;
 }
@@ -932,7 +964,7 @@ const sfx = {
 };
 // update 45: toque de interfaz (solo si el audio ya está activo: no crea el contexto)
 function uiTap() { if (actx) beep(700, 0.05, 'triangle', 0.035, 220); }
-document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('#menu .lbBtn, #menu .lbModo, #menu .lbPerfil, #menu .lbCopas, #menu .lbCampo, #menu .lbMonedas, #menu .mEngranaje, #menu .mFlecha, #menu .lbModoCard');
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('#menu .lbBtn, #menu .lbModo, #menu .lbPerfil, #menu .lbCopas, #menu .lbCampo, #menu .lbMonedas, #menu .lbChapas, #menu .mEngranaje, #menu .mFlecha, #menu .lbModoCard');
   if (b) { uiTap(); b.classList.remove('lbPop'); void b.offsetWidth; b.classList.add('lbPop'); } }, { passive: true });
 
 // ===================== ENTIDADES =====================
@@ -1532,6 +1564,45 @@ if (swipeZona) {
   swipeZona.addEventListener('pointerdown', (e) => { if (!AJ.swipeShot || editor.on || !document.body.classList.contains('enPartido') || S.mode === 'menu' || S.mode === 'end') return; e.preventDefault(); swipeStart(e, swipeZona); });
   swipeZona.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
+// update 51: regate con deslizamiento de dedo (zona libre, no joystick ni botones)
+const RGSW = { DEAD: 0.11, VMIN: 1.15, TMAX: 320 };   // dist mínima (fracción del lado corto), velocidad mín (lados/s), duración máx ms
+const rgSwipe = { id: null, x0: 0, y0: 0, t0: 0, x: 0, y: 0 };
+function rgIgnoreTarget(t) {
+  if (!t || !t.closest) return false;
+  if (t.closest('#joyZona, #joyBase, .btnAccion, #swipeZona, #pausa, #editor, #ajustes, #menu, #marcador, .edBarra, #btnPausa, button, a')) return true;
+  return false;
+}
+function rgOnDown(e) {
+  if (!AJ.swipeRegate || editor.on || !document.body.classList.contains('enPartido')) return;
+  if (S.mode === 'menu' || S.mode === 'end' || S.paused) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (rgIgnoreTarget(e.target)) return;
+  if (e.pointerId === joyId || (typeof swipe !== 'undefined' && swipe.id !== null)) return;
+  rgSwipe.id = e.pointerId; rgSwipe.x0 = rgSwipe.x = e.clientX; rgSwipe.y0 = rgSwipe.y = e.clientY; rgSwipe.t0 = e.timeStamp || performance.now();
+}
+function rgOnMove(e) {
+  if (e.pointerId !== rgSwipe.id) return;
+  rgSwipe.x = e.clientX; rgSwipe.y = e.clientY;
+}
+function rgOnUp(e) {
+  if (e.pointerId !== rgSwipe.id) return;
+  const id = rgSwipe.id; rgSwipe.id = null;
+  const dt = Math.max(1, (e.timeStamp || performance.now()) - rgSwipe.t0);
+  const dx = (e.clientX ?? rgSwipe.x) - rgSwipe.x0, dy = (e.clientY ?? rgSwipe.y) - rgSwipe.y0;
+  const ref = (typeof swipeRef === 'function') ? swipeRef() : 300;
+  const len = Math.hypot(dx, dy) / ref, v = len / (dt / 1000);
+  if (dt > RGSW.TMAX || len < RGSW.DEAD || v < RGSW.VMIN) return;
+  if (S.mode !== 'play' || !user || ball.owner !== user) return;
+  const dir = new THREE.Vector2(dx, -dy);
+  if (dir.lengthSq() < 1e-6) return;
+  dir.normalize();
+  const ok = tryDribble(user, dir);
+  if (ok) LOG('regate_desliz', user, { dir: [+dir.x.toFixed(2), +dir.y.toFixed(2)], len: +len.toFixed(3), v: +v.toFixed(2), dt: Math.round(dt) });
+}
+window.addEventListener('pointerdown', rgOnDown, { capture: true, passive: true });
+window.addEventListener('pointermove', rgOnMove, { capture: true, passive: true });
+window.addEventListener('pointerup', rgOnUp, { capture: true, passive: true });
+window.addEventListener('pointercancel', (e) => { if (e.pointerId === rgSwipe.id) rgSwipe.id = null; }, { capture: true, passive: true });
 // rastro blanco del dedo (se dibuja en cada frame; se desvanece en ~0,35 s al soltar)
 function drawTrail() {
   if (!trailCx) return;
@@ -2741,8 +2812,6 @@ const ESPECIALES = {
   conazo: { name: 'ZONA CORTADA', desc: 'Planta una barrera de conos delante del rival: le corta el paso 3 s.', need: 'cerca', rango: 14, col: '#ff8a2a' },
   calcetrol: { name: 'PESTE A PIES', desc: 'Nube de olor a calcetín: el rival que la cruza va a cámara lenta.', col: '#b6d84a' },
   buton: { name: 'REFLEJOS', desc: 'PORTERO: cuando el rival chuta a su portería, reacciona al instante y llega un 30 % más lejos durante 1,2 s. Lo usa solo (IA del portero).', col: '#ffd23f', gk: true },   // update 37: solo portero · update 42: antes 'BOTÓN DE PAUSA' (congelaba al jugador con un icono II = 'pausa' inesperada)
-  lobo: { name: 'AULLIDO', desc: 'Aúlla: el rival cercano se asusta, suelta el balón y recula.', need: 'cerca', rango: 9, col: '#8fa6ff' },
-  zorro: { name: 'FINTA ASTUTA', desc: 'Regate automático que deja al rival clavado en el sitio.', need: 'balon', col: '#ff7a3d' },
   gecko: { name: 'LENGUA PEGAJOSA', desc: 'Atrapa con la lengua un balón suelto a distancia (hasta 11 m).', need: 'suelto', col: '#ff6fa8' },
   conejo: { name: 'INTERFERENCIA', desc: 'Señal pirata: los controles del rival se invierten 2 s.', col: '#a98bff' },
   carnero: { name: 'DROP DEL BAJO', desc: 'Onda expansiva de bajo: empuja al rival y al balón.', need: 'cerca', rango: 8, col: '#ff3fd0' },
@@ -2751,7 +2820,6 @@ const ESPECIALES = {
   pantera: { name: 'SPRINT SOMBRA', desc: 'Se vuelve sombra 2 s: semitransparente, muy rápida y nadie le roba.', col: '#38e1ff' },
   murcielago: { name: 'VUELO NOCTURNO', desc: 'Oscurece la pantalla del rival y vuela por encima de las entradas.', col: '#ff4d6d' },
   ladri: { name: 'MURO', desc: 'Levanta un muro de ladrillo delante de su portería durante 5 s.', col: '#e0683a' },
-  ajolote: { name: 'REGENERACIÓN', desc: 'Se regenera al instante: se quita cualquier efecto malo (congelado, lento, mareo, resbalón, ciego...), recarga el TURBO al 100 % y durante 4 s el turbo no se gasta y las entradas le resbalan (piel viscosa). Se puede usar aunque esté aturdido.', col: '#ff7ac8' },   // update 34
   rubibot: { name: 'PULSO EMP', desc: 'Descarga electromagnética: el rival cercano se queda sin TURBO ni ESPECIAL (a cero), no los recarga en 3 s y suelta el balón.', need: 'cerca', rango: 7.5, col: '#b59bff' },   // update 36
   frogetto: { name: 'HECHIZO SAPO', desc: 'Convierte al rival en un sapito 2,5 s: encoge, va lento, no puede hacer entradas ni coger el balón.', need: 'cerca', rango: 10, col: '#5dffb4' },   // update 36
   zora: { name: 'RAYO', desc: 'Se teletransporta 6,5 m como un rayo (con el balón si lo lleva) y aturde a quien esté en el camino.', col: '#3dff7a' },   // update 36
@@ -2839,8 +2907,6 @@ const espSfx = {
   conazo: () => { [0, 0.09, 0.18].forEach((d) => { espTone(220, 0.1, { type: 'square', vol: 0.07, f2: 120, delay: d }); espNoise(0.12, { f: 900, vol: 0.08, delay: d }); }); },
   calcetrol: () => { espNoise(0.9, { f: 300, f2: 120, q: 3, vol: 0.18, type: 'lowpass' }); espTone(110, 0.6, { type: 'sawtooth', vol: 0.05, f2: 70, vib: 8 }); },
   buton: () => { espTone(1200, 0.05, { type: 'square', vol: 0.08 }); espTone(600, 0.5, { type: 'sawtooth', vol: 0.08, f2: 60, delay: 0.05 }); },
-  lobo: () => { espTone(330, 1.3, { type: 'sawtooth', vol: 0.07, f2: 620, vib: 14, vibF: 5.5, att: 0.15 }); espTone(495, 1.3, { type: 'sine', vol: 0.06, f2: 760, vib: 10, vibF: 5.5, att: 0.2 }); },
-  zorro: () => { espNoise(0.25, { f: 3000, f2: 800, vol: 0.12 }); espTone(700, 0.18, { type: 'triangle', vol: 0.08, f2: 1400 }); },
   gecko: () => { espTone(300, 0.12, { type: 'square', vol: 0.06, f2: 1200 }); espTone(1200, 0.22, { type: 'sine', vol: 0.09, f2: 200, delay: 0.14 }); espNoise(0.08, { f: 1500, vol: 0.1, delay: 0.32 }); },
   golpe: () => { espNoise(0.25, { f: 400, f2: 100, vol: 0.25, type: 'lowpass' }); espTone(90, 0.25, { type: 'square', vol: 0.12, f2: 40 }); },
   conejo: () => { espNoise(0.9, { f: 4000, f2: 1500, q: 0.5, vol: 0.06, type: 'highpass' }); [0, 0.12, 0.24].forEach((d, i) => espTone(1500 - i * 300, 0.08, { type: 'square', vol: 0.05, delay: d })); },
@@ -2852,7 +2918,6 @@ const espSfx = {
   murcielago: () => { [0, 0.07, 0.14, 0.21].forEach((d) => espTone(3200 + Math.random() * 800, 0.05, { type: 'sine', vol: 0.05, f2: 2200, delay: d })); espNoise(0.5, { f: 500, f2: 200, vol: 0.12, delay: 0.1 }); },
   ladri: () => { [0, 0.12, 0.24, 0.36].forEach((d) => { espNoise(0.12, { f: 300, vol: 0.18, type: 'lowpass', delay: d }); espTone(120, 0.1, { type: 'square', vol: 0.06, f2: 60, delay: d }); }); },
   tubi: () => { espTone(260, 0.12, { type: 'square', vol: 0.05, f2: 900 }); espTone(170, 0.4, { type: 'sine', vol: 0.12, f2: 420, vib: 18, vibF: 12, delay: 0.04 }); },
-  ajolote: () => { [0, 0.07, 0.15, 0.22, 0.3].forEach((d, i) => espTone(380 + i * 140, 0.09, { type: 'sine', vol: 0.09, f2: 900 + i * 180, delay: d })); espNoise(0.5, { f: 900, f2: 2600, q: 2, vol: 0.06, delay: 0.05 }); espTone(660, 0.6, { type: 'triangle', vol: 0.05, f2: 1320, att: 0.2, delay: 0.3 }); },   // update 34: burbujas
   rubibot: () => { espTone(1800, 0.05, { type: 'square', vol: 0.05 }); espTone(120, 0.5, { type: 'sawtooth', vol: 0.09, f2: 40 }); espNoise(0.45, { f: 3000, f2: 400, q: 1.5, vol: 0.09 }); },   // update 36
   frogetto: () => { [0, 0.08, 0.16, 0.24].forEach((d, i) => espTone(900 + i * 260, 0.12, { type: 'sine', vol: 0.06, delay: d })); espTone(140, 0.22, { type: 'square', vol: 0.08, f2: 90, delay: 0.32, vib: 20, vibF: 30 }); },   // conjuro + ¡croac!
   zora: () => { espNoise(0.25, { f: 5000, f2: 800, q: 0.7, vol: 0.16 }); espTone(2400, 0.18, { type: 'sawtooth', vol: 0.05, f2: 300 }); espNoise(0.5, { f: 200, q: 0.8, vol: 0.12, type: 'lowpass', delay: 0.06 }); },
@@ -2869,7 +2934,7 @@ const espSfx = {
 function espReady(a) { return !!(a && !a.keeper && espOn() && ESPECIALES[a.charKey] && a.esp >= 1); }
 function espCanUse(a) {
   if (!espReady(a) || S.mode !== 'play') return false;
-  if (a.charKey !== 'ajolote' && (a.stun > 0 || a.freezeT > 0 || a.slipT > 0 || a.chargeT > 0)) return false;   // update 34: REGENERACIÓN se puede usar aturdido
+  if (a.stun > 0 || a.freezeT > 0 || a.slipT > 0 || a.chargeT > 0) return false;
   const e = ESPECIALES[a.charKey], foe = espFoe(a);
   if (e.need === 'balon') return ball.owner === a;
   if (e.need === 'suelto') return !ball.owner && Math.hypot(ball.pos.x - a.pos.x, ball.pos.y - a.pos.y) < 11 && ball.pos.z < 3.5;
@@ -2966,25 +3031,6 @@ const ESP_FN = {
     espPuffs(foe.pos.x, foe.pos.y, 1, 0xd8f4ff, 8, 2, 0.8, 0.8, 0.3);
     return true;
   },
-  lobo(a, foe) {   // susto: suelta el balón, recula y queda aturdido
-    const away = foe.pos.clone().sub(a.pos).normalize();
-    if (ball.owner === foe) { ball.owner = null; ball.vel.set(-away.x * 4 + away.y * 3, -away.y * 4 - away.x * 3, 3); ball.noCatch = foe; ball.noCatchT = 0.8; }
-    foe.scaredT = 1.1; foe.scaredDir = away; foe.kickPending = null;
-    espIcon(foe, '!!', '#ff5050', 1.2, 1.4);
-    const moon = espSprite(espTex('soft'), 0xfff3b0, 2.6, 1, true); moon.position.set(0, 3.9 * ESCALA, 0);
-    espFx(moon, 1.4, (k, o) => { o.material.opacity = Math.sin(Math.PI * k); }, a.root);
-    for (let i = 0; i < 3; i++) setTimeout(() => espShock(a.pos.x, a.pos.y, 0x8fa6ff, 9, 0.8, 0.1 + i * 0.6, 0.12), i * 180);
-    return true;
-  },
-  zorro(a, foe) {   // regate automático + rival clavado
-    const side = new THREE.Vector2(-a.face.y, a.face.x);
-    if (foe) { const to = foe.pos.clone().sub(a.pos); if (side.dot(to) > 0) side.multiplyScalar(-1); }
-    const dir = side.multiplyScalar(0.75).add(new THREE.Vector2(0, a.team === 0 ? 0.65 : -0.65)).normalize();
-    a.dribbleCd = 0; tryDribble(a, dir); a.dribbleT = 0.5;
-    if (foe && foe.pos.distanceTo(a.pos) < 9) { foe.stun = Math.max(foe.stun, 1.25); foe.dashT = 0; espIcon(foe, '?', '#ffb03d', 1.3, 1.5); }
-    for (let i = 0; i < 6; i++) setTimeout(() => espPuffs(a.pos.x, a.pos.y, 0.6, 0xff9a4a, 2, 0.8, 0.9, 0.5, 0.3), i * 60);
-    return true;
-  },
   gecko(a) {   // lengua: se estira hasta el balón y lo trae
     const tongue = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1, 10), new THREE.MeshBasicMaterial({ color: 0xff5f9e }));
     tongue.geometry.translate(0, 0.5, 0); tongue.geometry.rotateX(Math.PI / 2);   // crece hacia +Z local
@@ -3056,17 +3102,6 @@ const ESP_FN = {
     if (ball.owner === a && !a.kickPending) { a.trallazoShot = 0; return false; }   // no ha podido chutar (congelado, resbalando…)
     if (gk) gk.fetidaT = Math.max(gk.fetidaT || 0, 1.4);
     espIcon(a, '¡TRALLAZO!', '#ff3b3b', 1.3, 1.5); espShock(a.pos.x, a.pos.y, 0xff3b3b, 3.2, 0.5, 0.1, 0.3);
-    return true;
-  },
-  ajolote(a) {   // update 34: REGENERACIÓN -> limpia estados malos, turbo lleno y 4 s de turbo infinito + piel viscosa (las entradas resbalan)
-    const malos = ['stun', 'freezeT', 'slowT', 'invertT', 'slipT', 'scaredT', 'blindT', 'downT'].filter((k) => a[k] > 0);
-    for (const k of ['stun', 'freezeT', 'slowT', 'invertT', 'slipT', 'scaredT', 'blindT', 'downT']) a[k] = 0;
-    a.slipCd = 1.5; a.energy = 1; a.regenT = 4.0;
-    if (a === user) { espVelo(0); espRuido(0); }
-    espShock(a.pos.x, a.pos.y, 0x8fe6ff, 4.2, 0.6, 0.1, 0.3); setTimeout(() => espShock(a.pos.x, a.pos.y, 0xff7ac8, 3.4, 0.5, 0.12, 0.25), 140);
-    for (let i = 0; i < 14; i++) { const s = espSprite(espTex('burbuja'), i % 3 ? 0xbff4ff : 0xffb3e0, 0.35 + Math.random() * 0.45, 0.95); const an = i / 14 * Math.PI * 2, r = 0.6 + Math.random() * 0.8; const v = new THREE.Vector3(Math.cos(an) * 1.2, 2.2 + Math.random() * 2.2, Math.sin(an) * 1.2); s.position.copy(g2tS(a.pos.x + Math.cos(an) * r, a.pos.y - Math.sin(an) * r, 0.4 + Math.random() * 1.2)); espFx(s, 1.0 + Math.random() * 0.4, (k, o, dt) => { o.position.addScaledVector(v, dt); o.position.x += Math.sin(k * 12 + an) * 0.01; o.material.opacity = 0.95 * (1 - k * k); }); }
-    espIcon(a, '+', '#ff7ac8', 1.2, 1.6);
-    LOG('regeneracion', a, { quita: malos });
     return true;
   },
   murcielago(a, foe) {
@@ -3255,8 +3290,6 @@ function espAI(a, opp, dt) {
     case 'conazo': want = oppBall && d < 9 && oppToGoal < 34; break;
     case 'calcetrol': want = (oppBall && d < 6) || (myBall && d < 4); break;
     case 'buton': want = (oppBall && d < 5) || (myBall && d < 3.5 && dG < 26); break;
-    case 'lobo': want = oppBall && d < 6.5; break;
-    case 'zorro': want = myBall && d < 3.8; break;
     case 'gecko': want = !ball.owner && bD > 3 && bD < 10.5 && oD < bD + 2; break;
     case 'conejo': want = (oppBall && d < 10) || (myBall && d < 4.5); break;
     case 'carnero': want = d < 6 && (oppBall || (!ball.owner && bD < 5)); break;
@@ -3265,7 +3298,6 @@ function espAI(a, opp, dt) {
     case 'pantera': want = myBall && dG < 32 && d < 8; break;
     case 'murcielago': want = (myBall && d < 6) || (oppBall && opp === user && d < 8); break;
     case 'ladri': want = oppBall && oppToGoal < 22; break;
-    case 'ajolote': want = a.stun > 0.25 || a.freezeT > 0.25 || a.slowT > 0.3 || a.invertT > 0.3 || a.blindT > 0.3 || a.slipT > 0.3 || (myBall && d < 5 && a.energy < 0.35) || (oppBall && d < 9 && a.energy < 0.25); break;   // update 34
     case 'rubibot': want = d < 7 && (oppBall || (opp && opp.esp > 0.7 && d < 5)); break;   // update 36
     case 'frogetto': want = (oppBall && d < 9.5) || (opp && opp.esp > 0.9 && d < 6); break;
     case 'zora': want = (myBall && d < 5.5 && dG > 9 && dG < 48) || (oppBall && d > 3 && d < 6.5); break;
@@ -3586,8 +3618,16 @@ function startGame() {
   precompileFx();   // update 35: shaders de indicadores / efectos compilados ANTES de la primera acción (antes: tirón al primer chut alto, apuntado...)
   sfx.whistle(); kickoff(true);
 }
-document.getElementById('btnJugar').addEventListener('click', startGame);
-document.getElementById('btnMenu').addEventListener('click', () => openMenu());
+function bindTap(el, fn) {   // update 51: toque fiable en móvil (como CONTINUAR de estadísticas); el click se deduplica
+  let arm = false, last = 0;
+  const go = () => { const n = performance.now(); if (n - last < 400) return; last = n; fn(); };
+  el.addEventListener('pointerdown', () => { arm = true; });
+  el.addEventListener('pointerup', (e) => { if (!arm) return; arm = false; e.preventDefault(); e.stopPropagation(); go(); });
+  el.addEventListener('pointercancel', () => { arm = false; });
+  el.addEventListener('click', (e) => { e.preventDefault(); go(); });
+}
+bindTap(document.getElementById('btnJugar'), startGame);
+bindTap(document.getElementById('btnMenu'), () => openMenu());
 // ===================== BOTAS Y TIENDA (update 15) =====================
 // Todas gratis. Se recolorean las zapatillas del modelo (material principal y puntera) sin tocar el personaje.
 // Efectos (solo en los chuts del jugador): se integran en airStep (física real) y en la previsualización.
@@ -3726,7 +3766,7 @@ function cfgTex(t, o) {
 }
 // update 49 (t107u): textura BASE nítida (2048 sin pérdida + mipmaps por islas) de estos personajes. El GLB sigue con la suya de 1024 (arranque igual
 // de rápido); la buena se pone al USARSE: el personaje visible del menú/taquilla y los que juegan el partido (skinGC libera las que nadie lleva).
-const HD_BASE = new Set(['gecko', 'dante', 'kaledy', 'pantera', 'zora', 'ajolote']);
+const HD_BASE = new Set(['gecko', 'dante', 'kaledy', 'pantera', 'zora']);
 function toonMatsDe(model) { const mats = []; model.traverse((o) => { if (o.isMesh && !o.userData.outline) for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m && m.map !== undefined) mats.push(m); }); return mats; }
 function baseHD(model, c, on = true) {
   if (!model || !HD_BASE.has(c)) return Promise.resolve(false);
@@ -3924,19 +3964,23 @@ function renderTiendaDest() {
 }
 function persCard(k, rib) {
   const ch = ALL_CHARS.find((x) => x.key === k); if (!ch) return '';
-  const L = PROG.lv[k] || 0, max = L >= LV_MAX, cost = lvCost(L), t = statsAt(k, L), falta = !max && PROG.mon < cost;
+  const L = PROG.lv[k] || 0, max = L >= LV_MAX, cost = lvCost(L), t = statsAt(k, L), falta = !max && PROG.chapa < cost;
   return `<div class="tiCard tiPers r-${t.rareza}" data-c="${k}" style="--g1:${ch.color || '#3fa9ff'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}
     <div class="tiArteZona"><img class="tiArte retrato" src="${portrait(k) || ch.badge || ch.card}" alt="" draggable="false"><span class="tiNivel">NV ${L}</span><span class="tiMedia">${t.media}<small>${t.tier}</small></span></div>
     <div class="tiCardNom"><b>${ch.name}</b><small>${isGK(k) ? 'PORTERO · ' : ''}MEJORA DE CARTA</small></div>
-    <button class="tiPrecio tiMejBtn${max ? ' eq' : ''}${falta ? ' falta' : ''}"${max || falta ? ' disabled' : ''}>${max ? 'NIVEL MÁX' : `${MONEDA_SVG}${cost}`}</button></div>`;
+    <button class="tiPrecio tiMejBtn${max ? ' eq' : ''}${falta ? ' falta' : ''}"${max || falta ? ' disabled' : ''}>${max ? 'NIVEL MÁX' : `${CHAPA_ICO}${cost}`}</button></div>`;
 }
 function renderTiendaPers() { const el = document.getElementById('tiendaPers'); if (el) el.innerHTML = mejLista().map((k) => persCard(k)).join(''); }
 function renderTiendaRecursos() {
   const el = document.getElementById('tiendaRecursos'); if (!el) return;
-  const R = [['VICTORIA', '+' + MON_PARTIDO.v, 'POR PARTIDO'], ['EMPATE', '+' + MON_PARTIDO.e, 'POR PARTIDO'], ['DERROTA', '+' + MON_PARTIDO.d, 'TAMBIÉN SUMA'],
+  const mon = [['VICTORIA', '+' + MON_PARTIDO.v, 'MONEDAS POR PARTIDO'], ['EMPATE', '+' + MON_PARTIDO.e, 'MONEDAS POR PARTIDO'], ['DERROTA', '+' + MON_PARTIDO.d, 'TAMBIÉN SUMA'],
     ['CADA GOL', '+' + MON_PARTIDO.gol, `HASTA ${MON_PARTIDO.golMax} POR PARTIDO`], ['TÍTULO DE LIGA', '+' + MON_TITULO.liga, 'AL GANAR LA LIGA'], ['TÍTULO DE TORNEO', '+' + MON_TITULO.torneo, 'AL GANAR EL TORNEO']];
-  el.innerHTML = R.map(([n, v, s], i) => `<div class="tiCard tiRec${i >= 4 ? ' oro' : ''}"><div class="tiArteZona"><div class="tiMonGrande">${MONEDA_SVG}${i >= 4 ? MONEDA_SVG + MONEDA_SVG : ''}</div><span class="tiRecV">${v}</span></div>
-    <div class="tiCardNom"><b>${n}</b><small>${s}</small></div><button class="tiPrecio azul tiAJugar">¡A JUGAR!</button></div>`).join('');
+  const cha = [['VICTORIA', '+' + CHAPA_PARTIDO.v, 'CHAPAS POR PARTIDO'], ['EMPATE', '+' + CHAPA_PARTIDO.e, 'CHAPAS POR PARTIDO'], ['DERROTA', '+' + CHAPA_PARTIDO.d, 'TAMBIÉN SUMA'],
+    ['CADA GOL', '+' + CHAPA_PARTIDO.gol, `HASTA ${CHAPA_PARTIDO.golMax} POR PARTIDO`], ['TÍTULO DE LIGA', '+' + CHAPA_TITULO.liga, 'CHAPAS AL GANAR'], ['TÍTULO DE TORNEO', '+' + CHAPA_TITULO.torneo, 'CHAPAS AL GANAR']];
+  const card = (n, v, s, i, ico, cls) => `<div class="tiCard tiRec${cls}"><div class="tiArteZona"><div class="tiMonGrande">${ico}${i >= 4 ? ico + ico : ''}</div><span class="tiRecV">${v}</span></div>
+    <div class="tiCardNom"><b>${n}</b><small>${s}</small></div><button class="tiPrecio azul tiAJugar">¡A JUGAR!</button></div>`;
+  el.innerHTML = mon.map(([n, v, s], i) => card(n, v, s, i, MONEDA_SVG, i >= 4 ? ' oro' : '')).join('') +
+    cha.map(([n, v, s], i) => card(n, v, s, i, CHAPA_ICO, ' chapa')).join('');
 }
 function renderTienda() {   // BOTAS: tarjetas con el mismo .bota + button de siempre
   tiendaLista.innerHTML = '';
@@ -3958,7 +4002,7 @@ function renderTienda() {   // BOTAS: tarjetas con el mismo .bota + button de si
 let skinPrev = null;   // { c, k } que se está probando
 function renderTiendaSkins() {
   const el = document.getElementById('tiendaSkins'); if (!el) return;
-  const mon = document.getElementById('tiendaMon'); if (mon) mon.innerHTML = `${MONEDA_SVG}<b>${PROG.mon}</b>`;
+  const mon = document.getElementById('tiendaMon'); if (mon) mon.innerHTML = `${CHAPA_ICO}<b>${PROG.chapa}</b>${MONEDA_SVG}<b>${PROG.mon}</b>`;
   el.innerHTML = Object.entries(SKINS).map(([c, lista]) => {
     const ch = ALL_CHARS.find((x) => x.key === c); if (!ch) return '';
     const eq = skinOf(c), ops = [{ k: null, name: 'ORIGINAL', precio: 0, pal: [ch.color, '#2a3b8f', '#ffffff'] }, ...lista];
@@ -4327,11 +4371,13 @@ function endGame() {
   S.mode = 'end'; sfx.whistle(); setEnPartido(false);
   const [a, b] = S.score;
   for (const x of actors) x.celebrate = (a > b && x.team === 0) || (b > a && x.team === 1);
-  resultado.innerHTML = `<div style="font-size:18px;opacity:.85">¡FINAL DEL PARTIDO!</div><div style="font-size:44px;margin:6px 0"><span style="color:#5ea0ff">${a}</span> - <span style="color:#ff6262">${b}</span></div>` +
+  resultado.innerHTML = `<div class="rTit">¡FINAL DEL PARTIDO!</div><div class="rMarc"><span class="sa">${a}</span><span> - </span><span class="sb">${b}</span></div>` +
     (a > b ? '<div style="color:#ffd23f">¡HAS GANADO! 🏆</div>' : a < b ? '<div>Has perdido… ¡revancha!</div>' : '<div>¡Empate!</div>');
   const cp = S.practice ? null : copasPartido(modoActual(), a, b);   // update 35: copas por modo
   const mon = S.practice ? 0 : monedasPartido(a, b);   // update 37: MONEDAS
+  const cha = S.practice ? 0 : chapasPartido(a, b);   // update 51: CHAPAS (mejorar cartas)
   if (mon) { resultado.innerHTML += `<div class="rMonedas">${MONEDA_SVG}<b>+${mon}</b><span>MONEDAS · ${PROG.mon}</span></div>`; lbMonPend += mon; }
+  if (cha) { resultado.innerHTML += `<div class="rChapas">${CHAPA_ICO}<b>+${cha}</b><span>CHAPAS · ${PROG.chapa}</span></div>`; lbChaPend += cha; }
   if (cp) resultado.innerHTML += `<div class="rCopas ${cp.d >= 0 ? 'mas' : 'menos'}">${TRO_SVG}<b>${cp.d >= 0 ? '+' : ''}${cp.d}</b><span>${MODOS.find((m) => m.k === cp.modo).nom} · ${cp.copas}</span></div>`;
   if (S.comp) {   // update 24: partido de torneo / liga -> se guarda y se vuelve al cuadro / tabla
     showBanner(`FINAL ${a} - ${b}`, a > b ? 'bAzul' : a < b ? 'bRojo' : '', 1700);
@@ -5078,11 +5124,11 @@ function menuStep(d) { if (S.mode === 'menu' && !TAQ.open) selectChar(sel + d); 
 // ===================== LOBBY (update 35): perfil, copas por modo, rueda de personajes, JUGAR + modo =====================
 const TRO_SVG = '<svg class="icoCopa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0zM10.5 13h3v3h-3zM8 16h8l1 4H7z"/><path class="asa" d="M7 5H4c0 3 1.5 4.5 3.5 4.8M17 5h3c0 3-1.5 4.5-3.5 4.8"/></svg>';
 const MODOS = [
-  { k: '1v1', nom: '1 VS 1', sub: 'PARTIDO RÁPIDO', col: '#3fa9ff', copas: true, ico: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2l3.6 2.6-1.4 4.2H9.8L8.4 9.8z"/></svg>' },
-  { k: '2v2', nom: '2 VS 2', sub: 'CON COMPAÑERO', col: '#ff8a2a', copas: true, ico: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2"/><circle cx="16" cy="8" r="3.2"/><path d="M2.5 19c.5-3.6 2.7-5.5 5.5-5.5s5 1.9 5.5 5.5M10.5 19c.5-3.6 2.7-5.5 5.5-5.5s5 1.9 5.5 5.5"/></svg>' },
-  { k: 'liga', nom: 'LIGA', sub: 'TODOS CONTRA TODOS', col: '#a46bff', copas: true, ico: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></svg>' },
-  { k: 'torneo', nom: 'TORNEO', sub: 'ELIMINATORIAS', col: '#ff5a7a', copas: true, ico: '<svg viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H4c0 3 1.5 4.5 3.5 4.8M17 5h3c0 3-1.5 4.5-3.5 4.8M10.5 13h3v3h-3zM8 16h8l1 4H7z"/></svg>' },
-  { k: 'practica', nom: 'PRÁCTICA', sub: 'ENTRENAMIENTO', col: '#38c172', copas: false, ico: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" /></svg>' },
+  { k: '1v1', nom: '1 VS 1', sub: 'PARTIDO RÁPIDO', col: '#3fa9ff', copas: true, ico: uiIco('modo-1v1', 'ilu') },
+  { k: '2v2', nom: '2 VS 2', sub: 'CON COMPAÑERO', col: '#ff8a2a', copas: true, ico: uiIco('modo-2v2', 'ilu') },
+  { k: 'liga', nom: 'LIGA', sub: 'TODOS CONTRA TODOS', col: '#a46bff', copas: true, ico: uiIco('modo-liga', 'ilu') },
+  { k: 'torneo', nom: 'TORNEO', sub: 'ELIMINATORIAS', col: '#ff5a7a', copas: true, ico: uiIco('modo-torneo', 'ilu') },
+  { k: 'practica', nom: 'PRÁCTICA', sub: 'ENTRENAMIENTO', col: '#38c172', copas: false, ico: uiIco('modo-practica', 'ilu') },
 ];
 const MODO_COPAS = ['1v1', '2v2', 'liga', 'torneo'];
 const RANGOS = [{ n: 'BRONCE', c: '#d98a4e', min: 0 }, { n: 'PLATA', c: '#cfd9ea', min: 150 }, { n: 'ORO', c: '#ffd23f', min: 400 }, { n: 'DIAMANTE', c: '#7cf2ff', min: 800 }, { n: 'LEYENDA', c: '#ff86dc', min: 1500 }];
@@ -5126,12 +5172,12 @@ function copasPartido(modo, gu, gr) {
 function copasTitulo(modo) {   // ganar la liga / el torneo
   if (!MODO_COPAS.includes(modo)) return 0;
   const d = 20; PERF.copas[modo] += d; PERF.max[modo] = Math.max(PERF.max[modo], PERF.copas[modo]);
-  PERF.titulos++; PERF.xp += 40; perfSave(); lbPend.push(d); lbMonPend += monedasTitulo(modo);   // update 37: + monedas por título
+  PERF.titulos++; PERF.xp += 40; perfSave(); lbPend.push(d); lbMonPend += monedasTitulo(modo); lbChaPend += chapasTitulo(modo);   // update 37/51
   return d;
 }
 function modoActual() { return S.comp ? S.comp.type : (typeof is2v2 === 'function' && is2v2() ? '2v2' : '1v1'); }
 const lbPend = [];   // cambios de copas pendientes de enseñar al volver al lobby
-let lbMonPend = 0;   // update 37: monedas ganadas pendientes de animar en el lobby
+let lbMonPend = 0, lbChaPend = 0;   // update 37/51: monedas y chapas pendientes de animar en el lobby
 const $id = (i) => document.getElementById(i);
 const lbEls = {};
 function lbBuild() {
@@ -5158,6 +5204,8 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
+  { t: 'BADGES, CHAPAS Y MENÚ NUEVO', d: 'Badges nuevos con rareza de verdad: verde RARO, azul ESPECIAL, morado ÉPICO, rojo ICON y amarillo SUPERSTAR, visibles en cartas, colección y tienda. El menú estrena iconos dibujados. Las CHAPAS sirven para mejorar cartas; las monedas, para skins y la tienda. En AJUSTES: regate con deslizamiento de dedo, y en EDITAR CONTROLES puedes ocultar los botones que no quieras.', c: '#ffd23f' },   // update 51 (t110u)
   { t: 'BESTIAS MÁS GRANDES', d: 'Jugadores y porteros se ven un 13 % más grandes en el campo, con el balón, los aros y las sombras a su medida. Si vas pegado a la banda, la cámara se desplaza un poco para que no te tapen los botones. RINO deja la liga.', c: '#3d8bff' },   // update 50 (t109u)
   { t: 'TEXTURAS MÁS NÍTIDAS', d: 'Gecko, Dante, Kaledy, Pantera, Zora y Ajolote con texturas HD que ya no se emborronan de lejos: los brillos neón y los rayos se ven limpios en el partido. Mangas de Kaledy y Dante arregladas, Ajolote sin pupilas y con brazos que ya no se estiran, Gecko GALAXIA sin barriga rosa y DJ Carnero GALAXIA rehecho con su galaxia de estrellas.', c: '#7a5cff' },   // update 49
   { t: 'TAQUILLA Y MÚSICA', d: 'Nuevo botón TAQUILLA en el menú: elige el aspecto de cada personaje entre los que tienes, viéndolo en 3D. Música nueva en el menú (se apaga en AJUSTES). Skins del gecko y de DJ Carnero mucho más nítidas, y en AJUSTES puedes FUSIONAR REGATE Y TURBO: mantén TURBO y mueve el pulgar para regatear sin soltarlo.', c: '#ff5fa2' },   // update 48
@@ -5239,7 +5287,6 @@ function lbPerfHTML() {
   inp.addEventListener('change', () => { PERF.nombre = nombreLimpio(inp.value); inp.value = PERF.nombre; perfSave(); lbRender(); });
 }
 // ===================== update 37: MONEDAS · MEJORAR CARTA · ALINEACIÓN =====================
-const MONEDA_SVG = '<svg class="icoMoneda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><circle class="in" cx="12" cy="12" r="6.6"/><path class="st" d="M12 7.6l1.35 2.75 3.03.44-2.19 2.13.52 3.02L12 14.52l-2.71 1.42.52-3.02-2.19-2.13 3.03-.44z"/></svg>';
 let mejK = null;   // personaje que se está mejorando
 const mejLista = () => [...CHARS.map((c) => c.key), ...GK_ONLY];
 function abrirMejora(k) { mejK = k || CHARS[sel].key; lbAbrir('lbMejora'); }
@@ -5260,11 +5307,11 @@ function mejoraHTML(anim) {
     `<div class="mjBarra"><i style="width:${pc(cur.media)}%"></i>${max ? '' : `<u style="left:${pc(cur.media)}%;width:${(pc(nxt.media) - pc(cur.media)).toFixed(1)}%"></u>`}<em style="left:${pc(leg.media)}%" title="LEYENDA"></em>${marcas}</div>` +
     (nxt.rareza !== cur.rareza ? `<div class="mjSubeTier t-${nxt.rareza}">¡CON ESTA MEJORA PASA A ${nxt.tier}!</div>` : '') +
     `<div class="mjLista">${filas}</div>` +
-    `<div class="mjPie"><span class="mjSaldo">${MONEDA_SVG}<b>${PROG.mon}</b></span><span class="mjTope">LEYENDA: MEDIA ${leg.media}</span></div>`;
+    `<div class="mjPie"><span class="mjSaldo">${CHAPA_ICO}<b>${PROG.chapa}</b></span><span class="mjTope">${statsAt(k, 0).tier} · MEDIA LEYENDA ${leg.media}</span></div>`;
   const b = $id('lbMejBtn');
-  b.disabled = max || PROG.mon < cost;
-  b.innerHTML = max ? 'NIVEL MÁXIMO' : `MEJORAR <span class="mjCoste">${MONEDA_SVG}${cost}</span>`;
-  b.classList.toggle('falta', !max && PROG.mon < cost);
+  b.disabled = max || PROG.chapa < cost;
+  b.innerHTML = max ? 'NIVEL MÁXIMO' : `MEJORAR <span class="mjCoste">${CHAPA_ICO}${cost}</span>`;
+  b.classList.toggle('falta', !max && PROG.chapa < cost);
   $id('lbMejNom').textContent = cName(k) + (gk ? ' · PORTERO' : '');
 }
 function mejorarAhora() {
@@ -5306,8 +5353,16 @@ function alinSet(o) {
 }
 function lbMonedasRender() {
   const n = $id('lbMonN'); if (n) n.textContent = PROG.mon;
-  const ok = CHARS[sel] && PROG.mon >= lvCost(PROG.lv[CHARS[sel].key] || 0);
-  const b = $id('lbMonedas'); if (b) b.classList.toggle('puede', !!ok);
+  const c = $id('lbChaN'); if (c) c.textContent = PROG.chapa;
+  const ok = CHARS[sel] && PROG.chapa >= lvCost(PROG.lv[CHARS[sel].key] || 0);
+  const b = $id('lbChapas'); if (b) b.classList.toggle('puede', !!ok);
+}
+function lbChapasPend() {
+  const d = lbChaPend; lbChaPend = 0; if (!d) return;
+  const b = $id('lbChapas'); if (!b) return;
+  const t = document.createElement('div'); t.className = 'lbDelta mas cha'; t.innerHTML = `${CHAPA_ICO}+${d}`;
+  b.appendChild(t); b.classList.remove('late'); void b.offsetWidth; b.classList.add('late');
+  setTimeout(() => t.remove(), 1600);
 }
 function lbMonedasPend() {
   if (!lbMonPend) return;
@@ -5334,7 +5389,8 @@ function campoBuildUI() {
 }
 function lbBuild37() {
   campoBuildUI();   // update 39
-  $id('lbMonedas').addEventListener('click', () => abrirMejora());
+  $id('lbMonedas').addEventListener('click', () => openTienda && openTienda());
+  $id('lbChapas').addEventListener('click', () => abrirMejora());
   $id('lbBtnAlin').addEventListener('click', () => { alinTab = PERF.modo === '2v2' ? '2v2' : '1v1'; ALIN_D = { ...ALIN }; lbAbrir('lbAlin'); });
   $id('lbAlinGuardar').addEventListener('click', () => { if (ALIN_D) alinSet(ALIN_D); ALIN_D = null; lbCerrar(); toastMenu('ALINEACIÓN GUARDADA'); });   // update 42
   $id('lbAlinVolver').addEventListener('click', () => { ALIN_D = null; lbCerrar(); });
@@ -5430,7 +5486,7 @@ function openMenu() {
   showBanner('', '', 0);
   lbCerrar(true);
   selectChar(sel, false);
-  lbRuedaMedir(); lbMostrarPend(); lbMonedasPend();
+  lbRuedaMedir(); lbMostrarPend(); lbMonedasPend(); lbChapasPend();
 }
 async function menuPlay(practice = false) {
   if (S.mode !== 'menu') return;
@@ -5488,9 +5544,9 @@ function setupMatch(uk, rk, mk = null, r2k = null) {   // update 30: mk / r2k = 
 }
 // ===================== TORNEO Y LIGA (update 24) =====================
 // TORNEO: eliminatoria de 8 (cuartos, semis, final). LIGA: 8 equipos a una vuelta (7 jornadas, 4 partidos por jornada).
-// update 43 (t92u): liga y torneo con TODOS los jugadores de campo (21; Butón y Turtobola solo porteros).
-//  LIGA: 21 a una vuelta = 21 jornadas (cada equipo descansa una; si descansas tú, esa jornada se simula sola).
-//  TORNEO: cuadro de 32 con RONDA PREVIA (5 partidos, 11 pasan directos) → octavos → cuartos → semis → final.
+// update 43/50/51: liga y torneo con TODOS los jugadores de campo (19 tras salir Rino, Lobo, Zorro y Ajolote; Butón y Turtobola solo porteros).
+//  LIGA: 19 a una vuelta = 19 jornadas (cada equipo descansa una; si descansas tú, esa jornada se simula sola).
+//  TORNEO: cuadro de 32 con RONDA PREVIA (3 partidos, 13 pasan directos) → octavos → cuartos → semis → final.
 // Tus partidos se juegan; los demás se simulan con la MEDIA/ATQ/DEF de las cartas y algo de azar (Poisson).
 // Empate en eliminatoria = tanda de penaltis simulada (TIRO del lanzador contra REFLEJOS del rival). Progreso en localStorage.
 const COMP_KEY = 'ml_competicion_v1', COMP_N = 8, COMP_FMT = 43;   // update 43: COMP_N ya no limita (se usan todos)
@@ -5634,15 +5690,18 @@ function compLoad() {
   try { const c = JSON.parse(localStorage.getItem(COMP_KEY) || 'null'); return c && typeof c === 'object' ? c : {}; } catch (_) { return {}; }
 }
 function compSave(all) { try { localStorage.setItem(COMP_KEY, JSON.stringify(all)); } catch (_) {} }
-// update 50 (t109u): RINO eliminado del juego. Los guardados antiguos ya se leen sin él (niveles, dúo y skins se filtran por los
-// personajes que existen y una competición con él no es válida -> se crea otra). Aquí se limpian también los datos guardados una vez.
-(function migraSinRino() {
+// update 50/51: RINO, LOBO, ZORRO y AJOLOTE fuera. Los guardados antiguos se leen sin ellos
+// (niveles, dúo y skins se filtran por los que existen; una competición con alguno no es válida -> se crea otra).
+const FUERA = ['rino', 'lobo', 'zorro', 'ajolote'];
+const FUERA_RE = new RegExp('"(' + FUERA.join('|') + ')"');
+(function migraFuera() {
   try {
     const raw = (k) => localStorage.getItem(k) || '';
-    if (/"rino"/.test(raw(PROG_KEY))) progSave();
-    if (/"rino"/.test(raw(ALIN_KEY))) alinSave();
-    if (/"rino/.test(raw(SKIN_KEY))) skinsSave();
-    if (/"rino"/.test(raw(COMP_KEY))) { const all = compLoad(); for (const t of Object.keys(all)) if (JSON.stringify(all[t] || '').includes('"rino"')) delete all[t]; compSave(all); }
+    const has = (s) => FUERA_RE.test(s);
+    if (has(raw(PROG_KEY))) progSave();
+    if (has(raw(ALIN_KEY))) alinSave();
+    if (FUERA.some((k) => raw(SKIN_KEY).includes('"' + k) || raw(SKIN_KEY).includes(k + ':'))) skinsSave();
+    if (has(raw(COMP_KEY))) { const all = compLoad(); for (const t of Object.keys(all)) { const s = JSON.stringify(all[t] || ''); if (FUERA.some((k) => s.includes('"' + k + '"'))) delete all[t]; } compSave(all); }
   } catch (_) {}
 })();
 function compValid(c) { return c && c.fmt === COMP_FMT && c.teams && c.teams.every((k) => STATS[k] && CHARS.some((x) => x.key === k)); }   // update 43: formato nuevo (todos los personajes)
@@ -5726,7 +5785,7 @@ function ligaHTML(c) {
   return h + '</div></div>';
 }
 function trophySVG() {
-  return '<svg class="copaSvg" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 6h28v14c0 9-6 16-14 16s-14-7-14-16z" fill="#ffd23f" stroke="#14193a" stroke-width="3"/><path d="M18 11H8c0 8 4 13 11 14M46 11h10c0 8-4 13-11 14" fill="none" stroke="#14193a" stroke-width="3"/><path d="M27 36h10v8H27z" fill="#e6a915" stroke="#14193a" stroke-width="3"/><path d="M20 44h24l3 10H17z" fill="#8a5fd1" stroke="#14193a" stroke-width="3"/><path d="M25 12c0 6 2 10 5 12" fill="none" stroke="#fff6c4" stroke-width="3" stroke-linecap="round"/></svg>';
+  return uiIco('copas', 'copaSvg icoUi');
 }
 function finalHTML(c) {
   const won = c.champion === c.user;
@@ -6077,8 +6136,48 @@ function applyComboTR() {   // update 38: TURBO simple y sin botón REGATE. 'sin
   if (CTRL.turbo) CTRL.turbo.name = 'Turbo';
   try { cacheCtrlRects(); } catch (_) {}
 }
+
+function edUnstick() {
+  if (!editor.on || !HORIZONTAL) return;
+  const ar = app.getBoundingClientRect(), cr = acciones.getBoundingClientRect();
+  const W = ar.width, H = ar.height, ins = safeInsets();
+  if (!W || !H) return;
+  const box = (id) => { const el = CTRL[id].el, r = el.getBoundingClientRect(); return { id, el, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, ra: Math.max(r.width, r.height) / 2 }; };
+  const hits = (id, x, y, ra) => BTN_IDS.some((o) => { if (o === id) return false; const b = box(o); return Math.hypot(b.x - x, b.y - y) < b.ra + ra - 6; });
+  const cfg = liveCtrl();
+  for (const id of ['entrada']) {
+    const c = cfg[id]; if (c && c.x != null) continue;
+    const el = CTRL[id].el, b0 = box(id), ra = b0.ra;
+    if (!hits(id, b0.x, b0.y, ra)) continue;
+    let nx = b0.x, ny = b0.y, okp = false;
+    for (let k = 1; k <= 8; k++) {
+      let x = b0.x - k * (ra * 2 + 10), y = b0.y;
+      [x, y] = clampCenter(x - ar.left, y - ar.top, ra * 2, ra * 2, W, H, ins);
+      x += ar.left; y += ar.top;
+      if (!hits(id, x, y, ra)) { nx = x; ny = y; okp = true; break; }
+    }
+    if (!okp) continue;
+    const bw = el.offsetWidth, bh = el.offsetHeight;
+    el.style.left = (nx - ar.left - (cr.left - ar.left) - bw / 2) + 'px';
+    el.style.top = (ny - ar.top - (cr.top - ar.top) - bh / 2) + 'px';
+    el.style.right = 'auto'; el.style.bottom = 'auto';
+  }
+}
+function applyCtrlHide() {
+  const cfg = liveCtrl();
+  for (const id of BTN_IDS) {
+    const el = CTRL[id] && CTRL[id].el; if (!el) continue;
+    const hidden = !!(cfg[id] && cfg[id].hide);
+    el.classList.toggle('ctrlHide', hidden && !editor.on);
+    el.classList.toggle('ctrlGhost', hidden && editor.on);
+    if (editor.on && hidden) el.style.visibility = '';
+    else if (!editor.on) el.style.visibility = hidden ? 'hidden' : '';
+  }
+  if (typeof edOcultosRender === 'function') edOcultosRender();
+}
 function applyControls() {
   const cfg = liveCtrl(), opa = editor.on ? editor.opa : AJ.opacity;
+  applyCtrlHide();
   acciones.style.opacity = opa < 0.999 ? opa : '';
   joyBase.style.opacity = opa < 0.999 ? opa : '';
   joyScale = HORIZONTAL ? clampS(cfg.joy && cfg.joy.s) : 1;
@@ -6103,6 +6202,7 @@ function applyControls() {
       el.style.right = 'auto'; el.style.bottom = 'auto';
     }
   }
+  edUnstick();
   placeJoyBase();
   cacheCtrlRects();
 }
@@ -6157,10 +6257,11 @@ function closeAjustes() {
 function edSelect(id) {
   editor.sel = id;
   for (const k in CTRL) CTRL[k].el.classList.toggle('ctrlSel', k === id);
-  if (!id) { edSel.textContent = 'Arrastra un control para moverlo'; edTam.disabled = true; edTamV.textContent = '–'; return; }
+  if (!id) { edSel.textContent = 'Arrastra un control para moverlo'; edTam.disabled = true; edTamV.textContent = '–'; edOcultosRender && edOcultosRender(); return; }
   const d = editor.draft[id] || (editor.draft[id] = { s: 1 });
   edSel.textContent = CTRL[id].name;
   edTam.disabled = false; edTam.value = Math.round(clampS(d.s) * 100); edTamV.textContent = edTam.value + '%';
+  edOcultosRender && edOcultosRender();
 }
 function edView(v) {
   editor.view = v === 'sin' ? 'sin' : 'con';
@@ -6181,7 +6282,7 @@ function openEditor() {
 function closeEditor(save) {
   if (!editor.on) return;
   if (save) {
-    for (const k of Object.keys(editor.draft)) { const d = editor.draft[k]; if (d && d.x == null && clampS(d.s) === 1) delete editor.draft[k]; }
+    for (const k of Object.keys(editor.draft)) { const d = editor.draft[k]; if (d && d.x == null && clampS(d.s) === 1 && !d.hide) delete editor.draft[k]; }
     AJ.ctrl = editor.draft; AJ.opacity = editor.opa; saveAjustes();
   }
   edSelect(null);
@@ -6247,6 +6348,35 @@ for (const b of document.querySelectorAll('#edVista button')) b.addEventListener
 document.getElementById('edGuardar').addEventListener('click', () => closeEditor(true));
 document.getElementById('edCancelar').addEventListener('click', () => closeEditor(false));
 document.getElementById('edReset').addEventListener('click', () => { editor.draft = {}; editor.opa = 1; edSelect(null); edSyncOpa(); applyControls(); });
+const edOcultar = document.getElementById('edOcultar');
+function edOcultosRender() {
+  const box = document.getElementById('edOcultos'); if (!box) return;
+  if (!editor.on) { box.hidden = true; box.innerHTML = ''; return; }
+  const cfg = liveCtrl();
+  const hid = BTN_IDS.filter((id) => cfg[id] && cfg[id].hide);
+  box.hidden = hid.length === 0;
+  box.innerHTML = hid.length ? ('<span style="opacity:.8">OCULTOS:</span> ' + hid.map((id) => `<button class="edChip" data-show="${id}">${CTRL[id].name} <b>MOSTRAR</b></button>`).join('')) : '';
+  if (edOcultar) {
+    const id = editor.sel;
+    const can = id && id !== 'joy' && BTN_IDS.includes(id);
+    edOcultar.disabled = !can;
+    const hidden = can && cfg[id] && cfg[id].hide;
+    edOcultar.textContent = hidden ? 'MOSTRAR BOTÓN' : 'OCULTAR BOTÓN';
+  }
+}
+if (edOcultar) edOcultar.addEventListener('click', () => {
+  const id = editor.sel; if (!id || id === 'joy' || !BTN_IDS.includes(id)) return;
+  const d = editor.draft[id] || (editor.draft[id] = { s: 1 });
+  d.hide = !d.hide;
+  if (!d.hide && d.x == null && (d.s == null || d.s === 1)) { /* keep */ }
+  applyControls(); edOcultosRender();
+});
+document.getElementById('edOcultos') && document.getElementById('edOcultos').addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-show]'); if (!b) return;
+  const id = b.dataset.show; if (!editor.draft[id]) return;
+  delete editor.draft[id].hide;
+  applyControls(); edSelect(id); edOcultosRender();
+});
 document.getElementById('ajEditar').addEventListener('click', openEditor);
 document.getElementById('ajCerrar').addEventListener('click', closeAjustes);
 btnAjFps.addEventListener('click', () => setShowFps(!AJ.showFps));
@@ -6258,6 +6388,12 @@ function setInstantTap(on) {
 btnAjInst.addEventListener('click', () => setInstantTap(!AJ.instantTap));
 setInstantTap(AJ.instantTap);
 const btnAjDesliz = document.getElementById('ajDesliz'), ajDeslizNota = document.getElementById('ajDeslizNota');
+function setSwipeRegate(on) {
+  AJ.swipeRegate = !!on; saveAjustes();
+  const b = document.getElementById('ajRegateDesliz'), n = document.getElementById('ajRegateDeslizNota');
+  if (b) { b.textContent = 'REGATE CON DESLIZAMIENTO DE DEDO: ' + (AJ.swipeRegate ? 'SÍ' : 'NO'); b.classList.toggle('on', AJ.swipeRegate); }
+  if (n) n.style.display = AJ.swipeRegate ? '' : 'none';
+}
 function setSwipeShot(on) {
   AJ.swipeShot = !!on; saveAjustes();
   btnAjDesliz.textContent = 'CHUT POR DESLIZAMIENTO: ' + (AJ.swipeShot ? 'SÍ' : 'NO'); btnAjDesliz.classList.toggle('on', AJ.swipeShot);
@@ -6268,6 +6404,9 @@ function setSwipeShot(on) {
 }
 btnAjDesliz.addEventListener('click', () => setSwipeShot(!AJ.swipeShot));
 setSwipeShot(AJ.swipeShot);
+const btnAjRegDesliz = document.getElementById('ajRegateDesliz');
+if (btnAjRegDesliz) btnAjRegDesliz.addEventListener('click', () => setSwipeRegate(!AJ.swipeRegate));
+setSwipeRegate(AJ.swipeRegate);
 const btnAjAsist = document.getElementById('ajAsistencia');
 function setAimAssist(on) {
   AJ.aimAssist = !!on; saveAjustes();
@@ -7057,13 +7196,15 @@ Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, cam
 Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS, GK_ONLY, GK_STATS, GK_STAT_KEYS, statsAt, progCurve, lvCost, LV_MAX, LV_REF, TIERS, tierDe, progMejorar, monedasPartido, monedasTitulo, MON_PARTIDO, MON_TITULO,
   rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, LOB_NERF, LOB_K_MAX, GK44, lobErrK, lobErrRoll, LOB_ERR, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
-  setLv: (k, lv) => { PROG.lv[k] = lv; progSave(); lbRender(); }, setMon: (m) => { PROG.mon = m; progSave(); lbRender(); } });   // update 37
+  setLv: (k, lv) => { PROG.lv[k] = lv; progSave(); lbRender(); }, setMon: (m) => { PROG.mon = m; progSave(); lbRender(); },
+  setChapa: (m) => { PROG.chapa = m; progSave(); lbRender(); }, chapasPartido, chapasTitulo, CHAPA_PARTIDO, CHAPA_TITULO, rarezaDe, CHAR_RAREZA, RAREZAS, uiIco,
+  get PROG() { return PROG; } });   // update 37/51
 // ===================== update 48 (t106u): MÚSICA DEL MENÚ =====================
 // «Blitz Stadium» (musiccreator.ai). Opus 96k (.ogg) o MP3 128k si el navegador no tiene Opus (iOS antiguo). No se descarga hasta el
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=50' : 'assets/audio/menu_musica.mp3?v=50'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=51' : 'assets/audio/menu_musica.mp3?v=51'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
