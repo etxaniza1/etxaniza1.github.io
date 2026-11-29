@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=51';   // update 39
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=52';   // update 39
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
 const P = new URLSearchParams(location.search);
@@ -35,7 +35,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=51';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=52';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -209,18 +209,39 @@ function statsAt(k, lv) {
   o.pos = isGK(k) ? 'POR' : C.base.pos; o.lema = C.base.lema; o.lv = ref ? '—' : lv;
   return o;
 }
-// coste en CHAPAS para pasar del nivel L al L+1 (curva suave: 20 -> ~550)
-const lvCost = (L) => L >= LV_MAX ? Infinity : Math.round(20 * Math.pow(1.12, L) / 5) * 5;
+// coste en CHAPAS para pasar del nivel L al L+1 (u52: curva más dura y creciente; la rareza multiplica).
+// Base 30 · ×1.125^L; Raro ×1, Especial ×1.2, Épico ×1.4, Icon ×1.65, Superstar ×1.9. Redondeo a 5.
+const LV_COST_BASE = 30, LV_COST_R = 1.125;
+const LV_COST_MUL = { raro: 1, especial: 1.2, epic: 1.4, icon: 1.65, superstar: 1.9 };
+const lvCost = (L, k) => {
+  if (L >= LV_MAX) return Infinity;
+  const mul = (k && LV_COST_MUL[rarezaDe(k)]) || 1;
+  return Math.round(LV_COST_BASE * Math.pow(LV_COST_R, L) * mul / 5) * 5;
+};
 // guardado: niveles + monedas. Clave nueva -> todos (también los jugadores de antes) empiezan en BRONCE (nivel 0)
 const PROG_KEY = 'ml_cartas_v1', MON_BIENVENIDA = 100;
+const STARTER_CHARS = ['conazo', 'pepi', 'buton'];   // u52: cuenta nueva = 2 de campo + portero (1v1 y 2v2)
 function progLoad() {
-  let p = null; try { p = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); } catch (e) {}
+  let raw = null; try { raw = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); } catch (e) {}
+  let p = raw;
   if (!p || typeof p !== 'object' || p.v !== 1) p = { v: 1, lv: {}, mon: MON_BIENVENIDA, ganadas: 0 };
   const lv = {}; for (const c of ALL_CHARS) lv[c.key] = THREE.MathUtils.clamp(Math.round(+(p.lv || {})[c.key] || 0), 0, LV_MAX);
   p.lv = lv; p.mon = Math.max(0, Math.round(+p.mon || 0)); p.ganadas = Math.max(0, Math.round(+p.ganadas || 0));
   // u51: chapas (solo mejorar cartas). Migración: si no había chapas, se conceden tantas como monedas tenía (no se tocan las monedas).
   if (p.chapa == null || p.chapa === undefined) p.chapa = p.mon;
   p.chapa = Math.max(0, Math.round(+p.chapa || 0));
+  // u52: plantel propio. Quien ya tenía partida (ml_cartas_v1) conserva a todos; una cuenta nueva empieza con el starter.
+  if (!p.own || typeof p.own !== 'object') {
+    const own = {}, todos = !!(raw && typeof raw === 'object' && raw.v === 1);
+    for (const c of ALL_CHARS) if (todos || STARTER_CHARS.includes(c.key)) own[c.key] = 1;
+    p.own = own;
+  } else {
+    const own = {};
+    for (const c of ALL_CHARS) if (p.own[c.key]) own[c.key] = 1;
+    if (!Object.keys(own).length) for (const k of STARTER_CHARS) own[k] = 1;
+    p.own = own;
+  }
+  p.sobreDia = p.sobreDia == null ? null : Math.round(+p.sobreDia || 0);
   return p;
 }
 let PROG = progLoad();
@@ -247,7 +268,7 @@ function regaloBanner() {
 const LV_REF_MODE = /[?&]lvref=1/.test(location.search);
 const progLv = (k) => LV_REF_MODE ? 'ref' : (PROG.lv[k] || 0);
 function progMejorar(k) {
-  const L = PROG.lv[k] || 0, c = lvCost(L);
+  const L = PROG.lv[k] || 0, c = lvCost(L, k);
   if (L >= LV_MAX || PROG.chapa < c) return null;
   const antes = statsAt(k, L);
   PROG.chapa -= c; PROG.lv[k] = L + 1; progSave();
@@ -262,12 +283,329 @@ function monedasPartido(gu, gr) {
   PROG.mon += m; PROG.ganadas += m; progSave(); LOG('monedas', null, { m, total: PROG.mon }); return m;
 }
 function monedasTitulo(tipo) { const m = MON_TITULO[tipo] || 0; if (m) { PROG.mon += m; PROG.ganadas += m; progSave(); } return m; }
-const CHAPA_PARTIDO = { v: 40, e: 25, d: 15, gol: 5, golMax: 5 }, CHAPA_TITULO = { liga: 250, torneo: 300 };
+const CHAPA_PARTIDO = { v: 28, e: 16, d: 10, gol: 4, golMax: 5 }, CHAPA_TITULO = { liga: 180, torneo: 220 };   // u52: un poco más justas (mejorar lleva más partidas)
 function chapasPartido(gu, gr) {
   const m = (gu > gr ? CHAPA_PARTIDO.v : gu === gr ? CHAPA_PARTIDO.e : CHAPA_PARTIDO.d) + CHAPA_PARTIDO.gol * Math.min(CHAPA_PARTIDO.golMax, Math.max(0, gu | 0));
   PROG.chapa += m; progSave(); LOG('chapas', null, { m, total: PROG.chapa }); return m;
 }
 function chapasTitulo(tipo) { const m = CHAPA_TITULO[tipo] || 0; if (m) { PROG.chapa += m; progSave(); } return m; }
+// ===================== update 52 (t113u): plantel, tienda de rareza, curva dura, SOBRES =====================
+const CHAR_PRECIO = { raro: 2000, especial: 4000 };
+const CHAR_COMPRABLE = { raro: 1, especial: 1 };
+const SOBRE_DUPE = { raro: 40, especial: 80, epic: 140, icon: 220, superstar: 350 };   // chapas si el personaje ya es tuyo
+const SOBRE_ART = (k) => `assets/ui/sobre-${k}.webp?${ASSET_V}`;
+// Tablas de probabilidad (por slot). El premium garantiza 1 personaje extra además de 4 slots normales.
+const SOBRE_SLOTS = {
+  diario: {
+    n: 'SOBRE DIARIO', precio: 0, nItems: 3, art: 'diario',
+    mix: [{ t: 'mon', w: 40 }, { t: 'chapa', w: 40 }, { t: 'skin', w: 12 }, { t: 'char', w: 8 }],
+    mon: [40, 80], chapa: [25, 60],
+    rar: { raro: 60, especial: 25, epic: 10, icon: 4, superstar: 1 },
+  },
+  basico: {
+    n: 'SOBRE BÁSICO', precio: 400, nItems: 3, art: 'basico',
+    mix: [{ t: 'mon', w: 35 }, { t: 'chapa', w: 35 }, { t: 'skin', w: 15 }, { t: 'char', w: 15 }],
+    mon: [80, 150], chapa: [40, 90],
+    rar: { raro: 50, especial: 28, epic: 14, icon: 6, superstar: 2 },
+  },
+  premium: {
+    n: 'SOBRE PREMIUM', precio: 1200, nItems: 5, art: 'premium', garantia: 1,
+    mix: [{ t: 'mon', w: 30 }, { t: 'chapa', w: 35 }, { t: 'skin', w: 20 }, { t: 'char', w: 15 }],
+    mon: [150, 280], chapa: [80, 160],
+    rar: { raro: 40, especial: 30, epic: 18, icon: 9, superstar: 3 },
+    rarGar: { raro: 28, especial: 32, epic: 24, icon: 12, superstar: 4 },
+  },
+};
+const SOBRES = SOBRE_SLOTS;
+let _sRand = Math.random;
+const sRand = () => _sRand();
+function sobreSetRand(fn) { _sRand = typeof fn === 'function' ? fn : Math.random; }
+function sInt(a, b) { return a + Math.floor(sRand() * (b - a + 1)); }
+function sPickW(xs) {
+  let t = 0; for (const x of xs) t += x.w || 0;
+  let r = sRand() * t;
+  for (const x of xs) { r -= x.w || 0; if (r <= 0) return x; }
+  return xs[xs.length - 1];
+}
+function sPick(arr) { return arr[Math.floor(sRand() * arr.length)]; }
+function charOwn(k) { return !!(PROG.own && PROG.own[k]); }
+function charUnlock(k) { if (!k) return false; if (!PROG.own) PROG.own = {}; const n = !PROG.own[k]; PROG.own[k] = 1; return n; }
+function charUnlockAll() { if (!PROG.own) PROG.own = {}; for (const c of ALL_CHARS) PROG.own[c.key] = 1; progSave(); menuLockRefresh(); if (typeof renderTiendaTodo === 'function' && tiendaEl && tiendaEl.classList.contains('visible')) renderTiendaTodo(); return true; }
+function charComprable(k) { return !!CHAR_COMPRABLE[rarezaDe(k)]; }
+function charPrecio(k) { return CHAR_PRECIO[rarezaDe(k)] || 0; }
+function charsCampoOwn() { return CHARS.filter((c) => charOwn(c.key)); }
+function primerOwnCampo() { const i = CHARS.findIndex((c) => charOwn(c.key)); return i < 0 ? 0 : i; }
+function charComprar(k) {
+  if (!k || !ALL_CHARS.some((c) => c.key === k)) return { ok: false, motivo: 'no existe' };
+  if (charOwn(k)) return { ok: false, motivo: 'ya' };
+  if (!charComprable(k)) return { ok: false, motivo: 'sobres' };
+  const p = charPrecio(k);
+  if (PROG.mon < p) return { ok: false, motivo: 'monedas', faltan: p - PROG.mon };
+  PROG.mon -= p; charUnlock(k); progSave(); menuLockRefresh();
+  LOG('char_compra', null, { k, precio: p, mon: PROG.mon });
+  return { ok: true, mon: PROG.mon, precio: p, k };
+}
+function sobreDiarioListo() { return (PROG.sobreDia | 0) !== diaLocal(); }
+function skinLibre() { return SKIN_LISTA.filter((x) => !SKINS_ST.owned.includes(x.c + ':' + x.k)); }
+function poolRar(rar, preferLibre) {
+  const all = ALL_CHARS.filter((c) => rarezaDe(c.key) === rar);
+  if (!all.length) return [];
+  if (preferLibre) { const lib = all.filter((c) => !charOwn(c.key)); if (lib.length) return lib; }
+  return all;
+}
+function rollRar(tab) {
+  const xs = Object.entries(tab).map(([k, w]) => ({ k, w }));
+  for (let i = 0; i < 5; i++) { const r = sPickW(xs).k; if (poolRar(r, true).length || poolRar(r, false).length) return r; }
+  return 'raro';
+}
+function rollSkin() {
+  const lib = skinLibre();
+  if (lib.length) { const s = sPick(lib); return { tipo: 'skin', c: s.c, k: s.k, name: s.name }; }
+  return { tipo: 'mon', n: 150, alt: 'skin' };
+}
+function rollChar(tab) {
+  const rar = rollRar(tab);
+  const pool = poolRar(rar, true); const ch = sPick(pool.length ? pool : poolRar(rar, false) || ALL_CHARS);
+  if (!ch) return { tipo: 'chapa', n: 40, alt: 'char' };
+  const dupe = charOwn(ch.key);
+  const item = { tipo: 'char', k: ch.key, rareza: rar, name: ch.name, dupe };
+  if (dupe) { item.chapa = SOBRE_DUPE[rar] || 40; item.convertido = 'chapa'; }
+  return item;
+}
+function rollSlot(def, tabRar) {
+  const t = sPickW(def.mix).t;
+  if (t === 'mon') return { tipo: 'mon', n: sInt(def.mon[0], def.mon[1]) };
+  if (t === 'chapa') return { tipo: 'chapa', n: sInt(def.chapa[0], def.chapa[1]) };
+  if (t === 'skin') return rollSkin();
+  return rollChar(tabRar || def.rar);
+}
+function sobreRoll(tipo) {
+  const def = SOBRES[tipo]; if (!def) return [];
+  const out = [];
+  if (def.garantia) out.push(rollChar(def.rarGar || def.rar));
+  const n = def.nItems - out.length;
+  for (let i = 0; i < n; i++) out.push(rollSlot(def, def.rar));
+  return out;
+}
+function aplicarSobre(items) {
+  const r = { mon: 0, chapa: 0, skins: [], chars: [], dupes: [] };
+  for (const it of items) {
+    if (it.tipo === 'mon') { PROG.mon += it.n | 0; r.mon += it.n | 0; }
+    else if (it.tipo === 'chapa') { PROG.chapa += it.n | 0; r.chapa += it.n | 0; }
+    else if (it.tipo === 'skin') {
+      const id = it.c + ':' + it.k;
+      if (!SKINS_ST.owned.includes(id)) { SKINS_ST.owned.push(id); r.skins.push(id); }
+    } else if (it.tipo === 'char') {
+      if (it.dupe || charOwn(it.k)) {
+        const n = it.chapa || SOBRE_DUPE[it.rareza] || 40;
+        it.dupe = true; it.chapa = n; it.convertido = 'chapa';
+        PROG.chapa += n; r.chapa += n; r.dupes.push(it.k);
+      } else { charUnlock(it.k); r.chars.push(it.k); }
+    }
+  }
+  skinsSave(); progSave(); menuLockRefresh();
+  return r;
+}
+function sobreComprar(tipo) {
+  const def = SOBRES[tipo]; if (!def) return { ok: false, motivo: 'no existe' };
+  if (tipo === 'diario') {
+    if (!sobreDiarioListo()) return { ok: false, motivo: 'espera' };
+  } else {
+    if (PROG.mon < def.precio) return { ok: false, motivo: 'monedas', faltan: def.precio - PROG.mon };
+    PROG.mon -= def.precio;
+  }
+  const items = sobreRoll(tipo);
+  if (tipo === 'diario') PROG.sobreDia = diaLocal();
+  const aplicado = aplicarSobre(items);
+  LOG('sobre', null, { tipo, items, aplicado, mon: PROG.mon, chapa: PROG.chapa });
+  return { ok: true, tipo, items, aplicado, mon: PROG.mon, chapa: PROG.chapa };
+}
+function sobreOdds(tipo) {
+  const def = SOBRES[tipo]; if (!def) return null;
+  const tw = def.mix.reduce((s, x) => s + x.w, 0);
+  const mix = def.mix.map((x) => ({ t: x.t, p: x.w / tw }));
+  const rarP = (tab) => { const s = Object.values(tab).reduce((a, b) => a + b, 0); return Object.fromEntries(Object.entries(tab).map(([k, w]) => [k, w / s])); };
+  return { n: def.n, precio: def.precio, nItems: def.nItems, mix, rar: rarP(def.rar), rarGar: def.rarGar ? rarP(def.rarGar) : null, garantia: !!def.garantia, mon: def.mon, chapa: def.chapa };
+}
+
+const SB = { on: false, tipo: null, items: [], i: 0, fase: '', skip: false, tm: 0, py0: 0 };
+function sbEl() { return document.getElementById('sobreCapa'); }
+function sbMaxRar(items) {
+  const ord = ['raro', 'especial', 'epic', 'icon', 'superstar'];
+  let m = 'raro';
+  for (const it of items) {
+    const r = it.tipo === 'char' ? it.rareza : it.tipo === 'skin' ? 'especial' : 'raro';
+    if (ord.indexOf(r) > ord.indexOf(m)) m = r;
+  }
+  return m;
+}
+function sbCol(r) { return (RAREZAS.find((x) => x.k === r) || RAREZAS[0]).col; }
+function sbHtmlItem(it) {
+  if (it.tipo === 'mon') return `<div class="sbPay">${MONEDA_SVG}<b>+${it.n}</b><small>MONEDAS</small></div>`;
+  if (it.tipo === 'chapa') return `<div class="sbPay">${CHAPA_ICO}<b>+${it.n}</b><small>CHAPAS</small></div>`;
+  if (it.tipo === 'skin') {
+    const ch = ALL_CHARS.find((c) => c.key === it.c);
+    return `<div class="sbPay"><img class="sbSkin" src="${skArte(it.c, it.k)}" alt=""><b>${it.name || ''}</b><small>SKIN${ch ? ' · ' + ch.name : ''}</small></div>`;
+  }
+  const dupe = it.dupe ? `<i class="sbDupe">DUPLICADO · +${it.chapa} CHAPAS</i>` : '';
+  try { return dupe + cardHTML(it.k); } catch (_) {
+    const ch = ALL_CHARS.find((c) => c.key === it.k);
+    return dupe + `<div class="sbPay"><b>${ch ? ch.name : it.k}</b><small>${(rarInfo(it.rareza) || {}).n || ''}</small></div>`;
+  }
+}
+function sbMkCard(it, act) {
+  const r = it.tipo === 'char' ? it.rareza : it.tipo === 'skin' ? 'especial' : (it.tipo === 'chapa' ? 'especial' : 'raro');
+  const d = document.createElement('div');
+  d.className = 'sbCard' + (act ? ' act' : ''); d.dataset.rar = r; d.style.setProperty('--rc', sbCol(r));
+  d.innerHTML = `<div class="sbInner"><div class="sbCara back"></div><div class="sbCara front">${sbHtmlItem(it)}</div><i class="sbShine"></i></div>`;
+  return d;
+}
+function sbSparks(n, col) {
+  const box = sbEl().querySelector('.sbSparks'); if (!box) return;
+  box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('i');
+    const a = sRand() * Math.PI * 2, d = 40 + sRand() * 160;
+    s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
+    s.style.setProperty('--dy', (Math.sin(a) * d).toFixed(1) + 'px');
+    s.style.setProperty('--rc', col);
+    s.style.animationDelay = (sRand() * 0.15).toFixed(2) + 's';
+    box.appendChild(s);
+  }
+}
+function sbClearT() { if (SB.tm) { clearTimeout(SB.tm); SB.tm = 0; } }
+function sbLater(ms, fn) { sbClearT(); SB.tm = setTimeout(fn, ms); }
+function sobreCerrar() {
+  sbClearT(); SB.on = false; SB.items = []; SB.fase = '';
+  const el = sbEl(); if (!el) return;
+  el.className = ''; el.setAttribute('aria-hidden', 'true');
+  const pack = document.getElementById('sobrePack'); if (pack) pack.style.visibility = '';
+  document.getElementById('sobreCartas').innerHTML = '';
+  document.getElementById('sobreCartas').className = '';
+  if (typeof renderTiendaTodo === 'function' && tiendaEl && tiendaEl.classList.contains('visible')) renderTiendaTodo();
+  if (typeof lbRender === 'function') lbRender();
+  if (typeof lbMonedasRender === 'function') lbMonedasRender();
+}
+function sobreSkip() {
+  if (!SB.on || SB.fase === 'done') return;
+  SB.skip = true; sbClearT();
+  const el = sbEl(), box = document.getElementById('sobreCartas');
+  el.classList.remove('espera', 'shake', 'tear', 'flasha', 'carta', 'spec');
+  const pack = document.getElementById('sobrePack'); if (pack) pack.style.visibility = 'hidden';
+  box.className = 'fila'; box.innerHTML = '';
+  for (const it of SB.items) { const c = sbMkCard(it); c.classList.add('flip'); box.appendChild(c); }
+  SB.fase = 'done'; el.classList.add('visible', 'done');
+  sfx.dribble && actx && sfx.dribble();
+}
+function sbNextCarta() {
+  const el = sbEl(), box = document.getElementById('sobreCartas');
+  if (SB.skip) return sobreSkip();
+  if (SB.i >= SB.items.length) {
+    SB.fase = 'done';
+    el.classList.remove('carta', 'spec', 'flasha');
+    el.classList.add('done');
+    box.classList.add('fila');
+    box.innerHTML = '';
+    for (const it of SB.items) { const c = sbMkCard(it); c.classList.add('flip'); box.appendChild(c); }
+    return;
+  }
+  const it = SB.items[SB.i++], rar = it.tipo === 'char' ? it.rareza : '';
+  const spec = rar === 'icon' || rar === 'superstar';
+  el.classList.remove('spec', 'flasha'); el.classList.add('carta');
+  box.classList.remove('fila'); box.innerHTML = '';
+  const card = sbMkCard(it, true); box.appendChild(card);
+  const col = sbCol(rar || sbMaxRar([it]));
+  el.style.setProperty('--rc', col);
+  if (spec) {
+    el.classList.add('spec');
+    const b = el.querySelector('.sbBurst'); if (b) { b.textContent = rar === 'superstar' ? 'SUPERSTAR' : 'ICON'; b.style.setProperty('--rc', col); }
+    sbSparks(28, col);
+    sfx.whistle && actx && sfx.whistle();
+  } else { sfx.dribble && actx && sfx.dribble(); sbSparks(14, col); }
+  requestAnimationFrame(() => { requestAnimationFrame(() => card.classList.add('flip')); });
+  sbLater(spec ? 1450 : 850, sbNextCarta);
+}
+function sbTrasRotura() {
+  const el = sbEl(), pack = document.getElementById('sobrePack');
+  const mx = sbMaxRar(SB.items), col = sbCol(mx);
+  el.style.setProperty('--rc', col);
+  el.classList.remove('tear', 'shake'); el.classList.add('flasha');
+  if (pack) pack.style.visibility = 'hidden';
+  const fl = el.querySelector('.sbFlash'); if (fl) fl.style.background = `radial-gradient(circle at 50% 45%, ${col}, #fff 28%, transparent 60%)`;
+  sbSparks(36, col);
+  sfx.steal && actx && sfx.steal();
+  SB.i = 0;
+  sbLater(550, () => { el.classList.remove('flasha'); sbNextCarta(); });
+}
+function sbAbrirPack() {
+  if (SB.fase !== 'espera') return;
+  SB.fase = 'shake';
+  const el = sbEl(); el.classList.remove('espera'); el.classList.add('shake');
+  sfx.dribble && actx && sfx.dribble();
+  sbLater(550, () => { el.classList.remove('shake'); el.classList.add('tear'); SB.fase = 'tear'; sbLater(420, sbTrasRotura); });
+}
+function sobreAbrir(tipo, items) {
+  const def = SOBRES[tipo]; if (!def || !items || !items.length) return false;
+  const el = sbEl(); if (!el) return false;
+  sbClearT();
+  SB.on = true; SB.tipo = tipo; SB.items = items; SB.i = 0; SB.skip = false; SB.fase = 'espera';
+  el.className = 'visible espera'; el.setAttribute('aria-hidden', 'false');
+  el.style.setProperty('--rc', sbCol(sbMaxRar(items)));
+  const pack = document.getElementById('sobrePack');
+  if (pack) { pack.style.visibility = ''; pack.querySelector('img').src = SOBRE_ART(def.art); }
+  document.getElementById('sobreCartas').innerHTML = ''; document.getElementById('sobreCartas').className = '';
+  const h = el.querySelector('.sbHint'); if (h) h.textContent = 'TOCA O DESLIZA PARA ABRIR';
+  return true;
+}
+function sobreComprarYAbrir(tipo) {
+  const r = sobreComprar(tipo);
+  if (!r.ok) { sfx.miss && actx && sfx.miss(); return r; }
+  sobreAbrir(tipo, r.items);
+  if (typeof renderTiendaTodo === 'function') renderTiendaTodo();
+  if (typeof lbMonedasRender === 'function') lbMonedasRender();
+  return r;
+}
+function menuLockRefresh() {
+  try {
+    if (typeof mCartas !== 'undefined' && mCartas) {
+      [...mCartas.children].forEach((d, i) => { const c = CHARS[i]; if (c) d.classList.toggle('bloq', !charOwn(c.key)); });
+    }
+    if (typeof RUEDA !== 'undefined' && RUEDA.items) {
+      RUEDA.items.forEach((it, i) => { const c = CHARS[i]; if (c) it.classList.toggle('bloq', !charOwn(c.key)); });
+    }
+    const lock = document.getElementById('mLock');
+    const c = typeof sel === 'number' && CHARS[sel];
+    if (lock && c) {
+      if (!charOwn(c.key)) { lock.classList.add('ver'); lock.textContent = charComprable(c.key) ? 'BLOQUEADO · CÓMPRALO EN LA TIENDA' : 'BLOQUEADO · SOLO EN SOBRES'; }
+      else { lock.classList.remove('ver'); lock.textContent = ''; }
+    }
+    const bj = document.getElementById('btnMenuJugar');
+    if (bj && c) bj.classList.toggle('bloq', !charOwn(c.key));
+  } catch (_) {}
+}
+function bindSobreUI() {
+  const el = sbEl(); if (!el || el.dataset.ok) return;
+  el.dataset.ok = '1';
+  el.querySelector('.sbSkip').addEventListener('click', (e) => { e.stopPropagation(); sobreSkip(); });
+  el.querySelector('.sbCont').addEventListener('click', (e) => { e.stopPropagation(); sobreCerrar(); });
+  const pack = document.getElementById('sobrePack');
+  const go = () => { if (SB.fase === 'espera') sbAbrirPack(); };
+  const ptr = { y0: 0, on: false };
+  const down = (e) => { if (SB.fase !== 'espera') return; ptr.on = true; ptr.y0 = (e.touches ? e.touches[0].clientY : e.clientY); };
+  const move = (e) => {
+    if (!ptr.on || SB.fase !== 'espera') return;
+    const y = (e.touches ? e.touches[0].clientY : e.clientY);
+    if (ptr.y0 - y > 36) { ptr.on = false; go(); }
+  };
+  const up = (e) => { if (!ptr.on) return; ptr.on = false; const y = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY); if (Math.abs(y - ptr.y0) < 12) go(); };
+  for (const n of [pack, el]) {
+    n.addEventListener('pointerdown', down);
+    n.addEventListener('pointermove', move);
+    n.addEventListener('pointerup', up);
+    n.addEventListener('pointercancel', () => { ptr.on = false; });
+  }
+}
+
 // nivel de los rivales de la IA: parecido al tuyo según el modo (sin trampas: como mucho +2)
 //  amistoso / 2 VS 2 / liga: tu nivel −1..+1 (fijo por rival) · torneo: cuartos −1, semis 0, final +1 · práctica: el tuyo
 function rivalLv(base, rk) {
@@ -3894,6 +4232,7 @@ const hex6 = (n, d) => n === null || n === undefined ? d : '#' + n.toString(16).
 const skArte = (c, k) => `assets/skinsart/${c}_${k || 'orig'}.webp?${ASSET_V}`;
 const TI_SECS = [
   { k: 'dest', n: 'OFERTAS<br>DESTACADAS', ico: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9z" fill="#ffd23f" stroke="#14193a" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.2l1.6 3.3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>' },
+  { k: 'sobres', n: 'SOBRES', ico: '<svg viewBox="0 0 24 24"><path d="M4 6.5 12 3l8 3.5V18l-8 3-8-3z" fill="#5dff8a" stroke="#14193a" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 6.5 12 10l8-3.5M12 10v11" fill="none" stroke="#14193a" stroke-width="1.5"/></svg>' },
   { k: 'skins', n: 'SKINS', ico: '<svg viewBox="0 0 24 24"><path d="M8 3 3.5 6l1.8 4 2-1V21h9.4V9l2 1 1.8-4L16 3c-.6 1.6-2 2.6-4 2.6S8.6 4.6 8 3z" fill="#ff5ac8" stroke="#14193a" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 13h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>' },
   { k: 'pers', n: 'PERSONAJES', ico: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="13" height="18" rx="2.5" fill="#3fd0ff" stroke="#14193a" stroke-width="1.6"/><path d="M15 10.5l3.5-3.5 2.5 2.5-3.5 3.5" fill="#5dff8a" stroke="#14193a" stroke-width="1.4"/><circle cx="10.5" cy="10" r="3" fill="#fff" stroke="#14193a" stroke-width="1.4"/><path d="M6.5 18c.5-2.4 2-3.4 4-3.4s3.5 1 4 3.4" fill="#fff" stroke="#14193a" stroke-width="1.4"/></svg>' },
   { k: 'botas', n: 'BOTAS', ico: '<svg viewBox="0 0 24 24"><path d="M5 4h6v7.5l7.8 2.8c1.6.6 2.4 1.7 2.4 3.2V20H3.5z" fill="#ffb21e" stroke="#14193a" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 17h17.7" stroke="#14193a" stroke-width="1.6"/><path d="M11 13.5l1.2-1.3M13.6 14.5l1.2-1.3" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' },
@@ -3904,16 +4243,16 @@ const tiOfertaNueva = () => { try { return localStorage.getItem(TI_VISTO_KEY) !=
 const tiBotasGratis = () => Object.keys(BOOTS).some((k) => !BOOTS_ST.owned.includes(k));
 function tiendaAvisos() {   // cintas del botón TIENDA del lobby: solo si es verdad
   const b = document.getElementById('btnMenuTienda'); if (!b) return;
-  let r = b.querySelector('.lbCinta'); const t = tiOfertaNueva() && ofertasDia().dto ? 'NUEVO' : tiBotasGratis() ? 'GRATIS' : '';
+  let r = b.querySelector('.lbCinta'); const t = tiOfertaNueva() && ofertasDia().dto ? 'NUEVO' : (typeof sobreDiarioListo === 'function' && sobreDiarioListo()) || tiBotasGratis() ? 'GRATIS' : '';
   if (!t) { r && r.remove(); return; }
   if (!r) { r = document.createElement('i'); r.className = 'lbCinta'; b.appendChild(r); }
   r.textContent = t; r.classList.toggle('verde', t === 'GRATIS');
 }
 function renderTiendaTabs() {
   const el = document.getElementById('tiendaTabs'); if (!el) return;
-  const cinta = { dest: tiOfertaNueva() && ofertasDia().dto ? 'NUEVO' : '', botas: tiBotasGratis() ? 'GRATIS' : '' };
+  const cinta = { dest: tiOfertaNueva() && ofertasDia().dto ? 'NUEVO' : '', sobres: sobreDiarioListo() ? 'GRATIS' : '', botas: tiBotasGratis() ? 'GRATIS' : '' };
   const act = el.querySelector('.tiTab.act')?.dataset.sec || 'dest';
-  el.innerHTML = TI_SECS.map((s) => `<button class="tiTab${s.k === act ? ' act' : ''}" data-sec="${s.k}"><span class="tiTabIco">${s.ico}</span><b>${s.n}</b>${cinta[s.k] ? `<i class="tiCinta${s.k === 'botas' ? ' verde' : ''}">${cinta[s.k]}</i>` : ''}</button>`).join('');
+  el.innerHTML = TI_SECS.map((s) => `<button class="tiTab${s.k === act ? ' act' : ''}" data-sec="${s.k}"><span class="tiTabIco">${s.ico}</span><b>${s.n}</b>${cinta[s.k] ? `<i class="tiCinta${s.k === 'botas' || s.k === 'sobres' ? ' verde' : ''}">${cinta[s.k]}</i>` : ''}</button>`).join('');
 }
 function tiendaIr(sec, suave = true) {
   const sc = document.getElementById('tiendaScroll'), s = sc && sc.querySelector(`.tiSec[data-sec="${sec}"]`); if (!s) return;
@@ -3951,8 +4290,10 @@ function renderTiendaDest() {
       ${sale && !own ? `<span class="tiDto">-${Math.round(OFERTA_DTO * 100)}%</span><s class="tiAntes">${o.precio}</s>` : ''}
       <button class="tiPrecio tiOfBtn${eq ? ' eq' : own ? ' own' : ''}${!own && PROG.mon < p ? ' falta' : ''}"${eq || (!own && PROG.mon < p) ? ' disabled' : ''}>${btn}</button></div>`;
   };
+  if (sobreDiarioListo()) h.push(sobreCard('diario', 'GRATIS HOY'));
   if (dto) h.push(skCard(dto, true));
   if (dest) h.push(skCard(dest, false));
+  h.push(sobreCard('basico', ''));
   // mejora recomendada: tu personaje elegido (real: cuesta lo mismo que en MEJORAR)
   const ck = CHARS[sel] ? CHARS[sel].key : CHARS[0].key; h.push(persCard(ck, 'TU PERSONAJE'));
   if (tiBotasGratis()) { const k = Object.keys(BOOTS).find((x) => !BOOTS_ST.owned.includes(x)), b = BOOTS[k];
@@ -3964,13 +4305,56 @@ function renderTiendaDest() {
 }
 function persCard(k, rib) {
   const ch = ALL_CHARS.find((x) => x.key === k); if (!ch) return '';
-  const L = PROG.lv[k] || 0, max = L >= LV_MAX, cost = lvCost(L), t = statsAt(k, L), falta = !max && PROG.chapa < cost;
-  return `<div class="tiCard tiPers r-${t.rareza}" data-c="${k}" style="--g1:${ch.color || '#3fa9ff'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}
+  const L = PROG.lv[k] || 0, max = L >= LV_MAX, cost = lvCost(L, k), t = statsAt(k, L), own = charOwn(k);
+  const comprable = charComprable(k), precio = charPrecio(k);
+  if (!own && !comprable) {
+    return `<div class="tiCard tiPers soloSobres r-${t.rareza}" data-c="${k}" data-acc="sobres" style="--g1:${ch.color || '#3fa9ff'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}<div class="tiLockTag">SOLO EN SOBRES</div>
+    <div class="tiArteZona"><img class="tiArte retrato" src="${portrait(k) || ch.badge || ch.card}" alt="" draggable="false"><span class="tiMedia">${t.tier}</span></div>
+    <div class="tiCardNom"><b>${ch.name}</b><small>${isGK(k) ? 'PORTERO · ' : ''}${(rarInfo(k) || {}).n || ''} · EN SOBRES</small></div>
+    <button class="tiPrecio solo tiIrSobres">SOLO EN SOBRES</button></div>`;
+  }
+  if (!own && comprable) {
+    const falta = PROG.mon < precio;
+    return `<div class="tiCard tiPers comprable r-${t.rareza}" data-c="${k}" data-acc="compra" style="--g1:${ch.color || '#3fa9ff'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}<div class="tiLockTag">EN VENTA</div>
+    <div class="tiArteZona"><img class="tiArte retrato" src="${portrait(k) || ch.badge || ch.card}" alt="" draggable="false"><span class="tiMedia">${t.tier}</span></div>
+    <div class="tiCardNom"><b>${ch.name}</b><small>${isGK(k) ? 'PORTERO · ' : ''}${(rarInfo(k) || {}).n || ''} · COMPRA DIRECTA</small></div>
+    <button class="tiPrecio tiCompraBtn${falta ? ' falta' : ''}"${falta ? ' disabled' : ''}>${MONEDA_SVG}${precio}</button></div>`;
+  }
+  const falta = !max && PROG.chapa < cost;
+  return `<div class="tiCard tiPers r-${t.rareza}" data-c="${k}" data-acc="mejora" style="--g1:${ch.color || '#3fa9ff'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}
     <div class="tiArteZona"><img class="tiArte retrato" src="${portrait(k) || ch.badge || ch.card}" alt="" draggable="false"><span class="tiNivel">NV ${L}</span><span class="tiMedia">${t.media}<small>${t.tier}</small></span></div>
     <div class="tiCardNom"><b>${ch.name}</b><small>${isGK(k) ? 'PORTERO · ' : ''}MEJORA DE CARTA</small></div>
     <button class="tiPrecio tiMejBtn${max ? ' eq' : ''}${falta ? ' falta' : ''}"${max || falta ? ' disabled' : ''}>${max ? 'NIVEL MÁX' : `${CHAPA_ICO}${cost}`}</button></div>`;
 }
-function renderTiendaPers() { const el = document.getElementById('tiendaPers'); if (el) el.innerHTML = mejLista().map((k) => persCard(k)).join(''); }
+function renderTiendaPers() { const el = document.getElementById('tiendaPers'); if (el) el.innerHTML = [...CHARS.map((c) => c.key), ...GK_ONLY].map((k) => persCard(k)).join(''); }
+function oddsHtml(tipo) {
+  const o = sobreOdds(tipo); if (!o) return '';
+  const nom = { mon: 'MONEDAS', chapa: 'CHAPAS', skin: 'SKIN', char: 'PERSONAJE' };
+  const pct = (p) => (Math.round(p * 1000) / 10).toFixed(p * 100 < 10 ? 1 : 0).replace(/\.0$/, '') + '%';
+  const mix = o.mix.map((x) => `<li><span>${nom[x.t] || x.t}</span><span>${pct(x.p)}</span></li>`).join('');
+  const rarL = (tab) => Object.entries(tab).map(([k, p]) => { const R = rarInfo(k); return `<li><span class="rcol" style="color:${R.col}">${R.n}</span><span>${pct(p)}</span></li>`; }).join('');
+  return `<b>PROBABILIDADES</b><ul>${mix}</ul>` +
+    (o.garantia ? `<b>PERSONAJE GARANTIZADO</b><ul>${rarL(o.rarGar)}</ul><b>RESTO DE PERSONAJES</b><ul>${rarL(o.rar)}</ul>` : `<b>SI TOCA PERSONAJE</b><ul>${rarL(o.rar)}</ul>`) +
+    `<small>Monedas ${o.mon[0]}–${o.mon[1]} · Chapas ${o.chapa[0]}–${o.chapa[1]}. Duplicado = chapas.</small>`;
+}
+function sobreCard(tipo, rib) {
+  const def = SOBRES[tipo]; if (!def) return '';
+  const diario = tipo === 'diario', listo = !diario || sobreDiarioListo();
+  const falta = !diario && PROG.mon < def.precio;
+  const btn = diario ? (listo ? 'ABRIR · GRATIS' : 'MAÑANA') : `${MONEDA_SVG}${def.precio}`;
+  const cd = diario && !listo ? `<span class="tiSobreCd">${fmtFalta(msMedianoche())}</span>` : '';
+  return `<div class="tiCard tiSobre ${diario ? 'gratis' : ''}" data-sobre="${tipo}" style="--g1:${diario ? '#5ad1ff' : tipo === 'premium' ? '#a46bff' : '#3dcc3a'}">${rib ? `<div class="tiCardRib">${rib}</div>` : ''}${cd}
+    <div class="tiArteZona"><img class="tiSobreArt" src="${SOBRE_ART(def.art)}" alt="${def.n}" draggable="false"></div>
+    <div class="tiCardNom"><b>${def.n}</b><small>${def.nItems} PREMIOS${def.garantia ? ' · 1 PERSONAJE SEGURO' : ''}</small></div>
+    <button class="tiOddsBtn" data-odds="${tipo}">PROBABILIDADES</button>
+    <button class="tiPrecio tiSobreBtn${diario && listo ? ' verde' : ''}${!listo || falta ? ' falta' : ''}"${!listo || falta ? ' disabled' : ''}>${btn}</button>
+    <div class="tiOddsCaja" hidden data-box="${tipo}">${oddsHtml(tipo)}</div></div>`;
+}
+function renderTiendaSobres() {
+  const el = document.getElementById('tiendaSobres'); if (!el) return;
+  const rib = sobreDiarioListo() ? 'GRATIS HOY' : '';
+  el.innerHTML = sobreCard('diario', rib) + sobreCard('basico', '') + sobreCard('premium', 'MEJOR RATIO');
+}
 function renderTiendaRecursos() {
   const el = document.getElementById('tiendaRecursos'); if (!el) return;
   const mon = [['VICTORIA', '+' + MON_PARTIDO.v, 'MONEDAS POR PARTIDO'], ['EMPATE', '+' + MON_PARTIDO.e, 'MONEDAS POR PARTIDO'], ['DERROTA', '+' + MON_PARTIDO.d, 'TAMBIÉN SUMA'],
@@ -4018,7 +4402,7 @@ function renderTiendaSkins() {
     }).join('') + '</div></div>';
   }).join('');
 }
-function renderTiendaTodo() { renderTiendaSkins(); renderTiendaDest(); renderTiendaPers(); renderTienda(); renderTiendaRecursos(); renderTiendaTabs(); tiendaAvisos(); }
+function renderTiendaTodo() { renderTiendaSkins(); renderTiendaDest(); renderTiendaSobres(); renderTiendaPers(); renderTienda(); renderTiendaRecursos(); renderTiendaTabs(); tiendaAvisos(); }
 function tiendaSkinVer(c, k) {   // prueba la skin en el PROBADOR (ficha) sin cambiar tu personaje elegido
   skinPrev = { c, k: k || null }; renderTiendaSkins();
   const pv = skinPrev;
@@ -4070,6 +4454,16 @@ tiendaEl.addEventListener('click', (e) => {
   if (pc && t.closest('.tiMejBtn')) { const r = progMejorar(pc.dataset.c); if (!r) { sfx.miss && actx && sfx.miss(); return; }
     sfx.dribble && actx && sfx.dribble(); renderTiendaTodo(); lbRender && lbRender(); lbMonedasRender && lbMonedasRender();
     const n = document.querySelector(`#tienda .tiPers[data-c="${r.k}"]`); n && n.classList.add('comprada'); return; }
+  if (pc && t.closest('.tiCompraBtn')) {
+    const r = charComprar(pc.dataset.c); if (!r.ok) { sfx.miss && actx && sfx.miss(); return; }
+    sfx.steal && actx && sfx.steal(); renderTiendaTodo(); lbRender && lbRender(); lbMonedasRender && lbMonedasRender();
+    const n = document.querySelector(`#tienda .tiPers[data-c="${r.k}"]`); n && n.classList.add('comprada'); return;
+  }
+  if (t.closest('.tiIrSobres')) { uiTap(); tiendaIr('sobres'); return; }
+  const oddsB = t.closest('.tiOddsBtn');
+  if (oddsB) { const box = t.closest('.tiSobre')?.querySelector('.tiOddsCaja'); if (box) box.hidden = !box.hidden; return; }
+  const sb = t.closest('.tiSobreBtn');
+  if (sb) { const tipo = t.closest('.tiSobre')?.dataset.sobre; if (tipo) sobreComprarYAbrir(tipo); return; }
   if (t.closest('.tiIrBotas') || t.closest('.tiBotaDest')) { uiTap(); tiendaIr('botas'); return; }
   if (t.closest('.tiAJugar')) { uiTap(); closeTienda(); return; }
 });
@@ -4951,22 +5345,35 @@ function portraitNow(key, asinc) {   // asinc: PNG codificado fuera del hilo (to
     cx.putImageData(img, 0, 0);
     if (asinc && cv.toBlob) {
       const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d').drawImage(cv, 0, 0);
-      c2.toBlob((b) => { if (!b || PORT_DIRTY.has(key)) return; const old = PORTRAITS[key]; PORTRAITS[key] = URL.createObjectURL(b); if (old && old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 4000); }, 'image/png');
+      c2.toBlob((b) => { if (!b || PORT_DIRTY.has(key)) return; const old = PORTRAITS[key]; portraitApply(key, URL.createObjectURL(b)); if (old && old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 4000); }, 'image/png');
       if (!PORTRAITS[key]) PORTRAITS[key] = '';   // (cuenta como pedido; la URL llega en unos ms)
-    } else { const old = PORTRAITS[key]; PORTRAITS[key] = cv.toDataURL('image/png'); if (old && old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 4000); }
+    } else { const old = PORTRAITS[key]; portraitApply(key, cv.toDataURL('image/png')); if (old && old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 4000); }
     parent.add(m.root); m.root.visible = vis; m.root.scale.setScalar(sc); m.root.rotation.y = ry;
     if (rePose) m.mixer.setTime(tKeep);
     renderer.setRenderTarget(prevRT); renderer.setClearColor(pc, pa); syncOutline();
   } catch (e) { console.info('retratos: se usan las imágenes', e); }
   if (!PORT_DIRTY.size && PORT_R) { PORT_R.rt.dispose(); PORT_R = null; }
 }
-function portrait(key) { if (PORT_DIRTY.has(key) || (PORTRAITS[key] === undefined && CHARS.some((c) => c.key === key))) portraitNow(key); return PORTRAITS[key] || undefined; }
+function portraitApply(key, url) {
+  PORTRAITS[key] = url;
+  if (!url) return;
+  document.querySelectorAll('img[data-retrato="' + key + '"]').forEach((im) => { im.src = url; });
+}
+function portrait(key) {
+  if (PORT_LAZY) {
+    if ((PORT_DIRTY.has(key) || PORTRAITS[key] === undefined) && (CHARS.some((c) => c.key === key) || (typeof ALL_CHARS !== 'undefined' && ALL_CHARS.some((c) => c.key === key))) && !portTm) portTm = setTimeout(portraitPump, 60);
+    return PORTRAITS[key] || undefined;
+  }
+  if (PORT_DIRTY.has(key) || (PORTRAITS[key] === undefined && CHARS.some((c) => c.key === key))) portraitNow(key);
+  return PORTRAITS[key] || undefined;
+}
 function portraitPump() {   // de uno en uno, en ratos libres y solo fuera del partido
   portTm = 0; if (!PORT_DIRTY.size) return;
   if (S.mode === 'menu' && !document.hidden && !drag && performance.now() > portraitPump.desde && performance.now() - PORT_INPUT > 1500 && RUEDA.target === null && !RUEDA.drag) { const sk = CHARS[sel] && PORT_DIRTY.has(CHARS[sel].key) && !SKIN_PEND.has(CHARS[sel].key) ? CHARS[sel].key : [...PORT_DIRTY].find((x) => !SKIN_PEND.has(x)); if (sk) portraitNow(sk, true); }   // update 49: no pinta retratos con la skin aún cargando
   if (PORT_DIRTY.size) portTm = (window.requestIdleCallback ? requestIdleCallback(() => setTimeout(portraitPump, 40), { timeout: 400 }) : setTimeout(portraitPump, 90)) || 1;
 }
 portraitPump.desde = 0;
+let PORT_LAZY = 0;   // update 52: openMenu no pinta retratos en sincro (readPixels al volver de un partido congelaba el menú)
 // update 48: nunca se pinta un retrato mientras el jugador toca la pantalla (ni 1,5 s después) o la rueda se mueve: cero tirones al usar el menú
 let PORT_INPUT = 0;
 for (const t of ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel']) window.addEventListener(t, () => { PORT_INPUT = performance.now(); }, { capture: true, passive: true });
@@ -5018,7 +5425,7 @@ function cardHTML(key, lv) {   // update 37: carta del NIVEL actual (categoría 
     : STAT_KEYS.map((k, i) => bar(k, STAT_NAMES[k], i < 4 ? 'at' : 'de')).join('') + `<div class="cs ef"><span>EFE</span><i><b style="width:${t.cur || 0}%"></b></i><em>${t.cur || 0}</em></div>`;   // update 31: EFECTO
   const e = ESPECIALES[key];
   return `<div class="mlCard ${t.rareza}${gk ? ' portero' : ''}" data-k="${key}" data-lv="${t.lv}" style="--c:${c.color}">` +
-    `<div class="mlMarco"></div><div class="mlFoto"><img src="${portrait(key) || c.card}" alt="" draggable="false"></div>` +
+    `<div class="mlMarco"></div><div class="mlFoto"><img src="${portrait(key) || c.card}" alt="" draggable="false" data-retrato="${key}"></div>` +
     `<div class="mlTop"><div class="mlMedia">${t.media}</div><div class="mlPos">${t.pos}</div></div><div class="mlRar">${t.tier}</div><div class="mlNv">NV ${t.lv}</div>` +
     `<div class="mlNom">${c.name}</div>` + (e ? `<div class="mlEsp" style="--ec:${e.col}">★ ${e.name}</div>` : '') +
     (gk ? `<div class="mlAD gkAD"><div class="mlG">${GUANTE_SVG}<span>PORTERO</span></div></div>` : `<div class="mlAD"><div class="mlA"><small>ATQ</small>${t.atq}</div><div class="mlD"><small>DEF</small>${t.def}</div></div>`) +
@@ -5033,7 +5440,7 @@ let colIdx = 0;
 const COL_KEYS = () => [...CHARS.map((c) => c.key), ...GK_ONLY];   // update 37: la colección incluye a los porteros
 function openColeccion() {
   if (S.mode !== 'menu') return;
-  colLista.innerHTML = COL_KEYS().map((k) => `<div class="colItem">${cardHTML(k)}<div class="colLema">${baseOf(k).lema}</div>${espHTML(k, 'colEsp')}</div>`).join('');
+  colLista.innerHTML = COL_KEYS().map((k) => `<div class="colItem${charOwn(k) ? '' : ' bloq'}">${cardHTML(k)}<div class="colLema">${baseOf(k).lema}</div>${espHTML(k, 'colEsp')}</div>`).join('');
   [...colLista.children].forEach((d, i) => d.addEventListener('click', () => { if (i === colIdx) colElegir(); else colGo(i); }));
   colEl.classList.add('visible'); colGo(sel);
 }
@@ -5205,6 +5612,7 @@ function lbBuild() {
 }
 const NOVEDADES = [
   { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
+  { t: 'SOBRES Y TIENDA NUEVA', d: 'En la TIENDA solo se compran con monedas los personajes RARO y ESPECIAL (precio alto). Épico, Icon y Superstar salen en los SOBRES: diario gratis, básico y premium, con monedas, chapas, skins y personajes. Si te toca uno que ya tienes, se convierte en chapas. Mejorar una carta cuesta más chapas y la curva sube de verdad con el nivel y la rareza.', c: '#5dff8a' },   // update 52 (t113u)
   { t: 'BADGES, CHAPAS Y MENÚ NUEVO', d: 'Badges nuevos con rareza de verdad: verde RARO, azul ESPECIAL, morado ÉPICO, rojo ICON y amarillo SUPERSTAR, visibles en cartas, colección y tienda. El menú estrena iconos dibujados. Las CHAPAS sirven para mejorar cartas; las monedas, para skins y la tienda. En AJUSTES: regate con deslizamiento de dedo, y en EDITAR CONTROLES puedes ocultar los botones que no quieras.', c: '#ffd23f' },   // update 51 (t110u)
   { t: 'BESTIAS MÁS GRANDES', d: 'Jugadores y porteros se ven un 13 % más grandes en el campo, con el balón, los aros y las sombras a su medida. Si vas pegado a la banda, la cámara se desplaza un poco para que no te tapen los botones. RINO deja la liga.', c: '#3d8bff' },   // update 50 (t109u)
   { t: 'TEXTURAS MÁS NÍTIDAS', d: 'Gecko, Dante, Kaledy, Pantera, Zora y Ajolote con texturas HD que ya no se emborronan de lejos: los brillos neón y los rayos se ven limpios en el partido. Mangas de Kaledy y Dante arregladas, Ajolote sin pupilas y con brazos que ya no se estiran, Gecko GALAXIA sin barriga rosa y DJ Carnero GALAXIA rehecho con su galaxia de estrellas.', c: '#7a5cff' },   // update 49
@@ -5264,6 +5672,7 @@ function lbRender() {
   mVs.style.visibility = PERF.modo === '1v1' ? '' : 'hidden';
   lbMonedasRender();   // update 37
   mCartas.querySelectorAll('.carta').forEach((d, i) => { const t = statsAt(CHARS[i].key, progLv(CHARS[i].key)), e = d.querySelector('.cartaMed'); if (e) { e.textContent = t.media; e.className = 'cartaMed t-' + t.rareza; } });
+  menuLockRefresh();
 }
 function lbMostrarPend() {   // "+8" que sube desde el contador de copas al volver de un partido
   if (!lbPend.length) return;
@@ -5291,7 +5700,7 @@ let mejK = null;   // personaje que se está mejorando
 const mejLista = () => [...CHARS.map((c) => c.key), ...GK_ONLY];
 function abrirMejora(k) { mejK = k || CHARS[sel].key; lbAbrir('lbMejora'); }
 function mejoraHTML(anim) {
-  const k = mejK, L = PROG.lv[k] || 0, cur = statsAt(k, L), max = L >= LV_MAX, nxt = max ? cur : statsAt(k, L + 1), cost = lvCost(L), gk = isGK(k);
+  const k = mejK, L = PROG.lv[k] || 0, cur = statsAt(k, L), max = L >= LV_MAX, nxt = max ? cur : statsAt(k, L + 1), cost = lvCost(L, k), gk = isGK(k);
   const ks = statKeysOf(k), names = gk ? GK_STAT_NAMES : STAT_NAMES;
   const filas = [...ks, ...(gk ? [] : ['cur'])].map((x) => {
     const d = (nxt[x] || 0) - (cur[x] || 0);
@@ -5354,7 +5763,7 @@ function alinSet(o) {
 function lbMonedasRender() {
   const n = $id('lbMonN'); if (n) n.textContent = PROG.mon;
   const c = $id('lbChaN'); if (c) c.textContent = PROG.chapa;
-  const ok = CHARS[sel] && PROG.chapa >= lvCost(PROG.lv[CHARS[sel].key] || 0);
+  const ok = CHARS[sel] && PROG.chapa >= lvCost(PROG.lv[CHARS[sel].key] || 0, CHARS[sel].key);
   const b = $id('lbChapas'); if (b) b.classList.toggle('puede', !!ok);
 }
 function lbChapasPend() {
@@ -5410,7 +5819,10 @@ function lbBuild37() {
 function lobbyPlay() {
   if (S.mode !== 'menu') return;
   const m = PERF.modo; LOG('jugar_lobby', null, { modo: m });
-  if (m === '2v2') open2v2(); else if (m === 'liga' || m === 'torneo') openComp(m); else menuPlay(m === 'practica');
+  if (m === 'liga' || m === 'torneo') { openComp(m); return; }   // el cuadro se puede mirar aunque el elegido esté bloqueado
+  const uk = CHARS[sel] && CHARS[sel].key;
+  if (uk && !charOwn(uk)) { sfx.miss && actx && sfx.miss(); openTienda(); tiendaIr(charComprable(uk) ? 'pers' : 'sobres'); return; }
+  if (m === '2v2') open2v2(); else menuPlay(m === 'practica');
 }
 // ---- rueda de badges bajo el personaje: deslizar cambia de personaje, tocar uno lo elige ----
 const RUEDA = { pos: 0, target: null, sp: 60, items: [], drag: null };
@@ -5481,12 +5893,17 @@ function lbRuedaStep(dt) {
   lbRuedaLayout();
 }
 function openMenu() {
+  const fromMatch = S.mode === 'end' || S.mode === 'play' || S.mode === 'kickoff' || document.body.classList.contains('enPartido');
   S.mode = 'menu';
   pantalla.classList.remove('visible'); menuEl.classList.add('visible'); hudSet(false);
   showBanner('', '', 0);
   lbCerrar(true);
-  selectChar(sel, false);
-  lbRuedaMedir(); lbMostrarPend(); lbMonedasPend(); lbChapasPend();
+  if (fromMatch) portraitPump.desde = performance.now() + 3500;   // update 52: no congelar el menú con readPixels de retratos
+  PORT_LAZY++;
+  try {
+    selectChar(sel, false);
+    lbRuedaMedir(); lbMostrarPend(); lbMonedasPend(); lbChapasPend();
+  } finally { PORT_LAZY--; }
 }
 async function menuPlay(practice = false) {
   if (S.mode !== 'menu') return;
@@ -6449,7 +6866,7 @@ Object.assign(window.__game, {
   setJoyDir,
   openPause: () => openPause(), resumeGame: () => resumeGame(), quitMatch: () => quitMatch(),
   lbFondo: () => '', pedLuz: () => false, uiTap,
-  ofertaFijar: (v) => { OFERTA_FIJA = v; if (tiendaEl.classList.contains('visible')) renderTiendaTodo(); tiendaAvisos(); }, ofertasDia, skinPrecio, OFERTA_DTO, tiendaIr, tiendaAvisos, tiendaDetAbrir, diaLocal,
+  ofertaFijar: (v) => { OFERTA_FIJA = v; if (tiendaEl.classList.contains('visible')) renderTiendaTodo(); tiendaAvisos(); }, ofertasDia, skinPrecio, OFERTA_DTO, tiendaIr, tiendaAvisos, tiendaDetAbrir, diaLocal, renderTiendaTodo,
   SKINS, probModel, glowN: () => GLOW_MATS.size, skinsSt: () => SKINS_ST, skinsReload: () => { SKINS_ST = skinsLoad(); return refreshSkinsVisual(); }, skinComprar, skinEquipar, skinOf, refreshSkinsVisual, applySkin, tiendaSkinVer, renderProbador, prog: () => PROG, retratos: () => { for (const k of [...PORT_DIRTY]) portraitNow(k); return PORTRAITS; },   // (tests: pinta ya lo pendiente)
  
   // pruebas: simula con la física real (stepBall, con postes/larguero/red) un chut alto con carga c desde D m de la línea de gol
@@ -7147,15 +7564,16 @@ function m2Rivals(force) {
 function m2Pareja(a, b, cls) { return `<div class="m2Par ${cls}">${[a, b].map((k) => `<div class="m2Mini" style="--c:${cCol(k)}"><img src="${cBadgeImg(k)}" alt=""><span>${cName(k)}</span></div>`).join('<b>+</b>')}</div>`; }
 function render2v2() {
   const me = CHARS[sel].key;
-  document.getElementById('m2Lista').innerHTML = CHARS.filter((c) => c.key !== me).map((c) =>
-    `<div class="m2It${c.key === M2.mate ? ' sel' : ''}" data-k="${c.key}" style="--c:${c.color}"><img src="${cBadgeImg(c.key)}" alt="" draggable="false"><span>${c.name}</span></div>`).join('');
+  const pool = CHARS.filter((c) => c.key !== me);
+  document.getElementById('m2Lista').innerHTML = pool.map((c) =>
+    `<div class="m2It${c.key === M2.mate ? ' sel' : ''}${charOwn(c.key) ? '' : ' bloq'}" data-k="${c.key}" style="--c:${c.color}"><img src="${cBadgeImg(c.key)}" alt="" draggable="false"><span>${c.name}</span></div>`).join('');
   document.getElementById('m2Eq').innerHTML = m2Pareja(me, M2.mate, 'tu') + '<div class="m2Vs">VS</div>' + m2Pareja(M2.r1, M2.r2, 'riv');
 }
 function open2v2() {
   if (S.mode !== 'menu' || !m2El) return;
   const me = CHARS[sel].key;
   if (ALIN.duo && ALIN.duo !== me) M2.mate = ALIN.duo;   // update 37: el DÚO de tu ALINEACIÓN
-  if (!M2.mate || M2.mate === me) { const pool = CHARS.map((c) => c.key).filter((k) => k !== me); M2.mate = pool[Math.floor(Math.random() * pool.length)]; }
+  if (!M2.mate || M2.mate === me) { const pool = CHARS.map((c) => c.key).filter((k) => k !== me && charOwn(k)); M2.mate = pool[0] || CHARS.map((c) => c.key).filter((k) => k !== me)[0]; }
   m2Rivals(true); render2v2(); m2El.classList.add('visible');
 }
 function close2v2() { if (m2El) m2El.classList.remove('visible'); }
@@ -7171,7 +7589,7 @@ async function play2v2() {
 }
 if (m2El) {
   document.getElementById('m2Lista').addEventListener('click', (e) => { const it = e.target.closest('.m2It'); if (!it) return; M2.mate = it.dataset.k; ALIN.duo = M2.mate; alinSave(); m2Rivals(false); render2v2(); sfx.dribble && actx && sfx.dribble(); });
-  document.getElementById('m2Azar').addEventListener('click', () => { const me = CHARS[sel].key, pool = CHARS.map((c) => c.key).filter((k) => k !== me); M2.mate = pool[Math.floor(Math.random() * pool.length)]; m2Rivals(true); render2v2(); });
+  document.getElementById('m2Azar').addEventListener('click', () => { const me = CHARS[sel].key, pool = CHARS.map((c) => c.key).filter((k) => k !== me && charOwn(k)); M2.mate = (pool.length ? pool : CHARS.map((c) => c.key).filter((k) => k !== me))[Math.floor(Math.random() * Math.max(1, pool.length))]; m2Rivals(true); render2v2(); });
   document.getElementById('m2Volver').addEventListener('click', close2v2);
   document.getElementById('m2Jugar').addEventListener('click', () => play2v2());
 }
@@ -7198,13 +7616,16 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
   setLv: (k, lv) => { PROG.lv[k] = lv; progSave(); lbRender(); }, setMon: (m) => { PROG.mon = m; progSave(); lbRender(); },
   setChapa: (m) => { PROG.chapa = m; progSave(); lbRender(); }, chapasPartido, chapasTitulo, CHAPA_PARTIDO, CHAPA_TITULO, rarezaDe, CHAR_RAREZA, RAREZAS, uiIco,
-  get PROG() { return PROG; } });   // update 37/51
+  STARTER_CHARS, CHAR_PRECIO, CHAR_COMPRABLE, LV_COST_BASE, LV_COST_R, LV_COST_MUL, SOBRE_DUPE, SOBRES,
+  charOwn, charUnlock, charUnlockAll, charComprar, charPrecio, charComprable,
+  sobreRoll, sobreComprar, sobreAbrir, sobreComprarYAbrir, sobreSetRand, sobreDiarioListo, sobreOdds, sobreSkip, sobreCerrar, aplicarSobre, sbMaxRar,
+  get PROG() { return PROG; } });   // update 37/51/52
 // ===================== update 48 (t106u): MÚSICA DEL MENÚ =====================
 // «Blitz Stadium» (musiccreator.ai). Opus 96k (.ogg) o MP3 128k si el navegador no tiene Opus (iOS antiguo). No se descarga hasta el
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=51' : 'assets/audio/menu_musica.mp3?v=51'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=52' : 'assets/audio/menu_musica.mp3?v=52'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -7274,6 +7695,7 @@ Object.defineProperty(window.__game, 'vp', { get: () => lastVP });
     layout(); layoutMenu(); updateOrient();
     cargando.classList.add('oculto');
     openMenu();
+    bindSobreUI();
     window.__game.menuReady = true;
     hdMenu.desde = performance.now() + 2000; hdMenuLuego();   // update 49: textura base nítida del elegido (sin estorbar al arranque)
     setTimeout(regaloBanner, 1100);   // update 47: después del fundido de la pantalla de carga

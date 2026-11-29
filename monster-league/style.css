@@ -782,9 +782,11 @@ body.practica #marcador.m32 .mBad{display:none}
 
 /* ================= update 32: estadísticas del partido ================= */
 #msPanel{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(20,30,70,.72),rgba(8,12,30,.88));padding:max(6px,env(safe-area-inset-top)) 10px;touch-action:none}
-#msPanel.visible{display:flex;animation:msIn .35s ease-out}
+#msPanel.visible{display:flex}   /* u52: no animar opacity en el panel (el toque CDP/móvil no llega si opacity está en 0). El degradado de fondo lo funde un ::before; la carta sigue con msPop. */
+#msPanel.visible::before{content:"";position:absolute;inset:0;background:inherit;animation:msIn .35s ease-out;pointer-events:none;z-index:0}
+#msPanel .msCard{position:relative;z-index:1}
 @keyframes msIn{from{opacity:0}}
-.msCard{width:min(620px,96vw);max-height:96%;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#24305a,#141b36);border:3px solid #fff;border-radius:18px;box-shadow:0 6px 0 rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);color:#fff;font-weight:900;animation:msPop .45s cubic-bezier(.2,1.5,.4,1)}
+.msCard{width:min(620px,96vw);max-height:96%;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#24305a,#141b36);border:3px solid #fff;border-radius:18px;box-shadow:0 6px 0 rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);color:#fff;font-weight:900}   /* u52: sin msPop (el scale desplazaba CONTINUAR entre pointerdown y pointerup; el toque fallaba a 667 y 844) */
 @keyframes msPop{from{transform:scale(.7) translateY(20px)}}
 .msHead{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch}
 .msEq{display:flex;align-items:center;gap:7px;padding:7px 10px;min-width:0}
@@ -810,7 +812,7 @@ body.practica #marcador.m32 .mBad{display:none}
 .msMvp img{width:36px;height:36px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid #fff}
 .msMvp div{display:flex;flex-direction:column;line-height:1.05;min-width:0}
 .msMvp small{font-size:9px;letter-spacing:2px}.msMvp b{font-size:14px}.msMvp span{font-size:10px;opacity:.8;white-space:nowrap}
-.msBtn{font:inherit;font-weight:900;font-size:15px;color:#fff;background:linear-gradient(180deg,#5dd96b,#2fa83e);border:3px solid #fff;border-radius:14px;padding:8px 20px;box-shadow:0 4px 0 #1d6b27;cursor:pointer;flex:none}
+.msBtn{font:inherit;font-weight:900;font-size:15px;color:#fff;background:linear-gradient(180deg,#5dd96b,#2fa83e);border:3px solid #fff;border-radius:14px;padding:8px 20px;box-shadow:0 4px 0 #1d6b27;cursor:pointer;flex:none;min-height:44px;box-sizing:border-box}
 .msBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1d6b27}
 
 /* update 33: minibarra de especial por transform (sin layout) */
@@ -1813,4 +1815,97 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 .lbPanelCaja{overflow:hidden}
 #lbCopasCuerpo,#lbNovCuerpo,#lbCampoLista,#lbPerfCuerpo{min-height:0;flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 /* update 51: VOLVER de los paneles del lobby no se encoge por debajo de 44 px (iconos de modos más altos). */
-#menu.lobby .lbCerrar.ajVolver,#menu.lobby .ajVolver{flex:0 0 auto;min-height:44px;box-sizing:border-box}
+#menu.lobby .lbCerrar.ajVolver,#menu.lobby .ajVolver,.ajVolver.ajBtn{flex:0 0 auto;min-height:44px;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding-top:8px;padding-bottom:8px}
+
+/* ===================== update 52: SOBRES, tienda de rareza, bloqueos ===================== */
+#tienda .tiPers.soloSobres .tiPrecio,
+#tienda .tiPrecio.solo{background:linear-gradient(180deg,#6b5b9a,#3a2f66);color:#f0e9ff}
+#tienda .tiPers.comprable .tiPrecio{background:linear-gradient(180deg,#ffe46a,#ffb21e);color:#14193a}
+#tienda .tiPers.mido .tiPrecio{cursor:default}
+#tienda .tiLockTag{position:absolute;top:8px;left:8px;z-index:3;background:#14193a;color:#fff;border:2px solid #14193a;border-radius:8px;font:700 9px/1 Lilita,sans-serif;padding:4px 6px;letter-spacing:.04em;-webkit-text-stroke:.5px #14193a;text-shadow:0 1px 0 #14193a}
+#tienda .tiSobre{width:clamp(148px,28vh,200px);flex:none;display:flex;flex-direction:column;min-height:0}
+#tienda .tiSobre .tiArteZona{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 8px 0}
+#tienda .tiSobreArt{height:clamp(110px,32vh,200px);width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 0 rgba(0,0,0,.25));pointer-events:none;user-select:none}
+#tienda .tiSobre .tiCardNom small{display:block}
+#tienda .tiOddsBtn{flex:none;margin:0 10px 6px;background:rgba(20,25,58,.55);color:#d6dcf0;border:2px solid #14193a;border-radius:10px;font:700 10px/1 Lilita,sans-serif;padding:6px 8px;letter-spacing:.04em}
+#tienda .tiOddsBtn:active{transform:translateY(1px)}
+#tienda .tiSobre.gratis .tiPrecio{background:linear-gradient(180deg,#7df06a,#2fbf4a)}
+#tienda .tiSobreCd{position:absolute;top:8px;right:8px;background:#14193a;color:#ffe46a;border-radius:8px;font:700 10px/1 Lilita,sans-serif;padding:4px 6px;z-index:3}
+#tienda .tiOddsCaja{position:absolute;inset:auto 8px 52px 8px;background:rgba(10,12,28,.94);border:2px solid #14193a;border-radius:12px;padding:8px;z-index:5;font:700 10px/1.25 Lilita,sans-serif;color:#e8edff;max-height:46%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#tienda .tiOddsCaja b{display:block;margin:0 0 4px;font-size:11px}
+#tienda .tiOddsCaja li{display:flex;justify-content:space-between;gap:8px;list-style:none;margin:0;padding:1px 0}
+#tienda .tiOddsCaja ul{margin:0;padding:0}
+#tienda .tiOddsCaja .rcol{font-weight:800}
+#tiendaTabs .tiTab[data-sec="sobres"] .tiCinta{background:linear-gradient(180deg,#7df06a,#2fbf4a)}
+
+/* lobby / rueda / minicartas bloqueadas */
+.carta.bloq,.lbRIt.bloq{filter:grayscale(.7) brightness(.82)}
+.carta.bloq::after,.lbRIt.bloq::after{content:'';position:absolute;inset:auto;width:14px;height:14px;right:2px;top:2px;border-radius:50%;background:#14193a url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23ffe46a' d='M8 10V8a4 4 0 1 1 8 0v2h1.5A1.5 1.5 0 0 1 19 11.5v7A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5v-7A1.5 1.5 0 0 1 6.5 10H8zm2 0h4V8a2 2 0 1 0-4 0v2z'/></svg>") center/10px 10px no-repeat;box-shadow:0 0 0 1.5px #ffe46a;z-index:3;pointer-events:none}
+.carta{position:relative}
+#mLock{display:none;position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);margin:0;padding:3px 8px;border-radius:8px;background:#14193a;color:#ffe46a;font:700 10px/1 Lilita,sans-serif;letter-spacing:.04em;border:2px solid #ffd23f;white-space:nowrap;max-width:min(90%,260px);text-align:center;z-index:5;pointer-events:none;overflow:hidden;text-overflow:ellipsis}
+#mLock.ver{display:block}
+#btnMenuJugar.bloq{filter:grayscale(.35);opacity:.85}
+.colItem.bloq{filter:grayscale(.55)}
+.colItem.bloq::after{content:'BLOQUEADO';position:absolute;left:50%;top:12%;transform:translateX(-50%);background:#14193a;color:#ffe46a;border:2px solid #ffd23f;border-radius:8px;font:700 10px/1 Lilita,sans-serif;padding:4px 7px;z-index:4}
+.m2It.bloq{opacity:.45;filter:grayscale(.6);pointer-events:none}
+
+/* overlay de apertura */
+#sobreCapa{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,6,20,.92);touch-action:none;overflow:hidden;-webkit-user-select:none;user-select:none}
+#sobreCapa.visible{display:flex}
+#sobreCapa .sbFlash{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff,transparent 55%)}
+#sobreCapa.flasha .sbFlash{animation:sbFlash .7s ease-out}
+#sobreCapa .sbSkip,#sobreCapa .sbCont{position:absolute;z-index:6;border:3px solid #14193a;border-radius:14px;color:#fff;font:800 14px/1 Lilita,sans-serif;letter-spacing:.06em;padding:0 14px;min-height:44px;box-shadow:0 4px 0 #14193a}
+#sobreCapa .sbSkip{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));background:linear-gradient(180deg,#6b76a0,#4c5683)}
+#sobreCapa .sbCont{bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#7df06a,#2fbf4a);display:none;min-width:160px}
+#sobreCapa.done .sbCont{display:block}
+#sobreCapa.done .sbSkip{display:none}
+#sobreCapa .sbHint{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;font:800 14px/1.2 Lilita,sans-serif;letter-spacing:.08em;text-shadow:0 2px 0 #14193a,-1px -1px 0 #14193a,1px 1px 0 #14193a;pointer-events:none}
+#sobreCapa:not(.espera) .sbHint,#sobreCapa.done .sbHint{display:none}
+#sobrePack{position:relative;width:auto;height:min(68vh,300px);max-width:min(46vw,220px);z-index:2;transform-origin:50% 60%;touch-action:none;filter:drop-shadow(0 10px 16px rgba(0,0,0,.45))}
+#sobrePack img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#sobreCapa.shake #sobrePack{animation:sbShake .55s ease-in-out}
+#sobreCapa.tear #sobrePack{animation:sbTear .45s ease-in forwards}
+#sobreCartas{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
+#sobreCartas .sbCard{position:absolute;width:min(42vw,160px);height:min(64vh,230px);transform-style:preserve-3d;perspective:600px}
+#sobreCartas .sbInner{position:absolute;inset:0;transform-style:preserve-3d;border-radius:14px}
+#sobreCartas .sbCard.flip .sbInner{animation:sbFlip .55s ease forwards}
+#sobreCartas .sbCara{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;border:3px solid #14193a;box-shadow:0 8px 0 #14193a,0 12px 24px rgba(0,0,0,.35);overflow:hidden}
+#sobreCartas .sbCara.back{background:repeating-linear-gradient(135deg,#1a2150 0 10px,#14193a 10px 20px);display:flex;align-items:center;justify-content:center}
+#sobreCartas .sbCara.back::after{content:'';width:46%;aspect-ratio:1;border-radius:50%;border:4px solid #ffd23f;box-shadow:0 0 0 4px #14193a,0 0 18px #ffd23f;background:radial-gradient(circle at 40% 35%,#fff8,#0000 40%),var(--rc,#3d8bff)}
+#sobreCartas .sbCara.front{transform:rotateY(180deg);background:#1b2248;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;color:#fff}
+#sobreCartas .sbCard.flip .sbCara.front{ /* visible after flip */ }
+#sobreCartas .sbCara.front .mlCard{width:100%;height:100%;transform:none}
+#sobreCartas .sbPay{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:100%;text-align:center}
+#sobreCartas .sbPay b{font:800 clamp(22px,7vh,36px)/1 Lilita,sans-serif;letter-spacing:.04em;-webkit-text-stroke:1px #14193a;text-shadow:0 3px 0 #14193a}
+#sobreCartas .sbPay small{font:700 11px/1 Lilita,sans-serif;letter-spacing:.08em;opacity:.9}
+#sobreCartas .sbPay img.icoUi{width:clamp(36px,10vh,56px);height:clamp(36px,10vh,56px)}
+#sobreCartas .sbPay .sbSkin{width:78%;height:auto;border-radius:10px;border:2px solid #14193a}
+#sobreCartas .sbDupe{position:absolute;top:10px;left:50%;transform:translateX(-50%) rotate(-8deg);background:#ff3a3a;color:#fff;border:2px solid #14193a;border-radius:8px;font:800 11px/1 Lilita,sans-serif;padding:4px 8px;z-index:4}
+#sobreCartas .sbShine{position:absolute;inset:0;pointer-events:none;border-radius:14px;overflow:hidden;z-index:5}
+#sobreCartas .sbCard.flip .sbShine::after{content:'';position:absolute;top:-20%;left:-40%;width:40%;height:140%;background:linear-gradient(90deg,#0000,#fff8,#0000);transform:rotate(20deg);animation:sbShine .7s .2s ease-out forwards}
+#sobreCartas.fila{align-items:flex-end;justify-content:center;gap:0;padding:0 8px 18px;pointer-events:none}
+#sobreCartas.fila .sbCard{position:relative;inset:auto;width:min(22vw,110px);height:min(42vh,160px);flex:none;transform:none}
+#sobreCapa.spec #sobreCartas:not(.fila) .sbCard.act{width:min(52vw,200px);height:min(72vh,270px);animation:sbSpec .8s ease}
+#sobreCapa .sbBurst{position:absolute;left:50%;top:18%;transform:translateX(-50%);font:800 clamp(22px,6vh,40px)/1 Lilita,sans-serif;color:#fff;letter-spacing:.1em;-webkit-text-stroke:1.4px #14193a;text-shadow:0 0 18px var(--rc,#ffd23f),0 4px 0 #14193a;opacity:0;pointer-events:none;z-index:5}
+#sobreCapa.spec .sbBurst{animation:sbBurst .9s ease forwards}
+#sobreCapa .sbSparks{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#sobreCapa .sbSparks i{position:absolute;left:50%;top:45%;width:6px;height:6px;border-radius:50%;background:var(--rc,#ffd23f);opacity:0}
+#sobreCapa.flasha .sbSparks i,#sobreCapa.carta .sbSparks i{animation:sbSpark .8s ease-out forwards}
+@keyframes sbShake{0%,100%{transform:rotate(0) translateX(0)}15%{transform:rotate(-7deg) translateX(-6px)}30%{transform:rotate(7deg) translateX(6px)}45%{transform:rotate(-6deg) translateX(-5px)}60%{transform:rotate(6deg) translateX(4px)}75%{transform:rotate(-3deg)}}
+@keyframes sbTear{0%{transform:scale(1) rotate(0);opacity:1;filter:brightness(1)}40%{transform:scale(1.08) rotate(-4deg);filter:brightness(1.4)}100%{transform:scale(1.3) rotate(8deg) translateY(-12%);opacity:0;filter:brightness(2)}}
+@keyframes sbFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+@keyframes sbFlip{0%{transform:rotateY(0) scale(.7);opacity:0}40%{opacity:1}100%{transform:rotateY(180deg) scale(1);opacity:1}}
+@keyframes sbShine{0%{left:-40%;opacity:0}20%{opacity:1}100%{left:120%;opacity:0}}
+@keyframes sbSpec{0%{transform:scale(.5)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes sbBurst{0%{opacity:0;transform:translateX(-50%) scale(.4)}30%{opacity:1;transform:translateX(-50%) scale(1.15)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1)}}
+@keyframes sbSpark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+@media (max-height:400px){
+  #sobrePack{height:min(62vh,220px);max-width:min(38vw,170px)}
+  #sobreCartas .sbCard{width:min(36vw,130px);height:min(70vh,200px)}
+  #tienda .tiSobreArt{height:clamp(86px,28vh,140px)}
+}
+
+/* u52: 6 pestañas (se añade SOBRES) caben en 375 px de alto sin empujar la última fuera. */
+#tienda .tiTab{min-height:clamp(34px,10vh,50px)}
+#tienda .tiTabs{gap:clamp(3px,1vh,7px);padding-top:clamp(4px,1.2vh,10px);padding-bottom:clamp(4px,1.2vh,10px)}
+
