@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=53';   // update 39
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=54';   // update 39
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
 const P = new URLSearchParams(location.search);
@@ -15,14 +15,15 @@ const VERTICAL = (P.has('vertical') && P.get('vertical') !== '0')
 const HORIZONTAL = !VERTICAL;
 const CAM_MODE = (P.get('camara') || (HORIZONTAL ? 'G' : 'A')).toUpperCase();
 if (HORIZONTAL) document.body.classList.add('horizontal');
-// update 53: campo +12,5 % (largo y ancho, misma proporción). Porterías +17,5 % y modeladas de nuevo (toon+outline).
-const F_SCALE = 1.125, G_SCALE = 1.175;
-const HW = 19 * F_SCALE, HL = 24 * F_SCALE;   // 21,375 × 27  (jugable 42,75 × 54 m)
+// update 54: jugable +15 % extra sobre u53 (total ×1,29375 vs v52). La cámara se queda en la escala de u53 (×1,125) para que el campo SE NOTE más grande en partido (en v53 se alejó al mismo ritmo y no se veía).
+// Porterías: mismo tamaño de boca (G_SCALE u53); postes rehechos (radio proporcionado, codos limpios, sin esferas).
+const F_SCALE_U53 = 1.125, F_EXTRA = 1.15, F_SCALE = F_SCALE_U53 * F_EXTRA, CAM_SCALE = F_SCALE_U53, G_SCALE = 1.175;
+const HW = 19 * F_SCALE, HL = 24 * F_SCALE;   // 24,581 × 31,05  (jugable 49,16 × 62,10 m)
 const WX = 21.2 * F_SCALE, WY = 28.0 * F_SCALE;
 const SIDE_X = HW;                        // update 37: pared invisible de banda (centro del balón / límite de jugadores de campo)
-const GW = 5.0 * G_SCALE, POST_R = 0.33, GH = 4.0 * G_SCALE, GD = 2.8 * G_SCALE;   // u53: portería más grande, postes más gordos
+const GW = 5.0 * G_SCALE, POST_R = 0.17, GH = 4.0 * G_SCALE, GD = 2.8 * G_SCALE;   // u54: postes más finos y limpios (u53: 0,33 era un taco)
 const POST_X = GW + POST_R;
-const NET_X = POST_X - 0.12, NET_Z = GH - 0.09;   // caras interiores de la red (laterales / techo)
+const NET_X = POST_X - POST_R, NET_Z = GH - POST_R;   // cara interior del marco (red atada)
 const BR = 0.35;                           // radio del balón (un pelín mayor que el 0,30 del glb para que se lea en móvil)
 // update 14: física del balón más realista. Gravedad algo por encima de 9,81 (balón y personajes a escala ×1,3) para que pese;
 // rozamiento del aire cuadrático (a = -k·|v|·v), bote con restitución 0,65 y pérdida por fricción en el impacto, rodadura en césped.
@@ -38,7 +39,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=53';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=54';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -149,9 +150,46 @@ for (const k in STATS) {
 // update 31: rango más amplio (stats 40-99): 75 -> ×1, 97 -> ×(1+amp), 53 -> ×(1-amp), 42 -> ×(1-1,5·amp)
 function statF(v, amp = 0.15) { return THREE.MathUtils.clamp(1 + amp * (v - 75) / 22, 1 - 1.5 * amp, 1 + 1.1 * amp); }
 // update 53: TIR -> velocidad del chut claramente distinta (TIR 54 ≈ 0,77, 75 = 1,00, 99 ≈ 1,28)
+function shotTirOf(a) { return (a && a.sf && a.sf.t && a.sf.t.tir != null) ? a.sf.t.tir : 75; }
+function shotPreOf(a) { return (a && a.sf && a.sf.t && a.sf.t.pre != null) ? a.sf.t.pre : 75; }
 function shotTirK(a) {
-  const tir = (a && a.sf && a.sf.t && a.sf.t.tir != null) ? a.sf.t.tir : 75;
-  return THREE.MathUtils.clamp(0.72 + (tir - 50) * (0.56 / 49), 0.70, 1.30);
+  // u54: diferencias GRANDES y jugables. TIR 60 → 0,70 ; 75 → 1,00 ; 90 → 1,40 ; 99 → 1,58
+  const tir = shotTirOf(a);
+  return THREE.MathUtils.clamp(0.70 + (tir - 60) * (0.70 / 30), 0.58, 1.62);
+}
+function shotSp(a, power, soft) {
+  const pw = THREE.MathUtils.clamp(power, 0, 1);
+  const base = soft ? (14.0 + 10.0 * pw) : (16.5 + 14.0 * pw);
+  return base * (a && a.keeper ? 1 : shotTirK(a));
+}
+// u54: trompa de elefante en el CHUTAR (ruta real del jugador). Distancia del joystick al centro = elevación.
+// Poco desplazado = raso y controlado; al máximo = tiro alto. Con TIR/PRE bajos la elevación crece rápido y con más
+// variabilidad (se va por encima del larguero si abusas) y hay más desvío lateral; con stats altas, estable, potente y contenido.
+function trunkLoft(a, stick, opts) {
+  const tir = shotTirOf(a), pre = shotPreOf(a);
+  const s = THREE.MathUtils.clamp(+stick || 0, 0, 1);
+  const k = THREE.MathUtils.clamp((tir - 60) / 30, 0, 1);          // 0 = TIR 60, 1 = TIR 90
+  const exp = 0.72 + 0.78 * k;                                     // 60: sube pronto; 90: se queda raso más tiempo
+  const sEff = Math.pow(s, exp);
+  const zMin = 0.55 - 0.18 * k;                                    // raso (pico, m)
+  const zMax = 6.8 - 3.3 * k;                                      // a palanca llena: ~6,8 m (60, por encima del larguero) / ~3,5 m (90, bajo palos)
+  let zPeak = zMin + (zMax - zMin) * sEff;
+  const unstable = (1 - k) * 0.55 + THREE.MathUtils.clamp((70 - pre) / 40, 0, 1) * 0.3;
+  if (!(opts && opts.stable) && unstable > 0.02) zPeak *= 1 + (Math.random() * 2 - 1) * unstable * 0.38;
+  return Math.sqrt(2 * GRAV * Math.max(0.06, zPeak - BR));
+}
+function trunkJitterDeg(a, stick) {
+  const pre = shotPreOf(a), tir = shotTirOf(a);
+  const s = THREE.MathUtils.clamp(+stick || 0, 0, 1);
+  const base = (100 - pre) * 0.48;                                 // PRE 50 ~ 24°; PRE 90 ~ 4,8° (antes 0,28: 14° / 2,8°)
+  const stickAmp = 0.65 + 0.85 * s;                                // al raso, menos; a palanca llena, más
+  const tirAmp = 1 + THREE.MathUtils.clamp((70 - tir) / 35, 0, 0.85);
+  return base * stickAmp * tirAmp;
+}
+function moveStick() {
+  const m = Math.hypot(input.jx || 0, input.jy || 0);
+  if (input.keys && (input.keys.u || input.keys.d || input.keys.l || input.keys.r)) return Math.max(m, 0.85);
+  return m;
 }
 // ===================== CARTAS Y PROGRESIÓN (update 37) =====================
 // STATS de arriba = la IDENTIDAD de cada personaje (su forma de jugar). Cada carta sube de nivel 0 a LV_MAX con MONEDAS:
@@ -953,18 +991,18 @@ function mergeStatic(root) {
 // (portería rival ARRIBA), scroll en Y. F=60° cenital; G=45° más perspectiva, desde detrás
 // de tu portería, con horizonte / gradas de fondo arriba.
 // D,H,look en metros, coords Blender (x derecha, y hacia la portería rival, z arriba).
-const CAMS = {   // update 53: distancias × F_SCALE para el campo más grande (mismos ángulos)
-  A: { layout: 'side',  D: 32.0 * F_SCALE, H: 25.0 * F_SCALE, pitch: 38, fov: 40, xLook: 0.0, follow: false, viewHalfY: 26.5 * F_SCALE },
-  B: { layout: 'side',  D: 21.0 * F_SCALE, H: 15.2 * F_SCALE, pitch: 40, fov: 40, xLook: 5.0 * F_SCALE, follow: true,  viewHalfY: 14.0 * F_SCALE },
-  C: { layout: 'side',  D: 22.5 * F_SCALE, H:  9.0 * F_SCALE, pitch: 28, fov: 34, xLook: 5.5 * F_SCALE, follow: true,  viewHalfY: 10.8 * F_SCALE },
-  D: { layout: 'brawl', D: 38.8 * F_SCALE, H: 61.1 * F_SCALE, pitch: 60, fov: 40, yLook: -3.5 * F_SCALE, follow: false, viewLen: 62.0 * F_SCALE },
-  E: { layout: 'brawl', D: 10.08 * F_SCALE, H: 22.65 * F_SCALE, pitch: 60, fov: 40, lookOff: 3.00 * F_SCALE, follow: true, viewLen: 23.0 * F_SCALE, behind: 6.09 * F_SCALE, ahead: 16.91 * F_SCALE },
-  F: { layout: 'brawl', D: 13.16 * F_SCALE, H: 29.55 * F_SCALE, pitch: 60, fov: 40, lookOff: 3.91 * F_SCALE, follow: true, viewLen: 30.0 * F_SCALE, behind: 7.94 * F_SCALE, ahead: 22.06 * F_SCALE },
+const CAMS = {   // update 54: distancias × CAM_SCALE (u53), no × F_SCALE, para que el +15 % se vea
+  A: { layout: 'side',  D: 32.0 * CAM_SCALE, H: 25.0 * CAM_SCALE, pitch: 38, fov: 40, xLook: 0.0, follow: false, viewHalfY: 26.5 * CAM_SCALE },
+  B: { layout: 'side',  D: 21.0 * CAM_SCALE, H: 15.2 * CAM_SCALE, pitch: 40, fov: 40, xLook: 5.0 * CAM_SCALE, follow: true,  viewHalfY: 14.0 * CAM_SCALE },
+  C: { layout: 'side',  D: 22.5 * CAM_SCALE, H:  9.0 * CAM_SCALE, pitch: 28, fov: 34, xLook: 5.5 * CAM_SCALE, follow: true,  viewHalfY: 10.8 * CAM_SCALE },
+  D: { layout: 'brawl', D: 38.8 * CAM_SCALE, H: 61.1 * CAM_SCALE, pitch: 60, fov: 40, yLook: -3.5 * CAM_SCALE, follow: false, viewLen: 62.0 * CAM_SCALE },
+  E: { layout: 'brawl', D: 10.08 * CAM_SCALE, H: 22.65 * CAM_SCALE, pitch: 60, fov: 40, lookOff: 3.00 * CAM_SCALE, follow: true, viewLen: 23.0 * CAM_SCALE, behind: 6.09 * CAM_SCALE, ahead: 16.91 * CAM_SCALE },
+  F: { layout: 'brawl', D: 13.16 * CAM_SCALE, H: 29.55 * CAM_SCALE, pitch: 60, fov: 40, lookOff: 3.91 * CAM_SCALE, follow: true, viewLen: 30.0 * CAM_SCALE, behind: 7.94 * CAM_SCALE, ahead: 22.06 * CAM_SCALE },
   // G: base F pero 45° bajo la horizontal, cámara detrás del jugador (y de tu portería al defender),
   //    se ve el estadio de fondo y el cielo arriba. Sigue en Y, personajes legibles.
-  G:  { layout: 'brawl', D: 20.3 * F_SCALE, H: 23.5 * F_SCALE, pitch: 45, fov: 50, lookOff: 3.2 * F_SCALE, follow: true, viewLen: 27.5 * F_SCALE, behind: 12.5 * F_SCALE, ahead: 18.5 * F_SCALE, aheadPlay: 7.5 * F_SCALE, showBoard: false },
+  G:  { layout: 'brawl', D: 20.3 * CAM_SCALE, H: 23.5 * CAM_SCALE, pitch: 45, fov: 50, lookOff: 3.2 * CAM_SCALE, follow: true, viewLen: 27.5 * CAM_SCALE, behind: 12.5 * CAM_SCALE, ahead: 18.5 * CAM_SCALE, aheadPlay: 7.5 * CAM_SCALE, showBoard: false },
   // G2: 40°, un poco más alejada, aún más horizonte. El videomarcador 3D se oculta (choca con el HUD y muestra 0-0 fijo).
-  G2: { layout: 'brawl', D: 27.09 * F_SCALE, H: 26.75 * F_SCALE, pitch: 40, fov: 50, lookOff: 4.79 * F_SCALE, follow: true, viewLen: 32.0 * F_SCALE, behind: 14.62 * F_SCALE, ahead: 22.0 * F_SCALE, aheadPlay: 8 * F_SCALE, showBoard: false },
+  G2: { layout: 'brawl', D: 27.09 * CAM_SCALE, H: 26.75 * CAM_SCALE, pitch: 40, fov: 50, lookOff: 4.79 * CAM_SCALE, follow: true, viewLen: 32.0 * CAM_SCALE, behind: 14.62 * CAM_SCALE, ahead: 22.0 * CAM_SCALE, aheadPlay: 8 * CAM_SCALE, showBoard: false },
 };
 let camMode = CAMS[CAM_MODE] ? CAM_MODE : 'A';
 let camFollowY = 0;
@@ -1669,12 +1707,14 @@ function quickShot() {
   if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
   let dir = moveDir();
   if (!dir) dir = goalCenter(user.team).sub(user.pos);          // sin dirección: a portería rival
-  shoot(user, dir, 0.72, true, undefined, undefined, tpOn()); LOG('tiro_rapido', user, { tp: tpOn() });
+  const stick = moveDir() ? THREE.MathUtils.clamp(moveStick(), 0, 1) : 0.22;   // u54: sin palanca = raso controlado
+  shoot(user, dir, 0.72, true, trunkLoft(user, stick), undefined, tpOn()); LOG('tiro_rapido', user, { tp: tpOn(), stick: +stick.toFixed(2) });
   return true;
 }
 function aimedShot(dir, p) {
   if (S.mode !== 'play' || ball.owner !== user) return false;
-  shoot(user, dir.clone(), 0.35 + 0.65 * p, false, undefined, undefined, tpOn()); LOG('tiro_apuntado', user, { p: +p.toFixed(2), tp: tpOn() });
+  const stick = THREE.MathUtils.clamp(p, 0, 1);
+  shoot(user, dir.clone(), 0.35 + 0.65 * stick, false, trunkLoft(user, stick), undefined, tpOn()); LOG('tiro_apuntado', user, { p: +stick.toFixed(2), tp: tpOn(), stick: +stick.toFixed(2) });
   return true;
 }
 function lobDir() {   // CHUT ALTO sin arrastrar: dirección del joystick de mover o portería rival
@@ -2010,7 +2050,7 @@ function releaseShoot(cancel) {
   btnChutar.classList.remove('pulsado');
   if (!input.shootDown) return;
   input.shootDown = false;
-  if (!cancel && ball.owner === user && S.mode === 'play') shoot(user, user.face.clone(), 0.15 + 0.85 * input.charge, true, undefined, undefined, tpOn());
+  if (!cancel && ball.owner === user && S.mode === 'play') { const ch = 0.15 + 0.85 * input.charge; shoot(user, user.face.clone(), ch, true, trunkLoft(user, ch), undefined, tpOn()); }
   input.charge = 0;
 }
 
@@ -2508,16 +2548,23 @@ function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
   dir = dir.clone().normalize();
   if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1);
   if (assist) {
-    // ayuda a apuntar: si el tiro va hacia la portería rival, se corrige para que entre entre los postes
+    // u54: la asistencia ya no clava el tiro en la portería (aplanaba la PRECISIÓN). Corrige solo una fracción según PRE.
     const gy = goalCenter(a.team).y;
     if (dir.y * Math.sign(gy) > 0.3) {
-      const t = (gy - a.pos.y) / dir.y; const xh = a.pos.x + dir.x * t;
-      if (Math.abs(xh) < 10) { dir.set(THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8) - a.pos.x, gy - a.pos.y).normalize(); }
+      const tHit = (gy - a.pos.y) / dir.y; const xh = a.pos.x + dir.x * tHit;
+      if (Math.abs(xh) < 10) {
+        const mix = THREE.MathUtils.clamp((shotPreOf(a) - 40) / 55, 0.12, 0.82);
+        const xt = THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8);
+        const x2 = xh + (xt - xh) * mix;
+        dir.set(x2 - a.pos.x, gy - a.pos.y).normalize();
+      }
     }
   }
-  let sp = hspeed !== undefined ? hspeed : soft ? (TP_V0 + TP_V1 * power) * (a.keeper ? 1 : shotTirK(a)) : (13 + 19 * power) * (a.keeper ? 1 : shotTirK(a));   // u53: TIR = velocidad claramente distinta (también en TIRO/PASE)
-  if (!a.keeper) {   // PRECISIÓN: pequeña dispersión aleatoria (menos con más precisión; la mitad en vaselinas)
-    const j = THREE.MathUtils.degToRad(a.sf.jitterDeg * (hspeed !== undefined ? 0.5 : 1)) * (Math.random() * 2 - 1);
+  const stickForShot = THREE.MathUtils.clamp(power, 0, 1);
+  let sp = hspeed !== undefined ? hspeed : shotSp(a, power, !!soft);
+  if (!a.keeper) {   // PRECISIÓN + palanca: más desvío con poca PRE / TIR y al chutar alto
+    const deg = hspeed !== undefined ? a.sf.jitterDeg * 0.5 : trunkJitterDeg(a, stickForShot);
+    const j = THREE.MathUtils.degToRad(deg) * (Math.random() * 2 - 1);
     if (j) dir.rotateAround(new THREE.Vector2(), j);
   }
   const lob = hspeed !== undefined, bfx = a === user ? bootShot(dir, lob) : null;
@@ -2541,7 +2588,8 @@ function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
   }
   if (efPl) { applyEffect(efPl); efLift = lob ? 0 : 0.5 * a.sf.cur; LOG('efecto', a, { th: Math.round(THREE.MathUtils.radToDeg(efPl.th)), L: +efPl.L.toFixed(1), sgn: efPl.sgn }); }
   ball.pos.z = Math.max(ball.pos.z, BR + 0.05);
-  ball.vel.set(dir.x * sp, dir.y * sp, loft !== undefined ? loft : soft ? 0.35 + 1.1 * power * power + efLift * 0.4 : 0.8 + 3.2 * power * power + efLift);   // chut normal: raso / poca altura (con EFECTO, algo más alto para que se vea la rosca)
+  if (loft === undefined && hspeed === undefined) loft = trunkLoft(a, stickForShot, { stable: a !== user });   // u54: trompa de elefante (IA sin ruido)
+  ball.vel.set(dir.x * sp, dir.y * sp, loft + (hspeed === undefined ? efLift * 0.35 : 0));
   if (hspeed !== undefined) ball.pos.z = BR + 0.02;
   if (hspeed !== undefined && a.lobErr) {   // update 44: chut alto con poca TIR: desvío + potencia irregular + vuelo errático
     const er = a.lobErr, c = Math.cos(er.rot), s_ = Math.sin(er.rot), vx = ball.vel.x;
@@ -5058,10 +5106,11 @@ const _efDir = new THREE.Vector2(), _efFx = { curve: 0, lift: 0, dip: 0, ef: 0, 
 function efFx(bf, pl) { _efFx.curve = bf ? bf.curve || 0 : 0; _efFx.lift = bf ? bf.lift || 0 : 0; _efFx.dip = bf ? bf.dip || 0 : 0; _efFx.ef = pl ? pl.ef : 0; _efFx.efS = pl ? pl.efS : 0; _efFx.efS0 = pl ? pl.efS0 || pl.efS : 0; return _efFx; }
 function updateShotPreview() {   // update 15: con botas de efecto, el chut con mini-joystick enseña su trayectoria (curva / caída)
   lobArc.count = lobGround.count = LOB_DOTS;
-  const bf = bootShot(aim.dir, false, true), pw = 0.35 + 0.65 * aim.power, sp = (tpOn() ? (TP_V0 + TP_V1 * pw) * Math.sqrt(user.sf.tir) : 13 + 19 * pw) * bf.speed;
+  const bf = bootShot(aim.dir, false, true), stick = THREE.MathUtils.clamp(aim.power, 0, 1), pw = 0.35 + 0.65 * stick, sp = shotSp(user, pw, tpOn()) * bf.speed;
   const pl = effectPlan(user, aim.dir, sp, tpOn() ? 0.8 : 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);   // update 34: el indicador enseña la curva en C
   const start = new THREE.Vector3(ball.pos.x + d0.x * 0.4, ball.pos.y + d0.y * 0.4, BR + 0.05);
-  predictFlight(start, new THREE.Vector3(d0.x * sp, d0.y * sp, tpOn() ? 0.35 + 1.1 * pw * pw + (pl ? 0.2 * user.sf.cur : 0) : 0.8 + 3.2 * pw * pw + (pl ? 0.5 * user.sf.cur : 0)), _lobPts, 1.6, 1 / 120, efFx(bf, pl));
+  const vzPrev = trunkLoft(user, stick, { stable: true }) + (pl ? 0.35 * user.sf.cur : 0);
+  predictFlight(start, new THREE.Vector3(d0.x * sp, d0.y * sp, vzPrev), _lobPts, 1.6, 1 / 120, efFx(bf, pl));
   const n = _lobPts.length / 3;
   for (let i = 0; i < LOB_DOTS; i++) {
     const k = Math.min(n - 1, Math.round((i + 0.5) / LOB_DOTS * (n - 1))) * 3;
@@ -5619,7 +5668,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
-  { t: 'CAMPO MÁS GRANDE, SOBRES Y TIROS', d: 'Los 4 campos son un poco más largos y anchos, con porterías más grandes y una red de verdad. Al abrir un sobre, cada premio sale uno a uno, grande y claro. El chute nota de verdad el TIRO, la PRECISIÓN y el EFECTO (trompa elegante: sale abierto y se cierra a portería); la mitad de las bestias chutan recto (efecto 0). Badges nuevos de Murciélago (ICON) y Dante (SUPERSTAR).', c: '#ff8a1e' },   // update 53 (t115u)
+  { t: 'CAMPO, POSTES Y TROMPA DE ELEFANTE', d: 'El campo jugable es más ancho y más largo de verdad (se nota en el partido: la cámara no se aleja para disimularlo). Las porterías tienen postes y larguero redondos, limpios, con la red bien atada. Al chutar, cuanto más alejas el joystick del centro, más alto sale el balón (trompa de elefante): con poco TIRO se va fácil por encima del larguero y se desvía; con TIRO alto el chute es potente, bajo y estable. Sigue la trompa elegante de efecto (9 bestias chutan recto).', c: '#ff8a1e' },   // update 54 (t116u)
   { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
   { t: 'SOBRES Y TIENDA NUEVA', d: 'En la TIENDA solo se compran con monedas los personajes RARO y ESPECIAL (precio alto). Épico, Icon y Superstar salen en los SOBRES: diario gratis, básico y premium, con monedas, chapas, skins y personajes. Si te toca uno que ya tienes, se convierte en chapas. Mejorar una carta cuesta más chapas y la curva sube de verdad con el nivel y la rareza.', c: '#5dff8a' },   // update 52 (t113u)
   { t: 'BADGES, CHAPAS Y MENÚ NUEVO', d: 'Badges nuevos con rareza de verdad: verde RARO, azul ESPECIAL, morado ÉPICO, rojo ICON y amarillo SUPERSTAR, visibles en cartas, colección y tienda. El menú estrena iconos dibujados. Las CHAPAS sirven para mejorar cartas; las monedas, para skins y la tienda. En AJUSTES: regate con deslizamiento de dedo, y en EDITAR CONTROLES puedes ocultar los botones que no quieras.', c: '#ffd23f' },   // update 51 (t110u)
@@ -6384,18 +6433,22 @@ function stripOldGoals(root) {
     if (o.name === 'Postes' || o.name === 'Red_Porterias' || /^net$/i.test(mn) || /^net$/i.test(o.name || '')) quitar.push(o);
   });
   for (const o of quitar) o.removeFromParent();
-  // en el estadio (sin tema) también se quitan los palos del glb: triángulos altos dentro de la caja de la portería
-  const v = new THREE.Vector3();
+  // en el estadio (sin tema) también se quitan los palos del glb: triángulos en la caja de la portería (incl. bases a ras de suelo, y>0,06)
+  const v = new THREE.Vector3(), ya = new THREE.Vector3(), yb = new THREE.Vector3(), yc = new THREE.Vector3();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
     const g = o.geometry.index ? o.geometry.clone() : o.geometry;
     const P = g.attributes.position, src = g.index ? g.index.array : null, n = src ? src.length : P.count, out = [];
-    const inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 * F_SCALE && Math.abs(v.z) > 23.3 * F_SCALE && Math.abs(v.z) < 27.4 * F_SCALE && v.y > 0.15; };
+    const inXZ = (vv) => Math.abs(vv.x) < 6.6 * F_SCALE && Math.abs(vv.z) > 22.8 * F_SCALE && Math.abs(vv.z) < 28.2 * F_SCALE;
     let cut = 0;
     for (let t = 0; t < n; t += 3) {
       const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, c = src ? src[t + 2] : t + 2;
-      if (inGoal(a) && inGoal(b) && inGoal(c)) { cut++; continue; }
+      ya.fromBufferAttribute(P, a).applyMatrix4(o.matrixWorld);
+      yb.fromBufferAttribute(P, b).applyMatrix4(o.matrixWorld);
+      yc.fromBufferAttribute(P, c).applyMatrix4(o.matrixWorld);
+      const maxY = Math.max(ya.y, yb.y, yc.y);
+      if (inXZ(ya) && inXZ(yb) && inXZ(yc) && maxY > 0.05) { cut++; continue; }   // u54: quita también el calcetín rojo de la base (y bajo)
       out.push(a, b, c);
     }
     if (cut && out.length) { const ng = g.clone(); ng.setIndex(out); o.geometry = ng; }
@@ -6435,13 +6488,13 @@ function setupNet() {
   bindNet(o);
 }
 function buildPorterias(T) {
-  const group = new THREE.Group(); group.name = 'Porterias_u53';
+  const group = new THREE.Group(); group.name = 'Porterias_u54';
   const postCol = new THREE.Color((T && T.colors && T.colors.post) || '#f3f5fa');
   const netCol = new THREE.Color((T && T.colors && T.colors.net) || '#e8eef6');
   const postMat = new THREE.MeshToonMaterial({ color: postCol, name: 'post' }); postMat.userData.toon = true;
   const netSheet = new THREE.MeshBasicMaterial({ color: netCol, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, name: 'netSheet' });
   const netRope = new THREE.MeshBasicMaterial({ color: netCol.clone().lerp(new THREE.Color('#ffffff'), 0.35), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, name: 'net' });
-  const R = POST_R, segs = 14;
+  const R = POST_R, Rm = POST_R * 0.92, segs = 28, tubeSegs = 16;
   const addOl = (mesh) => {
     try { ensureSmoothN(mesh.geometry); } catch (_) {}
     const ol = new THREE.Mesh(mesh.geometry, OUTLINE_MAT_EST);
@@ -6451,7 +6504,7 @@ function buildPorterias(T) {
     mesh.parent.add(ol);
   };
   const addCyl = (parent, ax, len, r, gx, gy, gz, name) => {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs, 1, false), postMat);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs, 1, true), postMat);   // open-ended: el codo cierra la unión (sin tapa plana ni bola)
     mesh.name = name || 'Palo';
     if (ax === 'x') mesh.rotation.z = Math.PI / 2;
     else if (ax === 'y') mesh.rotation.x = Math.PI / 2;
@@ -6460,10 +6513,16 @@ function buildPorterias(T) {
     parent.add(mesh); addOl(mesh);
     return mesh;
   };
-  const addSph = (parent, r, gx, gy, gz, name) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), postMat);
-    mesh.name = name || 'Nudo'; mesh.position.copy(g2t(gx, gy, gz)); mesh.castShadow = true;
+  // codo de 90° en el plano XZ del juego (three XY): une poste vertical y larguero, sin esfera
+  const addElbowXZ = (parent, sx, gy, r, rm, gz, name) => {
+    const geo = new THREE.TorusGeometry(rm, r, tubeSegs, 18, Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, postMat);
+    mesh.name = name || 'Codo';
+    mesh.position.copy(g2t(sx * (POST_X - rm), gy, gz - rm));
+    mesh.rotation.y = sx < 0 ? Math.PI : 0;
+    mesh.castShadow = true;
     parent.add(mesh); addOl(mesh);
+    return mesh;
   };
   // red: caras (fondo, laterales, techo) con caída y panza, más malla de cuerdas
   const netPos = [], netIdx = [], ropePos = [], ropeIdx = [];
@@ -6473,7 +6532,7 @@ function buildPorterias(T) {
     const ax = THREE.MathUtils.clamp(x / GW, -1, 1);
     const hz = THREE.MathUtils.clamp(z / GH, 0, 1);
     const belly = (1 - ax * ax) * Math.sin(Math.PI * hz);
-    const drop = 0.38 * belly * (0.25 + 0.75 * u);          // caída de la red
+    const drop = 0.42 * belly * u;                          // u54: en el marco (u=0) la red está atada, sin fleco
     const back = 0.22 * belly * Math.sin(Math.PI * u);       // panza hacia atrás
     return { x, y: y + s * back, z: Math.max(0.04, z - drop) };
   };
@@ -6515,17 +6574,19 @@ function buildPorterias(T) {
   for (const s of [-1, 1]) {
     const side = new THREE.Group(); side.name = s > 0 ? 'Porteria_N' : 'Porteria_S';
     const y0 = s * HL, y1 = s * (HL + GD), ym = s * (HL + GD / 2);
-    // postes delanteros y traseros, largueros, largueros de fondo y largueros laterales del techo
+    // u54: postes y larguero redondos, uniones con codo. Los cilindros solapan un poco el codo (sin rendija ni z-fighting).
+    const Rb = R * 0.84;
+    const Rmb = Rm * 0.84;
+    const OL = 0.04;   // solape en la unión
     for (const sx of [-1, 1]) {
-      addCyl(side, 'z', GH, R, sx * POST_X, y0, GH / 2, 'Palo');
-      addCyl(side, 'z', GH, R * 0.82, sx * POST_X, y1, GH / 2, 'PaloFondo');
-      addCyl(side, 'y', GD, R * 0.82, sx * POST_X, ym, GH, 'LargueroLado');
-      addSph(side, R, sx * POST_X, y0, GH, 'Esquina');
-      addSph(side, R * 0.82, sx * POST_X, y1, GH, 'EsquinaFondo');
-      addSph(side, R * 0.82, sx * POST_X, y1, 0.12, 'PieFondo');
+      addCyl(side, 'z', GH - Rm + OL + 0.02, R, sx * POST_X, y0, (GH - Rm + OL + 0.02) / 2 - 0.01, 'Palo');   // 1 cm enterrado, sin tapa/calcetín
+      addElbowXZ(side, sx, y0, R, Rm, GH, 'Codo');
+      addCyl(side, 'z', GH - Rmb + OL, Rb, sx * POST_X, y1, (GH - Rmb + OL) / 2, 'PaloFondo');
+      addElbowXZ(side, sx, y1, Rb, Rmb, GH, 'CodoFondo');
+      addCyl(side, 'y', GD + 2 * OL, Rb, sx * POST_X, ym, GH, 'LargueroLado');
     }
-    addCyl(side, 'x', 2 * POST_X, R, 0, y0, GH, 'Larguero');
-    addCyl(side, 'x', 2 * POST_X, R * 0.82, 0, y1, GH, 'LargueroFondo');
+    addCyl(side, 'x', 2 * (POST_X - Rm) + 2 * OL, R, 0, y0, GH, 'Larguero');
+    addCyl(side, 'x', 2 * (POST_X - Rmb) + 2 * OL, Rb, 0, y1, GH, 'LargueroFondo');
     group.add(side);
 
     const NX = 14, NZ = 8, ND = 8;
@@ -6563,7 +6624,7 @@ function buildCampo(key) {
   }
   const T = TEMAS[key] || null;
   const root = campoGLTF.scene.clone(true);
-  root.scale.set(F_SCALE, 1, F_SCALE);   // update 53: campo visual al mismo +12,5 % que la física
+  root.scale.set(F_SCALE, 1, F_SCALE);   // update 54: campo visual al mismo F_SCALE que la física (+15 % sobre u53)
   const mats = new Map();
   root.traverse((o) => { if (!o.isMesh) return; const one = (m) => { let c = mats.get(m); if (!c) { c = m.clone(); mats.set(m, c); } return c; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
   if (T) {
@@ -6581,7 +6642,7 @@ function buildCampo(key) {
         for (let t = 0; t < n; t += 3) { const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, c = src ? src[t + 2] : t + 2; if (ok[a] && ok[b] && ok[c]) out.push(a, b, c); }
         // los postes (material 'white', dentro de la caja de las porterías) pasan a su propio material 'post' (color propio en cada tema)
         if (o.material.name === 'white' && T.colors.post) {
-          const rest = [], inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 * F_SCALE && Math.abs(v.z) > 23.3 * F_SCALE && Math.abs(v.z) < 27.4 * F_SCALE && v.y > 0.15; };
+          const rest = [], inGoal = (i) => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return Math.abs(v.x) < 5.9 * F_SCALE && Math.abs(v.z) > 23.3 * F_SCALE && Math.abs(v.z) < 27.4 * F_SCALE && v.y > 0.06; };
           for (let t = 0; t < out.length; t += 3) if (!(inGoal(out[t]) && inGoal(out[t + 1]) && inGoal(out[t + 2]))) rest.push(out[t], out[t + 1], out[t + 2]);
           out.length = 0; out.push(...rest);   // u53: los postes del glb se tiran; se ponen las porterías nuevas (toon+outline)
         }
@@ -7048,7 +7109,9 @@ Object.assign(window.__game, {
   advance: (sec, step = 1 / 60, draw = true) => { for (let t = 0; t < sec - 1e-6; t += step) { if (S.mode !== 'menu' && S.mode !== 'end') update(step); if (draw) render(step); } },
   forceGoal: (team) => goalScored(team),
   selectChar: (i) => selectChar(i), STATS, openColeccion, closeColeccion, colGo, menuPlay: (pr) => menuPlay(pr), goalWindow, setAimAssist, BOOTS, BOOTS_ST, bootShot, openTienda, closeTienda,
-  shootUser: (p, dx, dy) => shoot(user, new THREE.Vector2(dx, dy), p, false),
+  shootUser: (p, dx, dy, loft) => shoot(user, new THREE.Vector2(dx, dy), p, false, loft === undefined ? trunkLoft(user, p, { stable: true }) : loft, undefined, tpOn()),
+  humanAimed: (dx, dy, stick) => aimedShot(new THREE.Vector2(dx, dy), stick),
+  humanQuick: () => quickShot(),
   equipBoots: (k) => { if (!BOOTS_ST.owned.includes(k)) BOOTS_ST.owned.push(k); BOOTS_ST.equip = k; saveBoots(); refreshBootsVisual(); }, openMenu: () => openMenu(),
  setRival: (i) => { rivalSel = i; }, CHARS,
   HORIZONTAL, VERTICAL, CAMS,
@@ -7801,7 +7864,10 @@ Object.assign(window.__game, { avisoEvento, hatVivo, MS_get, msShow, msHide, get
 Object.defineProperties(window.__game, { perf: { get: () => PERF, configurable: true }, rueda: { get: () => ({ pos: RUEDA.pos, target: RUEDA.target, sp: RUEDA.sp, n: RUEDA.items.length }), configurable: true } });   // update 35 (getters de verdad: Object.assign los congela)
 Object.defineProperty(window.__game, 'campoDeco', { get: () => campoDeco, configurable: true });   // update 39
 Object.defineProperty(window.__game, 'campoRoot', { get: () => campoRoot, configurable: true });   // update 40: para el escaneo del terreno de juego
-Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, lobDeEspaldas, LOB_BACK_DEG, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
+Object.defineProperty(window.__game, 'camera', { get: () => camera, configurable: true });
+Object.defineProperty(window.__game, 'renderer', { get: () => renderer, configurable: true });
+Object.defineProperty(window.__game, 'scene', { get: () => scene, configurable: true });
+Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53 }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, lobDeEspaldas, LOB_BACK_DEG, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
 Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS, GK_ONLY, GK_STATS, GK_STAT_KEYS, statsAt, progCurve, lvCost, LV_MAX, LV_REF, TIERS, tierDe, progMejorar, monedasPartido, monedasTitulo, MON_PARTIDO, MON_TITULO,
   rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, LOB_NERF, LOB_K_MAX, GK44, lobErrK, lobErrRoll, LOB_ERR, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
@@ -7816,7 +7882,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=53' : 'assets/audio/menu_musica.mp3?v=53'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=54' : 'assets/audio/menu_musica.mp3?v=54'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -7856,7 +7922,7 @@ Object.assign(window.__game, { skinGC, skinTexN: () => Object.keys(SKIN_TEX_R).l
   others: menuChars.filter((m) => m.root.visible).length + Object.values(GK_PROB).filter((g) => g.root.visible).length, view: menuCam.view ? { ...menuCam.view } : null }) });
 Object.assign(window.__game, { regalo: () => ({ hoy: REGALO_HOY, key: REGALO_KEY, mon: REGALO_MON }), HL, lobStatKTir: (t) => lobStatK({ sf: { t: { tir: t } } }), altoSens, altoSensU });
 Object.defineProperties(window.__game, { META: { get: () => META, configurable: true }, PROG: { get: () => PROG, configurable: true }, ALIN: { get: () => ALIN, configurable: true }, matchSig: { get: () => matchSig, configurable: true } });
-Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, shotTirK, STATS, F_SCALE, G_SCALE, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
+Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, shotTirK, shotSp, shotTirOf, shotPreOf, trunkLoft, trunkJitterDeg, STATS, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
