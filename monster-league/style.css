@@ -1932,3 +1932,23 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 .appVerLobby{position:absolute;top:calc(env(safe-area-inset-top) + 10px + clamp(40px,10vh,50px) + 2px);right:calc(env(safe-area-inset-right) + 8px);z-index:6;margin:0;text-shadow:0 1px 0 #14193a;pointer-events:none}
 #menu.lobby .appVerLobby{top:calc(clamp(40px,calc(var(--u)*11),54px) + 2px);right:4px}
 #ajustes .ajTit .appVer{color:#8fa0c8}
+
+/* update 57: HUD estilo Brawl (Lilita + borde grueso) */
+#marcador.m32{font-family:"Lilita One",system-ui,sans-serif}
+#marcador.m32 .gol{-webkit-text-stroke:2px #14193a;text-shadow:0 2px 0 #14193a,0 3px 0 rgba(0,0,0,.25);letter-spacing:.5px}
+#marcador.m32 #reloj{font-family:"Lilita One",system-ui,sans-serif;-webkit-text-stroke:.8px #0a1020;letter-spacing:1px}
+#marcador.m32 .nom,#marcador.m32 .nom b{font-family:"Lilita One",system-ui,sans-serif;font-weight:400;-webkit-text-stroke:.5px rgba(20,25,58,.8);letter-spacing:.5px}
+#banner.r33.kGol,#banner.r33.kGol.bAzul,#banner.r33.kGol.bRojo{letter-spacing:2px;--f1:#fffce6;--f2:#ffd428;--fx:#ffbe14}
+/* u57b: ¡GOOOL! oro sólido y opaco: relleno degradado dorado (sin mezclarse con el césped), capa de tinta detrás con borde grueso + sombra; entra ya opaco */
+#banner.r33.kGol .rt{opacity:1}
+#banner.r33.kGol .rtI{background:linear-gradient(180deg,#fffbe0 0%,#ffef7a 22%,#ffd21f 48%,#ffb000 72%,#ff8a00 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:#ffd21f!important;-webkit-text-stroke:0!important;text-shadow:none!important}
+#banner.r33.kGol .rtI::before{content:attr(data-t)!important;display:block!important;position:absolute;left:0;top:0;z-index:-1;background:none;-webkit-text-fill-color:#14193a;color:#14193a;-webkit-text-stroke:.17em #14193a;text-shadow:0 .09em 0 #14193a,0 .16em 0 rgba(10,14,36,.55)}
+#banner.r33.kGol .rtB{opacity:0!important;visibility:hidden}
+#banner.r33.kGol .rtSub{background:linear-gradient(180deg,#ffd84a,#ffae00);color:#fff;-webkit-text-stroke:.07em #14193a;paint-order:stroke fill;text-shadow:0 .08em 0 #14193a}
+#banner.r33.on:not(.p1).kGol .rtSub,#banner.r33.on.p1.kGol .rtSub{animation:rtSubIn57 .35s cubic-bezier(.2,1.5,.4,1) .3s both}
+@keyframes rtSubIn57{0%{transform:translateY(60%) scale(.2);opacity:1}100%{transform:none;opacity:1}}
+#banner.r33.on:not(.p1).kGol .rt{animation-name:rtInGol57}
+#banner.r33.on.p1.kGol .rt{animation-name:rtInGol57B}
+@keyframes rtInGol57{0%{transform:translateY(-30%) scale(2.1);opacity:1}22%{transform:scale(.86,1.12)}32%{transform:scale(1.12,.92)}42%{transform:none}56%{transform:scale(1.07)}70%{transform:none}84%{transform:scale(1.05)}100%{transform:none;opacity:1}}
+@keyframes rtInGol57B{0%{transform:translateY(-30%) scale(2.1);opacity:1}22%{transform:scale(.86,1.12)}32%{transform:scale(1.12,.92)}42%{transform:none}56%{transform:scale(1.07)}70%{transform:none}84%{transform:scale(1.05)}100%{transform:none;opacity:1}}
+#confeti b:nth-child(3n){width:12px;height:12px;border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}

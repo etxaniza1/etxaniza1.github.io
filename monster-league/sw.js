@@ -1,8 +1,8 @@
 /* Beast Strikers service worker (u55).
    Actualiza solo: skipWaiting + clients.claim, borra cachés viejas y no sirve
    HTML/JS/CSS stale (network-first / no-store). Así un móvil con PWA no se queda
-   en un main.js anterior aunque la web ya vaya en v56. */
-const VER = '56';
+   en un main.js anterior aunque la web ya vaya en v57. */
+const VER = '57';
 const CACHE = 'bs-v' + VER;
 
 self.addEventListener('install', (event) => {
