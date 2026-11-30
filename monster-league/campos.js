@@ -18,18 +18,18 @@ export const TEMAS = {
   dbg: { hide: HIDE, crop: CROP, bg: '#000000', apron: '#000000', colors: { blue: '#0000ff', red: '#ff0000', white: '#00ff00', paving: '#ff88cc', pavingDark: '#8800ff', track: '#884400', ground: '#556600', path: '#ffffff', net: '#888888' } },
   volcan: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#3a1410', apron: '#2a2224', sky: ['#120606', '#5a1a0e', '#c2471b'],
-    colors: { ...GRASS('#3b3336', '#353033', '#2e292b', '#443a3a'), blue: '#2c2528', red: '#3d3336', white: '#4a4043', post: '#e7d3b3', net: '#e9dccb',
+    colors: { ...GRASS('#4a3536', '#3c2c2e', '#342628', '#553c3c'), blue: '#2c2528', red: '#3d3336', white: '#4a4043', post: '#e7d3b3', net: '#e9dccb',
       paving: '#352d30', pavingDark: '#2a2326', track: '#4a2216', ground: '#231c1e', path: '#2d2427' },
     glow: { line: '#ff8a1e' },
   },
   hielo: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#1b2c5a', apron: '#dfeaf5', sky: ['#081233', '#1f3a7a', '#5d86c9'],
-    colors: { ...GRASS('#d5e1ed', '#cad8e6', '#cfdcea', '#c2d1e1'), line: '#2f6fe0', blue: '#4f9fe0', red: '#86c8f2', white: '#f4f9ff', post: '#ffffff', net: '#ffffff',
+    colors: { ...GRASS('#d8edfb', '#c4d8ec', '#cfe4f4', '#b9cfe3'), line: '#2f6fe0', blue: '#4f9fe0', red: '#86c8f2', white: '#f4f9ff', post: '#ffffff', net: '#ffffff',
       paving: '#e2ecf6', pavingDark: '#cbdcee', track: '#9fc6e8', ground: '#eef4fa', path: '#d6e4f2' },
   },
   setas: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#2c1d55', apron: '#2b4d22', sky: ['#120a2c', '#3b2470', '#8a5bc0'],
-    colors: { ...GRASS('#4f8f2e', '#467f29', '#3f7425', '#5a9a38'), line: '#f3f0d8', blue: '#5c3a22', red: '#6e4a2c', white: '#8a6640', post: '#7a5232', net: '#f4efe0',
+    colors: { ...GRASS('#55a832', '#3f8a26', '#367820', '#63b83c'), line: '#f3f0d8', blue: '#5c3a22', red: '#6e4a2c', white: '#8a6640', post: '#7a5232', net: '#f4efe0',
       paving: '#3b6a2b', pavingDark: '#325c24', track: '#5b4630', ground: '#284a20', path: '#4a3b28' },
   },
 };
@@ -597,4 +597,230 @@ export function buildDeco(T, key, o = {}) {
   }
   for (const m of group.children) if (m.isMesh) { m.castShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); }
   return { group, key, update: (dt, cam) => { for (const f of upd) f(dt, cam); }, stats: { liso: lg ? lg.attributes.position.count : 0, props: pg ? pg.attributes.position.count : 0, flat: fg ? fg.attributes.position.count : 0, glow: gg ? gg.attributes.position.count : 0 } };
+}
+
+
+// ========== update 57: césped a franjas + vida de estadio (barato) ==========
+const GRASS_PAL = {
+  estadio: { a: '#3ec94c', b: '#2b9e38' },
+  volcan: { a: '#4a3536', b: '#3c2c2e' },
+  hielo: { a: '#d8edfb', b: '#c4d8ec' },
+  setas: { a: '#55a832', b: '#3f8a26' },
+};
+const LIFE_PAL = {
+  estadio: { shirts: [0xff3b4a, 0x3b7dff, 0xffd23f, 0xffffff, 0xff7a2a, 0x2ee66a, 0x7a4bff], rail: 0xc9a24a, flagA: 0xff3b4a, flagB: 0x3b7dff, spot: 0xfff1c4, board: 0x1e2a4a },
+  volcan: { shirts: [0xff6a1a, 0x8a1a10, 0xffd23f, 0x2a1010, 0xff8a1e, 0xffffff], rail: 0x6a3a22, flagA: 0xff8a1e, flagB: 0x8a1a10, spot: 0xffb068, board: 0x2a1614 },
+  hielo: { shirts: [0x3b7dff, 0xffffff, 0x8fd0ff, 0x2f6fe0, 0xdfeaf5, 0xffd23f], rail: 0xd8e8f8, flagA: 0x2f6fe0, flagB: 0xffffff, spot: 0xe8f4ff, board: 0x1a3260 },
+  setas: { shirts: [0xff6ee0, 0x5dff8a, 0xffd23f, 0x7a4bff, 0xffffff, 0x4f8f2e], rail: 0x7a5232, flagA: 0xff6ee0, flagB: 0x5dff8a, spot: 0xffe9a0, board: 0x2c1d55 },
+};
+
+function grassStripes(T, m, pal) {
+  if (!m || m.userData.grass57) return;
+  m.userData.grass57 = true;
+  const uA = { value: new T.Color(pal.a) }, uB = { value: new T.Color(pal.b) };
+  m.userData.grassU = { uGrassA: uA, uGrassB: uB };
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, renderer) => {
+    if (prev) prev(sh, renderer);
+    sh.uniforms.uGrassA = uA; sh.uniforms.uGrassB = uB;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vGrassW;\nvoid main() {')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGrassW = (modelMatrix * vec4( transformed, 1.0 )).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vGrassW;\nuniform vec3 uGrassA;\nuniform vec3 uGrassB;\nvoid main() {')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+	float stripe = step(0.5, fract(vGrassW.z * 0.145));
+	float tick = step(0.78, abs(fract(vGrassW.x * 0.72) - 0.5) + abs(fract(vGrassW.z * 0.72) - 0.5));
+	diffuseColor.rgb = mix(uGrassA, uGrassB, stripe);
+	diffuseColor.rgb *= 1.0 - 0.05 * tick;`);
+  };
+  m.customProgramCacheKey = () => 'mlGrass57';
+  m.needsUpdate = true;
+}
+
+/** Reskinea el césped del glb (franjas de siega + detalle mínimo, sin ruido). No toca la geometría jugable. */
+export function styleGrass(T, root, key, tema) {
+  const pal = GRASS_PAL[key] || GRASS_PAL.estadio;
+  const names = /^(grassA|grassB)$/;   // u57: solo césped jugable (grassRun es enorme y sale caro)
+  const seen = new Set();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m || seen.has(m) || !names.test(m.name || '')) continue;
+      seen.add(m);
+      if (key === 'estadio') m.color.set(pal.a);
+      grassStripes(T, m, pal);
+    }
+  });
+  return pal;
+}
+
+function flagGeo(T) {
+  const g = new T.BufferGeometry();
+  const p = new Float32Array([0, 0, 0,  1.15, 0.12, 0,  1.15, 0.78, 0,  0, 0.7, 0]);
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.computeVertexNormals();
+  return g;
+}
+
+
+// geometrías del aficionado (no indexadas, con color de vértice = sombreado horneado; el tono lo pone instanceColor)
+function fanBake(T, parts) {
+  const L = new T.Vector3(-0.35, 0.8, 0.5).normalize(), n = new T.Vector3(); let total = 0;
+  const gs = parts.map(([g, m]) => { const q = g.toNonIndexed(); q.applyMatrix4(m); q.computeVertexNormals(); total += q.attributes.position.count; return q; });
+  const P = new Float32Array(total * 3), C = new Float32Array(total * 3); let o = 0;
+  for (const g of gs) { const gp = g.attributes.position, gn = g.attributes.normal;
+    for (let k = 0; k < gp.count; k++) { P.set([gp.getX(k), gp.getY(k), gp.getZ(k)], (o + k) * 3); n.set(gn.getX(k), gn.getY(k), gn.getZ(k));
+      const d = n.dot(L), sh = d > 0.25 ? 1.0 : d > -0.2 ? 0.82 : 0.64; C.set([sh, sh, sh], (o + k) * 3); }
+    o += gp.count; g.dispose(); }
+  const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('color', new T.BufferAttribute(C, 3)); out.computeBoundingSphere(); return out;
+}
+function fanBody(T, up) {
+  const M = (x, y, z, rz) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, 0, rz || 0)), new T.Vector3(1, 1, 1));
+  const body = new T.CylinderGeometry(0.15, 0.19, 0.42, 5, 1, true);
+  const arm = new T.CylinderGeometry(0.045, 0.045, 0.32, 3, 1, true);
+  const parts = [[body, M(0, 0.21, 0)]];
+  if (up) parts.push([arm, M(-0.22, 0.52, 0, -0.35)], [arm.clone(), M(0.22, 0.52, 0, 0.35)]);
+  else parts.push([arm, M(-0.2, 0.25, 0, -0.25)], [arm.clone(), M(0.2, 0.25, 0, 0.25)]);
+  return fanBake(T, parts);
+}
+function fanHead(T) {
+  return fanBake(T, [[new T.IcosahedronGeometry(0.175, 0), new T.Matrix4().makeTranslation(0, 0.58, 0)]]);
+}
+/** Público instanced + banderines + focos. Unidades locales del glb (el grupo va al root escalado). */
+export function buildLife(T, key, o = {}) {
+  const pal = LIFE_PAL[key] || LIFE_PAL.estadio;
+  const group = new T.Group(); group.name = 'Campo_Life'; group.userData.deco = true;
+  const r = rng(0x573001 + (key.length * 17));
+  const baja = !!o.baja;
+  const wx = 22.25, wy = 29.35;
+  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : 240;   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
+  // u57b: figuras low-poly tipo Brawl (cabeza redonda + cuerpo + brazos), opacas, sin textura ni discard:
+  // 3 InstancedMesh (cuerpos brazos arriba / abajo, cabezas). Sombreado horneado en color de vértice x color de instancia.
+  const nUp = Math.ceil(nCrowd * 0.55), nDn = nCrowd - nUp;
+  const fanM = new T.MeshBasicMaterial({ vertexColors: true });
+  const bodyUp = new T.InstancedMesh(fanBody(T, true), fanM, nUp), bodyDn = new T.InstancedMesh(fanBody(T, false), fanM, nDn);
+  const heads = new T.InstancedMesh(fanHead(T), fanM, nCrowd);
+  const crowd = heads;
+  const dummy = new T.Object3D();
+  const shirts = pal.shirts;
+  let i = 0;
+  const SKIN = [0xffd2a6, 0xf2b98a, 0xc68a5c, 0x8d5a3a, 0x9fe0ff, 0xb8f08a];
+  let iu = 0, idn = 0; const tc = new T.Color();
+  const placeFan = (x, y, h, ry) => {
+    if (i >= nCrowd) return;
+    dummy.position.set(x, h, -y);
+    dummy.rotation.set(0, ry + (r() - 0.5) * 0.5, 0);
+    const s = 1.05 + r() * 0.3;
+    dummy.scale.set(s, s, s);
+    dummy.updateMatrix();
+    const up = (iu < nUp) && (idn >= nDn || r() < 0.55);
+    if (up) { bodyUp.setMatrixAt(iu, dummy.matrix); bodyUp.setColorAt(iu, tc.set(shirts[(r() * shirts.length) | 0])); iu++; }
+    else { bodyDn.setMatrixAt(idn, dummy.matrix); bodyDn.setColorAt(idn, tc.set(shirts[(r() * shirts.length) | 0])); idn++; }
+    heads.setMatrixAt(i, dummy.matrix); heads.setColorAt(i, tc.set(SKIN[(r() * SKIN.length) | 0]));
+    i++;
+  };
+  // Público SOBRE las gradas del glb (no detrás, en el césped exterior).
+  // Valla local ~22.25 / 29.35; primera fila de asientos tras el pasillo, sube hacia fuera.
+  const rowsS = baja ? 2 : 4, colsS = baja ? 14 : 22;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < rowsS; row++) {
+      const xx = side * (25.95 + row * 1.14);
+      const hy = 1.45 + row * 0.78;
+      for (let col = 0; col < colsS; col++) {
+        const y = -26.5 + (col + (row % 2) * 0.28) * (53 / colsS);
+        if (Math.abs(y) < 3.2) continue;
+        placeFan(xx + (r() - 0.5) * 0.18, y + (r() - 0.5) * 0.18, hy, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+      }
+    }
+  }
+  const rowsE = baja ? 2 : 4, colsE = baja ? 12 : 18;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < rowsE; row++) {
+      const yy = side * (30.5 + row * 1.12);
+      const hy = 1.35 + row * 0.92;
+      for (let col = 0; col < colsE; col++) {
+        const x = -19.2 + (col + (row % 2) * 0.32) * (38.4 / colsE);
+        placeFan(x + (r() - 0.5) * 0.18, yy + (r() - 0.5) * 0.2, hy, side > 0 ? 0 : Math.PI);
+      }
+    }
+  }
+  heads.count = i; bodyUp.count = iu; bodyDn.count = idn;
+  for (const m of [heads, bodyUp, bodyDn]) {
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.frustumCulled = false; m.userData.deco = true; m.castShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); group.add(m);
+  }
+  heads.name = 'Publico'; bodyUp.name = 'Publico_CuerposArriba'; bodyDn.name = 'Publico_Cuerpos';
+
+  // banderines: 2 InstancedMesh (mástil + tela), un draw call cada uno (sin animar en móvil)
+  const nFlag = baja ? 8 : 16;
+  const fg = flagGeo(T);
+  const flags = new T.Group(); flags.name = 'Banderines_Life';
+  const flagList = [];
+  const poleG = new T.CylinderGeometry(0.04, 0.05, 2.4, 5);
+  const poles = new T.InstancedMesh(poleG, new T.MeshBasicMaterial({ color: pal.rail }), nFlag);
+  const flagsA = new T.InstancedMesh(fg, new T.MeshBasicMaterial({ color: pal.flagA, side: T.DoubleSide }), Math.ceil(nFlag / 2));
+  const flagsB = new T.InstancedMesh(fg, new T.MeshBasicMaterial({ color: pal.flagB, side: T.DoubleSide }), Math.floor(nFlag / 2));
+  const pd = new T.Object3D(); let ia = 0, ib = 0;
+  for (let k = 0; k < nFlag; k++) {
+    const along = k < nFlag / 2;
+    const tt = along ? (k / (nFlag / 2 - 1) - 0.5) * 48 : (k - nFlag / 2) / (nFlag / 2 - 1) * 36 - 18;
+    const x = along ? (k % 2 === 0 ? wx + 0.35 : -wx - 0.35) : tt;
+    const y = along ? tt : (k % 2 === 0 ? wy + 0.2 : -wy - 0.2);
+    const ry = along ? (x > 0 ? -Math.PI / 2 : Math.PI / 2) : (y > 0 ? Math.PI : 0);
+    pd.position.set(x, 2.3, -y); pd.rotation.set(0, 0, 0); pd.scale.set(1, 1, 1); pd.updateMatrix();
+    poles.setMatrixAt(k, pd.matrix);
+    pd.position.set(x, 2.55, -y); pd.rotation.set(0, ry, 0); pd.updateMatrix();
+    if (k % 2) { flagsB.setMatrixAt(ib++, pd.matrix); } else { flagsA.setMatrixAt(ia++, pd.matrix); }
+  }
+  poles.instanceMatrix.needsUpdate = true; flagsA.instanceMatrix.needsUpdate = true; flagsB.instanceMatrix.needsUpdate = true;
+  poles.frustumCulled = flagsA.frustumCulled = flagsB.frustumCulled = false;
+  flags.add(poles); flags.add(flagsA); flags.add(flagsB);
+  // vallas publicitarias (4 rectángulos de color, 1 mesh fusionado si se puede)
+  const boardG = new T.BoxGeometry(6.5, 1.05, 0.12);
+  const boardM = new T.MeshBasicMaterial({ color: pal.board });
+  const boards = new T.InstancedMesh(boardG, boardM, 8);
+  const bd = new T.Object3D();
+  const bpos = [
+    [0, wy + 1.6, 1.15, 0], [0, -wy - 1.6, 1.15, Math.PI],
+    [wx + 1.5, 12, 1.15, -Math.PI / 2], [wx + 1.5, -12, 1.15, -Math.PI / 2],
+    [-wx - 1.5, 12, 1.15, Math.PI / 2], [-wx - 1.5, -12, 1.15, Math.PI / 2],
+    [10, wy + 1.6, 1.15, 0], [-10, -wy - 1.6, 1.15, Math.PI],
+  ];
+  for (let k = 0; k < 8; k++) {
+    const [x, y, h, ry] = bpos[k];
+    bd.position.set(x, h, -y); bd.rotation.set(0, ry, 0); bd.scale.set(1, 1, 1); bd.updateMatrix();
+    boards.setMatrixAt(k, bd.matrix);
+  }
+  boards.instanceMatrix.needsUpdate = true;
+  boards.frustumCulled = false; boards.userData.deco = true;
+  if (key !== 'estadio') flags.add(boards);
+  group.add(flags);
+
+  // focos (conos aditivos baratos); fuera en Baja
+  const spots = new T.Group(); spots.name = 'Focos';
+  if (!baja && o.spots !== false) {
+    const cone = new T.ConeGeometry(6.5, 22, 12, 1, true);
+    const sMat = new T.MeshBasicMaterial({ color: pal.spot, transparent: true, opacity: 0.045, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false });
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const mesh = new T.Mesh(cone, sMat);
+      mesh.position.set(sx * (wx + 8), 18, -sy * (wy + 6));
+      mesh.lookAt(0, 0, 0);
+      mesh.rotateX(Math.PI / 2);
+      mesh.userData.deco = true;
+      spots.add(mesh);
+    }
+  }
+  spots.visible = !baja;
+  group.add(spots);
+
+  if (key === 'estadio' && o.spots !== false) group.add(skyDome(T, ['#2a6ab8', '#5eb6ef', '#d8f0ff']));
+
+  for (const m of group.children) { if (m.isMesh) { m.castShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); } }
+  let tAcc = 0;
+  return {
+    group, key,
+    update: () => {},
+    setBaja: (on) => { spots.visible = !on; if (on) { /* crowd stays, cheaper than hiding */ } },
+  };
 }

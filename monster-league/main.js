@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=56';   // update 39 / 55
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=57';   // update 39 / 55 / 57
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '56';   // update 56: visible en menú/ajustes; SW + ?v= alineados
+const APP_VER = '57';   // update 57: visible en menú/ajustes; SW + ?v= alineados
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=56';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=57';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -706,14 +706,14 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH0 ? 1.5 : 
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#a8d8f5');
+scene.background = new THREE.Color('#5eb6ef');
 const camera = new THREE.PerspectiveCamera(40, 9 / 16, 1, 500);
 // GameCamera (Blender Z-up): loc (0,-58.10,46.33), rot X 52° -> 38° bajo la horizontal
 camera.position.copy(g2tS(0, -58.101, 46.329));
 camera.rotation.set(THREE.MathUtils.degToRad(-38), 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.25));
-const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3e8a4a, 1.12));
+const sun = new THREE.DirectionalLight(0xffe6c0, 2.05);
 sun.position.set(-0.384, 0.743, 0.548).multiplyScalar(50);   // dirección del Sol de Blender (42°,0,-35°)
 scene.add(sun);
 
@@ -862,9 +862,10 @@ function applyQuality(reason) {
   }
   // sombras "blob" bajo los personajes: más suaves si hay sombra real (siguen dando contacto con el suelo)
   let acts = []; try { acts = actors; } catch (_) {}
-  for (const a of acts) { if (a.shadow) { a.shadow.material.opacity = on ? 0.16 : 0.3; a.shadow.visible = !q.noCharShadow; } applyLOD(a); }
+  for (const a of acts) { if (a.shadow) { a.shadow.material.opacity = on ? 0.18 : 0.30; a.shadow.visible = true; } applyLOD(a); }   // u57: sombra de contacto siempre (estilo Brawl)
   OUTLINE_MAT.visible = OUTLINE_MAT_EST.visible = AJ.quality !== 'baja';   // update 20: contorno caricatura apagado en Baja
   try { if (campoDeco) campoDeco.group.traverse((o) => { if (o.isPoints) o.visible = AJ.quality !== 'baja'; }); } catch (_) {}   // update 39: partículas del campo fuera en Baja
+  try { if (campoLife && campoLife.setBaja) campoLife.setBaja(AJ.quality === 'baja'); } catch (_) {}
   applyTextureQuality();
   window.__game && (window.__game.quality = { level: AJ.quality, pixelRatio: renderer.getPixelRatio(), shadows: on ? size : 0, soft: on && soft, shadowEvery: on ? shadowEvery : 0, lod: q.lod, fallbackSteps: QS.steps, prStep: QS.prStep, shadowLevel: QS.shadowLevel });
   try { updateFpsMeter(); } catch (_) {}
@@ -1221,7 +1222,7 @@ if (window.ResizeObserver) new ResizeObserver(() => { if (vpKey() !== lastVP) on
 // (promedio por posición, ignorando costuras UV/aristas duras), con skinning: sin grietas ni manchas en las costuras.
 // Contorno: casco invertido desplazado en espacio de pantalla -> grosor constante (~2 px), más fino de lejos.
 // No se tocan los modelos: solo materiales/atributos en three.js. El contorno se apaga en calidad Baja.
-const TOON = { shadow: 0.74, px: 2.0, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };
+const TOON = { shadow: 0.60, mid: 0.82, px: 2.55, near: 16, minK: 0.55, rim: 0.38, outline: { value: new THREE.Vector4(0.0048, 0.009, 16, 0.55) } };
 // normales suavizadas por posición (atributo 'oNormal'); se calcula una vez por geometría (también en las de LOD)
 function ensureSmoothN(g) {
   if (!g || g.attributes.oNormal || !g.attributes.normal) return g;
@@ -1245,28 +1246,31 @@ const SMOOTH_NORMAL_VS = 'vec3 objectNormal = oNormal;\n#ifdef USE_TANGENT\n\tve
 const GLOW_NEGRO = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); GLOW_NEGRO.needsUpdate = true;
 function toonPatch(m) {
   m.toneMapped = false; m.userData.toon = true;
-  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uDye: { value: new THREE.Color(1, 1, 1) }, uDyeAmt: { value: 0 },
+  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uToonMid: { value: TOON.mid }, uToonRim: { value: TOON.rim }, uDye: { value: new THREE.Color(1, 1, 1) }, uDyeAmt: { value: 0 },
     uGlowMap: { value: GLOW_NEGRO }, uGlow: { value: new THREE.Color(0, 0, 0) }, uGlowAmt: { value: 0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 oNormal;\nvarying vec3 vToonN;\nvoid main() {')
       .replace('#include <beginnormal_vertex>', SMOOTH_NORMAL_VS)
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_SKINNING\n\tvToonN = normalize( transformedNormal );\n#else\n\tvToonN = normalize( normalMatrix * oNormal );\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uDyeAmt;\nuniform vec3 uDye;\nuniform sampler2D uGlowMap;\nuniform vec3 uGlow;\nuniform float uGlowAmt;\nvoid main() {')
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uToonMid;\nuniform float uToonRim;\nuniform float uDyeAmt;\nuniform vec3 uDye;\nuniform sampler2D uGlowMap;\nuniform vec3 uGlow;\nuniform float uGlowAmt;\nvoid main() {')
       .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `vec3 outgoingLight = reflectedLight.indirectDiffuse;
 	vec3 tn = normalize( vToonN );
-	float nl = dot( tn, normalize( vec3( -0.45, 0.62, 0.64 ) ) );
-	float fw = max( fwidth( nl ), 0.02 );
-	float lit = smoothstep( 0.08 - fw, 0.08 + fw, nl );           // 2 tonos con borde nítido pero antialias
-	float rim = smoothstep( 0.0, 0.35, tn.z );                    // los bordes que se curvan se oscurecen un poco (volumen)
-	outgoingLight *= mix( uToonShadow, 1.0, lit ) * mix( 0.9, 1.0, rim );
+	float nl = dot( tn, normalize( vec3( -0.35, 0.78, 0.52 ) ) );
+	float fw = max( fwidth( nl ), 0.018 );
+	float b1 = smoothstep( -0.02 - fw, -0.02 + fw, nl );
+	float b2 = smoothstep(  0.42 - fw,  0.42 + fw, nl );
+	float band = mix( uToonShadow, mix( uToonMid, 1.0, b2 ), b1 );  // 3 bandas toon
+	float fres = pow( 1.0 - clamp( abs( tn.z ), 0.0, 1.0 ), 2.35 ); // rim claro (Brawl)
+	outgoingLight *= band;
+	outgoingLight += vec3( 1.0, 0.95, 0.86 ) * fres * uToonRim * ( 0.55 + 0.55 * outgoingLight );
 	float lumT = dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) );
 	outgoingLight = mix( outgoingLight, uDye * ( 0.3 + 1.1 * lumT ), uDyeAmt );
 	#ifdef USE_MAP
 	outgoingLight += uGlow * texture2D( uGlowMap, vMapUv ).r * uGlowAmt;
 	#endif`);
   };
-  m.customProgramCacheKey = () => 'mlToon46';
+  m.customProgramCacheKey = () => 'mlToon57';
   return m;
 }
 function makeToonMat(src) {
@@ -1370,13 +1374,31 @@ document.addEventListener('pointerdown', (e) => { const b = e.target.closest && 
   if (b) { uiTap(); b.classList.remove('lbPop'); void b.offsetWidth; b.classList.add('lbPop'); } }, { passive: true });
 
 // ===================== ENTIDADES =====================
+let BLOB_TEX = null;
+function blobTex() {
+  if (BLOB_TEX) return BLOB_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(16,10,6,0.95)'); g.addColorStop(0.38, 'rgba(16,10,6,0.42)');
+  g.addColorStop(0.72, 'rgba(16,10,6,0.10)'); g.addColorStop(1, 'rgba(16,10,6,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  BLOB_TEX = t; return t;
+}
 function blob(r, op = 0.32) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: op, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r * 1.18, 24), new THREE.MeshBasicMaterial({ map: blobTex(), color: 0x1a1008, transparent: true, opacity: op, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.renderOrder = 1; return m;
 }
 function ring(color, r) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.78, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.renderOrder = 2; return m;
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(new THREE.RingGeometry(r * 0.70, r * 1.10, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+  outer.rotation.x = -Math.PI / 2;
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(r * 0.68, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+  fill.rotation.x = -Math.PI / 2; fill.position.y = 0.002;
+  g.add(fill); g.add(outer);
+  g.renderOrder = 2; g.material = outer.material; g.userData.baseR = r;   // .material.color sigue funcionando (applyTeamDiscs)
+  return g;
 }
 
 class Actor {
@@ -1397,7 +1419,7 @@ class Actor {
     this.body.add(model);
     this.root.add(this.body);
     shadowFlags(model, true, false);
-    this.shadow = blob(0.75 * ESCALA, renderer.shadowMap.enabled ? 0.16 : 0.3); this.shadow.position.y = 0.02; this.shadow.visible = !QUALITY[AJ.quality].noCharShadow; this.root.add(this.shadow);
+    this.shadow = blob(0.88 * ESCALA, renderer.shadowMap.enabled ? 0.18 : 0.30); this.shadow.position.y = 0.02; this.shadow.visible = true; this.root.add(this.shadow);
     this.ring = ring(ringColor, keeper ? 0.85 * ESCALA : 1.0 * ESCALA); this.ring.position.y = 0.03; this.root.add(this.ring);
     scene.add(this.root);
     // animación
@@ -1505,11 +1527,162 @@ function makeBall() {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: false }));
+  ensureSmoothN(geo);
+  const mesh = new THREE.Mesh(geo, toonPatch(new THREE.MeshBasicMaterial({ vertexColors: true })));
+  return mesh;
 }
 
 const ball = { pos: new THREE.Vector3(0, 0, BR), vel: new THREE.Vector3(), owner: null, noCatch: null, noCatchT: 0, lastTouch: null, backspin: 0, w: new THREE.Vector3(), fx: { curve: 0, lift: 0, dip: 0 } };
 let ballMesh, ballShadow, aimArrow, ballGhost, aimLine;
+
+// ===================== update 57: VFX baratos (pools, sin alloc por frame) =====================
+const FX = { shake: 0, t: 0, dustT: 0, inited: false };
+const FX_OFF = { trail: 0, dust: 40, spark: 76, burst: 104, n: 168 };
+let fxGlow, fxDust, fxGPos, fxGCol, fxGLife, fxGVel, fxDPos, fxDCol, fxDLife, fxDVel, fxAliveG, fxAliveD, fxWave, fxShine;
+function fxSoftTex() {
+  if (fxSoftTex.t) return fxSoftTex.t;
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; fxSoftTex.t = t; return t;
+}
+function fxMakePts(n, additive) {
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.PointsMaterial({ map: fxSoftTex(), size: additive ? 0.62 : 0.48, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: additive ? 0.95 : 0.7 });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; pts.visible = false;
+  return { pts, pos, col, life: new Float32Array(n), vel: new Float32Array(n * 3), alive: new Uint8Array(n), n };
+}
+function fxInit() {
+  if (FX.inited) return;
+  const g = fxMakePts(104, true), d = fxMakePts(36, false);
+  fxGlow = g.pts; fxGPos = g.pos; fxGCol = g.col; fxGLife = g.life; fxGVel = g.vel; fxAliveG = g.alive;
+  fxDust = d.pts; fxDPos = d.pos; fxDCol = d.col; fxDLife = d.life; fxDVel = d.vel; fxAliveD = d.alive;
+  scene.add(fxGlow); scene.add(fxDust);
+  fxWave = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.55, 32), new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  fxWave.rotation.x = -Math.PI / 2; fxWave.visible = false; fxWave.userData.t = 0; scene.add(fxWave);
+  fxShine = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxSoftTex(), color: 0xfff6d0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+  fxShine.scale.setScalar(1.2); scene.add(fxShine);
+  FX.inited = true;
+}
+function fxSlot(alive, life, n) {
+  for (let i = 0; i < n; i++) if (!alive[i]) return i;
+  let b = 0, bl = 99; for (let i = 0; i < n; i++) if (life[i] < bl) { bl = life[i]; b = i; } return b;
+}
+function fxEmit(kind, x, y, z, vx, vy, vz, life, r, g, b) {
+  if (!FX.inited) return;
+  const dust = kind === 'dust';
+  const alive = dust ? fxAliveD : fxAliveG, lifeA = dust ? fxDLife : fxGLife, pos = dust ? fxDPos : fxGPos, vel = dust ? fxDVel : fxGVel, col = dust ? fxDCol : fxGCol;
+  const n = dust ? fxAliveD.length : fxAliveG.length;
+  const i = fxSlot(alive, lifeA, n);
+  alive[i] = 1; lifeA[i] = life;
+  const j = i * 3; pos[j] = x; pos[j + 1] = y; pos[j + 2] = z; vel[j] = vx; vel[j + 1] = vy; vel[j + 2] = vz; col[j] = r; col[j + 1] = g; col[j + 2] = b;
+}
+function fxReset() {
+  if (!FX.inited) return;
+  fxAliveG.fill(0); fxAliveD.fill(0); fxGLife.fill(0); fxDLife.fill(0); FX.shake = 0; fxWave.visible = false; fxWave.userData.t = 0; fxGlow.visible = false; fxDust.visible = false;
+}
+function fxOnShot(a, dir, power) {
+  if (!FX.inited || AJ.quality === 'baja') return;
+  const p = g2tS(a.pos.x, a.pos.y, 0.04);
+  fxWave.position.copy(p); fxWave.visible = true; fxWave.userData.t = 0.38; fxWave.scale.setScalar(0.7); fxWave.material.opacity = 0.9;
+  const n = 8 + ((power || 0.5) * 8) | 0;
+  for (let k = 0; k < n; k++) {
+    const ang = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7;
+    fxEmit('spark', p.x, p.y + 0.15, p.z, Math.cos(ang) * sp, 2 + Math.random() * 5, Math.sin(ang) * sp, 0.22 + Math.random() * 0.18, 1, 0.85 + Math.random() * 0.15, 0.35);
+  }
+}
+function fxOnGoal(team) {
+  if (!FX.inited) return;
+  FX.shake = 0.55;
+  if (AJ.quality === 'baja') return;
+  const gy = team === 0 ? HL : -HL;
+  const p = g2tS(0, gy, 1.6);
+  const cols = team === 0 ? [[0.18, 0.48, 1], [1, 1, 1], [1, 0.82, 0.12]] : [[1, 0.2, 0.2], [1, 1, 1], [1, 0.82, 0.12]];
+  for (let k = 0; k < 48; k++) {
+    const c = cols[k % cols.length], ang = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 10;
+    fxEmit('burst', p.x, p.y + Math.random() * 2, p.z, Math.cos(ang) * sp, 6 + Math.random() * 8, Math.sin(ang) * sp, 0.7 + Math.random() * 0.5, c[0], c[1], c[2]);
+  }
+}
+function fxStepPool(dt, alive, life, pos, vel, col, n, grav, fade) {
+  let any = 0;
+  for (let i = 0; i < n; i++) {
+    if (!alive[i]) continue;
+    life[i] -= dt;
+    if (life[i] <= 0) { alive[i] = 0; const j = i * 3; pos[j + 1] = -99; any = 1; continue; }
+    const j = i * 3;
+    pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
+    vel[j + 1] -= grav * dt;
+    vel[j] *= fade; vel[j + 1] *= fade; vel[j + 2] *= fade;
+    const k = Math.max(0, Math.min(1, life[i] * 3));
+    col[j] *= 0.98 + 0.02 * k; col[j + 1] *= 0.98 + 0.02 * k; col[j + 2] *= 0.98 + 0.02 * k;
+    any = 1;
+  }
+  return any;
+}
+function fxUpdate(dt) {
+  if (!FX.inited) return;
+  FX.t += dt;
+  if (FX.shake > 0) FX.shake = Math.max(0, FX.shake - dt * 3.6);
+  if (fxWave.userData.t > 0) {
+    fxWave.userData.t -= dt;
+    const u = 1 - fxWave.userData.t / 0.38;
+    fxWave.scale.setScalar(0.7 + u * 3.4);
+    fxWave.material.opacity = Math.max(0, 0.9 * (1 - u));
+    if (fxWave.userData.t <= 0) fxWave.visible = false;
+  }
+  // estela del balón
+  if (AJ.quality !== 'baja' && ball && !ball.owner) {
+    const sp = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z);
+    if (sp > 6) {
+      const p = g2tS(ball.pos.x, ball.pos.y, ball.pos.z);
+      const cr = ball.fx && Math.abs(ball.fx.curve || ball.fx.ef) > 0.05;
+      const k = Math.min(1, (sp - 6) / 22);
+      const r = cr ? 0.85 : 1, g = cr ? 0.45 : (0.85 + 0.15 * k), b = cr ? 1 : (0.35 + 0.2 * (1 - k));
+      fxEmit('trail', p.x, p.y, p.z, 0, 0.15, 0, 0.22 + 0.18 * k, r, g, b);
+    }
+  }
+  // polvo al correr / turbo
+  FX.dustT -= dt;
+  if (FX.dustT <= 0 && AJ.quality !== 'baja' && actors && actors.length) {
+    FX.dustT = 0.07;
+    for (const a of actors) {
+      if (!a || a.keeper) continue;
+      const turbo = a === user && input && input.turboDown;
+      const spd = Math.hypot(a.vel.x, a.vel.y);
+      if (spd < (turbo ? 2.2 : 4.2)) continue;
+      const p = g2tS(a.pos.x - a.vel.x * 0.04, a.pos.y - a.vel.y * 0.04, 0.05);
+      const n = turbo ? 2 : 1;
+      for (let k = 0; k < n; k++) fxEmit('dust', p.x + (Math.random() - 0.5) * 0.25, p.y, p.z + (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.8, 0.6 + Math.random() * 0.8, (Math.random() - 0.5) * 0.8, 0.28, 0.42, 0.32, 0.16);
+    }
+  }
+  const anyG = fxStepPool(dt, fxAliveG, fxGLife, fxGPos, fxGVel, fxGCol, fxAliveG.length, 14, 0.96);
+  const anyD = fxStepPool(dt, fxAliveD, fxDLife, fxDPos, fxDVel, fxDCol, fxAliveD.length, 8, 0.9);
+  fxGlow.visible = !!anyG; fxDust.visible = !!anyD;
+  if (anyG) { fxGlow.geometry.attributes.position.needsUpdate = true; fxGlow.geometry.attributes.color.needsUpdate = true; }
+  if (anyD) { fxDust.geometry.attributes.position.needsUpdate = true; fxDust.geometry.attributes.color.needsUpdate = true; }
+  if (fxShine && ballMesh) {
+    fxShine.position.copy(ballMesh.position);
+    const sp = ball ? Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z) : 0;
+    const s = 1.05 + 0.25 * Math.min(1, sp / 20) + 0.08 * Math.sin(FX.t * 7);
+    fxShine.scale.setScalar(s);
+    fxShine.material.opacity = 0.32 + 0.2 * Math.min(1, sp / 18) + 0.08 * Math.sin(FX.t * 5);
+  }
+  if (user && user.ring) {
+    const s = 1.06 + 0.07 * Math.sin(FX.t * 6.1);
+    user.ring.scale.set(s, 1, s);
+  }
+}
+function fxApplyShake() {
+  if (!FX.shake || !camera) return;
+  const t = FX.t, a = FX.shake;
+  camera.position.x += Math.sin(t * 57.1) * a * 0.22;
+  camera.position.y += Math.cos(t * 41.3) * a * 0.10;
+  camera.position.z += Math.sin(t * 49.7) * a * 0.16;
+}
 
 // ===================== ESTADO =====================
 let user, rival, gkA, gkB, mateA = null, mateB = null, actors = [];   // update 30: compañeros en 2 VS 2
@@ -2786,6 +2959,7 @@ function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
   a.kickT = 0.35; a.face.copy(dir);
   if (a.espDecoy) { espSpawnDecoy(a, a.espDecoy); a.espDecoy = null; }   // update 29: BALÓN TRAMPA
   S.shots++; ball.kickN = (ball.kickN || 0) + 1; sfx.kick(power); LOG('tiro', a, { soft: !!soft, pos: [+a.pos.x.toFixed(1), +a.pos.y.toFixed(1)], vel: [+ball.vel.x.toFixed(1), +ball.vel.y.toFixed(1), +ball.vel.z.toFixed(1)] });
+  try { fxOnShot(a, dir, power); } catch (_) {}
 }
 function giveBall(a) {
   LOG('posesion', a, { from: ball.owner ? NAME(ball.owner) : null, b: [+ball.pos.x.toFixed(1), +ball.pos.y.toFixed(1), +ball.pos.z.toFixed(1)] });
@@ -4136,7 +4310,7 @@ function confeti(team) {
 }
 function kickoff(first) {
   for (const a of actors) a.celebrate = false;
-  espClear();
+  espClear(); try { fxReset(); } catch (_) {}
   if (S.practice) { practiceBall(true); return; }
   if (first) { S.vsT = 1.5; showVsCards(true); }   // update 17: cartas enfrentadas 1,5 s antes del saque
   user.place(0, -3.2 * F_SCALE); rival.place(0, 3.2 * F_SCALE);
@@ -4968,7 +5142,9 @@ function goalScored(team) {
   S.score[team]++; S.goals++; MS_goal(team); LOG('gol', null, { team });
   elA.textContent = S.score[0]; elB.textContent = S.score[1]; marcGol(team);
   const lt = ball.lastTouch, propia = lt && !lt.keeper && lt.team !== team, gn = lt ? (ALL_CHARS.find((c) => c.key === lt.charKey) || {}).name : '';
-  avisoEvento('¡GOOOL!', team === 0 ? 'bAzul' : 'bRojo', gn ? (propia ? 'EN PROPIA · ' + gn : gn) : ''); confeti(team); sfx.goal();   // update 44: sin cartel (confeti + sonido + marcador)
+  avisoEvento('¡GOOOL!', team === 0 ? 'bAzul' : 'bRojo', gn ? (propia ? 'EN PROPIA · ' + gn : gn) : '');
+  showBanner('¡GOOOL!', (team === 0 ? 'bAzul' : 'bRojo') + ' kGol', 2000, gn ? (propia ? 'EN PROPIA · ' + gn : gn) : '');   // u57: cartel estilo Brawl (confeti lo lanza showBanner)
+  try { fxOnGoal(team); } catch (_) {} sfx.goal();
   S.mode = 'goal'; S.pauseT = 2.6; ball.owner = null;   // update 16: tiempo para ver el balón en la red
   for (const a of actors) { a.celebrate = a.team === team; a.kickPending = null; a.diveT = 0; a.tackleT = 0; a.kickAnimT = 0; }
 }
@@ -5375,9 +5551,11 @@ function render(dt) {
   updateNet(dt);
   if (S.mode === 'menu') { renderMenu(dt); return; }
   if (campoDeco && campoDeco.update) campoDeco.update(dt, camera);   // update 39: partículas del campo (brasas, nieve, luciérnagas)
+  if (campoLife && campoLife.update) campoLife.update(dt, camera);
   for (const a of actors) a.sync(dt, S.t);
   espRender(dt);   // update 29: efectos de especiales (después de sync: tumbado / vuelo / resbalón)
   u30Render(dt);   // update 30: salto / estirada alta
+  try { fxUpdate(dt); } catch (_) {}
   ballMesh.position.copy(g2tS(ball.pos.x, ball.pos.y, ball.pos.z));
   // giro del balón: en el suelo rueda sin deslizar (ω = up×v / r, con transición tras el bote); en el aire conserva su giro
   const v = _wv.set(ball.vel.x, 0, -ball.vel.y);
@@ -5399,6 +5577,7 @@ function render(dt) {
   } else aimArrow.visible = false;
   updateAimLine();
   if (HORIZONTAL) updateHorizCam(false);
+  try { fxApplyShake(); } catch (_) {}
   if (renderer.shadowMap.enabled && (++render.n % shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
   syncOutline(); renderer.render(scene, camera);
   drawTrail();
@@ -5853,6 +6032,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'LOOK ESTILO BRAWL', d: 'Pasada visual fuerte: colores más vivos, sombras toon de 3 bandas con brillo de borde, contorno más limpio, césped a franjas, estadio con público, banderines y focos, estela y chispazo al chutar, polvo al correr, confeti y un «¡GOOOL!» bien gordo. Arriba a la derecha verás «v57»; si no aparece, recarga para salir de una caché vieja.', c: '#ffd23f' },   // update 57
   { t: 'CHUT CON DOS DEDOS', d: 'En el móvil ya puedes mover con un pulgar y chutar con el otro sin que se rompa el tiro: cada joystick sigue su dedo. El chut (toque, mantener o arrastre) usa la misma trompa de elefante y la diferencia de TIRO (60 vs 90 se nota de verdad). Arriba a la derecha verás «v56»; si no aparece, recarga para salir de una caché vieja.', c: '#ff8a1e' },   // update 56 (t118u)
   { t: 'MÓVIL: SOBRES, CHUT Y RENDIMIENTO', d: 'En el móvil, después de abrir un sobre, cualquier toque avanza al siguiente premio; SALTAR y CONTINUAR responden al dedo. Todos los chuts del jugador (toque, mantener, arrastre, joystick de mover, deslizamiento y TIRO/PASE) usan la misma física: trompa de elefante y diferencia clara de TIRO. El juego va más fluido en el teléfono (red y porterías más ligeras, resolución limitada sin texturas borrosas). Arriba a la derecha verás «v55»: si no aparece, recarga para salir de una caché vieja.', c: '#5dff8a' },   // update 55 (t117u)
   { t: 'CAMPO, POSTES Y TROMPA DE ELEFANTE', d: 'El campo jugable es más ancho y más largo de verdad (se nota en el partido: la cámara no se aleja para disimularlo). Las porterías tienen postes y larguero redondos, limpios, con la red bien atada. Al chutar, cuanto más alejas el joystick del centro, más alto sale el balón (trompa de elefante): con poco TIRO se va fácil por encima del larguero y se desvía; con TIRO alto el chute es potente, bajo y estable. Sigue la trompa elegante de efecto (9 bestias chutan recto).', c: '#ff8a1e' },   // update 54 (t116u)
@@ -6814,7 +6994,7 @@ function buildPorterias(T) {
 }
 
 // Geometría jugable, colisiones y cámara siguen las constantes (u53: campo y porterías más grandes).
-let campoGLTF = null, campoActual = null, campoDeco = null;
+let campoGLTF = null, campoActual = null, campoDeco = null, campoLife = null;
 const CROP_X = 22.8 * F_SCALE, CROP_Y = 30.5 * F_SCALE, CROP_H = 6.5;   // caja de lo jugable/visible del borde (vallas, porterías, banderines)
 function campoElegido() { const c = AJ.campo; return c === 'aleatorio' ? CAMPOS[(Math.random() * CAMPOS.length) | 0] : (CAMPOS.includes(c) ? c : 'estadio'); }
 function buildCampo(key) {
@@ -6823,6 +7003,7 @@ function buildCampo(key) {
   if (campoRoot) {   // fuera el campo anterior (y su red deformable)
     scene.remove(campoRoot);
     campoRoot.traverse((o) => { if (o.isMesh || o.isPoints) { if (o.name === 'Campo_Fusionado' || o.userData.deco) o.geometry.dispose(); } });
+    campoLife = null;
     if (NET_FX.mesh) { scene.remove(NET_FX.mesh); NET_FX.mesh.geometry.dispose(); }
     Object.assign(NET_FX, { mesh: null, base: null, imps: [] }); NET_MESHES.length = 0;
   }
@@ -6880,8 +7061,13 @@ function buildCampo(key) {
   else setupNet();
   campoDeco = T ? buildDeco(THREE, key, { mergeStatic, ensureSmoothN, outlineMat: OUTLINE_MAT, outlineMatEst: OUTLINE_MAT_EST, baja: AJ.quality === 'baja' }) : null;
   if (campoDeco) wrap.children[0].add(campoDeco.group);   // deco en el glb escalado, mismas unidades locales
+  try { styleGrass(THREE, wrap.children[0], key, T); } catch (_) {}
+  try {
+    campoLife = buildLife(THREE, key, { baja: AJ.quality === 'baja', lite: IS_TOUCH0 || AJ.quality === 'media', spots: !IS_TOUCH0 && AJ.quality !== 'baja' });
+    if (campoLife) wrap.children[0].add(campoLife.group);
+  } catch (_) { campoLife = null; }
   scene.add(campoRoot);
-  scene.background = new THREE.Color(T ? T.bg : '#a8d8f5');
+  scene.background = new THREE.Color(T ? T.bg : '#5eb6ef');
   if (camApron) camApron.material.color.set(T ? T.apron : 0xc4684e);
   campoActual = key; window.__game.campoActual = key;
   if (camClipPlane) applyCamClip(camCfg().layout === 'side');
@@ -6943,6 +7129,7 @@ function setupField(campo) {
   if (TEMAS[campoActual]) camApron.material.color.set(TEMAS[campoActual].apron);   // update 39
   if (HORIZONTAL) applyCamClip(camCfg().layout === 'side');
   ballMesh = makeBall(); scene.add(ballMesh); shadowFlags(ballMesh, true, false);
+  try { fxInit(); } catch (_) {}
   // silueta del balón cuando queda tapado por un jugador (la cámara es alta y el balón va delante del pie)
   ballGhost = new THREE.Mesh(ballMesh.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth }));
   ballGhost.renderOrder = 6; scene.add(ballGhost);
@@ -8087,7 +8274,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=56' : 'assets/audio/menu_musica.mp3?v=56'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=57' : 'assets/audio/menu_musica.mp3?v=57'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
