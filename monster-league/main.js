@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=55';   // update 39 / 55
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=56';   // update 39 / 55
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '55';   // update 55: visible en menú/ajustes; SW + ?v= alineados
+const APP_VER = '56';   // update 56: visible en menú/ajustes; SW + ?v= alineados
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=55';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=56';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -1607,22 +1607,38 @@ document.addEventListener('contextmenu', swallow);
 
 function bindHold(el, onDown, onUp) {
   const downIds = new Set();
-  el.addEventListener('pointerdown', (e) => {
-    if (e.pointerId === joyId) return;
+  const start = (e) => {
+    if (e.pointerId === joyId || (typeof aim !== 'undefined' && aim && e.pointerId === aim.id)) return;
+    if (downIds.has(e.pointerId)) return;
     downIds.add(e.pointerId);
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     onDown(e);
     e.preventDefault();
     e.stopPropagation();
-  });
+  };
   const end = (e) => {
     if (!downIds.has(e.pointerId)) return;
     downIds.delete(e.pointerId);
     if (downIds.size === 0) onUp(e);
     e.preventDefault();
   };
+  el.addEventListener('pointerdown', start);
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
+  el.addEventListener('touchstart', (e) => {
+    const t = firstNewTouch(e, busyFingerIds());
+    if (!t) return;
+    start(asPointerFromTouch(e, t));
+  }, { passive: false });
+  const touchEnd = (e) => {
+    const list = e.changedTouches || [];
+    for (let i = 0; i < list.length; i++) {
+      const ev = asPointerFromTouch(e, list[i]);
+      if (downIds.has(ev.pointerId)) end(ev);
+    }
+  };
+  el.addEventListener('touchend', touchEnd, { passive: false });
+  el.addEventListener('touchcancel', touchEnd, { passive: false });
 }
 
 joyZona.addEventListener('pointerdown', (e) => {
@@ -1646,40 +1662,80 @@ joyZona.addEventListener('pointermove', (e) => {
 });
 const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; input.jx = input.jy = 0; joyPunta.style.transform = ''; setJoy(joyHome.x, joyHome.y); };
 joyZona.addEventListener('pointerup', joyEnd); joyZona.addEventListener('pointercancel', joyEnd);
-// u55: toques reales (CDP Input.dispatchTouchEvent / algunos móviles) no siempre sintetizan PointerEvent.
-function evClient(e) {
-  return (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+// u56: cada control es dueño de SU identifier. Nunca usar touches[0]/changedTouches[0]
+// ni forzar el id del otro dedo: un touchend/move del joystick no puede cerrar ni apuntar el chut.
+function touchById(e, id) {
+  if (id == null) return null;
+  const lists = [e.changedTouches, e.touches, e.targetTouches];
+  for (let li = 0; li < lists.length; li++) {
+    const list = lists[li]; if (!list) continue;
+    for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+  }
+  return null;
 }
-function asPointer(e, forcedId) {
-  const c = evClient(e);
-  const id = forcedId != null ? forcedId : (c.identifier != null ? c.identifier : (c.pointerId != null ? c.pointerId : 1));
-  return { pointerId: id, clientX: c.clientX, clientY: c.clientY, timeStamp: e.timeStamp || performance.now(),
+function changedTouchById(e, id) {
+  if (id == null || !e.changedTouches) return null;
+  for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === id) return e.changedTouches[i];
+  return null;
+}
+function asPointerFromTouch(e, t) {
+  return {
+    pointerId: t.identifier, clientX: t.clientX, clientY: t.clientY,
+    timeStamp: e.timeStamp || performance.now(),
     preventDefault() { if (e.cancelable) e.preventDefault(); },
     stopPropagation() { e.stopPropagation && e.stopPropagation(); },
-    target: e.target, currentTarget: e.currentTarget };
+    target: e.target, currentTarget: e.currentTarget,
+  };
 }
-joyZona.addEventListener('touchstart', (e) => {
-  if (joyId !== null || editor.on) return;
-  if (e.target.closest && e.target.closest('.btnAccion')) return;
-  const ev = asPointer(e);
-  joyId = ev.pointerId;
-  const r = zonaRect(); setJoy(ev.clientX - r.left, ev.clientY - r.top);
-  if (e.cancelable) e.preventDefault();
-}, { passive: false });
-joyZona.addEventListener('touchmove', (e) => {
-  if (joyId === null) return;
-  const ev = asPointer(e, joyId);
+function firstNewTouch(e, busyIds) {
+  const list = e.changedTouches || e.touches;
+  if (!list || !list.length) return null;
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (busyIds && busyIds.has(t.identifier)) continue;
+    return t;
+  }
+  return null;
+}
+function busyFingerIds() {
+  const s = new Set();
+  if (joyId !== null) s.add(joyId);
+  if (typeof aim !== 'undefined' && aim && aim.id !== null) s.add(aim.id);
+  if (typeof swipe !== 'undefined' && swipe && swipe.id !== null) s.add(swipe.id);
+  if (typeof rgSwipe !== 'undefined' && rgSwipe && rgSwipe.id !== null) s.add(rgSwipe.id);
+  return s;
+}
+function applyJoyFinger(clientX, clientY) {
   const r = zonaRect();
-  let dx = ev.clientX - r.left - joyCx, dy = ev.clientY - r.top - joyCy;
+  let dx = clientX - r.left - joyCx, dy = clientY - r.top - joyCy;
   const L = Math.hypot(dx, dy), M = 52 * joyScale;
   if (L > M) { dx *= M / L; dy *= M / L; }
   joyPunta.style.transform = `translate(${dx / joyScale}px,${dy / joyScale}px)`;
   const n = Math.min(1, L / M);
   input.jx = L > 6 ? dx / M : 0; input.jy = L > 6 ? -dy / M : 0;
   if (n < 0.12) { input.jx = 0; input.jy = 0; }
+}
+joyZona.addEventListener('touchstart', (e) => {
+  if (joyId !== null || editor.on) return;
+  if (e.target.closest && e.target.closest('.btnAccion')) return;
+  const t = firstNewTouch(e, busyFingerIds());
+  if (!t) return;
+  joyId = t.identifier;
+  const r = zonaRect(); setJoy(t.clientX - r.left, t.clientY - r.top);
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
-const joyTouchEnd = (e) => { if (joyId === null) return; joyEnd(asPointer(e, joyId)); };
+joyZona.addEventListener('touchmove', (e) => {
+  if (joyId === null) return;
+  const t = touchById(e, joyId);
+  if (!t) return;   // el movimiento es de otro dedo (p. ej. CHUTAR)
+  applyJoyFinger(t.clientX, t.clientY);
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+const joyTouchEnd = (e) => {
+  if (joyId === null) return;
+  if (!changedTouchById(e, joyId)) return;   // se soltó el otro dedo: el joystick sigue
+  joyEnd({ pointerId: joyId });
+};
 joyZona.addEventListener('touchend', joyTouchEnd, { passive: false });
 joyZona.addEventListener('touchcancel', joyTouchEnd, { passive: false });
 
@@ -1883,13 +1939,11 @@ function bindAim(el, kind) {
   const instIds = new Set();
   const onDown = (e) => {
     e.preventDefault(); e.stopPropagation();
-    if (e.pointerId === joyId) return;
-    // u55: un pointerdown fantasma tras un touchend no debe rearmar el chut (bloqueaba 1 de cada 2 toques CDP/móvil)
+    if (e.pointerId === joyId || (typeof swipe !== 'undefined' && swipe.id === e.pointerId)) return;
+    // u55: un pointerdown fantasma tras un touchend no debe rearmar el chut
     if (aim.id === null && performance.now() - lastAimEndAt < 50) return;
-    if (aim.id !== null) {
-      if (performance.now() - (aim.t0 || 0) > 80) aimEnd(null, true);
-      else return;
-    }
+    // u56: si ya hay un dedo apuntando, el otro (joystick, turbo…) no cancela ni roba el chut
+    if (aim.id !== null) return;
     if (kind === 'chutar' && acciones.classList.contains('aereo') && ball.owner !== user) { markAction('cabeza', e); el.classList.add('pulsado'); instIds.add(e.pointerId); userHeader('tiro'); return; }   // update 30: CABEZA
     if (AJ.swipeShot && kind === 'chutar') { swipeStart(e, el); return; }   // update 24: chut por deslizamiento
     const instant = AJ.instantTap && (kind === 'chutar' || kind === 'regate');
@@ -1913,13 +1967,19 @@ function bindAim(el, kind) {
   };
   el.addEventListener('pointerdown', onDown);
   el.addEventListener('touchstart', (e) => {
-    if (aim.id !== null) return;   // pointerdown ya arrancó
-    const ev = asPointer(e);
-    onDown(ev);
+    if (aim.id !== null) return;   // pointerdown ya arrancó (mismo u otro dedo)
+    const t = firstNewTouch(e, busyFingerIds());
+    if (!t) return;
+    onDown(asPointerFromTouch(e, t));
   }, { passive: false });
   const up = (e) => { if (instIds.delete(e.pointerId) && !instIds.size && aim.el !== el) el.classList.remove('pulsado'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('touchend', (e) => { const ev = asPointer(e); if (instIds.delete(ev.pointerId) && !instIds.size && aim.el !== el) el.classList.remove('pulsado'); }, { passive: false });
+  el.addEventListener('touchend', (e) => {
+    const list = e.changedTouches || [];
+    for (let i = 0; i < list.length; i++) {
+      if (instIds.delete(list[i].identifier) && !instIds.size && aim.el !== el) el.classList.remove('pulsado');
+    }
+  }, { passive: false });
 }
 window.addEventListener('pointermove', (e) => {
   if (aim.id === null || e.pointerId !== aim.id) return;
@@ -1930,13 +1990,23 @@ window.addEventListener('pointerup', (e) => aimEnd(e));
 window.addEventListener('pointercancel', (e) => aimEnd(e, true));
 window.addEventListener('touchmove', (e) => {
   if (aim.id === null) return;
-  const ev = asPointer(e, aim.id);
-  aimUpdateFromPointer(ev.clientX, ev.clientY);
+  const t = touchById(e, aim.id);
+  if (!t) return;   // u56: el dedo del joystick de mover no actualiza el apuntado
+  aimUpdateFromPointer(t.clientX, t.clientY);
   if (aim.dragged && !aim.shown) { showAimJoy(true); aim.el && aim.el.classList.add('apuntando'); }
-  if (e.cancelable) e.preventDefault();
+}, { passive: true });
+window.addEventListener('touchend', (e) => {
+  if (aim.id === null) return;
+  const t = changedTouchById(e, aim.id);
+  if (!t) return;   // se soltó el joystick u otro botón: el chut sigue armado
+  aimEnd(asPointerFromTouch(e, t));
 }, { passive: false });
-window.addEventListener('touchend', (e) => { if (aim.id !== null) aimEnd(asPointer(e, aim.id)); }, { passive: false });
-window.addEventListener('touchcancel', (e) => { if (aim.id !== null) aimEnd(asPointer(e, aim.id), true); }, { passive: false });
+window.addEventListener('touchcancel', (e) => {
+  if (aim.id === null) return;
+  const t = changedTouchById(e, aim.id);
+  if (!t) return;
+  aimEnd(asPointerFromTouch(e, t), true);
+}, { passive: false });
 for (const el of [btnChutar, btnRegate, btnAlto, btnEntrada, btnTurbo, btnEspecial, joyZona]) el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 bindAim(btnChutar, 'chutar');
 // update 38: el botón REGATE (mini-joystick de deslizar) ya no existe en el juego: se queda oculto y sin acción
@@ -2037,6 +2107,24 @@ function swipeEnd(e, cancel) {
 window.addEventListener('pointermove', swipeMove, { passive: true });
 window.addEventListener('pointerup', (e) => swipeEnd(e));
 window.addEventListener('pointercancel', (e) => swipeEnd(e, true));
+window.addEventListener('touchmove', (e) => {
+  if (swipe.id === null) return;
+  const t = touchById(e, swipe.id);
+  if (!t) return;
+  swipeMove(asPointerFromTouch(e, t));
+}, { passive: true });
+window.addEventListener('touchend', (e) => {
+  if (swipe.id === null) return;
+  const t = changedTouchById(e, swipe.id);
+  if (!t) return;
+  swipeEnd(asPointerFromTouch(e, t));
+}, { passive: false });
+window.addEventListener('touchcancel', (e) => {
+  if (swipe.id === null) return;
+  const t = changedTouchById(e, swipe.id);
+  if (!t) return;
+  swipeEnd(asPointerFromTouch(e, t), true);
+}, { passive: false });
 const swipeZona = document.getElementById('swipeZona');
 if (swipeZona) {
   swipeZona.addEventListener('pointerdown', (e) => { if (!AJ.swipeShot || editor.on || !document.body.classList.contains('enPartido') || S.mode === 'menu' || S.mode === 'end') return; e.preventDefault(); swipeStart(e, swipeZona); });
@@ -5765,6 +5853,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'CHUT CON DOS DEDOS', d: 'En el móvil ya puedes mover con un pulgar y chutar con el otro sin que se rompa el tiro: cada joystick sigue su dedo. El chut (toque, mantener o arrastre) usa la misma trompa de elefante y la diferencia de TIRO (60 vs 90 se nota de verdad). Arriba a la derecha verás «v56»; si no aparece, recarga para salir de una caché vieja.', c: '#ff8a1e' },   // update 56 (t118u)
   { t: 'MÓVIL: SOBRES, CHUT Y RENDIMIENTO', d: 'En el móvil, después de abrir un sobre, cualquier toque avanza al siguiente premio; SALTAR y CONTINUAR responden al dedo. Todos los chuts del jugador (toque, mantener, arrastre, joystick de mover, deslizamiento y TIRO/PASE) usan la misma física: trompa de elefante y diferencia clara de TIRO. El juego va más fluido en el teléfono (red y porterías más ligeras, resolución limitada sin texturas borrosas). Arriba a la derecha verás «v55»: si no aparece, recarga para salir de una caché vieja.', c: '#5dff8a' },   // update 55 (t117u)
   { t: 'CAMPO, POSTES Y TROMPA DE ELEFANTE', d: 'El campo jugable es más ancho y más largo de verdad (se nota en el partido: la cámara no se aleja para disimularlo). Las porterías tienen postes y larguero redondos, limpios, con la red bien atada. Al chutar, cuanto más alejas el joystick del centro, más alto sale el balón (trompa de elefante): con poco TIRO se va fácil por encima del larguero y se desvía; con TIRO alto el chute es potente, bajo y estable. Sigue la trompa elegante de efecto (9 bestias chutan recto).', c: '#ff8a1e' },   // update 54 (t116u)
   { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
@@ -7224,7 +7313,7 @@ Object.assign(window.__game, {
   advance: (sec, step = 1 / 60, draw = true) => { for (let t = 0; t < sec - 1e-6; t += step) { if (S.mode !== 'menu' && S.mode !== 'end') update(step); if (draw) render(step); } },
   forceGoal: (team) => goalScored(team),
   selectChar: (i) => selectChar(i), STATS, openColeccion, closeColeccion, colGo, menuPlay: (pr) => menuPlay(pr), goalWindow, setAimAssist, BOOTS, BOOTS_ST, bootShot, openTienda, closeTienda,
-  playerKick, APP_VER, aimReset: () => { try { if (aim.id !== null) aimEnd(null, true); } catch (_) {} },
+  playerKick, APP_VER, inputDebug: () => ({ joyId, aimId: aim.id, aimKind: aim.kind, aimPower: aim.power, aimDragged: aim.dragged, jx: input.jx, jy: input.jy, swipeId: swipe.id, turbo: !!input.turboDown }), aimReset: () => { try { if (aim.id !== null) aimEnd(null, true); } catch (_) {} },
   shootUser: (p, dx, dy, loft) => playerKick(user, new THREE.Vector2(dx, dy), p, { assist: false, power: p, loft, loftOpts: { stable: true } }),
   humanAimed: (dx, dy, stick) => aimedShot(new THREE.Vector2(dx, dy), stick),
   humanQuick: () => quickShot(),
@@ -7998,7 +8087,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=55' : 'assets/audio/menu_musica.mp3?v=55'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=56' : 'assets/audio/menu_musica.mp3?v=56'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
