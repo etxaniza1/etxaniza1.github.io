@@ -1850,11 +1850,11 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 .m2It.bloq{opacity:.45;filter:grayscale(.6);pointer-events:none}
 
 /* overlay de apertura */
-#sobreCapa{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,6,20,.92);touch-action:none;overflow:hidden;-webkit-user-select:none;user-select:none}
+#sobreCapa{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,6,20,.92);touch-action:manipulation;overflow:hidden;-webkit-user-select:none;user-select:none}
 #sobreCapa.visible{display:flex}
 #sobreCapa .sbFlash{position:absolute;inset:0;opacity:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff,transparent 55%)}
 #sobreCapa.flasha .sbFlash{animation:sbFlash .7s ease-out}
-#sobreCapa .sbSkip,#sobreCapa .sbCont{position:absolute;z-index:6;border:3px solid #14193a;border-radius:14px;color:#fff;font:800 14px/1 Lilita,sans-serif;letter-spacing:.06em;padding:0 14px;min-height:44px;box-shadow:0 4px 0 #14193a}
+#sobreCapa .sbSkip,#sobreCapa .sbCont{position:absolute;z-index:6;border:3px solid #14193a;border-radius:14px;color:#fff;font:800 14px/1 Lilita,sans-serif;letter-spacing:.06em;padding:0 14px;min-height:44px;box-shadow:0 4px 0 #14193a;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
 #sobreCapa .sbSkip{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));background:linear-gradient(180deg,#6b76a0,#4c5683)}
 #sobreCapa .sbCont{bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#7df06a,#2fbf4a);display:none;min-width:160px}
 #sobreCapa.done .sbCont{display:block}
@@ -1926,3 +1926,9 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #menu.lobby #lbModos .lbCerrar.ajVolver,#menu.lobby #lbModos .ajVolver{
   flex:0 0 auto;min-height:44px;height:auto;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center
 }
+
+/* u55: versión visible en menú y ajustes (Aritz comprueba que no hay caché vieja) */
+.appVer{font:800 11px/1 Lilita,system-ui,sans-serif;letter-spacing:.06em;color:#c8d0f0;opacity:.9;margin-left:8px;vertical-align:middle;-webkit-text-stroke:0}
+.appVerLobby{position:absolute;top:calc(env(safe-area-inset-top) + 10px + clamp(40px,10vh,50px) + 2px);right:calc(env(safe-area-inset-right) + 8px);z-index:6;margin:0;text-shadow:0 1px 0 #14193a;pointer-events:none}
+#menu.lobby .appVerLobby{top:calc(clamp(40px,calc(var(--u)*11),54px) + 2px);right:4px}
+#ajustes .ajTit .appVer{color:#8fa0c8}

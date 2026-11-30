@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=54';   // update 39
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco } from './campos.js?v=55';   // update 39 / 55
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
+const APP_VER = '55';   // update 55: visible en menú/ajustes; SW + ?v= alineados
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -39,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=54';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=55';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -557,7 +559,7 @@ function sbNextCarta() {
   if (SB.i >= SB.items.length) { sbShowResumen(); return; }
   const it = SB.items[SB.i++], rar = it.tipo === 'char' ? it.rareza : '';
   const spec = rar === 'icon' || rar === 'superstar';
-  el.classList.remove('spec', 'flasha'); el.classList.add('carta');
+  el.classList.remove('spec', 'flasha'); el.classList.add('carta'); SB.fase = 'carta';   // update 55: sin esto la fase se quedaba en 'tear' y el toque no desvelaba
   box.classList.remove('fila'); box.innerHTML = '';
   const card = sbMkCard(it, true); box.appendChild(card);
   const col = sbCol(rar || (it.tipo === 'chapa' ? 'especial' : 'raro'));
@@ -633,25 +635,39 @@ function menuLockRefresh() {
 function bindSobreUI() {
   const el = sbEl(); if (!el || el.dataset.ok) return;
   el.dataset.ok = '1';
-  el.querySelector('.sbSkip').addEventListener('click', (e) => { e.stopPropagation(); sobreSkip(); });
-  el.querySelector('.sbCont').addEventListener('click', (e) => { e.stopPropagation(); sobreCerrar(); });
+  const skip = el.querySelector('.sbSkip'), cont = el.querySelector('.sbCont');
+  bindTap(skip, () => sobreSkip());
+  bindTap(cont, () => sobreCerrar());
   const pack = document.getElementById('sobrePack');
-  const go = () => { if (SB.fase === 'espera') sbAbrirPack(); else if (SB.fase === 'carta') sbNextCarta(); };
+  const canAvanzar = () => SB.fase === 'carta' || (el.classList.contains('carta') && SB.fase !== 'done' && SB.fase !== 'espera');
+  const go = () => { if (SB.fase === 'espera') sbAbrirPack(); else if (canAvanzar()) sbNextCarta(); };
   const ptr = { y0: 0, on: false };
-  const down = (e) => { if (SB.fase !== 'espera' && SB.fase !== 'carta') return; if (e.target && e.target.closest && e.target.closest('.sbSkip,.sbCont')) return; ptr.on = true; ptr.y0 = (e.touches ? e.touches[0].clientY : e.clientY); };
+  const xy = (e) => { const tch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e; return { x: tch.clientX, y: tch.clientY }; };
+  const onBtn = (e) => !!(e.target && e.target.closest && e.target.closest('.sbSkip,.sbCont'));
+  const down = (e) => {
+    if (SB.fase === 'done' || SB.fase === 'shake' || SB.fase === 'tear') return;
+    if (onBtn(e)) return;
+    ptr.on = true; ptr.y0 = xy(e).y;
+    if (e.cancelable) e.preventDefault();
+  };
   const move = (e) => {
     if (!ptr.on || SB.fase !== 'espera') return;
-    const y = (e.touches ? e.touches[0].clientY : e.clientY);
-    if (ptr.y0 - y > 36) { ptr.on = false; go(); }
+    if (ptr.y0 - xy(e).y > 36) { ptr.on = false; go(); }
   };
-  const up = (e) => { if (!ptr.on) return; ptr.on = false; const y = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY); if (Math.abs(y - ptr.y0) < 24) go(); };
+  const up = (e) => {
+    if (!ptr.on) return; ptr.on = false;
+    if (onBtn(e)) return;
+    if (Math.abs(xy(e).y - ptr.y0) < 24) go();
+  };
+  const cancel = () => { ptr.on = false; };
+  const evs = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', cancel],
+               ['touchstart', down], ['touchmove', move], ['touchend', up], ['touchcancel', cancel]];
   for (const n of [pack, el]) {
-    n.addEventListener('pointerdown', down);
-    n.addEventListener('pointermove', move);
-    n.addEventListener('pointerup', up);
-    n.addEventListener('pointercancel', () => { ptr.on = false; });
+    if (!n) continue;
+    for (const [ev, fn] of evs) n.addEventListener(ev, fn, ev.startsWith('touch') ? { passive: false } : undefined);
   }
 }
+
 
 // nivel de los rivales de la IA: parecido al tuyo según el modo (sin trampas: como mucho +2)
 //  amistoso / 2 VS 2 / liga: tu nivel −1..+1 (fijo por rival) · torneo: cuartos −1, semis 0, final +1 · práctica: el tuyo
@@ -684,8 +700,9 @@ const DRIBBLE_PUSH = 0.55;   // cuánto se adelanta el balón tras cada toque (m
 // ===================== RENDER =====================
 const app = document.getElementById('app');
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HORIZONTAL ? 2 : 1.5));
+const IS_TOUCH0 = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH0, powerPreference: 'high-performance', stencil: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH0 ? 1.5 : (HORIZONTAL ? 2 : 1.5)));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
@@ -711,8 +728,8 @@ const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: co
 const QUALITY = {
   baja:  { label: 'Baja',  pr: () => Math.min(DPR(), 1),   prFloor: 0.75, shadow: 0,    soft: false, aniso: 1,  lod: 0.2,  lodErr: 0.012 },
   media: { label: 'Media', pr: () => Math.min(DPR(), 1.25), prFloor: 1,   shadow: 0,    soft: false, aniso: 4,  lod: 0.35, lodErr: 0.006, olLod: 0.22 },
-  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), 1.75), prFloor: 1,   shadow: 0,    soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, noCharShadow: true },   // update 35: Alta SIN sombra de personajes (ni proyectada ni mancha)
-  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), 2),   prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
+  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.5 : 1.75), prFloor: 1,   shadow: 0,    soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, noCharShadow: true },   // update 35 / 55: en móvil techo 1.5x (texturas igual de nítidas)
+  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.75 : 2), prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
 };
 const DEFAULT_QUALITY = IS_TOUCH ? 'media' : 'alta';
 function DPR() { return window.devicePixelRatio || 1; }
@@ -834,7 +851,7 @@ function applyQuality(reason) {
     sun.shadow.mapSize.set(size, size);
     const c = sun.shadow.camera, E = 38;
     c.left = -E; c.right = E; c.top = E; c.bottom = -E; c.near = 1; c.far = 160; c.updateProjectionMatrix();
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = soft ? (AJ.quality === 'ultra' ? 4 : 3) : 1;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = soft ? (IS_TOUCH0 ? 2 : (AJ.quality === 'ultra' ? 4 : 3)) : 1;
     sun.position.set(-0.384, 0.743, 0.548).multiplyScalar(70);
     c.layers.set(SHADOW_LAYER);   // update 31: solo proyectan sombra los objetos de la capa de sombras (personajes con malla ligera)
     renderer.shadowMap.needsUpdate = true;
@@ -1629,6 +1646,42 @@ joyZona.addEventListener('pointermove', (e) => {
 });
 const joyEnd = (e) => { if (e.pointerId !== joyId) return; joyId = null; input.jx = input.jy = 0; joyPunta.style.transform = ''; setJoy(joyHome.x, joyHome.y); };
 joyZona.addEventListener('pointerup', joyEnd); joyZona.addEventListener('pointercancel', joyEnd);
+// u55: toques reales (CDP Input.dispatchTouchEvent / algunos móviles) no siempre sintetizan PointerEvent.
+function evClient(e) {
+  return (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+}
+function asPointer(e, forcedId) {
+  const c = evClient(e);
+  const id = forcedId != null ? forcedId : (c.identifier != null ? c.identifier : (c.pointerId != null ? c.pointerId : 1));
+  return { pointerId: id, clientX: c.clientX, clientY: c.clientY, timeStamp: e.timeStamp || performance.now(),
+    preventDefault() { if (e.cancelable) e.preventDefault(); },
+    stopPropagation() { e.stopPropagation && e.stopPropagation(); },
+    target: e.target, currentTarget: e.currentTarget };
+}
+joyZona.addEventListener('touchstart', (e) => {
+  if (joyId !== null || editor.on) return;
+  if (e.target.closest && e.target.closest('.btnAccion')) return;
+  const ev = asPointer(e);
+  joyId = ev.pointerId;
+  const r = zonaRect(); setJoy(ev.clientX - r.left, ev.clientY - r.top);
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+joyZona.addEventListener('touchmove', (e) => {
+  if (joyId === null) return;
+  const ev = asPointer(e, joyId);
+  const r = zonaRect();
+  let dx = ev.clientX - r.left - joyCx, dy = ev.clientY - r.top - joyCy;
+  const L = Math.hypot(dx, dy), M = 52 * joyScale;
+  if (L > M) { dx *= M / L; dy *= M / L; }
+  joyPunta.style.transform = `translate(${dx / joyScale}px,${dy / joyScale}px)`;
+  const n = Math.min(1, L / M);
+  input.jx = L > 6 ? dx / M : 0; input.jy = L > 6 ? -dy / M : 0;
+  if (n < 0.12) { input.jx = 0; input.jy = 0; }
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+const joyTouchEnd = (e) => { if (joyId === null) return; joyEnd(asPointer(e, joyId)); };
+joyZona.addEventListener('touchend', joyTouchEnd, { passive: false });
+joyZona.addEventListener('touchcancel', joyTouchEnd, { passive: false });
 
 // ---- CHUTAR / REGATE estilo Brawl Stars ----
 // Toque corto: acción rápida hacia donde apunta el joystick de mover (o la portería rival / auto si no hay dirección).
@@ -1703,19 +1756,33 @@ function moveDir() {
   if (input.keys.u) d.y += 1; if (input.keys.d) d.y -= 1; if (input.keys.l) d.x -= 1; if (input.keys.r) d.x += 1;
   return d.lengthSq() > 0.04 ? d.normalize() : null;
 }
+// update 55: TODAS las rutas de chut del jugador (tap CHUTAR, arrastre, joystick de mover,
+// teclado, swipe, shootUser, instantTap→quickShot) pasan por aquí: stats + trompa de elefante + trompa elegante.
+function playerKick(a, dir, stick, opts = {}) {
+  if (!a || !dir) return false;
+  const st = THREE.MathUtils.clamp(stick == null ? 0 : +stick, 0, 1);
+  const assist = opts.assist !== undefined ? !!opts.assist : false;
+  const soft = opts.soft !== undefined ? !!opts.soft : tpOn();
+  const power = opts.power !== undefined ? +opts.power : (0.35 + 0.65 * st);
+  const loft = opts.loft !== undefined ? opts.loft : trunkLoft(a, st, opts.loftOpts);
+  shoot(a, dir, power, assist, loft, opts.hs, soft);
+  return true;
+}
 function quickShot() {
   if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
   let dir = moveDir();
   if (!dir) dir = goalCenter(user.team).sub(user.pos);          // sin dirección: a portería rival
   const stick = moveDir() ? THREE.MathUtils.clamp(moveStick(), 0, 1) : 0.22;   // u54: sin palanca = raso controlado
-  shoot(user, dir, 0.72, true, trunkLoft(user, stick), undefined, tpOn()); LOG('tiro_rapido', user, { tp: tpOn(), stick: +stick.toFixed(2) });
-  return true;
+  const ok = playerKick(user, dir, stick, { assist: true, power: 0.72 });
+  if (ok) LOG('tiro_rapido', user, { tp: tpOn(), stick: +stick.toFixed(2) });
+  return ok;
 }
 function aimedShot(dir, p) {
   if (S.mode !== 'play' || ball.owner !== user) return false;
   const stick = THREE.MathUtils.clamp(p, 0, 1);
-  shoot(user, dir.clone(), 0.35 + 0.65 * stick, false, trunkLoft(user, stick), undefined, tpOn()); LOG('tiro_apuntado', user, { p: +stick.toFixed(2), tp: tpOn(), stick: +stick.toFixed(2) });
-  return true;
+  const ok = playerKick(user, dir.clone(), stick, { assist: false, power: 0.35 + 0.65 * stick });
+  if (ok) LOG('tiro_apuntado', user, { p: +stick.toFixed(2), tp: tpOn(), stick: +stick.toFixed(2) });
+  return ok;
 }
 function lobDir() {   // CHUT ALTO sin arrastrar: dirección del joystick de mover o portería rival
   const md = moveDir();
@@ -1792,8 +1859,10 @@ function checkLatency() {
   window.__game.lastAction = { kind: LAT.kind, ms: Math.round(now - LAT.t0) };
   updateFpsMeter(true);
 }
+let lastAimEndAt = 0;
 function aimEnd(e, cancelAll) {
-  if (aim.id === null || (e && e.pointerId !== aim.id)) return;
+  if (aim.id === null) return;
+  if (e && e.pointerId !== aim.id) return;
   const el = aim.el, kind = aim.kind;
   if (e) aimUpdateFromPointer(e.clientX, e.clientY);
   const quick = !aim.dragged;
@@ -1807,13 +1876,20 @@ function aimEnd(e, cancelAll) {
   } else if (aim.cancel) LOG('apuntado_cancelado', user, { kind });
   el.classList.remove('pulsado', 'apuntando');
   aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false;
+  lastAimEndAt = performance.now();
   showAimJoy(false);
 }
 function bindAim(el, kind) {
   const instIds = new Set();
-  el.addEventListener('pointerdown', (e) => {
+  const onDown = (e) => {
     e.preventDefault(); e.stopPropagation();
     if (e.pointerId === joyId) return;
+    // u55: un pointerdown fantasma tras un touchend no debe rearmar el chut (bloqueaba 1 de cada 2 toques CDP/móvil)
+    if (aim.id === null && performance.now() - lastAimEndAt < 50) return;
+    if (aim.id !== null) {
+      if (performance.now() - (aim.t0 || 0) > 80) aimEnd(null, true);
+      else return;
+    }
     if (kind === 'chutar' && acciones.classList.contains('aereo') && ball.owner !== user) { markAction('cabeza', e); el.classList.add('pulsado'); instIds.add(e.pointerId); userHeader('tiro'); return; }   // update 30: CABEZA
     if (AJ.swipeShot && kind === 'chutar') { swipeStart(e, el); return; }   // update 24: chut por deslizamiento
     const instant = AJ.instantTap && (kind === 'chutar' || kind === 'regate');
@@ -1834,9 +1910,16 @@ function bindAim(el, kind) {
     const md = moveDir(); aim.dir.copy(md || (kind === 'entrada' ? user.face : kind !== 'regate' ? goalCenter(user.team).sub(user.pos).normalize() : user.face));
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     el.classList.add('pulsado');
-  });
+  };
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('touchstart', (e) => {
+    if (aim.id !== null) return;   // pointerdown ya arrancó
+    const ev = asPointer(e);
+    onDown(ev);
+  }, { passive: false });
   const up = (e) => { if (instIds.delete(e.pointerId) && !instIds.size && aim.el !== el) el.classList.remove('pulsado'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('touchend', (e) => { const ev = asPointer(e); if (instIds.delete(ev.pointerId) && !instIds.size && aim.el !== el) el.classList.remove('pulsado'); }, { passive: false });
 }
 window.addEventListener('pointermove', (e) => {
   if (aim.id === null || e.pointerId !== aim.id) return;
@@ -1845,6 +1928,15 @@ window.addEventListener('pointermove', (e) => {
 }, { passive: true });
 window.addEventListener('pointerup', (e) => aimEnd(e));
 window.addEventListener('pointercancel', (e) => aimEnd(e, true));
+window.addEventListener('touchmove', (e) => {
+  if (aim.id === null) return;
+  const ev = asPointer(e, aim.id);
+  aimUpdateFromPointer(ev.clientX, ev.clientY);
+  if (aim.dragged && !aim.shown) { showAimJoy(true); aim.el && aim.el.classList.add('apuntando'); }
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+window.addEventListener('touchend', (e) => { if (aim.id !== null) aimEnd(asPointer(e, aim.id)); }, { passive: false });
+window.addEventListener('touchcancel', (e) => { if (aim.id !== null) aimEnd(asPointer(e, aim.id), true); }, { passive: false });
 for (const el of [btnChutar, btnRegate, btnAlto, btnEntrada, btnTurbo, btnEspecial, joyZona]) el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 bindAim(btnChutar, 'chutar');
 // update 38: el botón REGATE (mini-joystick de deslizar) ya no existe en el juego: se queda oculto y sin acción
@@ -1904,11 +1996,11 @@ function swipeShoot(m) {
   if (m.tap) return quickShot();
   const dir = swipeDir(m);
   if (m.kind !== 'raso' && lobBloqueado(user, dir)) return true;   // update 35: chut alto por deslizamiento de espaldas
-  if (m.kind === 'raso') shoot(user, dir, m.pw, false, m.vz);
-  else shoot(user, dir, m.pw, false, m.vz, m.hs);
+  // u55: misma función que CHUTAR (stats + trompa). La longitud del desliz = palanca / elevación.
+  const ok = playerKick(user, dir, m.height, { assist: false, power: m.pw });
   window.__game.lastSwipe = m;
-  LOG('chut_desliz', user, { k: m.kind, p: m.power, h: m.height, len: m.len, v: m.v });
-  return true;
+  if (ok) LOG('chut_desliz', user, { k: m.kind, p: m.power, h: m.height, len: m.len, v: m.v });
+  return ok;
 }
 function swipeStart(e, el) {
   if (swipe.id !== null || e.pointerId === joyId) return false;
@@ -2050,7 +2142,7 @@ function releaseShoot(cancel) {
   btnChutar.classList.remove('pulsado');
   if (!input.shootDown) return;
   input.shootDown = false;
-  if (!cancel && ball.owner === user && S.mode === 'play') { const ch = 0.15 + 0.85 * input.charge; shoot(user, user.face.clone(), ch, true, trunkLoft(user, ch), undefined, tpOn()); }
+  if (!cancel && ball.owner === user && S.mode === 'play') { const ch = 0.15 + 0.85 * input.charge; playerKick(user, user.face.clone(), ch, { assist: true, power: ch }); }
   input.charge = 0;
 }
 
@@ -4012,12 +4104,17 @@ function startGame() {
   precompileFx();   // update 35: shaders de indicadores / efectos compilados ANTES de la primera acción (antes: tirón al primer chut alto, apuntado...)
   sfx.whistle(); kickoff(true);
 }
-function bindTap(el, fn) {   // update 51: toque fiable en móvil (como CONTINUAR de estadísticas); el click se deduplica
+function bindTap(el, fn) {   // update 51 / 55: toque fiable (pointer + touch CDP + click, deduplicado)
+  if (!el || typeof fn !== 'function') return;
   let arm = false, last = 0;
   const go = () => { const n = performance.now(); if (n - last < 400) return; last = n; fn(); };
   el.addEventListener('pointerdown', () => { arm = true; });
-  el.addEventListener('pointerup', (e) => { if (!arm) return; arm = false; e.preventDefault(); e.stopPropagation(); go(); });
+  el.addEventListener('touchstart', (e) => { arm = true; if (e.cancelable) e.preventDefault(); }, { passive: false });
+  const up = (e) => { if (!arm) return; arm = false; if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); go(); };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('touchend', up, { passive: false });
   el.addEventListener('pointercancel', () => { arm = false; });
+  el.addEventListener('touchcancel', () => { arm = false; });
   el.addEventListener('click', (e) => { e.preventDefault(); go(); });
 }
 bindTap(document.getElementById('btnJugar'), startGame);
@@ -5668,6 +5765,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'MÓVIL: SOBRES, CHUT Y RENDIMIENTO', d: 'En el móvil, después de abrir un sobre, cualquier toque avanza al siguiente premio; SALTAR y CONTINUAR responden al dedo. Todos los chuts del jugador (toque, mantener, arrastre, joystick de mover, deslizamiento y TIRO/PASE) usan la misma física: trompa de elefante y diferencia clara de TIRO. El juego va más fluido en el teléfono (red y porterías más ligeras, resolución limitada sin texturas borrosas). Arriba a la derecha verás «v55»: si no aparece, recarga para salir de una caché vieja.', c: '#5dff8a' },   // update 55 (t117u)
   { t: 'CAMPO, POSTES Y TROMPA DE ELEFANTE', d: 'El campo jugable es más ancho y más largo de verdad (se nota en el partido: la cámara no se aleja para disimularlo). Las porterías tienen postes y larguero redondos, limpios, con la red bien atada. Al chutar, cuanto más alejas el joystick del centro, más alto sale el balón (trompa de elefante): con poco TIRO se va fácil por encima del larguero y se desvía; con TIRO alto el chute es potente, bajo y estable. Sigue la trompa elegante de efecto (9 bestias chutan recto).', c: '#ff8a1e' },   // update 54 (t116u)
   { t: 'SE VAN LOBO, ZORRO Y AJOLOTE', d: 'Lobo, Zorro y Ajolote dejan la liga. Si los tenías elegidos, en la alineación, en una competición o con skins, tu progreso se queda con las bestias que siguen.', c: '#8fa6ff' },   // update 51 (t111u)
   { t: 'SOBRES Y TIENDA NUEVA', d: 'En la TIENDA solo se compran con monedas los personajes RARO y ESPECIAL (precio alto). Épico, Icon y Superstar salen en los SOBRES: diario gratis, básico y premium, con monedas, chapas, skins y personajes. Si te toca uno que ya tienes, se convierte en chapas. Mejorar una carta cuesta más chapas y la curva sube de verdad con el nivel y la rareza.', c: '#5dff8a' },   // update 52 (t113u)
@@ -6488,21 +6586,14 @@ function setupNet() {
   bindNet(o);
 }
 function buildPorterias(T) {
-  const group = new THREE.Group(); group.name = 'Porterias_u54';
+  const group = new THREE.Group(); group.name = 'Porterias_u55';
   const postCol = new THREE.Color((T && T.colors && T.colors.post) || '#f3f5fa');
   const netCol = new THREE.Color((T && T.colors && T.colors.net) || '#e8eef6');
   const postMat = new THREE.MeshToonMaterial({ color: postCol, name: 'post' }); postMat.userData.toon = true;
   const netSheet = new THREE.MeshBasicMaterial({ color: netCol, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, name: 'netSheet' });
   const netRope = new THREE.MeshBasicMaterial({ color: netCol.clone().lerp(new THREE.Color('#ffffff'), 0.35), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, name: 'net' });
-  const R = POST_R, Rm = POST_R * 0.92, segs = 28, tubeSegs = 16;
-  const addOl = (mesh) => {
-    try { ensureSmoothN(mesh.geometry); } catch (_) {}
-    const ol = new THREE.Mesh(mesh.geometry, OUTLINE_MAT_EST);
-    ol.userData.outline = true; ol.name = (mesh.name || 'Palo') + '_ol';
-    ol.position.copy(mesh.position); ol.quaternion.copy(mesh.quaternion); ol.scale.copy(mesh.scale);
-    ol.castShadow = false; ol.receiveShadow = false;
-    mesh.parent.add(ol);
-  };
+  const R = POST_R, Rm = POST_R * 0.92, segs = 16, tubeSegs = 10;   // u55: menos segmentos; el marco se fusiona en 1 malla + 1 outline
+  const addOl = (mesh) => { /* u55: el outline se aplica al marco fusionado, no a cada pieza */ };
   const addCyl = (parent, ax, len, r, gx, gy, gz, name) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs, 1, true), postMat);   // open-ended: el codo cierra la unión (sin tapa plana ni bola)
     mesh.name = name || 'Palo';
@@ -6510,18 +6601,18 @@ function buildPorterias(T) {
     else if (ax === 'y') mesh.rotation.x = Math.PI / 2;
     mesh.position.copy(g2t(gx, gy, gz));
     mesh.castShadow = true;
-    parent.add(mesh); addOl(mesh);
+    parent.add(mesh);
     return mesh;
   };
   // codo de 90° en el plano XZ del juego (three XY): une poste vertical y larguero, sin esfera
   const addElbowXZ = (parent, sx, gy, r, rm, gz, name) => {
-    const geo = new THREE.TorusGeometry(rm, r, tubeSegs, 18, Math.PI / 2);
+    const geo = new THREE.TorusGeometry(rm, r, tubeSegs, 12, Math.PI / 2);
     const mesh = new THREE.Mesh(geo, postMat);
     mesh.name = name || 'Codo';
     mesh.position.copy(g2t(sx * (POST_X - rm), gy, gz - rm));
     mesh.rotation.y = sx < 0 ? Math.PI : 0;
     mesh.castShadow = true;
-    parent.add(mesh); addOl(mesh);
+    parent.add(mesh);
     return mesh;
   };
   // red: caras (fondo, laterales, techo) con caída y panza, más malla de cuerdas
@@ -6566,7 +6657,7 @@ function buildPorterias(T) {
       pushV(ropePos, b.x - px, b.y - py, b.z - pz);
       ropeIdx.push(i0, i0 + 1, i0 + 2, i0 + 2, i0 + 1, i0 + 3);
     };
-    const stepU = 2, stepV = 2;
+    const stepU = 2, stepV = 2;   // u55: se mantiene el paso; la cuadrícula es más ligera (NX/NZ/ND)
     for (let j = 0; j <= nv; j += stepV) for (let i = 0; i < nu; i++) addRope(ptAt(i, j), ptAt(i + 1, j));
     for (let i = 0; i <= nu; i += stepU) for (let j = 0; j < nv; j++) addRope(ptAt(i, j), ptAt(i, j + 1));
   };
@@ -6587,9 +6678,33 @@ function buildPorterias(T) {
     }
     addCyl(side, 'x', 2 * (POST_X - Rm) + 2 * OL, R, 0, y0, GH, 'Larguero');
     addCyl(side, 'x', 2 * (POST_X - Rmb) + 2 * OL, Rb, 0, y1, GH, 'LargueroFondo');
+    // u55: una sola geometría + un outline por portería (antes ~20 meshes por lado)
+    side.updateMatrixWorld(true);
+    const geos = [], kill = [];
+    side.traverse((o) => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrix); geos.push(g); kill.push(o); } });
+    let merged = null;
+    if (geos.length) { try { merged = mergeGeometries(geos, false); } catch (_) { merged = null; } }
+    if (merged) {
+      for (const o of kill) { if (o.parent) o.parent.remove(o); }
+      for (const g of geos) { try { g.dispose(); } catch (_) {} }
+      const mesh = new THREE.Mesh(merged, postMat); mesh.name = 'Marco'; mesh.castShadow = true; side.add(mesh);
+      try { ensureSmoothN(merged); } catch (_) {}
+      const ol = new THREE.Mesh(merged, OUTLINE_MAT_EST);
+      ol.userData.outline = true; ol.name = 'Marco_ol'; ol.castShadow = false; ol.receiveShadow = false; side.add(ol);
+    } else {
+      for (const g of geos) { try { g.dispose(); } catch (_) {} }
+      // si el merge falla se quedan las piezas sueltas; un outline por pieza
+      for (const o of kill) {
+        try { ensureSmoothN(o.geometry); } catch (_) {}
+        const ol = new THREE.Mesh(o.geometry, OUTLINE_MAT_EST);
+        ol.userData.outline = true; ol.name = (o.name || 'Palo') + '_ol';
+        ol.position.copy(o.position); ol.quaternion.copy(o.quaternion); ol.scale.copy(o.scale);
+        ol.castShadow = false; ol.receiveShadow = false; o.parent && o.parent.add(ol);
+      }
+    }
     group.add(side);
 
-    const NX = 14, NZ = 8, ND = 8;
+    const NX = 8, NZ = 5, ND = 5;   // u55: menos cuerdas/segmentos, misma silueta de red
     // fondo (boca opuesta), laterales, techo
     faceGrid(-GW, y1, 0,  2 * GW, 0, 0,  0, 0, GH, NX, NZ, s);           // fondo
     faceGrid(-GW, y0, 0,  0, s * GD, 0,  0, 0, GH, ND, NZ, s);            // lateral izq
@@ -7109,7 +7224,8 @@ Object.assign(window.__game, {
   advance: (sec, step = 1 / 60, draw = true) => { for (let t = 0; t < sec - 1e-6; t += step) { if (S.mode !== 'menu' && S.mode !== 'end') update(step); if (draw) render(step); } },
   forceGoal: (team) => goalScored(team),
   selectChar: (i) => selectChar(i), STATS, openColeccion, closeColeccion, colGo, menuPlay: (pr) => menuPlay(pr), goalWindow, setAimAssist, BOOTS, BOOTS_ST, bootShot, openTienda, closeTienda,
-  shootUser: (p, dx, dy, loft) => shoot(user, new THREE.Vector2(dx, dy), p, false, loft === undefined ? trunkLoft(user, p, { stable: true }) : loft, undefined, tpOn()),
+  playerKick, APP_VER, aimReset: () => { try { if (aim.id !== null) aimEnd(null, true); } catch (_) {} },
+  shootUser: (p, dx, dy, loft) => playerKick(user, new THREE.Vector2(dx, dy), p, { assist: false, power: p, loft, loftOpts: { stable: true } }),
   humanAimed: (dx, dy, stick) => aimedShot(new THREE.Vector2(dx, dy), stick),
   humanQuick: () => quickShot(),
   equipBoots: (k) => { if (!BOOTS_ST.owned.includes(k)) BOOTS_ST.owned.push(k); BOOTS_ST.equip = k; saveBoots(); refreshBootsVisual(); }, openMenu: () => openMenu(),
@@ -7882,7 +7998,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=54' : 'assets/audio/menu_musica.mp3?v=54'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=55' : 'assets/audio/menu_musica.mp3?v=55'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
