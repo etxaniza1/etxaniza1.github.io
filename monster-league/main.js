@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=59';   // update 39 / 55 / 57
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=60';   // update 39 / 55 / 57 / 60
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '59';   // update 59: starters con cañonero + cue de TIR; SW + ?v= alineados
+const APP_VER = '60';   // update 60: CHUT ALTO siempre con TIR (no más 21 m/s fijos); césped; gráficos móvil
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -30,7 +30,7 @@ const BR = 0.35;                           // radio del balón (un pelín mayor 
 // update 14: física del balón más realista. Gravedad algo por encima de 9,81 (balón y personajes a escala ×1,3) para que pese;
 // rozamiento del aire cuadrático (a = -k·|v|·v), bote con restitución 0,65 y pérdida por fricción en el impacto, rodadura en césped.
 const GRAV = 11;
-const AIR_K = 0.0065, ROLL_DRAG = 0.45, ROLL_DECEL = 1.2, BOUNCE_E = 0.65, BOUNCE_MIN = 0.9;
+const AIR_K = 0.0065, ROLL_DRAG = 0.25, ROLL_DECEL = 0.7, BOUNCE_E = 0.65, BOUNCE_MIN = 0.9;   // u60: césped (antes 0.45 / 1.2 = freno de barro)
 const GK_REACH = 2.0, GK_REACH_DIVE = 1.6;   // altura de alcance del portero (×ESCALA): de pie+salto / en estirada
 const PR = 0.6 * ESCALA;                   // radio de colisión del jugador
 const ESC_N = ESCALA / 1.3;               // update 50: escala relativa a la de diseño (1.3): huecos alrededor de cuerpos ajustados a mano
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=59';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=60';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -161,7 +161,7 @@ function shotTirK(a) {
 }
 function shotSp(a, power, soft) {
   const pw = THREE.MathUtils.clamp(power, 0, 1);
-  const base = soft ? (14.0 + 10.0 * pw) : (16.5 + 14.0 * pw);
+  const base = soft ? (15.0 + 11.0 * pw) : (16.5 + 14.0 * pw);   // u60: TIRO/PASE un poco más largo (desde el medio llega)
   return base * (a && a.keeper ? 1 : shotTirK(a));
 }
 // u54: trompa de elefante en el CHUTAR (ruta real del jugador). Distancia del joystick al centro = elevación.
@@ -742,7 +742,7 @@ const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: co
 const QUALITY = {
   baja:  { label: 'Baja',  pr: () => Math.min(DPR(), 1),   prFloor: 0.75, shadow: 0,    soft: false, aniso: 1,  lod: 0.2,  lodErr: 0.012 },
   media: { label: 'Media', pr: () => Math.min(DPR(), 1.25), prFloor: 1,   shadow: 0,    soft: false, aniso: 4,  lod: 0.35, lodErr: 0.006, olLod: 0.22 },
-  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.5 : 1.75), prFloor: 1,   shadow: 0,    soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, noCharShadow: true },   // update 35 / 55: en móvil techo 1.5x (texturas igual de nítidas)
+  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.5 : 1.75), prFloor: 1,   shadow: 1024, soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, shLod: 0.16, shadowEvery: 2 },   // u60: sombras 1024 también en Alta (el comentario de u35 ya lo decía; Media sigue sin mapa para ir fluido)
   ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.75 : 2), prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
 };
 const DEFAULT_QUALITY = IS_TOUCH ? 'media' : 'alta';
@@ -785,6 +785,10 @@ function loadAjustes() {
   }
   delete a.turboRegate; delete a.patron; delete a.vistoTR32;
   a.tiroPase = a.tiroPase !== false;
+  // u60: CHUT ALTO siempre usa la TIR en la física. Si alguien tenía 'CHUT ALTO SEGÚN LA STAT TIR: NO',
+  // todos los personajes salían a 21 m/s (k = TIR 99). Se reactiva y la física ya no mira este flag.
+  if ((a.ver60 || 0) < 1) { a.largoStat = true; a.ver60 = 1; }
+
   a.campo = ['estadio', 'volcan', 'hielo', 'setas', 'aleatorio'].includes(a.campo) ? a.campo : 'estadio';   // update 39: campo elegido
   a.largoStat = a.largoStat !== false; delete a.altoCaida; a.ocultaCaida = a.ocultaCaida === true;   // update 33: indicador del chut alto como en v31 (completo + diana) por defecto; el corto de v32 es opcional; el ajuste antiguo de v32 se descarta   // update 32: chut alto según TIR (SÍ)   // update 32: TIRO/PASE   // update 32: TURBO + REGATE en un botón   // update 31: 2 VS 2 con círculos sólidos azul (tu equipo) / rojo (rivales)   // update 31: BALÓN TRAMPA apuntado (NO = como antes: chut automático + señuelo)   // update 31: cabezazo solo dentro del círculo de caída
   a.musica = a.musica !== false;   // update 48: música del menú (SÍ por defecto)
@@ -876,7 +880,7 @@ function applyQuality(reason) {
   }
   // sombras "blob" bajo los personajes: más suaves si hay sombra real (siguen dando contacto con el suelo)
   let acts = []; try { acts = actors; } catch (_) {}
-  for (const a of acts) { if (a.shadow) { a.shadow.material.opacity = on ? 0.18 : 0.30; a.shadow.visible = true; } applyLOD(a); }   // u57: sombra de contacto siempre (estilo Brawl)
+  for (const a of acts) { if (a.shadow) { a.shadow.material.opacity = on ? 0.22 : 0.40; a.shadow.visible = true; } applyLOD(a); }   // u57 / u60: sombra de contacto más visible
   OUTLINE_MAT.visible = OUTLINE_MAT_EST.visible = AJ.quality !== 'baja';   // update 20: contorno caricatura apagado en Baja
   try { if (campoDeco) campoDeco.group.traverse((o) => { if (o.isPoints) o.visible = AJ.quality !== 'baja'; }); } catch (_) {}   // update 39: partículas del campo fuera en Baja
   try { if (campoLife && campoLife.setBaja) campoLife.setBaja(AJ.quality === 'baja'); } catch (_) {}
@@ -1236,7 +1240,7 @@ if (window.ResizeObserver) new ResizeObserver(() => { if (vpKey() !== lastVP) on
 // (promedio por posición, ignorando costuras UV/aristas duras), con skinning: sin grietas ni manchas en las costuras.
 // Contorno: casco invertido desplazado en espacio de pantalla -> grosor constante (~2 px), más fino de lejos.
 // No se tocan los modelos: solo materiales/atributos en three.js. El contorno se apaga en calidad Baja.
-const TOON = { shadow: 0.74, px: 2.0, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };
+const TOON = { shadow: 0.68, px: (typeof IS_TOUCH0 !== 'undefined' && IS_TOUCH0) ? 3.2 : 2.4, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };   // u60: 2 bandas más contrastadas + contorno más grueso (en móvil a dsf 3 se perdía)
 // normales suavizadas por posición (atributo 'oNormal'); se calcula una vez por geometría (también en las de LOD)
 function ensureSmoothN(g) {
   if (!g || g.attributes.oNormal || !g.attributes.normal) return g;
@@ -2007,8 +2011,21 @@ function playerKick(a, dir, stick, opts = {}) {
   shoot(a, dir, power, assist, loft, opts.hs, soft);
   return true;
 }
+function wantGroundPass() {   // u60: el toque de TIRO/PASE es un CHUT con stats, salvo en campo propio con un compañero claramente más cerca
+  if (S.practice || typeof is2v2 !== 'function' || !is2v2() || !user) return false;
+  const mate = user.team === 0 ? mateA : mateB;
+  if (!mate || mate.keeper) return false;
+  const gy = goalCenter(user.team).y, sgn = Math.sign(gy) || 1;
+  if (user.pos.y * sgn >= -1) return false;                     // ya en campo rival o en el medio: chuta
+  const dMate = Math.hypot(mate.pos.x - user.pos.x, mate.pos.y - user.pos.y);
+  const dGoal = Math.hypot(goalCenter(user.team).x - user.pos.x, gy - user.pos.y);
+  if (dMate + 4 >= dGoal) return false;
+  if ((mate.pos.y - user.pos.y) * sgn < 2) return false;        // el compañero no está más adelantado
+  return true;
+}
 function quickShot() {
   if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
+  if (wantGroundPass()) { userPass(false); return true; }       // u60: pase raso solo en propia mitad
   let dir = moveDir();
   if (!dir) dir = goalCenter(user.team).sub(user.pos);          // sin dirección: a portería rival
   const stick = moveDir() ? THREE.MathUtils.clamp(moveStick(), 0, 1) : 0.22;   // u54: sin palanca = raso controlado
@@ -2882,7 +2899,7 @@ function applyEffect(pl) { ball.fx.ef = pl ? pl.ef : 0; ball.fx.efS = pl ? pl.ef
 // update 32: TIRO/PASE (botón de chut normal): tiro / pase controlado, mucho más lento que el antiguo CHUTAR.
 // Opción AJ.tiroPase (SÍ por defecto; NO = CHUTAR con la potencia de antes). CHUT ALTO y chut por deslizamiento no cambian.
 function tpOn() { return AJ.tiroPase !== false; }
-const TP_V0 = 11.6, TP_V1 = 9.15;   // update 33: +22 % sobre v32 (9.5 / 7.5). Toque rápido (0.72) ~ 18 m/s; apuntado al máximo ~ 21 m/s (v31: 27-32 m/s)
+const TP_V0 = 11.6, TP_V1 = 9.15;   // legado u33, YA NO SE USA. El chut va por shotSp (con TIR). El 21 m/s del vídeo era el CHUT ALTO con largoStat=NO (k=TIR 99).
 function shoot(a, dir, power, assist, loft, hspeed, soft) {
   if (a.trampaShot && a !== user) { const gy = goalCenter(a.team).y; dir = new THREE.Vector2(a.trampaShot.x - a.pos.x, gy - a.pos.y); a.trampaShot = null; LOG('trampa_tiro', a, {}); }   // update 31: tras el balón trampa, al otro palo
   if (a.kickPending || a.freezeT > 0 || a.slipT > 0) return;
@@ -3125,7 +3142,7 @@ function lobParams(c, k = 1) {
   return { c, k, v, ang, h: v * Math.cos(ang), vz: v * Math.sin(ang) };
 }
 function shootLob(a, dir, c) {
-  const lp = lobParams(c, AJ.largoStat === false ? LOB_K_MAX() : lobStatK(a));
+  const lp = lobParams(c, lobStatK(a));   // u60: la TIR SIEMPRE marca la potencia (antes, largoStat NO igualaba a todos a 21 m/s)
   const er = lobErrRoll(AJ.largoStat === false ? 0 : lobErrK(a)); a.lobErr = er;   // update 44: se aplica al soltar el balón (releaseShot)
   shoot(a, dir, 0.3 + 0.7 * lp.c, false, lp.vz, lp.h);
   LOG('chut_alto', a, { k: +lp.k.toFixed(2), c: +lp.c.toFixed(2), v: +lp.v.toFixed(1), ang: Math.round(THREE.MathUtils.radToDeg(lp.ang)), err: +er.e.toFixed(2), rot: +THREE.MathUtils.radToDeg(er.rot).toFixed(1), pot: +er.pot.toFixed(2), curve: +er.curve.toFixed(2), dip: +er.dip.toFixed(2) });
@@ -5510,7 +5527,7 @@ function updateLobPreview(on, shotPrev) {
   if (!on) return;
   if (!aim.dragged) aim.dir.copy(lobDir());
   aim.lobP = aim.dragged && !aim.cancel ? aim.power : 0;
-  const lp = lobParams(aim.lobP, AJ.largoStat === false ? LOB_K_MAX() : lobStatK(user));
+  const lp = lobParams(aim.lobP, lobStatK(user));   // u60: la previsualización coincide con el chut real (TIR)
   const start = new THREE.Vector3(ball.pos.x + aim.dir.x * 0.4, ball.pos.y + aim.dir.y * 0.4, BR + 0.02);
   const bf = bootShot(aim.dir, true, true);
   const pl = effectPlan(user, aim.dir, lp.h * bf.speed, 0.85, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);   // update 34: curva en C también en el CHUT ALTO (trayectoria y diana reales)
@@ -6053,6 +6070,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'EL CHUT YA NO SALE IGUAL', d: 'El fallo no era la caché: si tenías «CHUT ALTO SEGÚN LA STAT TIR» en NO, Conazo y Tiburón (TIR 59 y 89) salían los dos a 21 m/s, rasos y al mismo sitio. Ahora la TIR manda siempre: un cañonero sale claramente más rápido y llega a puerta desde el medio. El césped ya no frena como barro, y en el móvil se recuperan el contorno y las sombras de contacto (v60).', c: '#7cff6a' },   // update 60
   { t: 'CONAZO Y PEPI CHUTAN PARECIDO', d: 'No es un fallo de caché: Conazo (TIR 62) y Pepi (TIR 66) son casi el mismo disparo, y en una cuenta nueva eran los dos únicos de campo. Ahora sales también con Kaledy, el cañonero (TIR 99): el balón sale el doble de rápido y no se va por encima. En cada chut verás TIR y velocidad (v59). Prueba a Kaledy o Pantera frente a Conazo.', c: '#7cff6a' },   // update 59
   { t: 'CHUT QUE SE NOTA', d: 'Cada bestia chuta como dice su carta, ya en bronce: un TIR alto sale claramente más rápido y estable; uno bajo, con la palanca a tope, se va por encima del larguero. La trompa elegante se ve en el aire; Conazo y los de efecto 0 van rectos.', c: '#ffd23f' },   // update 58
   { t: 'LOOK ESTILO BRAWL', d: 'Césped a franjas, estadio con público, banderines, estela y chispazo al chutar, polvo al correr, confeti y un «¡GOOOL!» bien gordo. El sombreado toon vuelve al de v56 (bandas, halo y luz).', c: '#ffd23f' },   // update 57
@@ -8297,7 +8315,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=59' : 'assets/audio/menu_musica.mp3?v=59'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=60' : 'assets/audio/menu_musica.mp3?v=60'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
