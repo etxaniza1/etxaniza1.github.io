@@ -629,11 +629,14 @@ function grassStripes(T, m, pal) {
       .replace('#include <color_fragment>', `#include <color_fragment>
 	float stripe = step(0.5, fract(vGrassW.z * 0.145));
 	float tick = step(0.78, abs(fract(vGrassW.x * 0.72) - 0.5) + abs(fract(vGrassW.z * 0.72) - 0.5));
-	diffuseColor.rgb = mix(uGrassA, uGrassB, stripe);
+	vec3 band = mix(uGrassA, uGrassB, stripe);
+	// u60: no pisar el sombreado ni las sombras: las franjas tiñen, no sustituyen el color lit
+	diffuseColor.rgb = mix(diffuseColor.rgb, band, 0.62);
 	diffuseColor.rgb *= 1.0 - 0.05 * tick;`);
   };
-  m.customProgramCacheKey = () => 'mlGrass57';
+  m.customProgramCacheKey = () => 'mlGrass60';
   m.needsUpdate = true;
+  m.receiveShadow = true;
 }
 
 /** Reskinea el césped del glb (franjas de siega + detalle mínimo, sin ruido). No toca la geometría jugable. */
@@ -649,6 +652,7 @@ export function styleGrass(T, root, key, tema) {
       seen.add(m);
       if (key === 'estadio') m.color.set(pal.a);
       grassStripes(T, m, pal);
+      o.receiveShadow = true;
     }
   });
   return pal;
