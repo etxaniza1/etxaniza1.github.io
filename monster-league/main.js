@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=58';   // update 39 / 55 / 57
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=59';   // update 39 / 55 / 57
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '58';   // update 58: sombreado v56 + chut con identidad; SW + ?v= alineados
+const APP_VER = '59';   // update 59: starters con cañonero + cue de TIR; SW + ?v= alineados
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=58';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=59';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -276,7 +276,7 @@ const lvCost = (L, k) => {
 };
 // guardado: niveles + monedas. Clave nueva -> todos (también los jugadores de antes) empiezan en BRONCE (nivel 0)
 const PROG_KEY = 'ml_cartas_v1', MON_BIENVENIDA = 100;
-const STARTER_CHARS = ['conazo', 'pepi', 'buton'];   // u52: cuenta nueva = 2 de campo + portero (1v1 y 2v2)
+const STARTER_CHARS = ['conazo', 'pepi', 'kaledy', 'buton'];   // u59: se añade Kaledy (TIR 99). Conazo y Pepi tienen TIR 62 y 66, el chut salía casi igual
 function progLoad() {
   let raw = null; try { raw = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); } catch (e) {}
   let p = raw;
@@ -296,6 +296,12 @@ function progLoad() {
     for (const c of ALL_CHARS) if (p.own[c.key]) own[c.key] = 1;
     if (!Object.keys(own).length) for (const k of STARTER_CHARS) own[k] = 1;
     p.own = own;
+  }
+  // u59: Conazo y Pepi chutan casi igual (TIR 62 vs 66). Se regala Kaledy (el cañonero) a cuentas
+  // que aún no lo tienen y cuyo once de campo es solo el starter antiguo, para poder notar el chut.
+  if (!p.own.kaledy) {
+    const campo = Object.keys(p.own).filter((k) => !isGK(k));
+    if (campo.length <= 2 && campo.every((k) => k === 'conazo' || k === 'pepi')) p.own.kaledy = 1;
   }
   p.sobreDia = p.sobreDia == null ? null : Math.round(+p.sobreDia || 0);
   return p;
@@ -2964,6 +2970,17 @@ function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
   if (a.espDecoy) { espSpawnDecoy(a, a.espDecoy); a.espDecoy = null; }   // update 29: BALÓN TRAMPA
   S.shots++; ball.kickN = (ball.kickN || 0) + 1; sfx.kick(power); LOG('tiro', a, { soft: !!soft, pos: [+a.pos.x.toFixed(1), +a.pos.y.toFixed(1)], vel: [+ball.vel.x.toFixed(1), +ball.vel.y.toFixed(1), +ball.vel.z.toFixed(1)] });
   try { fxOnShot(a, dir, power); } catch (_) {}
+  if (a === user) try { tiroCueShow(shotTirOf(a), sp, a.sf && a.sf.cur); } catch (_) {}
+}
+function tiroCueShow(tir, sp, cur) {
+  const el = document.getElementById('tiroCue'); if (!el) return;
+  const t = Math.round(+tir || 0), v = Math.round(+sp || 0);
+  const tag = t >= 80 ? ' · CAÑÓN' : t <= 62 ? ' · FLOJO' : '';
+  const rosca = (cur || 0) >= 0.25 ? ' · ROSCA' : '';
+  el.textContent = 'TIR ' + t + '  ' + v + ' m/s' + tag + rosca;
+  el.className = 'on' + (t >= 80 ? ' fuerte' : t <= 62 ? ' flojo' : '');
+  clearTimeout(tiroCueShow.t);
+  tiroCueShow.t = setTimeout(() => { el.classList.remove('on'); }, 1500);
 }
 function giveBall(a) {
   LOG('posesion', a, { from: ball.owner ? NAME(ball.owner) : null, b: [+ball.pos.x.toFixed(1), +ball.pos.y.toFixed(1), +ball.pos.z.toFixed(1)] });
@@ -6036,7 +6053,8 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
-  { t: 'CHUT QUE SE NOTA', d: 'Cada bestia chuta como dice su carta, ya en bronce: un TIR alto sale claramente más rápido y estable; uno bajo, con la palanca a tope, se va por encima del larguero. La trompa elegante se ve en el aire; Conazo y los de efecto 0 van rectos. Arriba a la derecha verás «v58»; si no aparece, recarga.', c: '#7cff6a' },   // update 58
+  { t: 'CONAZO Y PEPI CHUTAN PARECIDO', d: 'No es un fallo de caché: Conazo (TIR 62) y Pepi (TIR 66) son casi el mismo disparo, y en una cuenta nueva eran los dos únicos de campo. Ahora sales también con Kaledy, el cañonero (TIR 99): el balón sale el doble de rápido y no se va por encima. En cada chut verás TIR y velocidad (v59). Prueba a Kaledy o Pantera frente a Conazo.', c: '#7cff6a' },   // update 59
+  { t: 'CHUT QUE SE NOTA', d: 'Cada bestia chuta como dice su carta, ya en bronce: un TIR alto sale claramente más rápido y estable; uno bajo, con la palanca a tope, se va por encima del larguero. La trompa elegante se ve en el aire; Conazo y los de efecto 0 van rectos.', c: '#ffd23f' },   // update 58
   { t: 'LOOK ESTILO BRAWL', d: 'Césped a franjas, estadio con público, banderines, estela y chispazo al chutar, polvo al correr, confeti y un «¡GOOOL!» bien gordo. El sombreado toon vuelve al de v56 (bandas, halo y luz).', c: '#ffd23f' },   // update 57
   { t: 'CHUT CON DOS DEDOS', d: 'En el móvil ya puedes mover con un pulgar y chutar con el otro sin que se rompa el tiro: cada joystick sigue su dedo. El chut (toque, mantener o arrastre) usa la misma trompa de elefante y la diferencia de TIRO (60 vs 90 se nota de verdad). Arriba a la derecha verás «v56»; si no aparece, recarga para salir de una caché vieja.', c: '#ff8a1e' },   // update 56 (t118u)
   { t: 'MÓVIL: SOBRES, CHUT Y RENDIMIENTO', d: 'En el móvil, después de abrir un sobre, cualquier toque avanza al siguiente premio; SALTAR y CONTINUAR responden al dedo. Todos los chuts del jugador (toque, mantener, arrastre, joystick de mover, deslizamiento y TIRO/PASE) usan la misma física: trompa de elefante y diferencia clara de TIRO. El juego va más fluido en el teléfono (red y porterías más ligeras, resolución limitada sin texturas borrosas). Arriba a la derecha verás «v55»: si no aparece, recarga para salir de una caché vieja.', c: '#5dff8a' },   // update 55 (t117u)
@@ -8279,7 +8297,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=58' : 'assets/audio/menu_musica.mp3?v=58'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=59' : 'assets/audio/menu_musica.mp3?v=59'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
