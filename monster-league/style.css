@@ -1952,3 +1952,10 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 @keyframes rtInGol57{0%{transform:translateY(-30%) scale(2.1);opacity:1}22%{transform:scale(.86,1.12)}32%{transform:scale(1.12,.92)}42%{transform:none}56%{transform:scale(1.07)}70%{transform:none}84%{transform:scale(1.05)}100%{transform:none;opacity:1}}
 @keyframes rtInGol57B{0%{transform:translateY(-30%) scale(2.1);opacity:1}22%{transform:scale(.86,1.12)}32%{transform:scale(1.12,.92)}42%{transform:none}56%{transform:scale(1.07)}70%{transform:none}84%{transform:scale(1.05)}100%{transform:none;opacity:1}}
 #confeti b:nth-child(3n){width:12px;height:12px;border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+
+
+/* u59: letrero de TIR/velocidad al chutar (se ve la diferencia entre bestias) */
+#tiroCue{position:fixed;left:50%;bottom:16%;transform:translate(-50%,8px);z-index:80;pointer-events:none;opacity:0;font-family:"Lilita One",system-ui,sans-serif;font-size:clamp(18px,4.2vh,28px);letter-spacing:.04em;color:#fff;text-shadow:0 2px 0 #1a1208,0 0 8px #000,-2px -2px 0 #1a1208,2px 2px 0 #1a1208;transition:opacity .15s,transform .15s;white-space:nowrap}
+#tiroCue.on{opacity:1;transform:translate(-50%,0)}
+#tiroCue.fuerte{color:#ffe566;text-shadow:0 2px 0 #5a2a00,0 0 12px #ff8a00,-2px -2px 0 #3a1a00,2px 2px 0 #3a1a00}
+#tiroCue.flojo{color:#c8e4ff;text-shadow:0 2px 0 #123,0 0 8px #000}
