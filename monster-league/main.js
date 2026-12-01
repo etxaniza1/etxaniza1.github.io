@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=57';   // update 39 / 55 / 57
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=58';   // update 39 / 55 / 57
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '57';   // update 57: visible en menú/ajustes; SW + ?v= alineados
+const APP_VER = '58';   // update 58: sombreado v56 + chut con identidad; SW + ?v= alineados
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=57';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=58';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -250,7 +250,15 @@ function statsAt(k, lv) {
   if (!ref) lv = THREE.MathUtils.clamp(Math.round(+lv || 0), 0, LV_MAX);
   const o = ref ? Object.fromEntries(C.ks.map((x) => [x, C.base[x]])) : statsAtU(C, progU(k, lv));
   if (!isGK(k)) {
-    const cb = C.base.cur || 0; o.cur = ref ? cb : Math.round(cb * (0.6 + 0.4 * lv / LV_MAX));   // EFECTO: crece hasta su identidad (Zorro, el máximo)
+    const cb = C.base.cur || 0;
+    // u58: TIR/PRE/CUR conservan la identidad desde el NV 0. La curva de bronce compactaba a todos
+    // en ~10 puntos (Pantera 96→63, Conazo 62→52) y el chut se sentía igual en el móvil.
+    o.cur = ref ? cb : Math.round(cb * (0.85 + 0.15 * lv / LV_MAX));
+    if (!ref) {
+      const id = C.base, wt = 0.70, wp = 0.55;
+      o.tir = THREE.MathUtils.clamp(Math.round(o.tir + wt * (id.tir - o.tir)), 30, 99);
+      o.pre = THREE.MathUtils.clamp(Math.round(o.pre + wp * (id.pre - o.pre)), 30, 99);
+    }
     o.atq = Math.round(avgA([o.vel, o.tir, o.pre, o.reg])); o.def = Math.round(avgA([o.ent, o.fis, o.ref]));
   }
   o.media = mediaDe(C.ks.map((x) => o[x])); const T = tierDe(o.media); o.mediaRar = T.k; o.rareza = rarezaDe(k); const R = RAREZAS.find((r) => r.k === o.rareza) || RAREZAS[0]; o.tier = R.n;   // u51: rareza fija del badge; mediaRar = umbral antiguo por media
@@ -706,14 +714,14 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH0 ? 1.5 : 
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#5eb6ef');
+scene.background = new THREE.Color('#a8d8f5');
 const camera = new THREE.PerspectiveCamera(40, 9 / 16, 1, 500);
 // GameCamera (Blender Z-up): loc (0,-58.10,46.33), rot X 52° -> 38° bajo la horizontal
 camera.position.copy(g2tS(0, -58.101, 46.329));
 camera.rotation.set(THREE.MathUtils.degToRad(-38), 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3e8a4a, 1.12));
-const sun = new THREE.DirectionalLight(0xffe6c0, 2.05);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a7a, 1.25));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1);
 sun.position.set(-0.384, 0.743, 0.548).multiplyScalar(50);   // dirección del Sol de Blender (42°,0,-35°)
 scene.add(sun);
 
@@ -1222,7 +1230,7 @@ if (window.ResizeObserver) new ResizeObserver(() => { if (vpKey() !== lastVP) on
 // (promedio por posición, ignorando costuras UV/aristas duras), con skinning: sin grietas ni manchas en las costuras.
 // Contorno: casco invertido desplazado en espacio de pantalla -> grosor constante (~2 px), más fino de lejos.
 // No se tocan los modelos: solo materiales/atributos en three.js. El contorno se apaga en calidad Baja.
-const TOON = { shadow: 0.60, mid: 0.82, px: 2.55, near: 16, minK: 0.55, rim: 0.38, outline: { value: new THREE.Vector4(0.0048, 0.009, 16, 0.55) } };
+const TOON = { shadow: 0.74, px: 2.0, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };
 // normales suavizadas por posición (atributo 'oNormal'); se calcula una vez por geometría (también en las de LOD)
 function ensureSmoothN(g) {
   if (!g || g.attributes.oNormal || !g.attributes.normal) return g;
@@ -1246,31 +1254,28 @@ const SMOOTH_NORMAL_VS = 'vec3 objectNormal = oNormal;\n#ifdef USE_TANGENT\n\tve
 const GLOW_NEGRO = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); GLOW_NEGRO.needsUpdate = true;
 function toonPatch(m) {
   m.toneMapped = false; m.userData.toon = true;
-  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uToonMid: { value: TOON.mid }, uToonRim: { value: TOON.rim }, uDye: { value: new THREE.Color(1, 1, 1) }, uDyeAmt: { value: 0 },
+  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uDye: { value: new THREE.Color(1, 1, 1) }, uDyeAmt: { value: 0 },
     uGlowMap: { value: GLOW_NEGRO }, uGlow: { value: new THREE.Color(0, 0, 0) }, uGlowAmt: { value: 0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 oNormal;\nvarying vec3 vToonN;\nvoid main() {')
       .replace('#include <beginnormal_vertex>', SMOOTH_NORMAL_VS)
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_SKINNING\n\tvToonN = normalize( transformedNormal );\n#else\n\tvToonN = normalize( normalMatrix * oNormal );\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uToonMid;\nuniform float uToonRim;\nuniform float uDyeAmt;\nuniform vec3 uDye;\nuniform sampler2D uGlowMap;\nuniform vec3 uGlow;\nuniform float uGlowAmt;\nvoid main() {')
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uDyeAmt;\nuniform vec3 uDye;\nuniform sampler2D uGlowMap;\nuniform vec3 uGlow;\nuniform float uGlowAmt;\nvoid main() {')
       .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `vec3 outgoingLight = reflectedLight.indirectDiffuse;
 	vec3 tn = normalize( vToonN );
-	float nl = dot( tn, normalize( vec3( -0.35, 0.78, 0.52 ) ) );
-	float fw = max( fwidth( nl ), 0.018 );
-	float b1 = smoothstep( -0.02 - fw, -0.02 + fw, nl );
-	float b2 = smoothstep(  0.42 - fw,  0.42 + fw, nl );
-	float band = mix( uToonShadow, mix( uToonMid, 1.0, b2 ), b1 );  // 3 bandas toon
-	float fres = pow( 1.0 - clamp( abs( tn.z ), 0.0, 1.0 ), 2.35 ); // rim claro (Brawl)
-	outgoingLight *= band;
-	outgoingLight += vec3( 1.0, 0.95, 0.86 ) * fres * uToonRim * ( 0.55 + 0.55 * outgoingLight );
+	float nl = dot( tn, normalize( vec3( -0.45, 0.62, 0.64 ) ) );
+	float fw = max( fwidth( nl ), 0.02 );
+	float lit = smoothstep( 0.08 - fw, 0.08 + fw, nl );           // 2 tonos con borde nítido pero antialias
+	float rim = smoothstep( 0.0, 0.35, tn.z );                    // los bordes que se curvan se oscurecen un poco (volumen)
+	outgoingLight *= mix( uToonShadow, 1.0, lit ) * mix( 0.9, 1.0, rim );
 	float lumT = dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) );
 	outgoingLight = mix( outgoingLight, uDye * ( 0.3 + 1.1 * lumT ), uDyeAmt );
 	#ifdef USE_MAP
 	outgoingLight += uGlow * texture2D( uGlowMap, vMapUv ).r * uGlowAmt;
 	#endif`);
   };
-  m.customProgramCacheKey = () => 'mlToon57';
+  m.customProgramCacheKey = () => 'mlToon46';
   return m;
 }
 function makeToonMat(src) {
@@ -1527,8 +1532,7 @@ function makeBall() {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  ensureSmoothN(geo);
-  const mesh = new THREE.Mesh(geo, toonPatch(new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: false }));
   return mesh;
 }
 
@@ -6032,7 +6036,8 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
-  { t: 'LOOK ESTILO BRAWL', d: 'Pasada visual fuerte: colores más vivos, sombras toon de 3 bandas con brillo de borde, contorno más limpio, césped a franjas, estadio con público, banderines y focos, estela y chispazo al chutar, polvo al correr, confeti y un «¡GOOOL!» bien gordo. Arriba a la derecha verás «v57»; si no aparece, recarga para salir de una caché vieja.', c: '#ffd23f' },   // update 57
+  { t: 'CHUT QUE SE NOTA', d: 'Cada bestia chuta como dice su carta, ya en bronce: un TIR alto sale claramente más rápido y estable; uno bajo, con la palanca a tope, se va por encima del larguero. La trompa elegante se ve en el aire; Conazo y los de efecto 0 van rectos. Arriba a la derecha verás «v58»; si no aparece, recarga.', c: '#7cff6a' },   // update 58
+  { t: 'LOOK ESTILO BRAWL', d: 'Césped a franjas, estadio con público, banderines, estela y chispazo al chutar, polvo al correr, confeti y un «¡GOOOL!» bien gordo. El sombreado toon vuelve al de v56 (bandas, halo y luz).', c: '#ffd23f' },   // update 57
   { t: 'CHUT CON DOS DEDOS', d: 'En el móvil ya puedes mover con un pulgar y chutar con el otro sin que se rompa el tiro: cada joystick sigue su dedo. El chut (toque, mantener o arrastre) usa la misma trompa de elefante y la diferencia de TIRO (60 vs 90 se nota de verdad). Arriba a la derecha verás «v56»; si no aparece, recarga para salir de una caché vieja.', c: '#ff8a1e' },   // update 56 (t118u)
   { t: 'MÓVIL: SOBRES, CHUT Y RENDIMIENTO', d: 'En el móvil, después de abrir un sobre, cualquier toque avanza al siguiente premio; SALTAR y CONTINUAR responden al dedo. Todos los chuts del jugador (toque, mantener, arrastre, joystick de mover, deslizamiento y TIRO/PASE) usan la misma física: trompa de elefante y diferencia clara de TIRO. El juego va más fluido en el teléfono (red y porterías más ligeras, resolución limitada sin texturas borrosas). Arriba a la derecha verás «v55»: si no aparece, recarga para salir de una caché vieja.', c: '#5dff8a' },   // update 55 (t117u)
   { t: 'CAMPO, POSTES Y TROMPA DE ELEFANTE', d: 'El campo jugable es más ancho y más largo de verdad (se nota en el partido: la cámara no se aleja para disimularlo). Las porterías tienen postes y larguero redondos, limpios, con la red bien atada. Al chutar, cuanto más alejas el joystick del centro, más alto sale el balón (trompa de elefante): con poco TIRO se va fácil por encima del larguero y se desvía; con TIRO alto el chute es potente, bajo y estable. Sigue la trompa elegante de efecto (9 bestias chutan recto).', c: '#ff8a1e' },   // update 54 (t116u)
@@ -7067,7 +7072,7 @@ function buildCampo(key) {
     if (campoLife) wrap.children[0].add(campoLife.group);
   } catch (_) { campoLife = null; }
   scene.add(campoRoot);
-  scene.background = new THREE.Color(T ? T.bg : '#5eb6ef');
+  scene.background = new THREE.Color(T ? T.bg : '#a8d8f5');
   if (camApron) camApron.material.color.set(T ? T.apron : 0xc4684e);
   campoActual = key; window.__game.campoActual = key;
   if (camClipPlane) applyCamClip(camCfg().layout === 'side');
@@ -8274,7 +8279,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=57' : 'assets/audio/menu_musica.mp3?v=57'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=58' : 'assets/audio/menu_musica.mp3?v=58'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
