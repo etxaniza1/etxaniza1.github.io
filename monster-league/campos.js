@@ -18,18 +18,18 @@ export const TEMAS = {
   dbg: { hide: HIDE, crop: CROP, bg: '#000000', apron: '#000000', colors: { blue: '#0000ff', red: '#ff0000', white: '#00ff00', paving: '#ff88cc', pavingDark: '#8800ff', track: '#884400', ground: '#556600', path: '#ffffff', net: '#888888' } },
   volcan: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#3a1410', apron: '#2a2224', sky: ['#120606', '#5a1a0e', '#c2471b'],
-    colors: { ...GRASS('#4a3536', '#3c2c2e', '#342628', '#553c3c'), blue: '#2c2528', red: '#3d3336', white: '#4a4043', post: '#e7d3b3', net: '#e9dccb',
+    colors: { ...GRASS('#3b3336', '#353033', '#2e292b', '#443a3a'), blue: '#2c2528', red: '#3d3336', white: '#4a4043', post: '#e7d3b3', net: '#e9dccb',
       paving: '#352d30', pavingDark: '#2a2326', track: '#4a2216', ground: '#231c1e', path: '#2d2427' },
     glow: { line: '#ff8a1e' },
   },
   hielo: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#1b2c5a', apron: '#dfeaf5', sky: ['#081233', '#1f3a7a', '#5d86c9'],
-    colors: { ...GRASS('#d8edfb', '#c4d8ec', '#cfe4f4', '#b9cfe3'), line: '#2f6fe0', blue: '#4f9fe0', red: '#86c8f2', white: '#f4f9ff', post: '#ffffff', net: '#ffffff',
+    colors: { ...GRASS('#d5e1ed', '#cad8e6', '#cfdcea', '#c2d1e1'), line: '#2f6fe0', blue: '#4f9fe0', red: '#86c8f2', white: '#f4f9ff', post: '#ffffff', net: '#ffffff',
       paving: '#e2ecf6', pavingDark: '#cbdcee', track: '#9fc6e8', ground: '#eef4fa', path: '#d6e4f2' },
   },
   setas: {
     hide: HIDE, crop: CROP, hideMat: LISO, suelos: SUELOS, bg: '#2c1d55', apron: '#2b4d22', sky: ['#120a2c', '#3b2470', '#8a5bc0'],
-    colors: { ...GRASS('#55a832', '#3f8a26', '#367820', '#63b83c'), line: '#f3f0d8', blue: '#5c3a22', red: '#6e4a2c', white: '#8a6640', post: '#7a5232', net: '#f4efe0',
+    colors: { ...GRASS('#4f8f2e', '#467f29', '#3f7425', '#5a9a38'), line: '#f3f0d8', blue: '#5c3a22', red: '#6e4a2c', white: '#8a6640', post: '#7a5232', net: '#f4efe0',
       paving: '#3b6a2b', pavingDark: '#325c24', track: '#5b4630', ground: '#284a20', path: '#4a3b28' },
   },
 };
@@ -603,9 +603,9 @@ export function buildDeco(T, key, o = {}) {
 // ========== update 57: césped a franjas + vida de estadio (barato) ==========
 const GRASS_PAL = {
   estadio: { a: '#3ec94c', b: '#2b9e38' },
-  volcan: { a: '#4a3536', b: '#3c2c2e' },
-  hielo: { a: '#d8edfb', b: '#c4d8ec' },
-  setas: { a: '#55a832', b: '#3f8a26' },
+  volcan: { a: '#3b3336', b: '#353033' },
+  hielo: { a: '#d5e1ed', b: '#cad8e6' },
+  setas: { a: '#4f8f2e', b: '#467f29' },
 };
 const LIFE_PAL = {
   estadio: { shirts: [0xff3b4a, 0x3b7dff, 0xffd23f, 0xffffff, 0xff7a2a, 0x2ee66a, 0x7a4bff], rail: 0xc9a24a, flagA: 0xff3b4a, flagB: 0x3b7dff, spot: 0xfff1c4, board: 0x1e2a4a },
