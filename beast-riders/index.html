@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, shrink-to-fit=no">
+<meta name="theme-color" content="#0b0d1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Cache-Control" content="no-cache">
+<script>
+// Versión + anti-caché (como Beast Strikers): si el HTML fresco o version.json dicen otra versión -> se tira SOLO el SW/cachés de Beast Riders y se recarga una vez
+(function () {
+  var V = 'v=1';
+  window.__APP_V = '1';
+  function recarga(nv) {
+    var k = 'brRecarga_' + nv;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+    var go = function () { location.reload(); };
+    var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
+    var mio = function (r) { return r && r.scope === base; };   // solo el SW de Beast Riders (no toca el de /monster-league/)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all((rs || []).filter(mio).map(function (r) { return r.unregister(); }));
+      }).then(function () {
+        if (window.caches) return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (x) { return x.indexOf('br-') === 0; }).map(function (x) { return caches.delete(x); })); });
+      }).then(go, go);
+    } else go();
+  }
+  try {
+    fetch((location.pathname || '/') + '?brver=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/__APP_V\s*=\s*['"](\d+)['"]/); if (!m) return;
+      if ('v=' + m[1] === V) return; recarga('v=' + m[1]);
+    }).catch(function () {});
+    fetch('version.json?v=' + window.__APP_V + '&t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || String(j.v) === window.__APP_V) return; recarga('v=' + j.v);
+    }).catch(function () {});
+  } catch (e) {}
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js?v=1', { scope: './' })
+      .then(function (reg) { try { reg.update(); } catch (e) {} try { if (reg.waiting) reg.waiting.postMessage('skipWaiting'); } catch (e) {} })
+      .catch(function () {});
+  }
+})();
+</script>
+<title>Beast Riders</title>
+<meta name="application-name" content="Beast Riders">
+<meta name="apple-mobile-web-app-title" content="Beast Riders">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(vendor/fonts/LilitaOne-Regular.ttf) format("truetype");font-display:swap}
+html,body{margin:0;height:100%;background:#0b0d1a;overflow:hidden}
+#boot{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font-family:"Lilita One",system-ui,sans-serif;
+  background:radial-gradient(120% 90% at 50% 40%,#2a1b5c 0%,#120c2c 55%,#07060f 100%)}
+#boot .bt{font-size:min(13vh,64px);letter-spacing:1px;transform:skewX(-8deg);color:#ffe45c;-webkit-text-stroke:min(1.2vh,6px) #1a0f33;paint-order:stroke fill;text-shadow:0 .5vh 0 #1a0f33,0 0 4vh rgba(255,170,40,.55)}
+#boot .bt b{color:#3ff0ff;font-weight:400}
+#boot .bb{width:min(60vw,420px);height:16px;border-radius:10px;background:#1b1838;border:3px solid #000;overflow:hidden}
+#boot .bf{height:100%;width:3%;background:linear-gradient(90deg,#3ff0ff,#7cff6b);transition:width .2s}
+#boot .bm{font-family:system-ui,sans-serif;font-weight:700;font-size:13px;color:#a9a3d6}
+</style>
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="boot"><div class="bt">BEAST <b>RIDERS</b></div><div class="bb"><div class="bf" id="bootFill"></div></div><div class="bm" id="bootMsg">Cargando motos…</div></div>
+
+<!-- MENÚ -->
+<div id="menu" class="scr">
+  <div id="logo"><span class="l1">BEAST</span><span class="l2">RIDERS</span><div class="sub">MOTOS · ESTELAS · DERRIBOS</div></div>
+  <div id="pick">
+    <div class="pickT">ELIGE PILOTO</div>
+    <div id="cards"></div>
+  </div>
+  <div id="riderInfo"><div id="riName"></div><div id="riDesc"></div></div>
+  <div id="play">
+    <div id="modes">
+      <button class="mode on" data-m="ffa"><b>TODOS CONTRA TODOS</b><i>2:30 · reapareces</i></button>
+      <button class="mode" data-m="lms"><b>ÚLTIMO EN PIE</b><i>1 vida · sobrevive</i></button>
+    </div>
+    <button id="btnPlay">¡A CORRER!</button>
+  </div>
+  <button id="menuMute" class="ico" aria-label="Sonido"></button>
+  <div class="ver">v1</div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hide">
+  <div id="hTop">
+    <div id="hKills"><span class="ic">💥</span><b id="kN">0</b><i>DERRIBOS</i></div>
+    <div id="hTimer">2:30</div>
+    <div id="hRight"><div id="hPos">#1</div><button id="btnPause" class="ico" aria-label="Pausa">II</button></div>
+  </div>
+  <div id="hAlive" class="hide">VIVOS <b>7</b></div>
+  <div id="feed"></div>
+  <div id="labels"></div>
+  <div id="speedFx"></div>
+  <div id="center"></div>
+  <div id="banner" class="hide"></div>
+  <div id="grind" class="hide">⚡ ROZANDO · +ENERGÍA</div>
+  <div id="energy"><div class="eT">ENERGÍA</div><div class="eB"><div id="eFill"></div><div class="eSeg"></div></div></div>
+  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div><span class="jl">◀</span><span class="jr">▶</span></div><div id="joyHint">DESLIZA PARA GIRAR</div></div>
+  <div id="btns">
+    <button id="bPower" class="rb"><span class="bi" id="pIco">?</span><span class="bl" id="pLbl">PODER</span></button>
+    <button id="bTurbo" class="rb"><span class="bi">⚡</span><span class="bl">TURBO</span><span class="cd" id="tCd"></span></button>
+    <button id="bJump" class="rb big"><span class="bi">⤒</span><span class="bl">SALTO</span><span class="cd" id="jCd"></span></button>
+  </div>
+  <div class="ver">v1</div>
+  <div id="fps" class="hide"></div>
+</div>
+
+<!-- PAUSA -->
+<div id="pause" class="scr hide"><div class="panel"><div class="pt">PAUSA</div>
+  <button id="pCont" class="b1">CONTINUAR</button><button id="pMute" class="b2"></button><button id="pExit" class="b2">SALIR AL MENÚ</button></div></div>
+
+<!-- RESULTADOS -->
+<div id="results" class="scr hide"><div class="panel wide"><div class="pt" id="rTit">FIN</div><div id="rSub"></div><div id="rList"></div>
+  <div class="rb2"><button id="rAgain" class="b1">REVANCHA</button><button id="rMenu" class="b2">MENÚ</button></div></div></div>
+
+<div id="rotate"><div class="ph">📱</div><div>Gira el móvil</div><i>Beast Riders se juega en horizontal</i></div>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
