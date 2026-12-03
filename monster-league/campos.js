@@ -183,11 +183,7 @@ function volcan(T, k, r) {
   // almenas de roca sobre las vallas (bandas y fondo rival; el fondo propio NO se sube: taparía tu red)
   for (const s of [-1, 1]) for (let y = -27.5; y <= 27.5; y += 2.05) { const hh = 0.8 + r() * 0.5; k.add('prop', g.box, rock(), s * WALL_X, y, 0.95, { s: [0.95, hh, 1.45], ry: (r() - 0.5) * 0.08 }); }
   for (let x = -20.5; x <= 20.6; x += 2.05) { const hh = 0.8 + r() * 0.5; k.add('prop', g.box, rock(), x, WALL_Y, 0.95, { s: [1.45, hh, 0.95] }); }
-  // porterías: remates de roca con cuernos en las esquinas superiores (fuera del hueco de la portería)
-  for (const gy of [-24, 24]) for (const s of [-1, 1]) {
-    k.add('prop', g.dode, '#4a4043', s * 5.28, gy, 4.32, { s: 0.42 });
-    k.add('prop', g.cone4, '#2a2326', s * 5.5, gy, 4.5, { s: [0.12, 0.55, 0.12], rz: s * 0.5 });
-  }
+  // u65: FUERA las rocas con cuernos que flotaban sobre las porterías (petición de Aritz)
   volcanExt(T, k, r);   // update 44: exterior nuevo (estatuas modeladas, rocas biseladas, agujas)
 }
 // cinta sobre la ladera del volcán (h según el radio: cono de 30 m)
@@ -447,7 +443,7 @@ function volcanExt(T, k, r) {
   // banda entre la valla y el río: escombros, gárgolas y grietas
   for (const s of [-1, 1]) {
     for (let n = 0; n < 30; n++) roca(s * (24.4 + r() * 5.2), -40 + r() * 76, 0.35 + r() * 0.8, 0.55 + r() * 0.3);
-    for (const y of [-14, 3, 20]) gargolaN(T, k, L, s * 28, y, faceTo(s * 28, y, 0, y), 1);
+    // u65: FUERA las gárgolas de las bandas (el «público» del volcán)
     for (let n = 0; n < 10; n++) { let x = s * (25 + r() * 4), y = -35 + r() * 68, a = r() * 6; const pts = [[x, y]]; for (let q = 0; q < 4; q++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * 1.4; y += Math.sin(a) * 1.4; pts.push([x, y]); } (pts.every((p) => Math.abs(p[0]) >= 23) ? k.add : nada).call(k, 'glow', ribbon(T, pts, 0.16, 0.02), '#e3540f', 0, 0, 0); }
   }
   // agujas de roca volcánica y peñascos más allá de los ríos
@@ -458,7 +454,7 @@ function volcanExt(T, k, r) {
   }
   // fondo rival: escombros, dos gárgolas grandes, agujas y el volcán
   for (let n = 0; n < 24; n++) roca(-26 + r() * 52, 31.2 + r() * 8.8, 0.5 + r() * 1.1, 0.6);
-  for (const s of [-1, 1]) gargolaN(T, k, L, s * 13, 34, faceTo(s * 13, 34, 0, 0), 1.25);
+  // u65: FUERA las dos gárgolas grandes del fondo (público del volcán)
   for (const s of [-1, 1]) for (let n = 0; n < 7; n++) aguja(s * (16 + r() * 18), 36 + r() * 6, 4 + r() * 7, 1.6 + r() * 2.2);
   {
     const ys = [0, 0.08, 0.2, 0.36, 0.55, 0.75, 0.9, 0.97, 1], pts = ys.map((t) => [7 + 27 * Math.pow(1 - t, 1.6), t * 30]); pts.push([6.4, 30.05], [0, 29.7]);
@@ -698,7 +694,7 @@ export function buildLife(T, key, o = {}) {
   const r = rng(0x573001 + (key.length * 17));
   const baja = !!o.baja;
   const wx = 22.25, wy = 29.35;
-  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : 240;   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
+  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : key === 'volcan' ? 0 : 240;   // u65: el VOLCÁN sin público   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
   // u57b: figuras low-poly tipo Brawl (cabeza redonda + cuerpo + brazos), opacas, sin textura ni discard:
   // 3 InstancedMesh (cuerpos brazos arriba / abajo, cabezas). Sombreado horneado en color de vértice x color de instancia.
   const nUp = Math.ceil(nCrowd * 0.55), nDn = nCrowd - nUp;
