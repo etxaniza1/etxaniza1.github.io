@@ -100,6 +100,7 @@ let fsDone = false;
 const lookPtrs = new Map();
 let stickPtr = null;
 const aim = new THREE.Vector3();
+const shotFrom = new THREE.Vector3();
 const camDesired = new THREE.Vector3();
 const lookAt = new THREE.Vector3();
 const tmp = new THREE.Vector3();
@@ -610,7 +611,8 @@ function fireRifle(attacker, dir, spread) {
   d.y += (Math.random() - 0.5) * spread;
   d.z += (Math.random() - 0.5) * spread;
   d.normalize();
-  const o = chest(attacker);
+  const o = attacker.view && attacker.view.muzzle ? attacker.view.muzzle(shotFrom) : chest(attacker);
+  attacker.muzzleT = 0.06;
   let maxT = 58;
   const wall = rayFirstBox(o.x, o.y, o.z, d.x, d.y, d.z, maxT, boxes);
   if (wall) maxT = wall.t;
@@ -658,6 +660,7 @@ function sim(dt) {
     player.facing = yaw;
     player.swingCd = Math.max(0, player.swingCd - dt);
     player.gunCd = Math.max(0, player.gunCd - dt);
+    player.muzzleT = Math.max(0, (player.muzzleT || 0) - dt);
     player.invuln = Math.max(0, player.invuln - dt);
     player.flash = Math.max(0, player.flash - dt * 3.4);
     player.hitT = Math.max(0, (player.hitT || 0) - dt);
@@ -680,6 +683,7 @@ function sim(dt) {
     const b = bots[i];
     b.invuln = Math.max(0, b.invuln - dt);
     b.flash = Math.max(0, b.flash - dt * 3.4);
+    b.muzzleT = Math.max(0, (b.muzzleT || 0) - dt);
     b.hitT = Math.max(0, (b.hitT || 0) - dt);
     b.boostT = Math.max(0, (b.boostT || 0) - dt);
     thinkBot(b, dt);
@@ -1157,6 +1161,7 @@ function applyPose(actor, dt) {
     boost: actor.boostT || 0,
     hit: actor.hitT || 0,
     gun: actor.gunCd || 0,
+    muzzle: actor.muzzleT || 0,
     aiming: rifleUp,
     hangX,
     hangY,

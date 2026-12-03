@@ -115,35 +115,70 @@ export function loadRoster(onProgress) {
   }))).then(() => out);
 }
 
-function makeWeapon(color, kind) {
+function makeKatana() {
   const g = new THREE.Group();
-  if (kind === 'katana') {
-    const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(0.045, 0.045, 0.62),
-      new THREE.MeshBasicMaterial({ color }),
-    );
-    blade.position.set(0, 0.22, 0);
-    const guard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.05, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0xfff1f6 }),
-    );
-    g.add(blade);
-    g.add(guard);
-  } else {
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, 0.08, 0.46),
-      new THREE.MeshBasicMaterial({ color }),
-    );
-    body.position.set(0, 0.02, 0.12);
-    const mag = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, 0.18, 0.08),
-      new THREE.MeshBasicMaterial({ color: 0xd7e7ff }),
-    );
-    mag.position.set(0, -0.12, 0.05);
-    g.add(body);
-    g.add(mag);
-  }
+  const add = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xff4d9a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  add(new THREE.BoxGeometry(0.1, 0.86, 0.04), glowMat, 0, 0.5, 0);
+  add(new THREE.BoxGeometry(0.028, 0.8, 0.012), new THREE.MeshBasicMaterial({ color: 0xfff7fb }), 0, 0.5, 0);
+  add(new THREE.BoxGeometry(0.24, 0.045, 0.07), new THREE.MeshBasicMaterial({ color: 0xd9fff8 }), 0, 0.08, 0);
+  add(new THREE.BoxGeometry(0.045, 0.16, 0.045), new THREE.MeshBasicMaterial({ color: 0x241828 }), 0, -0.04, 0);
+  g.userData.tip = new THREE.Vector3(0, 0.92, 0);
   return g;
+}
+
+function makeRifle() {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshBasicMaterial({ color: 0x1b2834 });
+  const steel = new THREE.MeshBasicMaterial({ color: 0xb7dcff });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.08), dark);
+  body.position.y = 0.18;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.42, 7), steel);
+  barrel.position.y = 0.42;
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.07), new THREE.MeshBasicMaterial({ color: 0x31485c }));
+  mag.position.set(0, 0.02, 0);
+  mag.rotation.x = 0.5;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.06), dark);
+  stock.position.y = -0.02;
+  const flash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.07, 0.2, 7),
+    new THREE.MeshBasicMaterial({
+      color: 0xfff3c2, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+    }),
+  );
+  flash.position.y = 0.7;
+  flash.visible = false;
+  g.add(body, barrel, mag, stock, flash);
+  g.userData.flash = flash;
+  g.userData.muzzle = new THREE.Vector3(0, 0.64, 0);
+  return g;
+}
+
+function makeSlashTrail() {
+  const segs = 8;
+  const pos = new Float32Array(segs * 2 * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const idx = [];
+  for (let i = 0; i < segs - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: 0xff4d9a, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return { mesh, pos, geo, segs, samples: [] };
 }
 
 export function createView(entry) {
@@ -157,17 +192,18 @@ export function createView(entry) {
   yaw.add(tilt);
   group.add(yaw);
 
-  const katana = makeWeapon(0xff4d9a, 'katana');
-  const rifle = makeWeapon(0x9ad7ff, 'rifle');
+  const katana = makeKatana();
+  const rifle = makeRifle();
+  const slashTrail = makeSlashTrail();
+  const tipWorld = new THREE.Vector3();
+  const trailSide = new THREE.Vector3();
   const hand = model.getObjectByName('hand_R');
   const unit = entry.fit && entry.fit.height ? entry.fit.height / TARGET_H : 1;
   if (hand && hand.isBone) {
     katana.scale.setScalar(unit);
     rifle.scale.setScalar(unit);
-    katana.position.set(0, 0.02 * unit, 0.04 * unit);
-    katana.rotation.set(0, 0, 0);
-    rifle.position.set(0, 0.04 * unit, 0.06 * unit);
-    rifle.rotation.set(Math.PI / 2, 0, 0);
+    katana.position.set(0, 0.04 * unit, 0);
+    rifle.position.set(0, 0.02 * unit, 0);
     hand.add(katana);
     hand.add(rifle);
   } else {
@@ -317,10 +353,66 @@ export function createView(entry) {
     }
     shadow.visible = !!pose.grounded && group.visible;
     setWeapon(pose.weapon || 'katana');
+    const muzzleFlash = rifle.userData.flash;
+    if (muzzleFlash) {
+      const show = (pose.muzzle || 0) > 0 && rifle.visible;
+      muzzleFlash.visible = show;
+      if (show) muzzleFlash.scale.setScalar(0.65 + Math.random() * 0.7);
+    }
+    if (slashTrail.mesh.parent == null && group.parent) group.parent.add(slashTrail.mesh);
+    if ((pose.swing || 0) > 0 && katana.visible) {
+      katana.updateWorldMatrix(true, false);
+      tipWorld.copy(katana.userData.tip).applyMatrix4(katana.matrixWorld);
+      const last = slashTrail.samples[slashTrail.samples.length - 1];
+      if (!last || tipWorld.distanceToSquared(last) > 0.004) {
+        slashTrail.samples.push(tipWorld.clone());
+        if (slashTrail.samples.length > slashTrail.segs) slashTrail.samples.shift();
+      }
+    } else if (slashTrail.samples.length) {
+      slashTrail.samples.shift();
+    }
+    writeSlashTrail(slashTrail, trailSide);
+  }
+
+  function muzzle(out) {
+    const src = rifle.visible ? rifle : katana;
+    const local = rifle.visible ? rifle.userData.muzzle : katana.userData.tip;
+    src.updateWorldMatrix(true, false);
+    return out.copy(local).applyMatrix4(src.matrixWorld);
   }
 
   setWeapon('katana');
-  return { group, update, setWeapon, entry };
+  return { group, update, setWeapon, muzzle, entry };
+}
+
+const trailUp = new THREE.Vector3(0, 1, 0);
+
+function writeSlashTrail(trail, side) {
+  const pts = trail.samples;
+  if (pts.length < 2) {
+    trail.mesh.visible = false;
+    return;
+  }
+  trail.mesh.visible = true;
+  const { pos, segs } = trail;
+  for (let i = 0; i < segs; i++) {
+    const p = pts[Math.min(pts.length - 1, Math.floor((i / (segs - 1)) * (pts.length - 1)))];
+    const nxt = pts[Math.min(pts.length - 1, Math.floor((i / (segs - 1)) * (pts.length - 1)) + 1)] || p;
+    side.set(nxt.x - p.x, nxt.y - p.y, nxt.z - p.z);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.cross(trailUp);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(0.035 + (i / segs) * 0.12);
+    const o = i * 6;
+    pos[o] = p.x + side.x;
+    pos[o + 1] = p.y + side.y;
+    pos[o + 2] = p.z + side.z;
+    pos[o + 3] = p.x - side.x;
+    pos[o + 4] = p.y - side.y;
+    pos[o + 5] = p.z - side.z;
+  }
+  trail.geo.attributes.position.needsUpdate = true;
+  trail.geo.computeBoundingSphere();
 }
 
 export function createPreview(entry) {

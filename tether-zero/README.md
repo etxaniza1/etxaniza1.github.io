@@ -24,7 +24,7 @@ Todo está en español, en horizontal. En vertical aparece “Gira el teléfono�
 - Arrastre derecho: mirar. La cruceta del centro es el gancho y el fusil.
 - **Gancho**: un toque dispara el cable 3D (cabeza de garfio, brillo y destello al clavar) y lo deja tenso. Flojo, el cable cuelga; tenso, vibra. Mantener recoge (el cable pasa a ámbar). Soltar después de mantener, o un toque estando ya enganchado, suelta el **impulso**: conserva la inercia y añade un empujón.
 - **Salto**: brinco en el suelo. Enganchado, el salto también es el impulso.
-- **Atacar**: katana de plasma, o ráfaga del fusil si lo llevas equipado.
+- **Atacar**: katana de plasma en la mano (deja una estela) o ráfaga del fusil, con fogonazo y trazadora.
 - **Arma**: cambia entre katana y fusil.
 
 La katana pega más cuanto más rápido vas (el número del golpe cambia de color). El fusil no abre la dispersión por ir columpiándote. Enganchar una caja la arrastra; enganchar a un piloto, si estás en el aire, te lanza hacia él. Caer al vacío reaparece.
