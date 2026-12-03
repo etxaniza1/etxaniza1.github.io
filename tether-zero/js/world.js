@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function specBox(s) {
@@ -65,74 +66,196 @@ export function arenaSpecs() {
   return list.map(specBox);
 }
 
-function gridTexture(THREE) {
+function panelTexture(THREE) {
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
+  c.width = 128;
+  c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#a7b0be';
-  g.fillRect(0, 0, 64, 64);
-  g.strokeStyle = '#7e8796';
-  g.lineWidth = 2;
-  g.strokeRect(1, 1, 62, 62);
-  g.strokeStyle = '#c5ccd6';
+  g.fillStyle = '#6e7888';
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#8b95a6';
+  g.fillRect(5, 5, 118, 118);
+  g.fillStyle = '#9aa6b6';
+  g.fillRect(14, 14, 100, 100);
+  g.strokeStyle = '#4d5666';
+  g.lineWidth = 3;
+  g.strokeRect(7, 7, 114, 114);
+  g.strokeStyle = '#d5deea';
+  g.lineWidth = 1;
   g.beginPath();
-  g.moveTo(32, 0);
-  g.lineTo(32, 64);
-  g.moveTo(0, 32);
-  g.lineTo(64, 32);
+  g.moveTo(64, 10);
+  g.lineTo(64, 118);
+  g.moveTo(10, 64);
+  g.lineTo(118, 64);
   g.stroke();
+  g.strokeStyle = '#3ce7d8';
+  g.globalAlpha = 0.7;
+  g.lineWidth = 2;
+  g.strokeRect(20, 20, 88, 88);
+  g.globalAlpha = 1;
+  g.fillStyle = '#3a4250';
+  const rivets = [16, 64, 112];
+  for (let i = 0; i < rivets.length; i++) {
+    for (let j = 0; j < rivets.length; j++) {
+      if (i === 1 && j === 1) continue;
+      g.beginPath();
+      g.arc(rivets[i], rivets[j], 2.4, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 1;
+  tex.anisotropy = 2;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 
-function paintUVs(geo, w, h, d) {
+function tileUVs(geo) {
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
   const uv = geo.attributes.uv;
-  const scales = [
-    [d, h], [d, h],
-    [w, d], [w, d],
-    [w, h], [w, h],
-  ];
-  for (let f = 0; f < 6; f++) {
-    for (let k = 0; k < 4; k++) {
-      const i = f * 4 + k;
-      uv.setXY(i, uv.getX(i) * scales[f][0], uv.getY(i) * scales[f][1]);
+  for (let i = 0; i < pos.count; i++) {
+    const ax = Math.abs(nrm.getX(i));
+    const ay = Math.abs(nrm.getY(i));
+    const az = Math.abs(nrm.getZ(i));
+    let u;
+    let v;
+    if (ay >= ax && ay >= az) {
+      u = pos.getX(i);
+      v = pos.getZ(i);
+    } else if (ax >= az) {
+      u = pos.getZ(i);
+      v = pos.getY(i);
+    } else {
+      u = pos.getX(i);
+      v = pos.getY(i);
     }
+    uv.setXY(i, u * 0.42, v * 0.42);
   }
-  uv.needsUpdate = true;
+}
+
+function paintVerts(geo, r, g, b) {
+  const n = geo.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    col[i * 3] = r;
+    col[i * 3 + 1] = g;
+    col[i * 3 + 2] = b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+}
+
+const SKY_VERT = `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAG = `
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    float h = d.y;
+    vec3 abyss = vec3(0.20, 0.045, 0.09);
+    vec3 horizon = vec3(0.13, 0.18, 0.32);
+    vec3 zenith = vec3(0.035, 0.055, 0.12);
+    vec3 col = mix(abyss, horizon, smoothstep(-0.42, 0.12, h));
+    col = mix(col, zenith, smoothstep(0.02, 0.78, h));
+    float band = exp(-abs(h - 0.04) * 22.0);
+    col += vec3(0.15, 0.55, 0.52) * band * 0.22;
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function voidDiscTexture(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  grd.addColorStop(0, '#3a0614');
+  grd.addColorStop(0.55, '#14040c');
+  grd.addColorStop(1, '#07010a');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function buildArena(THREE) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x070910);
-  scene.fog = new THREE.Fog(0x0a1018, 38, 125);
-  const hemi = new THREE.HemisphereLight(0xe7eeff, 0x222633, 1.25);
+  scene.background = new THREE.Color(0x08101c);
+  scene.fog = new THREE.FogExp2(0x10182c, 0.016);
+
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(240, 20, 14),
+    new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT,
+      fragmentShader: SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  const hemi = new THREE.HemisphereLight(0xc5d4ff, 0x3a1830, 0.85);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff3df, 3.1);
-  sun.position.set(28, 48, 18);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.35);
+  sun.position.set(34, 62, 22);
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x7f8cff, 0.35);
-  fill.position.set(-20, 12, -24);
+  const fill = new THREE.DirectionalLight(0x6d7cff, 0.55);
+  fill.position.set(-28, 18, -30);
   scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xff6ea8, 0.28);
+  rim.position.set(8, 6, -40);
+  scene.add(rim);
+
+  const lamps = [
+    { color: 0x3ce7d8, intensity: 22, dist: 28, x: 0, y: 9.2, z: 16.5 },
+    { color: 0xff4d9a, intensity: 16, dist: 24, x: -6, y: 16.4, z: -8 },
+    { color: 0xffc857, intensity: 18, dist: 22, x: 0, y: 25.4, z: -4 },
+    { color: 0x7eb6ff, intensity: 14, dist: 20, x: 24, y: 5.2, z: -2 },
+  ];
+  for (let i = 0; i < lamps.length; i++) {
+    const L = lamps[i];
+    const light = new THREE.PointLight(L.color, L.intensity, L.dist, 2);
+    light.position.set(L.x, L.y, L.z);
+    scene.add(light);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 8, 6),
+      new THREE.MeshBasicMaterial({ color: L.color }),
+    );
+    bulb.position.copy(light.position);
+    scene.add(bulb);
+  }
 
   const boxes = arenaSpecs();
-  const map = gridTexture(THREE);
-  const base = new THREE.MeshLambertMaterial({ map, color: 0xffffff });
+  const map = panelTexture(THREE);
+  const parts = [];
   boxes.forEach((b, i) => {
-    const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
-    paintUVs(geo, b.w, b.h, b.d);
-    const mat = base.clone();
-    const lift = (i % 5) * 0.015;
-    mat.color.setRGB(0.62 + lift, 0.66 + lift, 0.72);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(b.cx, b.cy, b.cz);
-    scene.add(mesh);
+    const sx = Math.min(4, Math.max(1, Math.round(b.w / 4)));
+    const sy = Math.min(3, Math.max(1, Math.round(b.h / 4)));
+    const sz = Math.min(4, Math.max(1, Math.round(b.d / 4)));
+    const geo = new THREE.BoxGeometry(b.w, b.h, b.d, sx, sy, sz);
+    tileUVs(geo);
+    const cool = 0.78 + (i % 4) * 0.04;
+    const warm = i % 3 === 0 ? 0.06 : 0;
+    paintVerts(geo, cool - warm * 0.2, cool - 0.02, cool + 0.06 + warm * 0.15);
+    geo.translate(b.cx, b.cy, b.cz);
+    parts.push(geo);
   });
+  const deck = new THREE.Mesh(
+    mergeGeometries(parts),
+    new THREE.MeshLambertMaterial({ map, vertexColors: true }),
+  );
+  scene.add(deck);
 
   const edges = [];
   const rims = [];
@@ -158,36 +281,79 @@ export function buildArena(THREE) {
     }
   }
   const edgeGeo = mergeGeometries(edges);
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x8efcf2, transparent: true, opacity: 0.55 });
-  scene.add(new THREE.LineSegments(edgeGeo, edgeMat));
+  scene.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({
+    color: 0x9efcf4,
+    transparent: true,
+    opacity: 0.42,
+  })));
   const rimGeo = mergeGeometries(rims);
-  scene.add(new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: 0x3ce7d8 })));
+  scene.add(new THREE.Mesh(rimGeo, new THREE.MeshBasicMaterial({ color: 0x5dfff0 })));
 
   const voidPad = new THREE.Mesh(
-    new THREE.CircleGeometry(90, 40),
-    new THREE.MeshBasicMaterial({ color: 0x2a0c14 }),
+    new THREE.CircleGeometry(110, 40),
+    new THREE.MeshBasicMaterial({ map: voidDiscTexture(THREE), depthWrite: false }),
   );
   voidPad.rotation.x = -Math.PI / 2;
-  voidPad.position.y = -24;
+  voidPad.position.y = -28;
   scene.add(voidPad);
+  const voidRing = new THREE.Mesh(
+    new THREE.TorusGeometry(46, 0.22, 6, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0xff4d6a,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  voidRing.rotation.x = Math.PI / 2;
+  voidRing.position.y = -16;
+  scene.add(voidRing);
 
-  const starPos = new Float32Array(180 * 3);
-  for (let i = 0; i < 180; i++) {
+  const starCount = 220;
+  const starPos = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = 55 + Math.random() * 70;
-    starPos[i * 3] = Math.cos(a) * r;
-    starPos[i * 3 + 1] = -8 + Math.random() * 55;
-    starPos[i * 3 + 2] = Math.sin(a) * r;
+    const r = 70 + Math.random() * 140;
+    const elev = Math.random();
+    starPos[i * 3] = Math.cos(a) * r * (0.35 + elev);
+    starPos[i * 3 + 1] = 8 + elev * 90;
+    starPos[i * 3 + 2] = Math.sin(a) * r * (0.35 + elev);
   }
   const stars = new THREE.BufferGeometry();
   stars.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   scene.add(new THREE.Points(stars, new THREE.PointsMaterial({
-    color: 0xb7c6ff,
-    size: 0.18,
+    color: 0xd5e2ff,
+    size: 0.22,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.8,
     depthWrite: false,
+    fog: false,
   })));
+
+  const moteCount = 180;
+  const motePos = new Float32Array(moteCount * 3);
+  const moteVy = new Float32Array(moteCount);
+  for (let i = 0; i < moteCount; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * 42;
+    motePos[i * 3] = Math.cos(a) * r;
+    motePos[i * 3 + 1] = -12 + Math.random() * 42;
+    motePos[i * 3 + 2] = Math.sin(a) * r;
+    moteVy[i] = 0.15 + Math.random() * 0.55;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  const moteAttr = new THREE.BufferAttribute(motePos, 3);
+  moteGeo.setAttribute('position', moteAttr);
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+    color: 0xb7fff4,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  scene.add(motes);
 
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x243044, transparent: true, opacity: 0.55 });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(48, 0.18, 6, 48), ringMat);
@@ -207,5 +373,21 @@ export function buildArena(THREE) {
     z: b.cz,
   }));
 
-  return { scene, boxes, spawns, spin: [ring, ring2] };
+  const atmosphere = { moteAttr, moteVy, moteCount, t: 0, voidRing };
+  return { scene, boxes, spawns, spin: [ring, ring2], atmosphere };
+}
+
+export function tickAtmosphere(atmosphere, dt) {
+  if (!atmosphere) return;
+  atmosphere.t += dt;
+  const arr = atmosphere.moteAttr.array;
+  const vy = atmosphere.moteVy;
+  for (let i = 0; i < atmosphere.moteCount; i++) {
+    const o = i * 3;
+    arr[o + 1] += vy[i] * dt;
+    arr[o] += Math.sin(atmosphere.t * 0.35 + i) * dt * 0.35;
+    if (arr[o + 1] > 34) arr[o + 1] = -14;
+  }
+  atmosphere.moteAttr.needsUpdate = true;
+  atmosphere.voidRing.rotation.z += dt * 0.08;
 }

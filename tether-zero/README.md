@@ -8,13 +8,13 @@ Se abre en GitHub Pages en [https://etxaniza1.github.io/tether-zero/](https://et
 
 Los cuatro pilotos son modelos glTF, así que la cámara va en tercera persona con Three.js r187 (el mismo runtime que ya usa esta web). El gancho se apunta con la mirada y el péndulo ocurre en el volumen de la arena, que es donde está la fantasía de “columpiarse sobre el vacío”.
 
-Para aguantar 60 fps en un Android de gama media el frame es barato a propósito:
+Para aguantar 60 fps en un Android de gama media el frame es barato a propósito. No hay postproceso: la atmósfera sale de un domo de cielo, niebla exponencial y partículas aditivas.
 
-- sin mapas de sombras
+- sin mapas de sombras ni `EffectComposer`
 - tope de `devicePixelRatio` y bajada automática si el frame se alarga
-- una luz de cielo, dos direccionales y materiales Lambert en el bloqueout
+- luz de cielo, tres direccionales, cuatro puntuales cortas y Lambert en la arena (un solo mesh)
 - texturas de Zora, Mushom y Ladri reducidas a 512 px
-- un solo draw para las aristas y otro para el filo de las plataformas
+- un draw para las aristas y otro para el filo de las plataformas
 
 ## Controles
 

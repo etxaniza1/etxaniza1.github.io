@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { unlock, sfx } from './audio.js';
 import { ROSTER, loadRoster, createView, createPreview } from './characters.js';
-import { buildArena } from './world.js';
+import { buildArena, tickAtmosphere } from './world.js';
 import {
   makeBody, step, speedOf, chest, attachPoint, attachBody, breakBoost, detach,
   rayFirstBox, rayBody,
@@ -1009,6 +1009,7 @@ function renderFrame(dt) {
   }
   spark.rotation.y += dt * 4;
   for (let i = 0; i < game.spin.length; i++) game.spin[i].rotation.y += dt * (0.04 + i * 0.02);
+  tickAtmosphere(game.atmosphere, dt);
   for (let i = 0; i < floaters.length; i++) {
     const f = floaters[i];
     f.life -= dt;
@@ -1222,14 +1223,18 @@ function initGraphics() {
   menuCam.position.set(0.2, 1.22, 4.15);
   menuCam.lookAt(-0.55, 0.92, 0);
   menuScene = new THREE.Scene();
-  menuScene.background = new THREE.Color(0x10141e);
-  menuScene.add(new THREE.HemisphereLight(0xf2f6ff, 0x242a3c, 1.2));
-  const key = new THREE.DirectionalLight(0xfff6ea, 2.5);
+  menuScene.background = new THREE.Color(0x10182c);
+  menuScene.fog = new THREE.Fog(0x10182c, 7.5, 16);
+  menuScene.add(new THREE.HemisphereLight(0xd7e4ff, 0x3a1830, 0.95));
+  const key = new THREE.DirectionalLight(0xfff6ea, 2.2);
   key.position.set(2.4, 4.2, 3);
   menuScene.add(key);
-  const rim = new THREE.PointLight(0x3ad7ff, 12, 14);
-  rim.position.set(-2.2, 1.5, 1.6);
+  const rim = new THREE.PointLight(0x3ad7ff, 14, 12, 2);
+  rim.position.set(-2.2, 1.6, 1.4);
   menuScene.add(rim);
+  const warm = new THREE.PointLight(0xff4d9a, 6, 8, 2);
+  warm.position.set(1.4, 0.8, -1.2);
+  menuScene.add(warm);
   const deck = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 1.02, 0.22, 28),
     new THREE.MeshLambertMaterial({ color: 0x2c3448 }),
