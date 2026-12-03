@@ -77,9 +77,13 @@ let crates = [];
 let bodies = [];
 let boxes = [];
 let spawns = [];
-let cable;
-let cablePos;
-let spark;
+let cableCore;
+let cableGlow;
+let hookHead;
+let hookBead;
+let hookImpact;
+let hookWas = false;
+let impactLife = 0;
 let trail;
 let trailPos;
 let trailSamples = [];
@@ -727,6 +731,145 @@ function spawnTracer(x1, y1, z1, x2, y2, z2, color, life) {
   t.max = life;
 }
 
+const tubeN = new THREE.Vector3();
+const tubeB = new THREE.Vector3();
+const tubeT = new THREE.Vector3();
+const tubeUp = new THREE.Vector3(0, 1, 0);
+const CABLE_RINGS = 17;
+const CABLE_RADIAL = 6;
+const cablePts = Array.from({ length: CABLE_RINGS }, () => ({ x: 0, y: 0, z: 0 }));
+
+function makeTube(tubular, radial) {
+  const stride = radial + 1;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((tubular + 1) * stride * 3), 3));
+  const idx = [];
+  for (let i = 0; i < tubular; i++) {
+    for (let j = 0; j < radial; j++) {
+      const a = i * stride + j;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: 0x62fff0,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return { geo, mesh, tubular, radial };
+}
+
+function writeTube(tube, points, radius) {
+  const { geo, tubular, radial } = tube;
+  const pos = geo.attributes.position;
+  const stride = radial + 1;
+  let px = 0;
+  let py = 1;
+  let pz = 0;
+  for (let i = 0; i <= tubular; i++) {
+    const p = points[i];
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(tubular, i + 1)];
+    tubeT.set(next.x - prev.x, next.y - prev.y, next.z - prev.z);
+    if (tubeT.lengthSq() < 1e-8) tubeT.set(0, 1, 0);
+    else tubeT.normalize();
+    tubeN.set(px, py, pz);
+    tubeN.addScaledVector(tubeT, -tubeN.dot(tubeT));
+    if (tubeN.lengthSq() < 1e-6) {
+      tubeN.crossVectors(tubeT, tubeUp);
+      if (tubeN.lengthSq() < 1e-6) tubeN.set(1, 0, 0);
+    }
+    tubeN.normalize();
+    tubeB.crossVectors(tubeT, tubeN).normalize();
+    px = tubeN.x;
+    py = tubeN.y;
+    pz = tubeN.z;
+    for (let j = 0; j <= radial; j++) {
+      const ang = (j / radial) * Math.PI * 2;
+      const ca = Math.cos(ang) * radius;
+      const sa = Math.sin(ang) * radius;
+      pos.setXYZ(
+        i * stride + j,
+        p.x + tubeN.x * ca + tubeB.x * sa,
+        p.y + tubeN.y * ca + tubeB.y * sa,
+        p.z + tubeN.z * ca + tubeB.z * sa,
+      );
+    }
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+}
+
+function makeHookHead() {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.11, 0),
+    new THREE.MeshBasicMaterial({ color: 0xf4fffd }),
+  );
+  g.add(core);
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 8, 6),
+    new THREE.MeshBasicMaterial({
+      color: 0x62fff0, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending,
+    }),
+  );
+  g.add(halo);
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.065, 0.016, 5, 10),
+    new THREE.MeshBasicMaterial({ color: 0xe7fffb }),
+  );
+  collar.rotation.x = Math.PI / 2;
+  collar.position.z = -0.02;
+  g.add(collar);
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const aimClaw = new THREE.Vector3();
+  for (let i = 0; i < 3; i++) {
+    const claw = new THREE.Mesh(
+      new THREE.ConeGeometry(0.04, 0.2, 5),
+      new THREE.MeshBasicMaterial({ color: 0xf7fffd }),
+    );
+    const a = (i / 3) * Math.PI * 2;
+    claw.position.set(Math.cos(a) * 0.055, Math.sin(a) * 0.055, 0.07);
+    aimClaw.set(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 1).normalize();
+    claw.quaternion.setFromUnitVectors(yAxis, aimClaw);
+    g.add(claw);
+  }
+  g.visible = false;
+  g.frustumCulled = false;
+  return g;
+}
+
+function makeHookImpact() {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.42, 0.028, 6, 18),
+    new THREE.MeshBasicMaterial({
+      color: 0xe8fff8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+    }),
+  );
+  ring.visible = false;
+  ring.frustumCulled = false;
+  const count = 8;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 2 * 3), 3));
+  const sparks = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+    color: 0xd8fff6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+  }));
+  sparks.frustumCulled = false;
+  sparks.visible = false;
+  const dirs = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    dirs.push(new THREE.Vector3(Math.cos(a), (i % 2 ? 0.35 : -0.2), Math.sin(a)).normalize());
+  }
+  return { ring, sparks, count, dirs };
+}
+
 function makeRibbon(color, segs) {
   const pos = new Float32Array(segs * 2 * 3);
   const geo = new THREE.BufferGeometry();
@@ -766,33 +909,99 @@ function writeRibbon(ribbon, points, widthFn) {
   ribbon.geo.computeBoundingSphere();
 }
 
-function updateCable() {
+function hideCable() {
+  cableCore.mesh.visible = false;
+  cableGlow.mesh.visible = false;
+  hookHead.visible = false;
+  hookBead.visible = false;
+  hookWas = false;
+}
+
+function updateCable(dt) {
   const anchor = player && player.alive ? hookWorldPoint(player) : null;
   if (!anchor) {
-    cable.mesh.visible = false;
-    spark.visible = false;
+    hideCable();
+    if (impactLife > 0) impactLife = Math.max(0, impactLife - dt);
+    updateImpact(anchor, dt);
     return;
   }
-  cable.mesh.visible = true;
-  spark.visible = true;
-  spark.position.set(anchor.x, anchor.y, anchor.z);
-  const c = chest(player);
-  const dist = Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z);
-  const taut = dist <= (player.hook.len + 0.25);
-  const pts = [];
-  for (let i = 0; i < cable.segs; i++) {
-    const t = i / (cable.segs - 1);
-    const sag = Math.sin(t * Math.PI) * Math.min(1.15, dist * 0.055) * (taut ? 0.22 : 1);
-    pts.push({
-      x: anchor.x + (c.x - anchor.x) * t,
-      y: anchor.y + (c.y - anchor.y) * t - sag,
-      z: anchor.z + (c.z - anchor.z) * t,
-    });
+  if (!hookWas) {
+    hookWas = true;
+    impactLife = 0.34;
+    shake = Math.max(shake, 0.14);
+  } else if (impactLife > 0) {
+    impactLife = Math.max(0, impactLife - dt);
   }
-  const w = player.reel ? 0.085 : 0.05;
-  writeRibbon(cable, pts, (i, n) => w * (0.35 + i / n));
-  cable.mesh.material.color.set(player.reel ? 0xffe14a : 0x62fff0);
-  cable.mesh.material.opacity = taut ? 0.95 : 0.55;
+  const c = chest(player);
+  const dx = c.x - anchor.x;
+  const dy = c.y - anchor.y;
+  const dz = c.z - anchor.z;
+  const dist = Math.hypot(dx, dy, dz) || 0.001;
+  const slack = Math.max(0, player.hook.len - dist);
+  const taut = slack < 0.28;
+  const reel = !!player.reel;
+  const sagAmp = taut ? 0.035 : Math.min(1.7, 0.22 + slack * 0.42);
+  const buzz = taut ? 0.014 : 0.004;
+  for (let i = 0; i < CABLE_RINGS; i++) {
+    const t = i / (CABLE_RINGS - 1);
+    const sag = Math.sin(t * Math.PI) * sagAmp;
+    const wobble = Math.sin(matchT * (taut ? 46 : 8) + t * 18) * buzz * Math.sin(t * Math.PI);
+    const p = cablePts[i];
+    p.x = anchor.x + dx * t + wobble;
+    p.y = anchor.y + dy * t - sag;
+    p.z = anchor.z + dz * t;
+  }
+  const radius = reel ? 0.055 : taut ? 0.04 : 0.048;
+  writeTube(cableCore, cablePts, radius);
+  writeTube(cableGlow, cablePts, radius * 2.15);
+  const color = reel ? 0xffe14a : taut ? 0x8ffff4 : 0x3f9aa0;
+  cableCore.mesh.material.color.setHex(color);
+  cableGlow.mesh.material.color.setHex(color);
+  cableCore.mesh.material.opacity = reel ? 1 : taut ? 0.95 : 0.5;
+  cableGlow.mesh.material.opacity = reel ? 0.42 : taut ? 0.34 : 0.14;
+  cableCore.mesh.visible = true;
+  cableGlow.mesh.visible = true;
+  hookHead.visible = true;
+  hookHead.position.set(anchor.x, anchor.y, anchor.z);
+  hookHead.lookAt(c.x, c.y, c.z);
+  const punch = impactLife > 0 ? 1 + impactLife * 1.8 : 1;
+  hookHead.scale.setScalar(punch);
+  const halo = hookHead.children[1];
+  halo.material.color.setHex(color);
+  halo.material.opacity = taut || reel ? 0.5 : 0.22;
+  const u = reel ? (matchT * 1.7) % 1 : (taut ? 0.08 : 0.5);
+  const bead = cablePts[Math.min(CABLE_RINGS - 1, Math.floor(u * (CABLE_RINGS - 1)))];
+  hookBead.visible = true;
+  hookBead.position.set(bead.x, bead.y, bead.z);
+  hookBead.material.color.setHex(color);
+  hookBead.scale.setScalar(reel ? 1.15 : taut ? 0.7 : 0.45);
+  updateImpact(anchor, dt);
+}
+
+function updateImpact(anchor) {
+  const show = impactLife > 0 && anchor;
+  hookImpact.ring.visible = !!show;
+  hookImpact.sparks.visible = !!show;
+  if (!show) return;
+  const k = 1 - impactLife / 0.34;
+  hookImpact.ring.position.set(anchor.x, anchor.y, anchor.z);
+  hookImpact.ring.lookAt(camera.position);
+  hookImpact.ring.scale.setScalar(0.35 + k * 2.4);
+  hookImpact.ring.material.opacity = Math.max(0, impactLife / 0.34);
+  const arr = hookImpact.sparks.geometry.attributes.position.array;
+  const reach = 0.15 + k * 0.85;
+  for (let i = 0; i < hookImpact.count; i++) {
+    const d = hookImpact.dirs[i];
+    const o = i * 6;
+    arr[o] = anchor.x + d.x * 0.08;
+    arr[o + 1] = anchor.y + d.y * 0.08;
+    arr[o + 2] = anchor.z + d.z * 0.08;
+    arr[o + 3] = anchor.x + d.x * reach;
+    arr[o + 4] = anchor.y + d.y * reach;
+    arr[o + 5] = anchor.z + d.z * reach;
+  }
+  hookImpact.sparks.geometry.attributes.position.needsUpdate = true;
+  hookImpact.sparks.material.opacity = Math.max(0, impactLife / 0.34);
 }
 
 function updateTrail() {
@@ -984,7 +1193,7 @@ function renderFrame(dt) {
     c.mesh.position.set(c.x, c.y + c.h * 0.5, c.z);
     c.mesh.visible = c.y > -20;
   }
-  updateCable();
+  updateCable(dt);
   updateTrail();
   if (slashLife > 0) {
     slashLife -= dt;
@@ -1007,7 +1216,6 @@ function renderFrame(dt) {
     t.line.material.opacity = Math.max(0, t.life / t.max);
     if (t.life <= 0) t.line.visible = false;
   }
-  spark.rotation.y += dt * 4;
   for (let i = 0; i < game.spin.length; i++) game.spin[i].rotation.y += dt * (0.04 + i * 0.02);
   tickAtmosphere(game.atmosphere, dt);
   for (let i = 0; i < floaters.length; i++) {
@@ -1250,16 +1458,25 @@ function initGraphics() {
   game = buildArena(THREE);
   boxes = game.boxes;
   spawns = game.spawns;
-  cable = makeRibbon(0x62fff0, 8);
-  game.scene.add(cable.mesh);
+  cableCore = makeTube(CABLE_RINGS - 1, CABLE_RADIAL);
+  cableGlow = makeTube(CABLE_RINGS - 1, CABLE_RADIAL);
+  cableGlow.mesh.material.opacity = 0.3;
+  game.scene.add(cableCore.mesh);
+  game.scene.add(cableGlow.mesh);
+  hookHead = makeHookHead();
+  game.scene.add(hookHead);
+  hookBead = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xf4fffd }),
+  );
+  hookBead.visible = false;
+  hookBead.frustumCulled = false;
+  game.scene.add(hookBead);
+  hookImpact = makeHookImpact();
+  game.scene.add(hookImpact.ring);
+  game.scene.add(hookImpact.sparks);
   trail = makeRibbon(0x7ef6ff, 16);
   game.scene.add(trail.mesh);
-  spark = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.16, 0),
-    new THREE.MeshBasicMaterial({ color: 0xd8fff8 }),
-  );
-  spark.visible = false;
-  game.scene.add(spark);
   slash = new THREE.Mesh(
     new THREE.TorusGeometry(0.82, 0.055, 6, 18, Math.PI * 0.9),
     new THREE.MeshBasicMaterial({

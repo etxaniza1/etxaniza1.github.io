@@ -22,7 +22,7 @@ Todo está en español, en horizontal. En vertical aparece “Gira el teléfono�
 
 - Stick izquierdo: mover, relativo a donde miras. En el aire empuja el columpio.
 - Arrastre derecho: mirar. La cruceta del centro es el gancho y el fusil.
-- **Gancho**: un toque dispara el cable y lo deja tenso (péndulo). Mantener recoge. Soltar después de mantener, o un toque estando ya enganchado, suelta el **impulso**: conserva la inercia y añade un empujón.
+- **Gancho**: un toque dispara el cable 3D (cabeza de garfio, brillo y destello al clavar) y lo deja tenso. Flojo, el cable cuelga; tenso, vibra. Mantener recoge (el cable pasa a ámbar). Soltar después de mantener, o un toque estando ya enganchado, suelta el **impulso**: conserva la inercia y añade un empujón.
 - **Salto**: brinco en el suelo. Enganchado, el salto también es el impulso.
 - **Atacar**: katana de plasma, o ráfaga del fusil si lo llevas equipado.
 - **Arma**: cambia entre katana y fusil.
