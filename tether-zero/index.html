@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>TETHER // ZERO</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%2307090e' width='32' height='32'/%3E%3Cpath d='M6 22 L16 6 L26 22' fill='none' stroke='%233ce7d8' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var touch = (navigator.maxTouchPoints || 0) > 0;
+  var coarse = window.matchMedia('(pointer: coarse)').matches;
+  var mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  var ipad = touch && /Macintosh/i.test(ua);
+  var ok = mobileUA || ipad || (touch && coarse);
+  document.documentElement.classList.add(ok ? 'tz-mobile' : 'tz-desktop');
+  function ori() {
+    document.documentElement.classList.toggle('tz-portrait', window.matchMedia('(orientation: portrait)').matches);
+  }
+  ori();
+  var q = window.matchMedia('(orientation: portrait)');
+  if (q.addEventListener) q.addEventListener('change', ori);
+  window.addEventListener('resize', ori);
+})();
+</script>
+</head>
+<body>
+<div id="view-wrap"><canvas id="view"></canvas></div>
+
+<section id="desktop">
+  <div class="card">
+    <div class="mark">TETHER <b>//</b> ZERO</div>
+    <h1>Solo en el móvil</h1>
+    <p>Este prototipo está hecho para jugarse en el teléfono, en horizontal. El gancho, el impulso y los botones están pensados para los pulgares.</p>
+    <p class="url">etxaniza1.github.io/tether-zero/</p>
+    <img src="assets/qr.svg" width="148" height="148" alt="Código QR de TETHER // ZERO">
+    <p class="fine">Ábrelo con la cámara del teléfono.</p>
+  </div>
+</section>
+
+<section id="rotate">
+  <div class="device" aria-hidden="true"></div>
+  <h1>Gira el teléfono</h1>
+  <p>TETHER // ZERO se juega en horizontal.</p>
+</section>
+
+<section id="load">
+  <div class="mark">TETHER <b>//</b> ZERO</div>
+  <p id="load-msg">Cargando pilotos…</p>
+  <div class="track"><i id="load-fill"></i></div>
+</section>
+
+<section id="select">
+  <div class="brand">
+    <div class="mark">TETHER <b>//</b> ZERO</div>
+    <p>Fase 1 · Prototipo</p>
+  </div>
+  <div class="panel">
+    <p class="kicker">Elige piloto</p>
+    <div class="row">
+      <button id="prev" type="button" aria-label="Piloto anterior">‹</button>
+      <h2 id="sel-name">Zora</h2>
+      <button id="next" type="button" aria-label="Piloto siguiente">›</button>
+    </div>
+    <p id="sel-blurb"></p>
+    <div id="dots"></div>
+    <button id="play" type="button" class="go">Entrar a la arena</button>
+  </div>
+</section>
+
+<div id="hud">
+  <div class="top">
+    <div class="hp">
+      <span id="hp-name">Piloto</span>
+      <em id="hp-num">110</em>
+      <div class="bar"><i id="hp-fill"></i></div>
+    </div>
+    <div class="speed">
+      <b id="spd">0</b><small>m/s</small>
+      <div class="bar"><i id="spd-fill"></i></div>
+      <span id="status"></span>
+    </div>
+    <div class="gun">
+      <b id="gun-name">Katana</b>
+      <span id="gun-ammo">Daño por velocidad</span>
+    </div>
+  </div>
+  <div id="kills">Bajas <b id="kill-num">0</b></div>
+  <div id="cross"></div>
+  <div id="toast"></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div id="vignette"></div>
+  <div id="floaters"></div>
+  <div id="labels"></div>
+</div>
+
+<div id="touch">
+  <div id="stick" hidden><div id="knob"></div></div>
+  <div class="cluster">
+    <button id="btn-swap" class="btn" type="button" aria-label="Cambiar arma">Katana</button>
+    <button id="btn-jump" class="btn" type="button" aria-label="Saltar">Salto</button>
+    <button id="btn-hook" class="btn big" type="button" aria-label="Gancho">Gancho</button>
+    <button id="btn-atk" class="btn big" type="button" aria-label="Atacar">Atacar</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
