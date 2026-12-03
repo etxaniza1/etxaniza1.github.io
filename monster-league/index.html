@@ -11,8 +11,8 @@
 <script>
 // update 27: si el navegador/PWA tiene un index.html viejo en caché, se baja el nuevo (cache:'reload' refresca la caché HTTP) y se recarga una vez
 (function () {
-  var V = 'v=63';
-  window.__APP_V = '63';
+  var V = 'v=64';
+  window.__APP_V = '64';
   function recarga(nv) {
     var k = 'mlRecarga_' + nv;
     try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
@@ -47,7 +47,7 @@
         var scr = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || (r.installing && r.installing.scriptURL) || '';
         if (scr && scr.indexOf('sw.js') === -1) return r.unregister();
       }));
-    }).then(function () { return navigator.serviceWorker.register('sw.js?v=63'); })
+    }).then(function () { return navigator.serviceWorker.register('sw.js?v=64'); })
       .then(function (reg) { try { reg.update(); } catch (e) {} try { if (reg.waiting) reg.waiting.postMessage('skipWaiting'); } catch (e) {} })
       .catch(function () {});
   }
@@ -88,8 +88,8 @@ html,body{margin:0;background:#07080d}
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
-<link id="mainCss" rel="stylesheet" href="style.css?v=63" media="print" onload="this.onload=null;this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()" onerror="this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()">
-<noscript><link rel="stylesheet" href="style.css?v=63"></noscript>
+<link id="mainCss" rel="stylesheet" href="style.css?v=64" media="print" onload="this.onload=null;this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()" onerror="this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()">
+<noscript><link rel="stylesheet" href="style.css?v=64"></noscript>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -199,28 +199,28 @@ html,body{margin:0;background:#07080d}
         <span class="lbAvatar"><img id="lbAvatarImg" alt="" draggable="false"></span>
         <span class="lbPerfTxt"><span class="lbFila1"><span class="lbNivel"><b id="lbNivel">1</b></span><span id="lbNombre">JUGADOR</span></span><span class="lbXp"><i id="lbXpBar"></i><em id="lbXpTxt">0/100</em></span></span>
       </button>
-      <button id="lbCopasTot" class="lbCopas" aria-label="Copas"><img class="ilu icoCopa" src="assets/ui/ico-copas.webp?v=63" alt="" draggable="false"><b id="lbCopasN">0</b><span class="lbCopasBar"><i id="lbCopasBarI"></i></span><small id="lbRango">BRONCE</small></button>
-      <button id="lbCampo" class="lbCampo" aria-label="Elegir campo" data-c="estadio"><img class="ilu icoCampo" src="assets/ui/ico-campo.webp?v=63" alt="" draggable="false"><span class="lbCampoTxt"><small>CAMPO</small><b id="lbCampoNom">ESTADIO</b></span></button>
+      <button id="lbCopasTot" class="lbCopas" aria-label="Copas"><img class="ilu icoCopa" src="assets/ui/ico-copas.webp?v=64" alt="" draggable="false"><b id="lbCopasN">0</b><span class="lbCopasBar"><i id="lbCopasBarI"></i></span><small id="lbRango">BRONCE</small></button>
+      <button id="lbCampo" class="lbCampo" aria-label="Elegir campo" data-c="estadio"><img class="ilu icoCampo" src="assets/ui/ico-campo.webp?v=64" alt="" draggable="false"><span class="lbCampoTxt"><small>CAMPO</small><b id="lbCampoNom">ESTADIO</b></span></button>
       <div class="mTitulo"><h1>BEAST STRIKERS</h1></div>
       <div id="lbDivisas">
-        <button id="lbChapas" class="lbChapas" aria-label="Chapas: mejorar cartas"><img class="ilu icoChapa" src="assets/ui/ico-chapas.webp?v=63" alt="" draggable="false"><b id="lbChaN">0</b><i class="lbMonMas">+</i></button>
-        <button id="lbMonedas" class="lbMonedas" aria-label="Monedas: tienda y skins"><img class="ilu icoMoneda" src="assets/ui/ico-monedas.webp?v=63" alt="" draggable="false"><b id="lbMonN">0</b></button>
+        <button id="lbChapas" class="lbChapas" aria-label="Chapas: mejorar cartas"><img class="ilu icoChapa" src="assets/ui/ico-chapas.webp?v=64" alt="" draggable="false"><b id="lbChaN">0</b><i class="lbMonMas">+</i></button>
+        <button id="lbMonedas" class="lbMonedas" aria-label="Monedas: tienda y skins"><img class="ilu icoMoneda" src="assets/ui/ico-monedas.webp?v=64" alt="" draggable="false"><b id="lbMonN">0</b></button>
       </div>
-      <button id="btnAjustes" class="mEngranaje" aria-label="Ajustes"><img class="ilu" src="assets/ui/ico-ajustes.webp?v=63" alt="" draggable="false"></button>
-      <span class="appVer appVerLobby" id="appVerLobby" aria-hidden="true">v63</span>
+      <button id="btnAjustes" class="mEngranaje" aria-label="Ajustes"><img class="ilu" src="assets/ui/ico-ajustes.webp?v=64" alt="" draggable="false"></button>
+      <span class="appVer appVerLobby" id="appVerLobby" aria-hidden="true">v64</span>
     </div>
     <div class="lbCol lbColIzq">
-      <button id="btnMenuTienda" class="lbBtn cTienda"><img class="ilu" src="assets/ui/ico-tienda.webp?v=63" alt="" draggable="false"><span>TIENDA</span></button>
-      <button id="lbBtnPers" class="lbBtn cPers"><img class="ilu" src="assets/ui/ico-personajes.webp?v=63" alt="" draggable="false"><span>PERSONAJES</span></button>
-      <button id="btnMenuCartas" class="lbBtn cCartas"><img class="ilu" src="assets/ui/ico-cartas.webp?v=63" alt="" draggable="false"><span>CARTAS</span></button>
+      <button id="btnMenuTienda" class="lbBtn cTienda"><img class="ilu" src="assets/ui/ico-tienda.webp?v=64" alt="" draggable="false"><span>TIENDA</span></button>
+      <button id="lbBtnPers" class="lbBtn cPers"><img class="ilu" src="assets/ui/ico-personajes.webp?v=64" alt="" draggable="false"><span>PERSONAJES</span></button>
+      <button id="btnMenuCartas" class="lbBtn cCartas"><img class="ilu" src="assets/ui/ico-cartas.webp?v=64" alt="" draggable="false"><span>CARTAS</span></button>
     </div>
     <div class="lbCol lbColDer">
-      <button id="lbBtnNov" class="lbBtn cNov"><img class="ilu" src="assets/ui/ico-novedades.webp?v=63" alt="" draggable="false"><span>NOVEDADES</span><i class="lbPunto"></i></button>
-      <button id="lbBtnCopas" class="lbBtn cCopas"><img class="ilu" src="assets/ui/ico-copas.webp?v=63" alt="" draggable="false"><span>COPAS</span></button>
-      <button id="lbBtnAlin" class="lbBtn cAlin"><img class="ilu" src="assets/ui/ico-alineacion.webp?v=63" alt="" draggable="false"><span>ALINEACIÓN</span></button>
+      <button id="lbBtnNov" class="lbBtn cNov"><img class="ilu" src="assets/ui/ico-novedades.webp?v=64" alt="" draggable="false"><span>NOVEDADES</span><i class="lbPunto"></i></button>
+      <button id="lbBtnCopas" class="lbBtn cCopas"><img class="ilu" src="assets/ui/ico-copas.webp?v=64" alt="" draggable="false"><span>COPAS</span></button>
+      <button id="lbBtnAlin" class="lbBtn cAlin"><img class="ilu" src="assets/ui/ico-alineacion.webp?v=64" alt="" draggable="false"><span>ALINEACIÓN</span></button>
     </div>
     <div class="lbPlaca"><div id="mNombre">CONAZO</div><div id="mLock"></div><div id="mEsp"></div></div>
-    <button id="lbBtnTaq" class="lbBtn cTaq lbTaq" aria-label="Taquilla: elige los aspectos de tus personajes"><img class="ilu" src="assets/ui/ico-taquilla.webp?v=63" alt="" draggable="false"><span>TAQUILLA</span><em id="lbTaqCnt" class="lbTaqCnt"></em></button>
+    <button id="lbBtnTaq" class="lbBtn cTaq lbTaq" aria-label="Taquilla: elige los aspectos de tus personajes"><img class="ilu" src="assets/ui/ico-taquilla.webp?v=64" alt="" draggable="false"><span>TAQUILLA</span><em id="lbTaqCnt" class="lbTaqCnt"></em></button>
     <div id="lbRueda" aria-label="Elige personaje (desliza)"><div class="lbRuedaPista"></div><div id="lbRuedaItems"></div></div>
     <button id="mPrev" class="mFlecha izq" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8"/></svg></button>
     <button id="mNext" class="mFlecha der" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
@@ -343,7 +343,7 @@ html,body{margin:0;background:#07080d}
   <div id="fpsMeter"></div>
   <div id="ajustes" aria-label="Ajustes">
     <div class="ajCaja">
-      <div class="ajTit">AJUSTES <span class="appVer" id="appVerAj">v63</span></div>
+      <div class="ajTit">AJUSTES <span class="appVer" id="appVerAj">v64</span></div>
       <button id="ajEditar" class="ajBtn">EDITAR CONTROLES</button>
       <div class="ajLab">CALIDAD GRÁFICA</div>
       <div id="ajCalidad" class="ajSeg">
@@ -408,12 +408,12 @@ html,body{margin:0;background:#07080d}
     <div class="sbFlash" aria-hidden="true"></div>
     <div class="sbSparks" aria-hidden="true"></div>
     <button type="button" class="sbSkip">SALTAR</button>
-    <div id="sobrePack"><img src="assets/ui/sobre-basico.webp?v=63" alt="Sobre" draggable="false"></div>
+    <div id="sobrePack"><img src="assets/ui/sobre-basico.webp?v=64" alt="Sobre" draggable="false"></div>
     <div id="sobreCartas"></div>
     <div class="sbBurst" aria-hidden="true"></div>
     <div class="sbHint">TOCA O DESLIZA PARA ABRIR</div>
     <button type="button" class="sbCont">CONTINUAR</button>
   </div>
-<script type="module" src="main.js?v=63"></script>
+<script type="module" src="main.js?v=64"></script>
 </body>
 </html>

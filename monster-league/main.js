@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=63';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=64';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '63';   // update 63: tiro en 4 zonas por extensión del joystick (RASO / VASELINA / DIRECTO / ALTO) con indicador por tipo
+const APP_VER = '64';   // update 64: tiro en 4 zonas rehecho (RASO / VASELINA / DIRECTO / LARGO) con UNA línea verde limpia como indicador
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=63';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=64';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -154,15 +154,14 @@ function statF(v, amp = 0.15) { return THREE.MathUtils.clamp(1 + amp * (v - 75) 
 // ===== u61: TIRO ÚNICO «TROMPA DE ELEFANTE» =====
 // Se ha quitado TODO el sistema de tiro anterior (TIRO/PASE suave, CHUT ALTO con carga, lobParams, largoStat, chut por
 // deslizamiento, mezclas de stats para el tiro, letrero de m/s). Queda UN tiro en el botón TIRO (sitio del antiguo CHUT ALTO):
-// la EXTENSIÓN del mini-joystick (0..1) decide el tipo (u63: 4 zonas, de «empezando a mover» a «máximo»):
-//   1) 0–0,25   RASO: a ras de césped, el balón rueda (sin aire), bastante rápido
-//   2) 0,25–0,5 VASELINA: bombeada, alta y suave, no va directa; cae en gancho (trompa)
-//   3) 0,5–0,78 RECTO/DIRECTO: tenso, bajo (6–8°) y a toda velocidad
-//   4) 0,78–1   ARRIBA: se pasa; sube cada vez más (38→52°) y sale DESVIADO (castigo; la PRE lo reduce un poco)
-// Los bordes se funden en ±0,035 para que no haya saltos bruscos.
-// La TIR del personaje (la de identidad, o la de la carta si la mejoraste por encima) marca velocidad ((TIR − 15,5)/3 m/s) y alcance;
-// PRE marca la dispersión; EFECTO añade la curva en C (effectPlan).
-const TRUNK = { V_OFF: 15.5, V_DIV: 3, V_MIN: 9, LOB_BASE: 16.5, LOB_GAIN: 5, Z: [0.25, 0.5, 0.78], BW: 0.035, SPREAD: 0.22, OVER_DEG: 20, TAP_EXT: 0.64 };
+// la EXTENSIÓN del mini-joystick (0..1) decide el tipo (u64: rehecho desde cero, como el dibujo de Aritz):
+//   1) 0–0,25   RASO: línea plana, el balón va por el césped, recto
+//   2) 0,25–0,5 VASELINA: arco ∩ estrecho, alto y corto (sube empinado y cae cerca)
+//   3) 0,5–0,78 DIRECTO: trompa larga y elegante pero recta: sube suave, se estira casi horizontal y cae al final
+//   4) 0,78–1   LARGO Y ALTO: igual de largo pero sale más alto/potente; desde tu campo llega a la otra portería.
+//               NO es un fallo: como mucho ~3° de desvío justo en el tope (la PRE lo reduce)
+// Bordes fundidos en ±0,03. La TIR marca velocidad ((TIR − 15,5)/3 m/s, v62) y alcance; PRE la dispersión; EFECTO la curva en C.
+const TRUNK = { V_OFF: 15.5, V_DIV: 3, V_MIN: 9, LOB_BASE: 13, LOB_GAIN: 4, Z: [0.25, 0.5, 0.78], BW: 0.03, SPREAD: 0.22, EDGE_DEG: 3, TAP_EXT: 0.64 };
 function shotIdent(a) { return a && a.charKey && STATS[a.charKey] ? STATS[a.charKey] : null; }
 function trunkStat(a, k) {
   const id = shotIdent(a), c = a && a.sf && a.sf.t && a.sf.t[k] != null ? +a.sf.t[k] : 0;
@@ -170,25 +169,27 @@ function trunkStat(a, k) {
 }
 function trunkTir(a) { return trunkStat(a, 'tir'); }
 function trunkPre(a) { return trunkStat(a, 'pre'); }
-// u62: velocidad = (TIR − 15,5)/3 m/s (62 → 15,5 · 89 → 24,5 · 99 → 27,8). La VASELINA sale con una velocidad más pareja
-// (los de poca TIR la lanzan casi a tope y llegan lejos aunque más lentos): rango = LOB_BASE..LOB_BASE+LOB_GAIN según TIR 62..89.
 function trunkSpeed(a) { return Math.max(TRUNK.V_MIN, (trunkTir(a) - TRUNK.V_OFF) / TRUNK.V_DIV); }
-function trunkLobSpeed(a) { const t = trunkTir(a); return t < 62 ? trunkSpeed(a) : TRUNK.LOB_BASE + TRUNK.LOB_GAIN * THREE.MathUtils.clamp((t - 62) / 37, 0, 1); }
-const TRUNK_ZONES = ['raso', 'vaselina', 'recto', 'alto'];
+// vaselina: velocidad propia y pareja (13 m/s con TIR 62 -> 17 con TIR 89+): sube mucho y cae cerca
+function trunkLobSpeed(a) { const t = trunkTir(a); return t < 62 ? Math.min(TRUNK.LOB_BASE, trunkSpeed(a) * 0.85) : TRUNK.LOB_BASE + TRUNK.LOB_GAIN * THREE.MathUtils.clamp((t - 62) / 27, 0, 1); }
+const TRUNK_ZONES = ['raso', 'vaselina', 'directo', 'largo'];
 function trunkParams(a, ext) {
-  const T = TRUNK, e = THREE.MathUtils.clamp(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a), cl = THREE.MathUtils.clamp;
+  const T = TRUNK, cl = THREE.MathUtils.clamp, e = cl(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a);
   const S = (b) => { const x = cl((e - (b - T.BW)) / (2 * T.BW), 0, 1); return x * x * (3 - 2 * x); };
   const s1 = S(T.Z[0]), s2 = S(T.Z[1]), s3 = S(T.Z[2]), w = [1 - s1, s1 - s2, s2 - s3, s3];
   const t0 = cl(e / T.Z[0], 0, 1), t1 = cl((e - T.Z[0]) / (T.Z[1] - T.Z[0]), 0, 1), t2 = cl((e - T.Z[1]) / (T.Z[2] - T.Z[1]), 0, 1), t3 = cl((e - T.Z[2]) / (1 - T.Z[2]), 0, 1);
-  const vS = trunkSpeed(a), vL = trunkLobSpeed(a), over = Math.pow(t3, 0.8);
-  const Zv = [vS * (0.78 + 0.1 * t0), vL * (1 + 0.04 * t1), vS, vS];                  // velocidad por zona (raso un poco más lento que el recto)
-  const Za = [0, 46 - 8 * t1, 6 + 2 * t2, 38 + 14 * t3];                              // ángulo de salida (°)
-  const Zd = [0, 0.25, 0.2, 0.22], Zs = [0.7, 1.2, 0.8, 1];                           // dip (trompa) y factor de dispersión
-  let v = 0, angD = 0, dip = 0, sp = 0; for (let i = 0; i < 4; i++) { v += w[i] * Zv[i]; angD += w[i] * Za[i]; dip += w[i] * Zd[i]; sp += w[i] * Zs[i]; }
+  const vS = trunkSpeed(a), vL = trunkLobSpeed(a);
+  const Zv = [vS * (0.74 + 0.1 * t0), vL * (0.96 + 0.08 * t1), vS, vS * (1 + 0.04 * t3)];   // velocidad (m/s)
+  const comp = cl((24.5 - vS) * 0.45, -1, 5);                                               // los lentos salen un poco más altos para seguir llegando lejos
+  const Za = [0, 64 - 8 * t1, 8 + 3 * t2 + comp, 18 + 8 * t3 + comp];                       // ángulo de salida (°)
+  const Zl = [0, 0, 5, 4], Zd = [0, 0.1, 0.25, 0.12], Zs = [0.6, 1, 0.8, 0.9];               // sustentación (trompa larga y recta), caída final, dispersión
+  let v = 0, angD = 0, lift = 0, dip = 0, sp = 0;
+  for (let i = 0; i < 4; i++) { v += w[i] * Zv[i]; angD += w[i] * Za[i]; lift += w[i] * Zl[i]; dip += w[i] * Zd[i]; sp += w[i] * Zs[i]; }
+  if (w[0] > 0.999) angD = 0;
   const ang = THREE.MathUtils.degToRad(angD), zi = w.indexOf(Math.max(...w));
-  const preK = 1 - 0.45 * cl((pre - 50) / 50, 0, 1);                                  // PRE 50 -> desvío entero; 100 -> 55 %
-  const spreadDeg = (100 - pre) * T.SPREAD * sp, overDeg = T.OVER_DEG * w[3] * over * preK;   // overDeg: desvío SEGURO al pasarse
-  return { e, v, ang, vh: v * Math.cos(ang), vz: v * Math.sin(ang), dip, spreadDeg, overDeg, zone: TRUNK_ZONES[zi], zi, tir, pre };
+  const preK = 1 - 0.45 * cl((pre - 50) / 50, 0, 1);
+  const spreadDeg = (100 - pre) * T.SPREAD * sp, edgeDeg = T.EDGE_DEG * w[3] * cl((e - 0.93) / 0.07, 0, 1) * preK;   // solo en el tope, pocos grados
+  return { e, v, ang, vh: v * Math.cos(ang), vz: v * Math.sin(ang), lift, dip, spreadDeg, overDeg: edgeDeg, zone: TRUNK_ZONES[zi], zi, tir, pre };
 }
 function moveStick() {
   const m = Math.hypot(input.jx || 0, input.jy || 0);
@@ -1945,12 +1946,8 @@ function showAimJoy(on) {
     aimJoy.style.width = aimJoy.style.height = (aim.R * 2) + 'px';
     aimJoy.style.left = (aim.cx - ar.left - aim.R) + 'px';
     aimJoy.style.top = (aim.cy - ar.top - aim.R) + 'px';
-    aimJoy.className = 'on ' + aim.kind; aimJoy._z = ''; aimJoy._zi = -2;
-    if (aim.kind === 'chutar') {   // u63: bandas del aro = las 4 zonas del TIRO (RASO / VASELINA / DIRECTO / ALTO), según la distancia al centro
-      const d0 = aimDeadPx() / aim.R, f = (p) => ((d0 + p * (1 - d0)) * 100).toFixed(1) + '%';
-      aimJoy.style.setProperty('--d0', (d0 * 100).toFixed(1) + '%'); aimJoy.style.setProperty('--b1', f(TRUNK.Z[0])); aimJoy.style.setProperty('--b2', f(TRUNK.Z[1])); aimJoy.style.setProperty('--b3', f(TRUNK.Z[2]));
-    }
-  } else { aimJoy.className = ''; aimJoy._z = ''; aimJoy._zi = -2; aimKnob.style.transform = ''; if (aimTipo) aimTipo.style.opacity = '0'; }
+    aimJoy.className = 'on ' + aim.kind; aimJoy._z = '';
+  } else { aimJoy.className = ''; aimJoy._z = ''; aimKnob.style.transform = ''; }
 }
 function aimUpdateFromPointer(x, y) {
   let dx = x - aim.cx, dy = y - aim.cy;
@@ -2876,13 +2873,13 @@ function releaseShot(a, dir, ext, assist, kp) {
   else {
     vh = tp.vh; vz = tp.vz;
     let jd = tp.spreadDeg * (Math.random() * 2 - 1);   // PRECISIÓN
-    if (tp.overDeg > 0) jd += (Math.random() < 0.5 ? -1 : 1) * tp.overDeg * (0.75 + 0.25 * Math.random());   // estirado a tope: se va desviado sí o sí
+    if (tp.overDeg > 0) jd += (Math.random() < 0.5 ? -1 : 1) * tp.overDeg * (0.5 + 0.5 * Math.random());   // u64: justo en el tope, como mucho ~3°
     const j = THREE.MathUtils.degToRad(jd);
     if (j) dir.rotateAround(new THREE.Vector2(), j);
   }
-  const bfx = a === user ? bootShot(dir, !!tp && tp.zi !== 2 && tp.zi !== 0) : null;
+  const bfx = a === user ? bootShot(dir, !!tp && tp.zi === 1) : null;
   if (bfx) { vh *= bfx.speed; vz *= bfx.speed; if (bfx.jitter) dir.rotateAround(new THREE.Vector2(), bfx.jitter); }
-  Object.assign(ball.fx, { curve: bfx ? bfx.curve : 0, lift: bfx ? bfx.lift : 0, dip: Math.max(tp ? tp.dip : 0, bfx ? bfx.dip : 0) }); applyEffect(null);
+  Object.assign(ball.fx, { curve: bfx ? bfx.curve : 0, lift: Math.max(tp ? tp.lift : 0, bfx ? bfx.lift : 0), dip: Math.max(tp ? tp.dip : 0, bfx ? bfx.dip : 0) }); applyEffect(null);
   const tra = !!a.trallazoShot; a.trallazoShot = 0; if (tra) { vh *= 1.2; ball.fx.dip = Math.max(ball.fx.dip || 0, 0.9); LOG('esp_trallazo', a, { vh: +vh.toFixed(1) }); }   // update 47: TRALLAZO de Kaledy
   let efPl = null;
   if (!a.keeper) efPl = effectPlan(a, dir, vh, 1, null, null, ball.pos);   // EFECTO: curva en C (sale abierto y cierra hacia donde apuntas)
@@ -2897,7 +2894,7 @@ function releaseShot(a, dir, ext, assist, kp) {
   }
   if (efPl) { applyEffect(efPl); LOG('efecto', a, { th: Math.round(THREE.MathUtils.radToDeg(efPl.th)), L: +efPl.L.toFixed(1), sgn: efPl.sgn }); }
   ball.pos.z = Math.max(ball.pos.z, BR + 0.05);
-  if (tp && tp.ang < 0.02) { ball.pos.z = BR; vz = 0; }   // u63: RASO = a ras de césped, el balón rueda
+  if (tp && tp.ang < 0.02) { ball.pos.z = BR; vz = 0; ball.fx.lift = 0; ball.fx.dip = 0; }   // u64: RASO = a ras de césped, el balón rueda
   ball.vel.set(dir.x * vh, dir.y * vh, vz);
   ball.backspin = 0;
   ball.w.set(0, 1, 0).cross(_wv.set(ball.vel.x, 0, -ball.vel.y)).multiplyScalar(0.5 / BR);   // gira hacia delante (la trompa cae)
@@ -3276,7 +3273,7 @@ function aiFieldRaw(a, opp, dt) {
       const pre = a.sf.t.pre, mishit = Math.random() < 0.08;            // a veces la pega mal (error humano)
       const err = (Math.random() - 0.5) * (1.6 + distGoal * 0.08) * (0.7 + (100 - pre) / 40) * (mishit ? 2 : 1);
       const dir = new THREE.Vector2(aimX + err, atkY).sub(a.pos);
-      shoot(a, dir, mishit ? 0.9 + Math.random() * 0.1 : 0.58 + Math.random() * 0.14, false); a.holdT = 0;   // u61: IA = tiro recto (pifia = se pasa de extensión)
+      shoot(a, dir, mishit ? 0.8 + Math.random() * 0.2 : 0.56 + Math.random() * 0.14, false); a.holdT = 0;   // u64: IA = DIRECTO (pifia = sale largo/alto)
       LOG('bot_tiro', a, { d: +distGoal.toFixed(1), err: +err.toFixed(2), mishit });
       return wish.set(0, 0);
     }
@@ -5321,22 +5318,61 @@ function makeAimLine() {
   g.visible = false;
   return g;
 }
-// trayectoria prevista del CHUT ALTO: puntos en arco + sombra en el césped + punto de caída
-const LOB_DOTS = 40;
-let lobArc, lobGround, lobLand, flightMark;
-const _lobPts = [], _m4 = new THREE.Matrix4();
+// u64: indicador del TIRO = UNA línea limpia y continua (cinta encarada a la cámara, grosor constante en pantalla, verde vivo con
+// contorno oscuro suave y la cola un poco desvanecida) que sigue la trayectoria REAL prevista + el aro pequeño de caída (v62)
+const RIB_N = 72;
+let shotRib, lobLand, flightMark;
+const _lobPts = [], _ribA = new THREE.Vector3(), _ribB = new THREE.Vector3(), _ribT = new THREE.Vector3(), _ribC = new THREE.Vector3(), _ribQ = new Float32Array(RIB_N * 3);
+const RIB_VS = 'attribute float aT; attribute float aS; varying float vT; varying float vS; void main() { vT = aT; vS = aS; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const RIB_FS = 'uniform vec3 uC; uniform float uO; uniform float uSoft; varying float vT; varying float vS; void main() { float a = uO * (1.0 - 0.5 * smoothstep(0.72, 1.0, vT)) * smoothstep(0.0, 0.04, vT) * (1.0 - smoothstep(uSoft, 1.0, abs(vS))); gl_FragColor = vec4(uC, a); }';
+function makeRibbon(col, op, soft, wk, ro) {
+  const g = new THREE.BufferGeometry(), aT = new Float32Array(RIB_N * 2), aS = new Float32Array(RIB_N * 2), idx = [];
+  for (let i = 0; i < RIB_N; i++) { aT[i * 2] = aT[i * 2 + 1] = i / (RIB_N - 1); aS[i * 2] = -1; aS[i * 2 + 1] = 1; if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RIB_N * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); g.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: RIB_VS, fragmentShader: RIB_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uC: { value: new THREE.Color(col) }, uO: { value: op }, uSoft: { value: soft } } }));
+  m.userData.wk = wk; m.renderOrder = ro; m.frustumCulled = false; return m;
+}
 function makeLobPreview() {
-  lobArc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), LOB_DOTS);   // u62: puntos finos
-  lobGround = new THREE.InstancedMesh(new THREE.CircleGeometry(0.06, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x14193a, transparent: true, opacity: 0.3, depthWrite: false }), LOB_DOTS);
-  lobGround.renderOrder = 3;
+  shotRib = new THREE.Group();
+  shotRib.add(makeRibbon(0x04220c, 0.5, 0.3, 0.03, 4), makeRibbon(0x8dff5c, 0.97, 0.55, 0.0125, 5));   // contorno suave + trazo verde
+  const sh = makeRibbon(0x06180c, 0.3, 0.4, 0.008, 3); sh.userData.ground = true; shotRib.add(sh);   // sombra fina en el césped: separa la altura (vaselina / largo) del suelo
   lobLand = new THREE.Group();
   // u62: diana de caída discreta: aro fino del tamaño del balón/sombra, semitransparente, sin cruz ni punto central
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.38, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
   r1.renderOrder = 4; r1.position.y = 0.05; lobLand.add(r1);
   flightMark = new THREE.Mesh(new THREE.RingGeometry(LAND_R - 0.22, LAND_R, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
   flightMark.renderOrder = 3;
-  for (const o of [lobArc, lobGround, lobLand, flightMark]) { o.visible = false; o.frustumCulled = false; scene.add(o); }
+  for (const o of [shotRib, lobLand, flightMark]) { o.visible = false; o.frustumCulled = false; scene.add(o); }
   makeEfTrail();   // update 44
+}
+// remuestrea la trayectoria (x, y, z del juego) en RIB_N puntos iguales por longitud y monta las cintas encaradas a la cámara
+function setShotRibbon(pts) {
+  const n = pts.length / 3; if (n < 2) { shotRib.visible = false; return 0; }
+  const cum = [0]; let L = 0;
+  for (let i = 1; i < n; i++) { L += Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2], pts[i * 3 + 2] - pts[i * 3 - 1]); cum.push(L); }
+  for (let i = 0, j = 0; i < RIB_N; i++) {
+    const s = L * i / (RIB_N - 1); while (j < n - 2 && cum[j + 1] < s) j++;
+    const f = cum[j + 1] > cum[j] ? THREE.MathUtils.clamp((s - cum[j]) / (cum[j + 1] - cum[j]), 0, 1) : 0, k = j * 3;
+    _ribQ[i * 3] = pts[k] + (pts[k + 3] - pts[k]) * f; _ribQ[i * 3 + 1] = pts[k + 2] + (pts[k + 5] - pts[k + 2]) * f; _ribQ[i * 3 + 2] = -(pts[k + 1] + (pts[k + 4] - pts[k + 1]) * f);
+  }
+  for (const m of shotRib.children) {
+    const pa = m.geometry.attributes.position.array, wk = m.userData.wk;
+    for (let i = 0; i < RIB_N; i++) {
+      const a = Math.max(0, i - 1) * 3, b = Math.min(RIB_N - 1, i + 1) * 3;
+      const gr = m.userData.ground;
+      _ribA.set(_ribQ[i * 3], gr ? 0.04 : _ribQ[i * 3 + 1], _ribQ[i * 3 + 2]);
+      _ribT.set(_ribQ[b] - _ribQ[a], gr ? 0 : _ribQ[b + 1] - _ribQ[a + 1], _ribQ[b + 2] - _ribQ[a + 2]);
+      _ribC.copy(camera.position).sub(_ribA); const dc = _ribC.length();
+      _ribB.crossVectors(_ribT, _ribC); if (_ribB.lengthSq() < 1e-8) _ribB.set(1, 0, 0);
+      _ribB.normalize().multiplyScalar(THREE.MathUtils.clamp(dc * wk, 0.05, 1.4) * 0.5);   // grosor ~constante en pantalla
+      pa[i * 6] = _ribA.x - _ribB.x; pa[i * 6 + 1] = _ribA.y - _ribB.y; pa[i * 6 + 2] = _ribA.z - _ribB.z;
+      pa[i * 6 + 3] = _ribA.x + _ribB.x; pa[i * 6 + 4] = _ribA.y + _ribB.y; pa[i * 6 + 5] = _ribA.z + _ribB.z;
+    }
+    m.geometry.attributes.position.needsUpdate = true;
+  }
+  return L;
 }
 // update 44: ESTELA del tiro con EFECTO: puntos que se encogen detrás del balón mientras dura la curva (se ve la rosca en vuelo)
 const EF_TRAIL_N = 26; let efTrail = null; const efTr = { pts: [], last: 0, hold: 0 };
@@ -5357,50 +5393,61 @@ function updateEfTrail() {
 }
 const _efDir = new THREE.Vector2(), _efFx = { curve: 0, lift: 0, dip: 0, ef: 0, efS: 0, efS0: 0 };
 function efFx(bf, pl) { _efFx.curve = bf ? bf.curve || 0 : 0; _efFx.lift = bf ? bf.lift || 0 : 0; _efFx.dip = bf ? bf.dip || 0 : 0; _efFx.ef = pl ? pl.ef : 0; _efFx.efS = pl ? pl.efS : 0; _efFx.efS0 = pl ? pl.efS0 || pl.efS : 0; return _efFx; }
-// u61: previsualización de la trompa: arco de puntos con la MISMA física y los MISMOS parámetros que el tiro + diana de caída
-const SHOT_TINT = [0xbfeaff, 0xffffff, 0xffe9a0, 0xff6a5a], SHOT_LBL = ['RASO', 'VASELINA', 'DIRECTO', 'ALTO'];
-let aimTipo = null;
-function setAimTipo(zi) {   // u63: la zona del joystick se ve en el aro (tinte) y en una etiqueta pequeña encima mientras arrastras
-  if (!aimJoy) return;
-  if (!aimTipo) { aimTipo = document.createElement('span'); aimTipo.id = 'aimTipo'; aimJoy.appendChild(aimTipo); }
-  if (aimJoy._zi === zi) return;
-  aimJoy._zi = zi;
-  aimJoy.classList.remove('zRaso', 'zVas', 'zRec', 'zAlto');
-  if (zi >= 0) { aimJoy.classList.add(['zRaso', 'zVas', 'zRec', 'zAlto'][zi]); aimTipo.textContent = SHOT_LBL[zi]; }
-  aimTipo.style.opacity = zi >= 0 ? '1' : '0';
-}
-// u63: trayectoria del RASO (rueda por el césped con la misma fricción que stepBall: airStep + rodadura) para la previsualización
+// u61/u64: previsualización = la MISMA física y los MISMOS parámetros que el tiro
+// RASO: trayectoria por el césped (misma fricción que stepBall: airStep + rodadura) hasta donde se para
 function rollPath(x0, y0, dx, dy, v, out) {
-  out.length = 0; let x = x0, y = y0, sp = v, d = 0; out.push(x, y, 0.1);
-  for (let i = 0; i < 600 && sp > 0.12; i++) {
-    sp = sp / (1 + AIR_K * sp / 60); sp = Math.max(0, sp * Math.exp(-ROLL_DRAG / 60) - ROLL_DECEL / 60); x += dx * sp / 60; y += dy * sp / 60; d += sp / 60; out.push(x, y, 0.1);
+  out.length = 0; let x = x0, y = y0, sp = v, d = 0; out.push(x, y, 0.12);
+  for (let i = 0; i < 900 && sp > 0.12; i++) {
+    sp = sp / (1 + AIR_K * sp / 60); sp = Math.max(0, sp * Math.exp(-ROLL_DRAG / 60) - ROLL_DECEL / 60);
+    x += dx * sp / 60; y += dy * sp / 60; d += sp / 60; if (i % 4 === 3) out.push(x, y, 0.12);
     if (Math.abs(y) > HL || Math.abs(x) > HW) break;
   }
-  return { x, y, t: out.length / 3 / 60, peak: BR, dist: d };
+  out.push(x, y, 0.12);
+  return { x, y, t: d / Math.max(v, 1), peak: BR, dist: d };
+}
+// u64: la cámara mira el tiro desde detrás, así que en 3D la altura se confunde con la distancia. Al lado del joystick se dibuja
+// la MISMA trayectoria vista de perfil (escala real, 1 px = 1 px en x y z): un trazo verde sobre fondo oscuro, como el dibujo de Aritz
+const PERFIL_W = 132, PERFIL_H = 52, PERFIL_M = 60;   // css px; metros que caben a lo ancho
+let perfilCv = null, perfilKey = '';
+function drawPerfil(on, pts, land, raso) {
+  if (!aimJoy) return;
+  if (!perfilCv) { perfilCv = document.createElement('canvas'); perfilCv.id = 'aimPerfil'; aimJoy.appendChild(perfilCv); }
+  perfilCv.classList.toggle('on', !!on);
+  if (!on) { perfilKey = ''; return; }
+  const n = pts.length / 3, x0 = pts[0], y0 = pts[1], key = n + ':' + land.dist.toFixed(2) + ':' + land.peak.toFixed(2);
+  if (key === perfilKey) return; perfilKey = key;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), W = PERFIL_W * dpr, H = PERFIL_H * dpr;
+  if (perfilCv.width !== W) { perfilCv.width = W; perfilCv.height = H; }
+  const c = perfilCv.getContext('2d'), m = 7 * dpr, sc = (W - 2 * m) / PERFIL_M, gy = H - m;
+  c.clearRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = dpr; c.beginPath(); c.moveTo(m * 0.5, gy + 0.5 * dpr); c.lineTo(W - m * 0.5, gy + 0.5 * dpr); c.stroke();
+  const X = (i) => m + Math.min(PERFIL_M, Math.hypot(pts[i * 3] - x0, pts[i * 3 + 1] - y0)) * sc, Y = (i) => Math.max(m * 0.5, gy - (raso ? 0 : Math.max(0, pts[i * 3 + 2] - BR)) * sc);
+  const path = () => { c.beginPath(); c.moveTo(X(0), Y(0)); for (let i = 1; i < n; i++) c.lineTo(X(i), Y(i)); };
+  c.lineCap = c.lineJoin = 'round';
+  path(); c.strokeStyle = 'rgba(4,34,12,.75)'; c.lineWidth = 6 * dpr; c.stroke();
+  const ex = X(n - 1), g = c.createLinearGradient(m, 0, Math.max(ex, m + 1), 0); g.addColorStop(0, '#8dff5c'); g.addColorStop(0.75, '#8dff5c'); g.addColorStop(1, 'rgba(141,255,92,.55)');
+  path(); c.strokeStyle = g; c.lineWidth = 3 * dpr; c.stroke();
+  c.beginPath(); c.ellipse(ex, gy, 3.2 * dpr, 1.6 * dpr, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.2 * dpr; c.stroke();
 }
 function updateShotPreview(on) {
-  if (!lobArc) return;
-  lobArc.visible = lobGround.visible = lobLand.visible = !!on;
-  if (!on) { aim.trunk = null; setAimTipo(-1); return; }
-  const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.zi === 1 || tp.zi === 3, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
-  setAimTipo(tp.zi);
+  if (!shotRib) return;
+  shotRib.visible = lobLand.visible = !!on;
+  if (!on) { aim.trunk = null; drawPerfil(false); return; }
+  const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.zi === 1, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
   const pl = effectPlan(user, aim.dir, vh, 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);
   const start = new THREE.Vector3(ball.pos.x + d0.x * 0.4, ball.pos.y + d0.y * 0.4, BR + 0.05);
   let land;
-  if (tp.ang < 0.02) land = rollPath(start.x, start.y, d0.x, d0.y, vh, _lobPts);   // RASO: línea de puntos pegada al césped hasta donde para
-  else { const fx = efFx(bf, pl); fx.dip = Math.max(fx.dip, tp.dip); land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 5, 1 / 120, fx); }
-  const n = _lobPts.length / 3;
-  lobArc.count = lobGround.count = LOB_DOTS;
-  for (let i = 0; i < LOB_DOTS; i++) {
-    const k = Math.min(n - 1, Math.round((i + 0.5) / LOB_DOTS * (n - 1))) * 3;
-    _m4.makeTranslation(_lobPts[k], _lobPts[k + 2], -_lobPts[k + 1]); lobArc.setMatrixAt(i, _m4);
-    _m4.makeTranslation(_lobPts[k], 0.03, -_lobPts[k + 1]); lobGround.setMatrixAt(i, _m4);
+  if (tp.ang < 0.02) land = rollPath(start.x, start.y, d0.x, d0.y, vh, _lobPts);
+  else {
+    const fx = efFx(bf, pl); fx.dip = Math.max(fx.dip, tp.dip); fx.lift = Math.max(fx.lift, tp.lift);
+    land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 6, 1 / 120, fx);
+    _lobPts.unshift(start.x, start.y, start.z);
   }
-  lobArc.instanceMatrix.needsUpdate = true; lobGround.instanceMatrix.needsUpdate = true;
+  const len = setShotRibbon(_lobPts);
+  drawPerfil(true, _lobPts, land, tp.ang < 0.02);
   lobLand.position.set(land.x, 0, -land.y);
-  lobLand.scale.setScalar(1 + (100 - tp.pre) / 250 + tp.overDeg / 30);   // u62: apenas crece con poca PRE / al pasarte (máx. ~1,7×)
-  lobArc.material.color.setHex(SHOT_TINT[tp.zi]); lobLand.children[0].material.color.setHex(SHOT_TINT[tp.zi]);   // u63: el tinte dice el tipo (ALTO = rojizo de aviso)
-  aim.trunk = { zone: tp.zone, e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2) };
+  lobLand.scale.setScalar(1 + (100 - tp.pre) / 250 + tp.overDeg / 10);   // u62: aro pequeño; apenas crece con poca PRE
+  aim.trunk = { zone: tp.zone, e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2), len: +len.toFixed(2) };
 }
 function updateFlightMark() {
   if (!flightMark) return;
@@ -5918,6 +5965,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TIRO REHECHO', d: 'Arrastra el joystick de TIRO y mira la línea verde: 1) poco = RASO, línea plana, el balón va por el césped; 2) un poco más = VASELINA, arco estrecho, alto y corto; 3) más = DIRECTO, una trompa larga y recta; 4) casi al límite = LARGO Y ALTO: el tiro potente que desde tu campo llega a la otra portería (ya no sale desviado). La línea sigue el vuelo real y el aro pequeño marca dónde cae. Más TIR = más rápido y más lejos. Un toque = directo a portería.', c: '#5dff8a' },   // update 64
   { t: 'TIRO EN 4 ZONAS', d: 'Arrastra el joystick del botón TIRO y, según lo lejos que lo estires: 1) RASO, el balón rueda por el césped; 2) VASELINA, bombeada, no va directa; 3) DIRECTO, tenso y a toda velocidad; 4) ALTO, casi al límite: se va arriba y desviado. El aro del joystick y la línea de puntos te enseñan qué tiro sale (el ALTO se ve rojizo). Más TIR = más velocidad y más alcance. Un toque = directo a portería.', c: '#5dff8a' },   // update 63
   { t: 'TIRO AJUSTADO', d: 'El indicador de caída del tiro ahora es un aro pequeño y discreto (nada de cruz gigante) y el arco de puntos es fino. Tiburón y los cañoneros salen un poco más lentos; Conazo y los de poca TIR siguen siendo más lentos, pero ya pueden mandar el balón lejos con vaselina o rasos que ruedan. Poca distancia del joystick = vaselina, media = recto, a tope = te pasas.', c: '#5dff8a' },   // update 62
   { t: 'TIRO NUEVO: TROMPA DE ELEFANTE', d: 'El tiro se ha rehecho desde cero y va en el botón TIRO (donde estaba CHUT ALTO). Arrastra su joystick: poco = VASELINA alta y suave, a media distancia = tiro RECTO y tenso, a tope = te pasas: sale muy alto y desviado. Verás el arco antes de soltar. Más TIR = mucho más rápido y más lejos (Tiburón vuela; Conazo se queda corto). El antiguo TIRO/PASE ahora es solo PASE. Un toque en TIRO = tiro recto a portería.', c: '#5dff8a' },   // update 61
@@ -8150,7 +8198,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=63' : 'assets/audio/menu_musica.mp3?v=63'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=64' : 'assets/audio/menu_musica.mp3?v=64'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8193,7 +8241,7 @@ Object.defineProperties(window.__game, { META: { get: () => META, configurable: 
 Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
 Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
 Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
-Object.defineProperty(window.__game, 'lobArc', { get: () => lobArc, configurable: true });   // u63 (pruebas)   // u62: diana de caída (pruebas)
+Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurable: true });   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
