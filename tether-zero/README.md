@@ -1,0 +1,49 @@
+# TETHER // ZERO
+
+Prototipo jugable de la fase 1. Shooter vertical de ancla magnética, en gravedad baja, sobre plataformas flotantes. Solo móvil, en horizontal.
+
+Se abre en GitHub Pages en [https://etxaniza1.github.io/tether-zero/](https://etxaniza1.github.io/tether-zero/). No hay paso de build: `index.html` carga Three.js y los modelos que ya están en esta carpeta.
+
+## Por qué 3D
+
+Los cuatro pilotos son modelos glTF, así que la cámara va en tercera persona con Three.js r187 (el mismo runtime que ya usa esta web). El gancho se apunta con la mirada y el péndulo ocurre en el volumen de la arena, que es donde está la fantasía de “columpiarse sobre el vacío”.
+
+Para aguantar 60 fps en un Android de gama media el frame es barato a propósito:
+
+- sin mapas de sombras
+- tope de `devicePixelRatio` y bajada automática si el frame se alarga
+- una luz de cielo, dos direccionales y materiales Lambert en el bloqueout
+- texturas de Zora, Mushom y Ladri reducidas a 512 px
+- un solo draw para las aristas y otro para el filo de las plataformas
+
+## Controles
+
+Todo está en español, en horizontal. En vertical aparece “Gira el teléfono”. En un ordenador sin tacto, la página no arranca la partida: muestra “Solo en el móvil”, la URL y un QR.
+
+- Stick izquierdo: mover, relativo a donde miras. En el aire empuja el columpio.
+- Arrastre derecho: mirar. La cruceta del centro es el gancho y el fusil.
+- **Gancho**: un toque dispara el cable y lo deja tenso (péndulo). Mantener recoge. Soltar después de mantener, o un toque estando ya enganchado, suelta el **impulso**: conserva la inercia y añade un empujón.
+- **Salto**: brinco en el suelo. Enganchado, el salto también es el impulso.
+- **Atacar**: katana de plasma, o ráfaga del fusil si lo llevas equipado.
+- **Arma**: cambia entre katana y fusil.
+
+La katana pega más cuanto más rápido vas (el número del golpe cambia de color). El fusil no abre la dispersión por ir columpiándote. Enganchar una caja la arrastra; enganchar a un piloto, si estás en el aire, te lanza hacia él. Caer al vacío reaparece.
+
+## Pilotos
+
+| Piloto | Modelo | Movimiento |
+| --- | --- | --- |
+| Zora | `assets/models/zora.glb` (Tripo, sin rig) | inclinación, balanceo y estocada procedurales |
+| Mushom | `assets/models/mushom.glb` (Tripo, sin rig) | igual |
+| Ladri | `assets/models/ladri.glb` (Tripo, sin rig) | igual |
+| Conejo Antena | `assets/models/conejo.glb`, copiado del GLB riggeado que ya usan Beast Strikers y Monster League | clips Idle, Walk, Run, Kick y GK_Jump |
+
+Las texturas de los tres Tripo se recomprimieron a JPEG de 512. La silueta y el albedo son los de origen. Conejo Antena ya venía optimizado (meshopt) y se dejó con su esqueleto.
+
+En la arena hay tres bots con los otros tres modelos, más cajas y barriles para probar el tirón.
+
+## Siguiente
+
+**Fase 2.** Afinar el bonus de daño de la katana según la velocidad, sumar 4 o 5 armas, y un modo Duelo por equipos.
+
+**Fase 3.** Módulos de ancla, tienda de cosméticos (pieles de cable y estelas) y dos mapas más.
