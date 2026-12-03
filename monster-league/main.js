@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=62';   // update 39 / 55 / 57 / 60 / 61 / 62
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=63';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '62';   // update 62: indicador de caída discreto; curva de velocidad del tiro (menos velocidad a TIR alta, más alcance a TIR baja)
+const APP_VER = '63';   // update 63: tiro en 4 zonas por extensión del joystick (RASO / VASELINA / DIRECTO / ALTO) con indicador por tipo
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=62';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=63';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -154,13 +154,15 @@ function statF(v, amp = 0.15) { return THREE.MathUtils.clamp(1 + amp * (v - 75) 
 // ===== u61: TIRO ÚNICO «TROMPA DE ELEFANTE» =====
 // Se ha quitado TODO el sistema de tiro anterior (TIRO/PASE suave, CHUT ALTO con carga, lobParams, largoStat, chut por
 // deslizamiento, mezclas de stats para el tiro, letrero de m/s). Queda UN tiro en el botón TIRO (sitio del antiguo CHUT ALTO):
-// la EXTENSIÓN del mini-joystick (0..1) decide el tipo (corrección de Aritz):
-//   poca (0..0,35)   = VASELINA: sale alta y suave y cae en gancho (trompa)
-//   media (~0,45..0,75) = tiro RECTO y tenso
-//   a tope (>0,75)   = se pasa: sale demasiado alto y DESVIADO (castigo; la PRE lo reduce un poco)
+// la EXTENSIÓN del mini-joystick (0..1) decide el tipo (u63: 4 zonas, de «empezando a mover» a «máximo»):
+//   1) 0–0,25   RASO: a ras de césped, el balón rueda (sin aire), bastante rápido
+//   2) 0,25–0,5 VASELINA: bombeada, alta y suave, no va directa; cae en gancho (trompa)
+//   3) 0,5–0,78 RECTO/DIRECTO: tenso, bajo (6–8°) y a toda velocidad
+//   4) 0,78–1   ARRIBA: se pasa; sube cada vez más (38→52°) y sale DESVIADO (castigo; la PRE lo reduce un poco)
+// Los bordes se funden en ±0,035 para que no haya saltos bruscos.
 // La TIR del personaje (la de identidad, o la de la carta si la mejoraste por encima) marca velocidad ((TIR − 15,5)/3 m/s) y alcance;
 // PRE marca la dispersión; EFECTO añade la curva en C (effectPlan).
-const TRUNK = { V_OFF: 15.5, V_DIV: 3, V_MIN: 9, LOB_BASE: 16.5, LOB_GAIN: 2.5, MID: 0.55, OVER: 0.75, ANG_LOB: 62, ANG_MID: 6, ANG_OVER: 38, DIP_MID: 0.2, DIP_LOB: 0.25, SPREAD: 0.22, OVER_DEG: 16, TAP_EXT: 0.6 };
+const TRUNK = { V_OFF: 15.5, V_DIV: 3, V_MIN: 9, LOB_BASE: 16.5, LOB_GAIN: 5, Z: [0.25, 0.5, 0.78], BW: 0.035, SPREAD: 0.22, OVER_DEG: 20, TAP_EXT: 0.64 };
 function shotIdent(a) { return a && a.charKey && STATS[a.charKey] ? STATS[a.charKey] : null; }
 function trunkStat(a, k) {
   const id = shotIdent(a), c = a && a.sf && a.sf.t && a.sf.t[k] != null ? +a.sf.t[k] : 0;
@@ -171,16 +173,22 @@ function trunkPre(a) { return trunkStat(a, 'pre'); }
 // u62: velocidad = (TIR − 15,5)/3 m/s (62 → 15,5 · 89 → 24,5 · 99 → 27,8). La VASELINA sale con una velocidad más pareja
 // (los de poca TIR la lanzan casi a tope y llegan lejos aunque más lentos): rango = LOB_BASE..LOB_BASE+LOB_GAIN según TIR 62..89.
 function trunkSpeed(a) { return Math.max(TRUNK.V_MIN, (trunkTir(a) - TRUNK.V_OFF) / TRUNK.V_DIV); }
-function trunkLobSpeed(a) { const t = trunkTir(a); return t < 62 ? trunkSpeed(a) : TRUNK.LOB_BASE + TRUNK.LOB_GAIN * THREE.MathUtils.clamp((t - 62) / 27, 0, 1); }
+function trunkLobSpeed(a) { const t = trunkTir(a); return t < 62 ? trunkSpeed(a) : TRUNK.LOB_BASE + TRUNK.LOB_GAIN * THREE.MathUtils.clamp((t - 62) / 37, 0, 1); }
+const TRUNK_ZONES = ['raso', 'vaselina', 'recto', 'alto'];
 function trunkParams(a, ext) {
-  const T = TRUNK, e = THREE.MathUtils.clamp(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a);
-  const lob = e < T.MID ? Math.pow(1 - e / T.MID, 0.8) : 0;                       // 1 = vaselina pura (sin estirar)
-  const over = e > T.OVER ? Math.pow((e - T.OVER) / (1 - T.OVER), 1.4) : 0;        // 1 = estirado a tope (se pasa)
-  const angD = T.ANG_MID + (T.ANG_LOB - T.ANG_MID) * lob + (T.ANG_OVER - T.ANG_MID) * over, ang = THREE.MathUtils.degToRad(angD);
-  const vS = trunkSpeed(a), v = e < T.MID ? trunkLobSpeed(a) + (vS - trunkLobSpeed(a)) * Math.pow(e / T.MID, 1.2) : vS;
-  const preK = 1 - 0.45 * THREE.MathUtils.clamp((pre - 50) / 50, 0, 1);          // PRE 50 -> desvío entero; 100 -> 55 %
-  const spreadDeg = (100 - pre) * T.SPREAD * (0.8 + 0.4 * lob), overDeg = T.OVER_DEG * over * preK;   // overDeg: desvío SEGURO al pasarse
-  return { e, v, ang, vh: v * Math.cos(ang), vz: v * Math.sin(ang), dip: T.DIP_MID + (T.DIP_LOB - T.DIP_MID) * lob, spreadDeg, overDeg, lob: +lob.toFixed(2), over: +over.toFixed(2), tir, pre };
+  const T = TRUNK, e = THREE.MathUtils.clamp(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a), cl = THREE.MathUtils.clamp;
+  const S = (b) => { const x = cl((e - (b - T.BW)) / (2 * T.BW), 0, 1); return x * x * (3 - 2 * x); };
+  const s1 = S(T.Z[0]), s2 = S(T.Z[1]), s3 = S(T.Z[2]), w = [1 - s1, s1 - s2, s2 - s3, s3];
+  const t0 = cl(e / T.Z[0], 0, 1), t1 = cl((e - T.Z[0]) / (T.Z[1] - T.Z[0]), 0, 1), t2 = cl((e - T.Z[1]) / (T.Z[2] - T.Z[1]), 0, 1), t3 = cl((e - T.Z[2]) / (1 - T.Z[2]), 0, 1);
+  const vS = trunkSpeed(a), vL = trunkLobSpeed(a), over = Math.pow(t3, 0.8);
+  const Zv = [vS * (0.78 + 0.1 * t0), vL * (1 + 0.04 * t1), vS, vS];                  // velocidad por zona (raso un poco más lento que el recto)
+  const Za = [0, 46 - 8 * t1, 6 + 2 * t2, 38 + 14 * t3];                              // ángulo de salida (°)
+  const Zd = [0, 0.25, 0.2, 0.22], Zs = [0.7, 1.2, 0.8, 1];                           // dip (trompa) y factor de dispersión
+  let v = 0, angD = 0, dip = 0, sp = 0; for (let i = 0; i < 4; i++) { v += w[i] * Zv[i]; angD += w[i] * Za[i]; dip += w[i] * Zd[i]; sp += w[i] * Zs[i]; }
+  const ang = THREE.MathUtils.degToRad(angD), zi = w.indexOf(Math.max(...w));
+  const preK = 1 - 0.45 * cl((pre - 50) / 50, 0, 1);                                  // PRE 50 -> desvío entero; 100 -> 55 %
+  const spreadDeg = (100 - pre) * T.SPREAD * sp, overDeg = T.OVER_DEG * w[3] * over * preK;   // overDeg: desvío SEGURO al pasarse
+  return { e, v, ang, vh: v * Math.cos(ang), vz: v * Math.sin(ang), dip, spreadDeg, overDeg, zone: TRUNK_ZONES[zi], zi, tir, pre };
 }
 function moveStick() {
   const m = Math.hypot(input.jx || 0, input.jy || 0);
@@ -1937,8 +1945,12 @@ function showAimJoy(on) {
     aimJoy.style.width = aimJoy.style.height = (aim.R * 2) + 'px';
     aimJoy.style.left = (aim.cx - ar.left - aim.R) + 'px';
     aimJoy.style.top = (aim.cy - ar.top - aim.R) + 'px';
-    aimJoy.className = 'on ' + aim.kind; aimJoy._z = '';
-  } else { aimJoy.className = ''; aimJoy._z = ''; aimKnob.style.transform = ''; }
+    aimJoy.className = 'on ' + aim.kind; aimJoy._z = ''; aimJoy._zi = -2;
+    if (aim.kind === 'chutar') {   // u63: bandas del aro = las 4 zonas del TIRO (RASO / VASELINA / DIRECTO / ALTO), según la distancia al centro
+      const d0 = aimDeadPx() / aim.R, f = (p) => ((d0 + p * (1 - d0)) * 100).toFixed(1) + '%';
+      aimJoy.style.setProperty('--d0', (d0 * 100).toFixed(1) + '%'); aimJoy.style.setProperty('--b1', f(TRUNK.Z[0])); aimJoy.style.setProperty('--b2', f(TRUNK.Z[1])); aimJoy.style.setProperty('--b3', f(TRUNK.Z[2]));
+    }
+  } else { aimJoy.className = ''; aimJoy._z = ''; aimJoy._zi = -2; aimKnob.style.transform = ''; if (aimTipo) aimTipo.style.opacity = '0'; }
 }
 function aimUpdateFromPointer(x, y) {
   let dx = x - aim.cx, dy = y - aim.cy;
@@ -2864,11 +2876,11 @@ function releaseShot(a, dir, ext, assist, kp) {
   else {
     vh = tp.vh; vz = tp.vz;
     let jd = tp.spreadDeg * (Math.random() * 2 - 1);   // PRECISIÓN
-    if (tp.overDeg > 0) jd += (Math.random() < 0.5 ? -1 : 1) * tp.overDeg * (0.6 + 0.4 * Math.random());   // estirado a tope: se va desviado sí o sí
+    if (tp.overDeg > 0) jd += (Math.random() < 0.5 ? -1 : 1) * tp.overDeg * (0.75 + 0.25 * Math.random());   // estirado a tope: se va desviado sí o sí
     const j = THREE.MathUtils.degToRad(jd);
     if (j) dir.rotateAround(new THREE.Vector2(), j);
   }
-  const bfx = a === user ? bootShot(dir, !!tp && tp.e > 0.6) : null;
+  const bfx = a === user ? bootShot(dir, !!tp && tp.zi !== 2 && tp.zi !== 0) : null;
   if (bfx) { vh *= bfx.speed; vz *= bfx.speed; if (bfx.jitter) dir.rotateAround(new THREE.Vector2(), bfx.jitter); }
   Object.assign(ball.fx, { curve: bfx ? bfx.curve : 0, lift: bfx ? bfx.lift : 0, dip: Math.max(tp ? tp.dip : 0, bfx ? bfx.dip : 0) }); applyEffect(null);
   const tra = !!a.trallazoShot; a.trallazoShot = 0; if (tra) { vh *= 1.2; ball.fx.dip = Math.max(ball.fx.dip || 0, 0.9); LOG('esp_trallazo', a, { vh: +vh.toFixed(1) }); }   // update 47: TRALLAZO de Kaledy
@@ -2885,6 +2897,7 @@ function releaseShot(a, dir, ext, assist, kp) {
   }
   if (efPl) { applyEffect(efPl); LOG('efecto', a, { th: Math.round(THREE.MathUtils.radToDeg(efPl.th)), L: +efPl.L.toFixed(1), sgn: efPl.sgn }); }
   ball.pos.z = Math.max(ball.pos.z, BR + 0.05);
+  if (tp && tp.ang < 0.02) { ball.pos.z = BR; vz = 0; }   // u63: RASO = a ras de césped, el balón rueda
   ball.vel.set(dir.x * vh, dir.y * vh, vz);
   ball.backspin = 0;
   ball.w.set(0, 1, 0).cross(_wv.set(ball.vel.x, 0, -ball.vel.y)).multiplyScalar(0.5 / BR);   // gira hacia delante (la trompa cae)
@@ -2893,7 +2906,7 @@ function releaseShot(a, dir, ext, assist, kp) {
   a.kickT = 0.35; a.face.copy(dir);
   if (a.espDecoy) { espSpawnDecoy(a, a.espDecoy); a.espDecoy = null; }   // update 29: BALÓN TRAMPA
   const v3 = Math.hypot(vh, vz), pw = THREE.MathUtils.clamp(v3 / 30, 0.2, 1);
-  shotTrk = { who: NAME(a), user: a === user, e: tp ? +tp.e.toFixed(3) : null, tir: tp ? tp.tir : null, pre: tp ? tp.pre : null, v: +v3.toFixed(2), vh: +vh.toFixed(2), vz: +vz.toFixed(2),
+  shotTrk = { who: NAME(a), user: a === user, zone: tp ? tp.zone : null, e: tp ? +tp.e.toFixed(3) : null, tir: tp ? tp.tir : null, pre: tp ? tp.pre : null, v: +v3.toFixed(2), vh: +vh.toFixed(2), vz: +vz.toFixed(2),
     ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), dip: +(ball.fx.dip || 0).toFixed(2), x0: ball.pos.x, y0: ball.pos.y, z0: ball.pos.z, t0: S.t, apex: ball.pos.z, land: null, path: [] };
   S.shots++; ball.kickN = (ball.kickN || 0) + 1; sfx.kick(pw); LOG('tiro', a, { e: shotTrk.e, tir: shotTrk.tir, v: shotTrk.v, ang: shotTrk.ang, pos: [+a.pos.x.toFixed(1), +a.pos.y.toFixed(1)] });
   try { fxOnShot(a, dir, pw); } catch (_) {}
@@ -3263,7 +3276,7 @@ function aiFieldRaw(a, opp, dt) {
       const pre = a.sf.t.pre, mishit = Math.random() < 0.08;            // a veces la pega mal (error humano)
       const err = (Math.random() - 0.5) * (1.6 + distGoal * 0.08) * (0.7 + (100 - pre) / 40) * (mishit ? 2 : 1);
       const dir = new THREE.Vector2(aimX + err, atkY).sub(a.pos);
-      shoot(a, dir, mishit ? 0.9 + Math.random() * 0.1 : 0.5 + Math.random() * 0.2, false); a.holdT = 0;   // u61: IA = tiro recto (pifia = se pasa de extensión)
+      shoot(a, dir, mishit ? 0.9 + Math.random() * 0.1 : 0.58 + Math.random() * 0.14, false); a.holdT = 0;   // u61: IA = tiro recto (pifia = se pasa de extensión)
       LOG('bot_tiro', a, { d: +distGoal.toFixed(1), err: +err.toFixed(2), mishit });
       return wish.set(0, 0);
     }
@@ -3642,7 +3655,7 @@ const ESP_FN = {
     const gk = espGkFoe(a), gy = goalCenter(a.team).y;
     const sReal = gk && gk.pos.x > 0.3 ? -1 : gk && gk.pos.x < -0.3 ? 1 : (Math.random() < 0.5 ? -1 : 1);
     a.espDecoy = { x: -sReal * (GW - 1.1), y: gy };
-    shoot(a, new THREE.Vector2(sReal * (GW - 1.2) - a.pos.x, gy - a.pos.y), 0.6, a === user);
+    shoot(a, new THREE.Vector2(sReal * (GW - 1.2) - a.pos.x, gy - a.pos.y), 0.64, a === user);
     return true;
   },
   conazo(a, foe) {   // barrera de 3 conos en el camino del rival, 3 s
@@ -3752,7 +3765,7 @@ const ESP_FN = {
     const gk = espGkFoe(a), gy = goalCenter(a.team).y;
     const sd = gk && Math.abs(gk.pos.x) > 0.3 ? -Math.sign(gk.pos.x) : (Math.random() < 0.5 ? -1 : 1);
     a.trallazoShot = 1;
-    shoot(a, new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), 0.6, a === user);
+    shoot(a, new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), 0.64, a === user);
     if (ball.owner === a && !a.kickPending) { a.trallazoShot = 0; return false; }   // no ha podido chutar (congelado, resbalando…)
     if (gk) gk.fetidaT = Math.max(gk.fetidaT || 0, 1.4);
     espIcon(a, '¡TRALLAZO!', '#ff3b3b', 1.3, 1.5); espShock(a.pos.x, a.pos.y, 0xff3b3b, 3.2, 0.5, 0.1, 0.3);
@@ -5309,7 +5322,7 @@ function makeAimLine() {
   return g;
 }
 // trayectoria prevista del CHUT ALTO: puntos en arco + sombra en el césped + punto de caída
-const LOB_DOTS = 34;
+const LOB_DOTS = 40;
 let lobArc, lobGround, lobLand, flightMark;
 const _lobPts = [], _m4 = new THREE.Matrix4();
 function makeLobPreview() {
@@ -5345,15 +5358,37 @@ function updateEfTrail() {
 const _efDir = new THREE.Vector2(), _efFx = { curve: 0, lift: 0, dip: 0, ef: 0, efS: 0, efS0: 0 };
 function efFx(bf, pl) { _efFx.curve = bf ? bf.curve || 0 : 0; _efFx.lift = bf ? bf.lift || 0 : 0; _efFx.dip = bf ? bf.dip || 0 : 0; _efFx.ef = pl ? pl.ef : 0; _efFx.efS = pl ? pl.efS : 0; _efFx.efS0 = pl ? pl.efS0 || pl.efS : 0; return _efFx; }
 // u61: previsualización de la trompa: arco de puntos con la MISMA física y los MISMOS parámetros que el tiro + diana de caída
+const SHOT_TINT = [0xbfeaff, 0xffffff, 0xffe9a0, 0xff6a5a], SHOT_LBL = ['RASO', 'VASELINA', 'DIRECTO', 'ALTO'];
+let aimTipo = null;
+function setAimTipo(zi) {   // u63: la zona del joystick se ve en el aro (tinte) y en una etiqueta pequeña encima mientras arrastras
+  if (!aimJoy) return;
+  if (!aimTipo) { aimTipo = document.createElement('span'); aimTipo.id = 'aimTipo'; aimJoy.appendChild(aimTipo); }
+  if (aimJoy._zi === zi) return;
+  aimJoy._zi = zi;
+  aimJoy.classList.remove('zRaso', 'zVas', 'zRec', 'zAlto');
+  if (zi >= 0) { aimJoy.classList.add(['zRaso', 'zVas', 'zRec', 'zAlto'][zi]); aimTipo.textContent = SHOT_LBL[zi]; }
+  aimTipo.style.opacity = zi >= 0 ? '1' : '0';
+}
+// u63: trayectoria del RASO (rueda por el césped con la misma fricción que stepBall: airStep + rodadura) para la previsualización
+function rollPath(x0, y0, dx, dy, v, out) {
+  out.length = 0; let x = x0, y = y0, sp = v, d = 0; out.push(x, y, 0.1);
+  for (let i = 0; i < 600 && sp > 0.12; i++) {
+    sp = sp / (1 + AIR_K * sp / 60); sp = Math.max(0, sp * Math.exp(-ROLL_DRAG / 60) - ROLL_DECEL / 60); x += dx * sp / 60; y += dy * sp / 60; d += sp / 60; out.push(x, y, 0.1);
+    if (Math.abs(y) > HL || Math.abs(x) > HW) break;
+  }
+  return { x, y, t: out.length / 3 / 60, peak: BR, dist: d };
+}
 function updateShotPreview(on) {
   if (!lobArc) return;
   lobArc.visible = lobGround.visible = lobLand.visible = !!on;
-  if (!on) { aim.trunk = null; return; }
-  const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.e > 0.6, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
+  if (!on) { aim.trunk = null; setAimTipo(-1); return; }
+  const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.zi === 1 || tp.zi === 3, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
+  setAimTipo(tp.zi);
   const pl = effectPlan(user, aim.dir, vh, 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);
   const start = new THREE.Vector3(ball.pos.x + d0.x * 0.4, ball.pos.y + d0.y * 0.4, BR + 0.05);
-  const fx = efFx(bf, pl); fx.dip = Math.max(fx.dip, tp.dip);
-  const land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 5, 1 / 120, fx);
+  let land;
+  if (tp.ang < 0.02) land = rollPath(start.x, start.y, d0.x, d0.y, vh, _lobPts);   // RASO: línea de puntos pegada al césped hasta donde para
+  else { const fx = efFx(bf, pl); fx.dip = Math.max(fx.dip, tp.dip); land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 5, 1 / 120, fx); }
   const n = _lobPts.length / 3;
   lobArc.count = lobGround.count = LOB_DOTS;
   for (let i = 0; i < LOB_DOTS; i++) {
@@ -5364,8 +5399,8 @@ function updateShotPreview(on) {
   lobArc.instanceMatrix.needsUpdate = true; lobGround.instanceMatrix.needsUpdate = true;
   lobLand.position.set(land.x, 0, -land.y);
   lobLand.scale.setScalar(1 + (100 - tp.pre) / 250 + tp.overDeg / 30);   // u62: apenas crece con poca PRE / al pasarte (máx. ~1,7×)
-  lobArc.material.color.setHex(aim.onGoal ? 0x5dff8a : 0xffffff);   // u62
-  aim.trunk = { e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2) };
+  lobArc.material.color.setHex(SHOT_TINT[tp.zi]); lobLand.children[0].material.color.setHex(SHOT_TINT[tp.zi]);   // u63: el tinte dice el tipo (ALTO = rojizo de aviso)
+  aim.trunk = { zone: tp.zone, e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2) };
 }
 function updateFlightMark() {
   if (!flightMark) return;
@@ -5883,6 +5918,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TIRO EN 4 ZONAS', d: 'Arrastra el joystick del botón TIRO y, según lo lejos que lo estires: 1) RASO, el balón rueda por el césped; 2) VASELINA, bombeada, no va directa; 3) DIRECTO, tenso y a toda velocidad; 4) ALTO, casi al límite: se va arriba y desviado. El aro del joystick y la línea de puntos te enseñan qué tiro sale (el ALTO se ve rojizo). Más TIR = más velocidad y más alcance. Un toque = directo a portería.', c: '#5dff8a' },   // update 63
   { t: 'TIRO AJUSTADO', d: 'El indicador de caída del tiro ahora es un aro pequeño y discreto (nada de cruz gigante) y el arco de puntos es fino. Tiburón y los cañoneros salen un poco más lentos; Conazo y los de poca TIR siguen siendo más lentos, pero ya pueden mandar el balón lejos con vaselina o rasos que ruedan. Poca distancia del joystick = vaselina, media = recto, a tope = te pasas.', c: '#5dff8a' },   // update 62
   { t: 'TIRO NUEVO: TROMPA DE ELEFANTE', d: 'El tiro se ha rehecho desde cero y va en el botón TIRO (donde estaba CHUT ALTO). Arrastra su joystick: poco = VASELINA alta y suave, a media distancia = tiro RECTO y tenso, a tope = te pasas: sale muy alto y desviado. Verás el arco antes de soltar. Más TIR = mucho más rápido y más lejos (Tiburón vuela; Conazo se queda corto). El antiguo TIRO/PASE ahora es solo PASE. Un toque en TIRO = tiro recto a portería.', c: '#5dff8a' },   // update 61
   { t: 'EL CHUT YA NO SALE IGUAL', d: 'El fallo no era la caché: si tenías «CHUT ALTO SEGÚN LA STAT TIR» en NO, Conazo y Tiburón (TIR 59 y 89) salían los dos a 21 m/s, rasos y al mismo sitio. Ahora la TIR manda siempre: un cañonero sale claramente más rápido y llega a puerta desde el medio. El césped ya no frena como barro, y en el móvil se recuperan el contorno y las sombras de contacto (v60).', c: '#7cff6a' },   // update 60
@@ -7666,7 +7702,7 @@ function trampaBot(a, w) {
   }
   if (a.trampaShot && S.t >= a.trampaShot.at) {
     const t = a.trampaShot; a.trampaShot = null;
-    if (ball.owner === a && S.mode === 'play') { const gy = goalCenter(a.team).y; a.trampaShot = t; shoot(a, new THREE.Vector2(t.x - a.pos.x, gy - a.pos.y), 0.6, false); }
+    if (ball.owner === a && S.mode === 'play') { const gy = goalCenter(a.team).y; a.trampaShot = t; shoot(a, new THREE.Vector2(t.x - a.pos.x, gy - a.pos.y), 0.64, false); }
   }
   return w;
 }
@@ -8114,7 +8150,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=62' : 'assets/audio/menu_musica.mp3?v=62'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=63' : 'assets/audio/menu_musica.mp3?v=63'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8156,7 +8192,8 @@ Object.assign(window.__game, { regalo: () => ({ hoy: REGALO_HOY, key: REGALO_KEY
 Object.defineProperties(window.__game, { META: { get: () => META, configurable: true }, PROG: { get: () => PROG, configurable: true }, ALIN: { get: () => ALIN, configurable: true }, matchSig: { get: () => matchSig, configurable: true } });
 Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
 Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
-Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });   // u62: diana de caída (pruebas)
+Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
+Object.defineProperty(window.__game, 'lobArc', { get: () => lobArc, configurable: true });   // u63 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {

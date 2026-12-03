@@ -1964,3 +1964,12 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #acciones.aereo #btnAlto{visibility:visible;pointer-events:auto}
 #btnAlto.cabeza{background:#ffb627;animation:cabezaPulso .4s ease-in-out infinite alternate}
 #btnChutar.soloPase.apagado{filter:saturate(.45) brightness(.8)}
+/* u63: aro del TIRO en 4 bandas (RASO / VASELINA / DIRECTO / ALTO) + etiqueta discreta mientras arrastras */
+#aimJoy.chutar{background:radial-gradient(circle closest-side,rgba(20,25,58,.28) 0 var(--d0,15%),rgba(150,215,255,.20) var(--d0,15%) var(--b1,40%),rgba(255,255,255,.16) var(--b1,40%) var(--b2,62%),rgba(255,226,140,.20) var(--b2,62%) var(--b3,86%),rgba(255,95,75,.34) var(--b3,86%) 100%)}
+#aimJoy.chutar.zRaso{border-color:#9fdcff}
+#aimJoy.chutar.zVas{border-color:#ffffff}
+#aimJoy.chutar.zRec{border-color:#ffd23f}
+#aimJoy.chutar.zAlto{border-color:#ff6a5a}
+#aimJoy.chutar.zAlto #aimKnob{background:#ff6a5a}
+#aimTipo{position:absolute;left:50%;top:-13px;transform:translateX(-50%);font:800 9px/1 system-ui,sans-serif;letter-spacing:.07em;color:#fff;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 3px #000;opacity:0;pointer-events:none;transition:opacity .08s}
+
