@@ -437,6 +437,7 @@ function hurt(target, amount, source, speed) {
   if (!target.alive || target.invuln > 0) return;
   target.hp = Math.max(0, target.hp - amount);
   target.flash = 1;
+  target.hitT = 0.34;
   if (source && source.kind === 'player' && target.kind !== 'crate') target.lastHit = matchT;
   if (target.kind === 'player') {
     sfx('hurt');
@@ -659,6 +660,8 @@ function sim(dt) {
     player.gunCd = Math.max(0, player.gunCd - dt);
     player.invuln = Math.max(0, player.invuln - dt);
     player.flash = Math.max(0, player.flash - dt * 3.4);
+    player.hitT = Math.max(0, (player.hitT || 0) - dt);
+    player.boostT = Math.max(0, (player.boostT || 0) - dt);
     if (player.hook) player.hookAge += dt;
     if (player.reloadT > 0) {
       player.reloadT -= dt;
@@ -677,10 +680,16 @@ function sim(dt) {
     const b = bots[i];
     b.invuln = Math.max(0, b.invuln - dt);
     b.flash = Math.max(0, b.flash - dt * 3.4);
+    b.hitT = Math.max(0, (b.hitT || 0) - dt);
+    b.boostT = Math.max(0, (b.boostT || 0) - dt);
     thinkBot(b, dt);
   }
   step(bodies, boxes, dt, controlOf);
   if (player._jumped) sfx('jump');
+  const moved = [player].concat(bots);
+  for (let i = 0; i < moved.length; i++) {
+    if (moved[i]._boosted) moved[i].boostT = 0.48;
+  }
   if (player._boosted) {
     sfx('boost');
     shake = Math.max(shake, 0.22);
@@ -1117,6 +1126,18 @@ function probeCross() {
 
 function applyPose(actor, dt) {
   const blink = actor.invuln > 0 && Math.sin(matchT * 28) > 0;
+  let hangX = 0;
+  let hangY = 1;
+  let hangZ = 0;
+  const anchor = actor.hook ? hookWorldPoint(actor) : null;
+  if (anchor) {
+    hangX = anchor.x - actor.x;
+    hangY = anchor.y - (actor.y + actor.h * 0.7);
+    hangZ = anchor.z - actor.z;
+  }
+  const rifleUp = (actor.weapon === 'rifle') && (
+    actor.kind === 'player' || (actor.fireCd != null && actor.fireCd > 0.05)
+  );
   actor.view.update(dt, {
     x: actor.x,
     y: actor.y,
@@ -1129,7 +1150,17 @@ function applyPose(actor, dt) {
     weapon: actor.weapon || 'katana',
     visible: actor.alive && !blink,
     flash: actor.flash,
-    swing: !!actor.swingPulse,
+    swing: actor.swingCd || 0,
+    hooked: !!actor.hook,
+    reel: !!actor.reel,
+    falling: !actor.grounded && !actor.hook && actor.vy < -4,
+    boost: actor.boostT || 0,
+    hit: actor.hitT || 0,
+    gun: actor.gunCd || 0,
+    aiming: rifleUp,
+    hangX,
+    hangY,
+    hangZ,
   });
   actor.swingPulse = false;
 }

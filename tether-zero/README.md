@@ -33,12 +33,14 @@ La katana pega más cuanto más rápido vas (el número del golpe cambia de colo
 
 | Piloto | Modelo | Movimiento |
 | --- | --- | --- |
-| Zora | `assets/models/zora.glb` (Tripo, sin rig) | inclinación, balanceo y estocada procedurales |
-| Mushom | `assets/models/mushom.glb` (Tripo, sin rig) | igual |
-| Ladri | `assets/models/ladri.glb` (Tripo, sin rig) | igual |
-| Conejo Antena | `assets/models/conejo.glb`, copiado del GLB riggeado que ya usan Beast Strikers y Monster League | clips Idle, Walk, Run, Kick y GK_Jump |
+| Zora | `assets/models/zora.glb` | esqueleto humanoide y clips de cuerpo entero |
+| Mushom | `assets/models/mushom.glb` | igual |
+| Ladri | `assets/models/ladri.glb` | igual |
+| Conejo Antena | `assets/models/conejo.glb` | Idle, Walk, Run y GK_Jump del GLB; el resto se apunta por huesos |
 
-Las texturas de los tres Tripo se recomprimieron a JPEG de 512. La silueta y el albedo son los de origen. Conejo Antena ya venía optimizado (meshopt) y se dejó con su esqueleto.
+Zora, Mushom y Ladri se riggearon en Blender sin cambiar la malla ni las texturas: un esqueleto humanoide y pesos automáticos por distancia al hueso. Las animaciones (idle, caminar, correr, salto, colgarse, recoger, impulso, tajo, fusil, golpe y caída) no copian rotaciones de otro rig. Cada hueso se apunta a una dirección en el espacio del piloto, así que el reposo en T de Conejo Antena no se retuerce. Conejo Antena conserva sus clips de Idle, Walk, Run y salto.
+
+Las texturas de los tres Tripo siguen en JPEG de 512. La silueta y el albedo son los de origen. Conejo Antena sigue en meshopt.
 
 En la arena hay tres bots con los otros tres modelos, más cajas y barriles para probar el tirón.
 
