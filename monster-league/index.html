@@ -11,8 +11,8 @@
 <script>
 // update 27: si el navegador/PWA tiene un index.html viejo en caché, se baja el nuevo (cache:'reload' refresca la caché HTTP) y se recarga una vez
 (function () {
-  var V = 'v=60';
-  window.__APP_V = '60';
+  var V = 'v=61';
+  window.__APP_V = '61';
   function recarga(nv) {
     var k = 'mlRecarga_' + nv;
     try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
@@ -47,7 +47,7 @@
         var scr = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || (r.installing && r.installing.scriptURL) || '';
         if (scr && scr.indexOf('sw.js') === -1) return r.unregister();
       }));
-    }).then(function () { return navigator.serviceWorker.register('sw.js?v=60'); })
+    }).then(function () { return navigator.serviceWorker.register('sw.js?v=61'); })
       .then(function (reg) { try { reg.update(); } catch (e) {} try { if (reg.waiting) reg.waiting.postMessage('skipWaiting'); } catch (e) {} })
       .catch(function () {});
   }
@@ -88,8 +88,8 @@ html,body{margin:0;background:#07080d}
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
-<link id="mainCss" rel="stylesheet" href="style.css?v=60" media="print" onload="this.onload=null;this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()" onerror="this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()">
-<noscript><link rel="stylesheet" href="style.css?v=60"></noscript>
+<link id="mainCss" rel="stylesheet" href="style.css?v=61" media="print" onload="this.onload=null;this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()" onerror="this.media='all';window.__cssOk=1;window.__cssCb&&window.__cssCb()">
+<noscript><link rel="stylesheet" href="style.css?v=61"></noscript>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -157,12 +157,11 @@ html,body{margin:0;background:#07080d}
         <span class="btnTxt">REGATES</span>
       </div>
     </div>
-    <div id="cargaBarra" aria-hidden="true"><div class="fill"></div><div class="zona"></div><span class="lbl">CARGA</span></div>
-    <div id="btnAlto" class="btnAccion alto" role="button" aria-label="Chut alto">
+    <div id="btnAlto" class="btnAccion alto" role="button" aria-label="Tiro">
       <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="aro"/><circle id="cargaAlto" cx="50" cy="50" r="46" class="cargaAro"/></svg>
       <div class="btnInner">
         <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c3-10 12-14 18-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 2.6"/><path d="M17.5 6.2l4.3 3.1-4.6 2.4z"/><circle cx="4.2" cy="19" r="2.4"/></svg>
-        <span class="btnTxt">CHUT<br>ALTO</span>
+        <span class="btnTxt">TIRO</span>
       </div>
     </div>
     <div id="btnPase" class="btnAccion pase" role="button" aria-label="Pase">
@@ -200,28 +199,28 @@ html,body{margin:0;background:#07080d}
         <span class="lbAvatar"><img id="lbAvatarImg" alt="" draggable="false"></span>
         <span class="lbPerfTxt"><span class="lbFila1"><span class="lbNivel"><b id="lbNivel">1</b></span><span id="lbNombre">JUGADOR</span></span><span class="lbXp"><i id="lbXpBar"></i><em id="lbXpTxt">0/100</em></span></span>
       </button>
-      <button id="lbCopasTot" class="lbCopas" aria-label="Copas"><img class="ilu icoCopa" src="assets/ui/ico-copas.webp?v=60" alt="" draggable="false"><b id="lbCopasN">0</b><span class="lbCopasBar"><i id="lbCopasBarI"></i></span><small id="lbRango">BRONCE</small></button>
-      <button id="lbCampo" class="lbCampo" aria-label="Elegir campo" data-c="estadio"><img class="ilu icoCampo" src="assets/ui/ico-campo.webp?v=60" alt="" draggable="false"><span class="lbCampoTxt"><small>CAMPO</small><b id="lbCampoNom">ESTADIO</b></span></button>
+      <button id="lbCopasTot" class="lbCopas" aria-label="Copas"><img class="ilu icoCopa" src="assets/ui/ico-copas.webp?v=61" alt="" draggable="false"><b id="lbCopasN">0</b><span class="lbCopasBar"><i id="lbCopasBarI"></i></span><small id="lbRango">BRONCE</small></button>
+      <button id="lbCampo" class="lbCampo" aria-label="Elegir campo" data-c="estadio"><img class="ilu icoCampo" src="assets/ui/ico-campo.webp?v=61" alt="" draggable="false"><span class="lbCampoTxt"><small>CAMPO</small><b id="lbCampoNom">ESTADIO</b></span></button>
       <div class="mTitulo"><h1>BEAST STRIKERS</h1></div>
       <div id="lbDivisas">
-        <button id="lbChapas" class="lbChapas" aria-label="Chapas: mejorar cartas"><img class="ilu icoChapa" src="assets/ui/ico-chapas.webp?v=60" alt="" draggable="false"><b id="lbChaN">0</b><i class="lbMonMas">+</i></button>
-        <button id="lbMonedas" class="lbMonedas" aria-label="Monedas: tienda y skins"><img class="ilu icoMoneda" src="assets/ui/ico-monedas.webp?v=60" alt="" draggable="false"><b id="lbMonN">0</b></button>
+        <button id="lbChapas" class="lbChapas" aria-label="Chapas: mejorar cartas"><img class="ilu icoChapa" src="assets/ui/ico-chapas.webp?v=61" alt="" draggable="false"><b id="lbChaN">0</b><i class="lbMonMas">+</i></button>
+        <button id="lbMonedas" class="lbMonedas" aria-label="Monedas: tienda y skins"><img class="ilu icoMoneda" src="assets/ui/ico-monedas.webp?v=61" alt="" draggable="false"><b id="lbMonN">0</b></button>
       </div>
-      <button id="btnAjustes" class="mEngranaje" aria-label="Ajustes"><img class="ilu" src="assets/ui/ico-ajustes.webp?v=60" alt="" draggable="false"></button>
-      <span class="appVer appVerLobby" id="appVerLobby" aria-hidden="true">v60</span>
+      <button id="btnAjustes" class="mEngranaje" aria-label="Ajustes"><img class="ilu" src="assets/ui/ico-ajustes.webp?v=61" alt="" draggable="false"></button>
+      <span class="appVer appVerLobby" id="appVerLobby" aria-hidden="true">v61</span>
     </div>
     <div class="lbCol lbColIzq">
-      <button id="btnMenuTienda" class="lbBtn cTienda"><img class="ilu" src="assets/ui/ico-tienda.webp?v=60" alt="" draggable="false"><span>TIENDA</span></button>
-      <button id="lbBtnPers" class="lbBtn cPers"><img class="ilu" src="assets/ui/ico-personajes.webp?v=60" alt="" draggable="false"><span>PERSONAJES</span></button>
-      <button id="btnMenuCartas" class="lbBtn cCartas"><img class="ilu" src="assets/ui/ico-cartas.webp?v=60" alt="" draggable="false"><span>CARTAS</span></button>
+      <button id="btnMenuTienda" class="lbBtn cTienda"><img class="ilu" src="assets/ui/ico-tienda.webp?v=61" alt="" draggable="false"><span>TIENDA</span></button>
+      <button id="lbBtnPers" class="lbBtn cPers"><img class="ilu" src="assets/ui/ico-personajes.webp?v=61" alt="" draggable="false"><span>PERSONAJES</span></button>
+      <button id="btnMenuCartas" class="lbBtn cCartas"><img class="ilu" src="assets/ui/ico-cartas.webp?v=61" alt="" draggable="false"><span>CARTAS</span></button>
     </div>
     <div class="lbCol lbColDer">
-      <button id="lbBtnNov" class="lbBtn cNov"><img class="ilu" src="assets/ui/ico-novedades.webp?v=60" alt="" draggable="false"><span>NOVEDADES</span><i class="lbPunto"></i></button>
-      <button id="lbBtnCopas" class="lbBtn cCopas"><img class="ilu" src="assets/ui/ico-copas.webp?v=60" alt="" draggable="false"><span>COPAS</span></button>
-      <button id="lbBtnAlin" class="lbBtn cAlin"><img class="ilu" src="assets/ui/ico-alineacion.webp?v=60" alt="" draggable="false"><span>ALINEACIÓN</span></button>
+      <button id="lbBtnNov" class="lbBtn cNov"><img class="ilu" src="assets/ui/ico-novedades.webp?v=61" alt="" draggable="false"><span>NOVEDADES</span><i class="lbPunto"></i></button>
+      <button id="lbBtnCopas" class="lbBtn cCopas"><img class="ilu" src="assets/ui/ico-copas.webp?v=61" alt="" draggable="false"><span>COPAS</span></button>
+      <button id="lbBtnAlin" class="lbBtn cAlin"><img class="ilu" src="assets/ui/ico-alineacion.webp?v=61" alt="" draggable="false"><span>ALINEACIÓN</span></button>
     </div>
     <div class="lbPlaca"><div id="mNombre">CONAZO</div><div id="mLock"></div><div id="mEsp"></div></div>
-    <button id="lbBtnTaq" class="lbBtn cTaq lbTaq" aria-label="Taquilla: elige los aspectos de tus personajes"><img class="ilu" src="assets/ui/ico-taquilla.webp?v=60" alt="" draggable="false"><span>TAQUILLA</span><em id="lbTaqCnt" class="lbTaqCnt"></em></button>
+    <button id="lbBtnTaq" class="lbBtn cTaq lbTaq" aria-label="Taquilla: elige los aspectos de tus personajes"><img class="ilu" src="assets/ui/ico-taquilla.webp?v=61" alt="" draggable="false"><span>TAQUILLA</span><em id="lbTaqCnt" class="lbTaqCnt"></em></button>
     <div id="lbRueda" aria-label="Elige personaje (desliza)"><div class="lbRuedaPista"></div><div id="lbRuedaItems"></div></div>
     <button id="mPrev" class="mFlecha izq" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8"/></svg></button>
     <button id="mNext" class="mFlecha der" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
@@ -344,7 +343,7 @@ html,body{margin:0;background:#07080d}
   <div id="fpsMeter"></div>
   <div id="ajustes" aria-label="Ajustes">
     <div class="ajCaja">
-      <div class="ajTit">AJUSTES <span class="appVer" id="appVerAj">v60</span></div>
+      <div class="ajTit">AJUSTES <span class="appVer" id="appVerAj">v61</span></div>
       <button id="ajEditar" class="ajBtn">EDITAR CONTROLES</button>
       <div class="ajLab">CALIDAD GRÁFICA</div>
       <div id="ajCalidad" class="ajSeg">
@@ -364,12 +363,6 @@ html,body{margin:0;background:#07080d}
       <div id="ajPatronNota" class="ajNota"><b>REGATES</b> (siempre en pantalla con balón): toca y <b>dibuja</b> desde el punto central; se ejecuta al <b>soltar</b> · → rodar derecha · ← rodar izquierda · ↓ rodar atrás · ↑→ bicicleta derecha · ↑← bicicleta izquierda · <b>↓↑ sombrerito</b> (por encima del rival, hacia delante) · <b>↑↓ sombrerito de tacón</b> (hacia atrás) · se pueden encadenar (hasta 3) · <b>TURBO</b>: mantén para esprintar</div>
       <button id="ajFusion" class="ajBtn ajToggle">FUSIONAR REGATE Y TURBO: NO</button>
       <div id="ajFusionNota" class="ajNota"><b>SÍ</b> = TURBO se vuelve joystick: mantenlo para esprintar y, con balón, mueve el pulgar como en REGATES (→ ← rueda · ↓ arrastre · ↗ ↖ bicicleta · ↓↑ sombrerito · ↑↓ sombrerito atrás). Sale al <b>parar el pulgar</b>, sin soltar el turbo</div>
-      <button id="ajTiroPase" class="ajBtn ajToggle">BOTÓN TIRO/PASE (CHUT SUAVE Y CONTROLADO): SÍ</button>
-      <div id="ajTiroPaseNota" class="ajNota">TIRO/PASE = balón controlado (≈15 m/s) · NO = CHUTAR potente de antes · CHUT ALTO y deslizamiento no cambian</div>
-      <button id="ajLargoStat" class="ajBtn ajToggle">CHUT ALTO SEGÚN LA STAT TIR: SÍ</button>
-      <button id="ajOcultaCaida" class="ajBtn ajToggle">CHUT ALTO: INDICADOR CORTO (OCULTA DÓNDE CAE): NO</button>
-      <button id="ajDesliz" class="ajBtn ajToggle">CHUT POR DESLIZAMIENTO: NO</button>
-      <div id="ajDeslizNota" class="ajNota">Desliza desde CHUTAR o la zona derecha · <b>rápido</b> = más potencia · <b>largo</b> = más alto · toque = chut rápido</div>
       <button id="ajRegateDesliz" class="ajBtn ajToggle">REGATE CON DESLIZAMIENTO DE DEDO: NO</button>
       <div id="ajRegateDeslizNota" class="ajNota">Un <b>swipe rápido</b> en la zona libre (no sobre el joystick ni los botones) hace el regate o finta en la dirección del gesto. Tiene que ser un gesto claro para que no salte por error. Si está el botón de regate, hace la misma acción.</div>
       <button id="ajInstantaneo" class="ajBtn ajToggle">DISPARO INSTANTÁNEO AL TOCAR (SIN APUNTAR): NO</button>
@@ -415,13 +408,12 @@ html,body{margin:0;background:#07080d}
     <div class="sbFlash" aria-hidden="true"></div>
     <div class="sbSparks" aria-hidden="true"></div>
     <button type="button" class="sbSkip">SALTAR</button>
-    <div id="sobrePack"><img src="assets/ui/sobre-basico.webp?v=60" alt="Sobre" draggable="false"></div>
+    <div id="sobrePack"><img src="assets/ui/sobre-basico.webp?v=61" alt="Sobre" draggable="false"></div>
     <div id="sobreCartas"></div>
     <div class="sbBurst" aria-hidden="true"></div>
     <div class="sbHint">TOCA O DESLIZA PARA ABRIR</div>
     <button type="button" class="sbCont">CONTINUAR</button>
   </div>
-<script type="module" src="main.js?v=60"></script>
-<div id="tiroCue" aria-hidden="true"></div>
+<script type="module" src="main.js?v=61"></script>
 </body>
 </html>

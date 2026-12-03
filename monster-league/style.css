@@ -1959,3 +1959,8 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #tiroCue.on{opacity:1;transform:translate(-50%,0)}
 #tiroCue.fuerte{color:#ffe566;text-shadow:0 2px 0 #5a2a00,0 0 12px #ff8a00,-2px -2px 0 #3a1a00,2px 2px 0 #3a1a00}
 #tiroCue.flojo{color:#c8e4ff;text-shadow:0 2px 0 #123,0 0 8px #000}
+/* u61: el TIRO va en el botón de CHUT ALTO (mismo sitio); el antiguo TIRO/PASE es PASE; sin letrero de velocidad */
+#cargaBarra,#tiroCue{display:none!important}
+#acciones.aereo #btnAlto{visibility:visible;pointer-events:auto}
+#btnAlto.cabeza{background:#ffb627;animation:cabezaPulso .4s ease-in-out infinite alternate}
+#btnChutar.soloPase.apagado{filter:saturate(.45) brightness(.8)}

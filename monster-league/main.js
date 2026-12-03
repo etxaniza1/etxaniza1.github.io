@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=60';   // update 39 / 55 / 57 / 60
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=61';   // update 39 / 55 / 57 / 60 / 61
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '60';   // update 60: CHUT ALTO siempre con TIR (no más 21 m/s fijos); césped; gráficos móvil
+const APP_VER = '61';   // update 61: tiro único «trompa de elefante» (extensión del joystick = elevación; TIR = velocidad y alcance)
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=60';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=61';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -151,42 +151,33 @@ for (const k in STATS) {
 }
 // update 31: rango más amplio (stats 40-99): 75 -> ×1, 97 -> ×(1+amp), 53 -> ×(1-amp), 42 -> ×(1-1,5·amp)
 function statF(v, amp = 0.15) { return THREE.MathUtils.clamp(1 + amp * (v - 75) / 22, 1 - 1.5 * amp, 1 + 1.1 * amp); }
-// update 53: TIR -> velocidad del chut claramente distinta (TIR 54 ≈ 0,77, 75 = 1,00, 99 ≈ 1,28)
-function shotTirOf(a) { return (a && a.sf && a.sf.t && a.sf.t.tir != null) ? a.sf.t.tir : 75; }
-function shotPreOf(a) { return (a && a.sf && a.sf.t && a.sf.t.pre != null) ? a.sf.t.pre : 75; }
-function shotTirK(a) {
-  // u54: diferencias GRANDES y jugables. TIR 60 → 0,70 ; 75 → 1,00 ; 90 → 1,40 ; 99 → 1,58
-  const tir = shotTirOf(a);
-  return THREE.MathUtils.clamp(0.70 + (tir - 60) * (0.70 / 30), 0.58, 1.62);
+// ===== u61: TIRO ÚNICO «TROMPA DE ELEFANTE» =====
+// Se ha quitado TODO el sistema de tiro anterior (TIRO/PASE suave, CHUT ALTO con carga, lobParams, largoStat, chut por
+// deslizamiento, mezclas de stats para el tiro, letrero de m/s). Queda UN tiro en el botón TIRO (sitio del antiguo CHUT ALTO):
+// la EXTENSIÓN del mini-joystick (0..1) decide el tipo (corrección de Aritz):
+//   poca (0..0,35)   = VASELINA: sale alta y suave y cae en gancho (trompa)
+//   media (~0,45..0,75) = tiro RECTO y tenso
+//   a tope (>0,75)   = se pasa: sale demasiado alto y DESVIADO (castigo; la PRE lo reduce un poco)
+// La TIR del personaje (la de identidad, o la de la carta si la mejoraste por encima) marca velocidad Y alcance (0,5·(TIR − 32) m/s);
+// PRE marca la dispersión; EFECTO añade la curva en C (effectPlan).
+const TRUNK = { TIR0: 32, V_PER: 0.5, V_MIN: 9, MID: 0.55, OVER: 0.75, ANG_LOB: 52, ANG_MID: 8, ANG_OVER: 38, LOB_V: 0.5, DIP_MID: 0.3, DIP_LOB: 0.45, SPREAD: 0.22, OVER_DEG: 16, TAP_EXT: 0.6 };
+function shotIdent(a) { return a && a.charKey && STATS[a.charKey] ? STATS[a.charKey] : null; }
+function trunkStat(a, k) {
+  const id = shotIdent(a), c = a && a.sf && a.sf.t && a.sf.t[k] != null ? +a.sf.t[k] : 0;
+  return Math.max(id ? +id[k] || 0 : 0, c) || 75;
 }
-function shotSp(a, power, soft) {
-  const pw = THREE.MathUtils.clamp(power, 0, 1);
-  const base = soft ? (15.0 + 11.0 * pw) : (16.5 + 14.0 * pw);   // u60: TIRO/PASE un poco más largo (desde el medio llega)
-  return base * (a && a.keeper ? 1 : shotTirK(a));
-}
-// u54: trompa de elefante en el CHUTAR (ruta real del jugador). Distancia del joystick al centro = elevación.
-// Poco desplazado = raso y controlado; al máximo = tiro alto. Con TIR/PRE bajos la elevación crece rápido y con más
-// variabilidad (se va por encima del larguero si abusas) y hay más desvío lateral; con stats altas, estable, potente y contenido.
-function trunkLoft(a, stick, opts) {
-  const tir = shotTirOf(a), pre = shotPreOf(a);
-  const s = THREE.MathUtils.clamp(+stick || 0, 0, 1);
-  const k = THREE.MathUtils.clamp((tir - 60) / 30, 0, 1);          // 0 = TIR 60, 1 = TIR 90
-  const exp = 0.72 + 0.78 * k;                                     // 60: sube pronto; 90: se queda raso más tiempo
-  const sEff = Math.pow(s, exp);
-  const zMin = 0.55 - 0.18 * k;                                    // raso (pico, m)
-  const zMax = 6.8 - 3.3 * k;                                      // a palanca llena: ~6,8 m (60, por encima del larguero) / ~3,5 m (90, bajo palos)
-  let zPeak = zMin + (zMax - zMin) * sEff;
-  const unstable = (1 - k) * 0.55 + THREE.MathUtils.clamp((70 - pre) / 40, 0, 1) * 0.3;
-  if (!(opts && opts.stable) && unstable > 0.02) zPeak *= 1 + (Math.random() * 2 - 1) * unstable * 0.38;
-  return Math.sqrt(2 * GRAV * Math.max(0.06, zPeak - BR));
-}
-function trunkJitterDeg(a, stick) {
-  const pre = shotPreOf(a), tir = shotTirOf(a);
-  const s = THREE.MathUtils.clamp(+stick || 0, 0, 1);
-  const base = (100 - pre) * 0.48;                                 // PRE 50 ~ 24°; PRE 90 ~ 4,8° (antes 0,28: 14° / 2,8°)
-  const stickAmp = 0.65 + 0.85 * s;                                // al raso, menos; a palanca llena, más
-  const tirAmp = 1 + THREE.MathUtils.clamp((70 - tir) / 35, 0, 0.85);
-  return base * stickAmp * tirAmp;
+function trunkTir(a) { return trunkStat(a, 'tir'); }
+function trunkPre(a) { return trunkStat(a, 'pre'); }
+function trunkSpeed(a) { return Math.max(TRUNK.V_MIN, TRUNK.V_PER * (trunkTir(a) - TRUNK.TIR0)); }
+function trunkParams(a, ext) {
+  const T = TRUNK, e = THREE.MathUtils.clamp(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a);
+  const lob = e < T.MID ? Math.pow(1 - e / T.MID, 0.8) : 0;                       // 1 = vaselina pura (sin estirar)
+  const over = e > T.OVER ? Math.pow((e - T.OVER) / (1 - T.OVER), 1.4) : 0;        // 1 = estirado a tope (se pasa)
+  const angD = T.ANG_MID + (T.ANG_LOB - T.ANG_MID) * lob + (T.ANG_OVER - T.ANG_MID) * over, ang = THREE.MathUtils.degToRad(angD);
+  const v = trunkSpeed(a) * (e < T.MID ? T.LOB_V + (1 - T.LOB_V) * Math.pow(e / T.MID, 1.2) : 1);
+  const preK = 1 - 0.45 * THREE.MathUtils.clamp((pre - 50) / 50, 0, 1);          // PRE 50 -> desvío entero; 100 -> 55 %
+  const spreadDeg = (100 - pre) * T.SPREAD * (0.8 + 0.4 * lob), overDeg = T.OVER_DEG * over * preK;   // overDeg: desvío SEGURO al pasarse
+  return { e, v, ang, vh: v * Math.cos(ang), vz: v * Math.sin(ang), dip: T.DIP_MID + (T.DIP_LOB - T.DIP_MID) * lob, spreadDeg, overDeg, lob: +lob.toFixed(2), over: +over.toFixed(2), tir, pre };
 }
 function moveStick() {
   const m = Math.hypot(input.jx || 0, input.jy || 0);
@@ -764,7 +755,7 @@ function loadAjustes() {
   // update 15: asistencia de apuntado (fricción de mira sobre la portería) activada por defecto
   if ((a.ver || 0) < 15) { a.aimAssist = true; a.ver = 15; }
   a.aimAssist = a.aimAssist !== false;
-  a.swipeShot = !!a.swipeShot;
+  a.swipeShot = false;   // u61: chut por deslizamiento eliminado
   a.especiales = a.especiales !== false;   // update 29: especiales activados por defecto   // update 24: chut por deslizamiento (apagado por defecto)
   // update 30: cabezazos y porteros mejorados activados; salto automático y cambio de jugador apagados
   a.cabezazos = a.cabezazos !== false; a.porteros = a.porteros !== false; a.saltoAuto = !!a.saltoAuto; a.cambio = !!a.cambio;
@@ -784,13 +775,13 @@ function loadAjustes() {
     a.migr38 = { turboRegate: a.turboRegate !== false, patron: a.patron !== false }; a.ver38 = 1;
   }
   delete a.turboRegate; delete a.patron; delete a.vistoTR32;
-  a.tiroPase = a.tiroPase !== false;
-  // u60: CHUT ALTO siempre usa la TIR en la física. Si alguien tenía 'CHUT ALTO SEGÚN LA STAT TIR: NO',
-  // todos los personajes salían a 21 m/s (k = TIR 99). Se reactiva y la física ya no mira este flag.
-  if ((a.ver60 || 0) < 1) { a.largoStat = true; a.ver60 = 1; }
+  // u61: tiro rehecho desde cero. Se borran los ajustes del sistema anterior (TIRO/PASE, CHUT ALTO SEGÚN TIR, indicador corto,
+  // chut por deslizamiento) de las partidas guardadas.
+  delete a.tiroPase; delete a.largoStat; delete a.ocultaCaida; delete a.altoCaida; delete a.ver60;
+  if (a.ctrl && typeof a.ctrl === 'object' && a.ctrl.alto) delete a.ctrl.alto.hide;   // el TIRO va donde tenías CHUT ALTO; nunca oculto
+  a.ver61 = 1;
 
   a.campo = ['estadio', 'volcan', 'hielo', 'setas', 'aleatorio'].includes(a.campo) ? a.campo : 'estadio';   // update 39: campo elegido
-  a.largoStat = a.largoStat !== false; delete a.altoCaida; a.ocultaCaida = a.ocultaCaida === true;   // update 33: indicador del chut alto como en v31 (completo + diana) por defecto; el corto de v32 es opcional; el ajuste antiguo de v32 se descarta   // update 32: chut alto según TIR (SÍ)   // update 32: TIRO/PASE   // update 32: TURBO + REGATE en un botón   // update 31: 2 VS 2 con círculos sólidos azul (tu equipo) / rojo (rivales)   // update 31: BALÓN TRAMPA apuntado (NO = como antes: chut automático + señuelo)   // update 31: cabezazo solo dentro del círculo de caída
   a.musica = a.musica !== false;   // update 48: música del menú (SÍ por defecto)
   a.fusionTR = a.fusionTR === true;   // update 48: FUSIONAR REGATE Y TURBO (NO por defecto)
   a.swipeRegate = a.swipeRegate === true;   // update 51: regate con deslizamiento (NO por defecto, como el chut por deslizamiento)
@@ -1721,10 +1712,10 @@ window.__game = {
 const input = { jx: 0, jy: 0, shootDown: false, turboDown: false, charge: 0, keys: {} };
 const joyZona = document.getElementById('joyZona'), joyBase = document.getElementById('joyBase'), joyPunta = document.getElementById('joyPunta');
 const acciones = document.getElementById('acciones');
-const btnChutar = document.getElementById('btnChutar'), btnRegate = document.getElementById('btnRegate'), btnAlto = document.getElementById('btnAlto');
+const btnChutar = document.getElementById('btnChutar'), btnRegate = document.getElementById('btnRegate'), btnAlto = document.getElementById('btnAlto');   // u61: btnAlto = TIRO; btnChutar = PASE
 const btnEntrada = document.getElementById('btnEntrada'), btnTurbo = document.getElementById('btnTurbo');
 const btnEspecial = document.getElementById('btnEspecial'), cargaEspecial = document.getElementById('cargaEspecial');   // update 29
-const cargaAro = document.getElementById('carga'), cargaRegate = document.getElementById('cargaRegate'), cargaAlto = document.getElementById('cargaAlto');
+const cargaAro = document.getElementById('cargaAlto'), cargaRegate = document.getElementById('cargaRegate');   // u61: carga del TIRO = aro del botón TIRO
 const cargaEntrada = document.getElementById('cargaEntrada'), cargaTurbo = document.getElementById('cargaTurbo');
 let joyId = null, joyCx = 0, joyCy = 0, joyHome = { x: 84, y: 0 }, joyScale = 1;
 // Caché de geometría de los controles: se mide SOLO al recolocar (layout/resize/editor), nunca en cada toque ni en cada frame
@@ -1944,10 +1935,6 @@ function showAimJoy(on) {
     aimJoy.style.left = (aim.cx - ar.left - aim.R) + 'px';
     aimJoy.style.top = (aim.cy - ar.top - aim.R) + 'px';
     aimJoy.className = 'on ' + aim.kind; aimJoy._z = '';
-    if (aim.kind === 'alto') {   // zonas del chut alto en el anillo: suave / perfecta / alta, según la distancia al centro
-      const d0 = aimDeadPx() / aim.R, sv = altoSensU(), f = (c) => ((d0 + Math.min(1, c * sv) * (1 - d0)) * 100).toFixed(1) + '%';   // update 46: zonas comprimidas con poca TIR
-      aimJoy.style.setProperty('--z0', f(0)); aimJoy.style.setProperty('--z1', f(ALTO_PERFECT[0])); aimJoy.style.setProperty('--z2', f(ALTO_PERFECT[1]));
-    }
   } else { aimJoy.className = ''; aimJoy._z = ''; aimKnob.style.transform = ''; }
 }
 function aimUpdateFromPointer(x, y) {
@@ -1960,7 +1947,7 @@ function aimUpdateFromPointer(x, y) {
   aim.cancel = aim.dragged && L < aimDeadPx();
   if (L > 1) {   // pantalla arriba = hacia la portería rival (+y), cámara G mira a +y
     const raw = Math.atan2(-dy, dx);
-    const w = AJ.aimAssist && aim.dragged && (aim.kind === 'chutar' || aim.kind === 'alto') ? goalWindow() : null;
+    const w = AJ.aimAssist && aim.dragged && aim.kind === 'chutar' ? goalWindow() : null;
     if (w && aim.rawAng !== undefined) {
       // update 15: fricción de mira. Si la dirección pasa por la portería rival, el giro del dedo cuenta al 45 % y hay un leve imán
       // hacia el centro (proporcional al movimiento: si no mueves el dedo no se mueve sola). Fuera de la portería vuelve con el dedo.
@@ -1976,11 +1963,6 @@ function aimUpdateFromPointer(x, y) {
   }
   if (aimJoy) aimJoy.classList.toggle('porteria', !!aim.onGoal && !aim.cancel);
   aim.power = THREE.MathUtils.clamp((Math.min(L, aim.R) - aimDeadPx()) / (aim.R - aimDeadPx()), 0, 1);
-  if (aim.kind === 'alto') aim.power = Math.min(1, aim.power / altoSensU());   // update 46: con poca TIR la trompa se estira MÁS RÁPIDO (cuesta apuntar)
-  if (aim.kind === 'alto' && aimJoy) {
-    const z = !aim.dragged || aim.cancel ? '' : aim.power < ALTO_PERFECT[0] ? 'zSuave' : aim.power <= ALTO_PERFECT[1] ? 'zPerfecta' : 'zAlta';
-    if (aimJoy._z !== z) { aimJoy.classList.remove('zSuave', 'zPerfecta', 'zAlta'); if (z) aimJoy.classList.add(z); aimJoy._z = z; }
-  }
   if (aimJoy) aimJoy.classList.toggle('cancel', aim.cancel);
 }
 const AIM_FRICTION = 0.45, AIM_MAGNET = 0.1, AIM_GOAL_MARGIN = 0.6;
@@ -1999,74 +1981,26 @@ function moveDir() {
   if (input.keys.u) d.y += 1; if (input.keys.d) d.y -= 1; if (input.keys.l) d.x -= 1; if (input.keys.r) d.x += 1;
   return d.lengthSq() > 0.04 ? d.normalize() : null;
 }
-// update 55: TODAS las rutas de chut del jugador (tap CHUTAR, arrastre, joystick de mover,
-// teclado, swipe, shootUser, instantTap→quickShot) pasan por aquí: stats + trompa de elefante + trompa elegante.
-function playerKick(a, dir, stick, opts = {}) {
+// u61: TODAS las rutas de tiro (toque y arrastre del botón TIRO, teclado, IA, especiales) acaban en shoot() -> releaseShot()
+// con trunkParams. No hay otra física de tiro.
+function playerKick(a, dir, ext, opts = {}) {
   if (!a || !dir) return false;
-  const st = THREE.MathUtils.clamp(stick == null ? 0 : +stick, 0, 1);
-  const assist = opts.assist !== undefined ? !!opts.assist : false;
-  const soft = opts.soft !== undefined ? !!opts.soft : tpOn();
-  const power = opts.power !== undefined ? +opts.power : (0.35 + 0.65 * st);
-  const loft = opts.loft !== undefined ? opts.loft : trunkLoft(a, st, opts.loftOpts);
-  shoot(a, dir, power, assist, loft, opts.hs, soft);
+  shoot(a, dir, THREE.MathUtils.clamp(ext == null ? TRUNK.TAP_EXT : +ext, 0, 1), !!opts.assist);
   return true;
 }
-function wantGroundPass() {   // u60: el toque de TIRO/PASE es un CHUT con stats, salvo en campo propio con un compañero claramente más cerca
-  if (S.practice || typeof is2v2 !== 'function' || !is2v2() || !user) return false;
-  const mate = user.team === 0 ? mateA : mateB;
-  if (!mate || mate.keeper) return false;
-  const gy = goalCenter(user.team).y, sgn = Math.sign(gy) || 1;
-  if (user.pos.y * sgn >= -1) return false;                     // ya en campo rival o en el medio: chuta
-  const dMate = Math.hypot(mate.pos.x - user.pos.x, mate.pos.y - user.pos.y);
-  const dGoal = Math.hypot(goalCenter(user.team).x - user.pos.x, gy - user.pos.y);
-  if (dMate + 4 >= dGoal) return false;
-  if ((mate.pos.y - user.pos.y) * sgn < 2) return false;        // el compañero no está más adelantado
-  return true;
-}
-function quickShot() {
+function quickShot() {   // toque sin arrastrar: tiro RECTO (extensión media) hacia el joystick de mover o la portería, con asistencia
   if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
-  if (wantGroundPass()) { userPass(false); return true; }       // u60: pase raso solo en propia mitad
-  let dir = moveDir();
-  if (!dir) dir = goalCenter(user.team).sub(user.pos);          // sin dirección: a portería rival
-  const stick = moveDir() ? THREE.MathUtils.clamp(moveStick(), 0, 1) : 0.22;   // u54: sin palanca = raso controlado
-  const ok = playerKick(user, dir, stick, { assist: true, power: 0.72 });
-  if (ok) LOG('tiro_rapido', user, { tp: tpOn(), stick: +stick.toFixed(2) });
+  const dir = moveDir() || goalCenter(user.team).sub(user.pos);
+  const ok = playerKick(user, dir, TRUNK.TAP_EXT, { assist: true });
+  if (ok) LOG('tiro_toque', user, { e: TRUNK.TAP_EXT });
   return ok;
 }
-function aimedShot(dir, p) {
+function aimedShot(dir, ext) {   // arrastre: dirección = ángulo del joystick, extensión = elevación
   if (S.mode !== 'play' || ball.owner !== user) return false;
-  const stick = THREE.MathUtils.clamp(p, 0, 1);
-  const ok = playerKick(user, dir.clone(), stick, { assist: false, power: 0.35 + 0.65 * stick });
-  if (ok) LOG('tiro_apuntado', user, { p: +stick.toFixed(2), tp: tpOn(), stick: +stick.toFixed(2) });
+  const e = THREE.MathUtils.clamp(+ext || 0, 0, 1);
+  const ok = playerKick(user, dir.clone(), e, { assist: false });
+  if (ok) LOG('tiro_trompa', user, { e: +e.toFixed(2) });
   return ok;
-}
-function lobDir() {   // CHUT ALTO sin arrastrar: dirección del joystick de mover o portería rival
-  const md = moveDir();
-  return md || goalCenter(user.team).sub(user.pos).normalize();
-}
-// update 35: CHUT ALTO DE ESPALDAS. Si el cuerpo (yaw real del modelo) está a más de 135° de la dirección del chut alto/largo,
-// la acción no sale: el botón tiembla en rojo un momento y el aro del mini-joystick se pone rojo mientras apuntas así.
-const LOB_BACK_DEG = 135, LOB_BACK_COS = Math.cos(THREE.MathUtils.degToRad(LOB_BACK_DEG));
-function lobDeEspaldas(a, dir) {
-  if (!a || !dir) return false; const L = Math.hypot(dir.x, dir.y); if (L < 1e-6) return false;
-  return (Math.sin(a.yaw) * dir.x - Math.cos(a.yaw) * dir.y) / L < LOB_BACK_COS;
-}
-function lobBloqueado(a, dir) {
-  if (!lobDeEspaldas(a, dir)) return false;
-  LOG('chut_alto_bloqueado', a, { ang: Math.round(THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp((Math.sin(a.yaw) * dir.x - Math.cos(a.yaw) * dir.y) / Math.hypot(dir.x, dir.y), -1, 1)))) });
-  if (a === user && btnAlto) { btnAlto.classList.remove('deEspaldas'); void btnAlto.offsetWidth; btnAlto.classList.add('deEspaldas'); clearTimeout(lobBloqueado._t); lobBloqueado._t = setTimeout(() => btnAlto.classList.remove('deEspaldas'), 520); }
-  try { navigator.vibrate && navigator.vibrate(18); } catch (_) {}
-  return true;
-}
-function quickLob(c = 0) {   // toque = vaselina suave mínima (update 14: ya no hay 'globo medio' por toque rápido)
-  if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
-  const d = lobDir(); if (lobBloqueado(user, d)) return true;   // update 35: de espaldas -> no sale (se consume la pulsación)
-  shootLob(user, d, c); return true;
-}
-function aimedLob(dir, p) {
-  if (S.mode !== 'play' || ball.owner !== user) return false;
-  if (lobBloqueado(user, dir)) return true;   // update 35
-  shootLob(user, dir.clone(), p); return true;
 }
 // ---- Acciones del jugador (update 13) ----
 // Por defecto (como v10/v11): CHUTAR / REGATE / CHUT ALTO con mini-joystick estilo Brawl. Toque corto = acción rápida al SOLTAR
@@ -2075,13 +2009,11 @@ function aimedLob(dir, p) {
 // el toque (~1,1 s al 100 %, zona perfecta 45-60 %) y el mini-joystick solo da la dirección; un toque = vaselina suave. Opción 'Disparo instantáneo al tocar': Chutar/Regate en el pointerdown, sin apuntar. Si la acción no es posible aún (sin balón, enfriamiento),
 // se guarda 150 ms en un buffer y se ejecuta en cuanto se pueda.
 const INPUT_BUFFER_MS = 150;
-function altoCharge(t0) { return THREE.MathUtils.clamp((performance.now() - t0 - 60) / 1000 / (ALTO_CHARGE_S * altoSensU()), 0, 1); }   // 60 ms de margen: un toque = vaselina mínima
 function doAction(kind, b) {
   if (S.mode !== 'play' || !user || S.paused) return false;
   if (kind === 'swipe') return swipeShoot(b.m);
   if (kind === 'chutar') return quickShot();
   if (kind === 'regate') return ball.owner === user && !user.kickPending ? tryDribble(user) : false;
-  if (kind === 'alto') return quickLob();
   if (kind === 'entrada') return tryDash(user);
   return false;
 }
@@ -2096,7 +2028,7 @@ function runBuffer() {
 }
 // ---- medidor de latencia (del pointerdown al cambio de velocidad del balón o del jugador) ----
 const LAT = { pending: false, kind: '', t0: 0, sp0: 0, bv0: 0, until: 0 };
-const LAT_NAMES = { chutar: 'Chutar', regate: 'Regate', alto: 'Chut alto', entrada: 'Entrada', turbo: 'Turbo' };
+const LAT_NAMES = { chutar: 'Tiro', regate: 'Regate', entrada: 'Entrada', turbo: 'Turbo' };
 function markAction(kind, e) {
   const now = performance.now();
   let t0 = e && typeof e.timeStamp === 'number' ? e.timeStamp : now;
@@ -2126,7 +2058,6 @@ function aimEnd(e, cancelAll) {
   if (e && !cancelAll && !aim.cancel && !(aim.combo && quick)) markAction(kind, e);
   if (!cancelAll && !aim.cancel) {
     if (kind === 'chutar') { if (quick) quickShot(); else aimedShot(aim.dir, aim.power); }
-    else if (kind === 'alto') aimedLob(quick ? lobDir() : aim.dir, quick ? 0 : aim.power);   // update 16: carga = distancia del mini-joystick al centro; toque = vaselina mínima
     else if (kind === 'entrada') { if (quick) { if (!tryDash(user)) bufferAction('entrada'); } else if (tryDash(user, aim.dir)) LOG('entrada_dir', user, { dir: [+aim.dir.x.toFixed(2), +aim.dir.y.toFixed(2)] }); }   // update 37
     else { if (quick) tryDribble(user); else tryDribble(user, aim.dir); }
   } else if (aim.cancel) LOG('apuntado_cancelado', user, { kind });
@@ -2207,10 +2138,9 @@ window.addEventListener('touchcancel', (e) => {
   if (!t) return;
   aimEnd(asPointerFromTouch(e, t), true);
 }, { passive: false });
-for (const el of [btnChutar, btnRegate, btnAlto, btnEntrada, btnTurbo, btnEspecial, joyZona]) el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-bindAim(btnChutar, 'chutar');
+for (const el of [btnChutar, btnRegate, btnAlto, btnEntrada, btnTurbo, btnEspecial, joyZona]) if (el) el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+bindAim(btnAlto, 'chutar');   // u61: el TIRO va en el botón del antiguo CHUT ALTO (mismo sitio)
 // update 38: el botón REGATE (mini-joystick de deslizar) ya no existe en el juego: se queda oculto y sin acción
-bindAim(btnAlto, 'alto');
 bindAim(btnEntrada, 'entrada');   // update 37: ENTRADA direccionable (arrastrar = dirección con flecha en el campo; toque = entrada automática de antes; al centro = cancelar)
 bindHold(btnEspecial, (e) => { markAction('especial', e); btnEspecial.classList.add('pulsado'); if (S.mode === 'play' && !S.paused) { espUse(user); if (trampa && trampa.held) trampa.pid = e && e.pointerId; } }, () => btnEspecial.classList.remove('pulsado'));   // update 29 (+31 balón trampa apuntado)
 // update 38: TURBO es un botón simple: mantener = esprintar. Deslizar no hace nada (fuera el regate por deslizamiento de la update 32).
@@ -2247,13 +2177,7 @@ function swipeMap(pts, ref = swipeRef()) {
   const tap = len < SW.DEAD;
   const power = THREE.MathUtils.clamp((v - SW.V0) / (SW.V1 - SW.V0), 0, 1);
   const height = THREE.MathUtils.clamp((len - SW.LEN0) / (SW.LEN1 - SW.LEN0), 0, 1);
-  return { tap, len: +len.toFixed(3), v: +v.toFixed(2), power: +power.toFixed(3), height: +height.toFixed(3), ang: Math.atan2(-dy, dx), ...swipeShotParams(power, height) };
-}
-// potencia (0-1) y altura (0-1) -> tiro. Raso: chut normal con poca elevación. Alto: velocidad horizontal y vertical directas.
-function swipeShotParams(power, height) {
-  if (height < SW.RAS) return { kind: 'raso', pw: 0.22 + 0.78 * power, vz: 0.4 + 2.0 * power * power + 3.0 * height };
-  const e = (height - SW.RAS) / (1 - SW.RAS);
-  return { kind: e < 0.45 ? 'medio' : 'alto', pw: 0.3 + 0.7 * power, hs: (12 + 19 * power) * (1 - 0.32 * e), vz: 2.6 + 9.4 * e };
+  return { tap, len: +len.toFixed(3), v: +v.toFixed(2), power: +power.toFixed(3), height: +height.toFixed(3), ang: Math.atan2(-dy, dx) };
 }
 function swipeDir(m) {
   let ang = m.ang;
@@ -2265,11 +2189,9 @@ function swipeShoot(m) {
   if (S.mode !== 'play' || ball.owner !== user || user.kickPending) return false;
   if (m.tap) return quickShot();
   const dir = swipeDir(m);
-  if (m.kind !== 'raso' && lobBloqueado(user, dir)) return true;   // update 35: chut alto por deslizamiento de espaldas
-  // u55: misma función que CHUTAR (stats + trompa). La longitud del desliz = palanca / elevación.
-  const ok = playerKick(user, dir, m.height, { assist: false, power: m.pw });
+  const ok = playerKick(user, dir, m.height, { assist: false });   // u61: (desactivado) misma trompa que TIRO
   window.__game.lastSwipe = m;
-  if (ok) LOG('chut_desliz', user, { k: m.kind, p: m.power, h: m.height, len: m.len, v: m.v });
+  if (ok) LOG('chut_desliz', user, { p: m.power, h: m.height, len: m.len, v: m.v });
   return ok;
 }
 function swipeStart(e, el) {
@@ -2278,7 +2200,7 @@ function swipeStart(e, el) {
   swipe.id = e.pointerId; swipe.el = el;
   swipe.pts = [{ x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now() }];
   try { el.setPointerCapture(e.pointerId); } catch (_) {}
-  if (el === btnChutar) el.classList.add('pulsado');
+  if (el === btnAlto) el.classList.add('pulsado');
   const ar = appRect(); trail.pts = [{ x: e.clientX - ar.left, y: e.clientY - ar.top, t: performance.now() }]; trail.live = true; trail.rel = 0;
   return true;
 }
@@ -2404,7 +2326,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) { if (S.mode === 'menu') menuPlay(); else if (S.mode === 'end') startGame(); else if (e.code === 'Space') pressShoot(); } e.preventDefault(); }
   if (S.mode === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !e.repeat) menuStep(e.code === 'ArrowLeft' ? -1 : 1);
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { input.turboDown = true; e.preventDefault(); }
-  if (e.code === 'KeyQ' && !e.repeat) { input.qT0 = performance.now(); e.preventDefault(); }
   if ((e.code === 'KeyR' || e.code === 'KeyF') && !e.repeat && S.mode === 'play' && !S.paused) { espUse(user); e.preventDefault(); }   // update 29: ESPECIAL
   if (e.code === 'Escape' && !e.repeat) { if (S.paused) resumeGame(); else if (!matchMedia('(pointer: coarse)').matches) openPause(); }   // update 42: Esc solo con teclado de escritorio (deliberado); en móvil nunca
   if (e.code === 'KeyE' && !e.repeat) {
@@ -2415,22 +2336,21 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (keyMap[e.code]) input.keys[keyMap[e.code]] = false;
   if (e.code === 'Space') releaseShoot();
-  if (e.code === 'KeyQ' && input.qT0) { const c = altoCharge(input.qT0); input.qT0 = 0; quickLob(c); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.turboDown = false;
 });
-window.addEventListener('blur', () => { input.keys = {}; input.jx = input.jy = 0; input.turboDown = false; input.qT0 = 0; releaseShoot(true); aimEnd(null, true); });
+window.addEventListener('blur', () => { input.keys = {}; input.jx = input.jy = 0; input.turboDown = false; releaseShoot(true); aimEnd(null, true); });
 
 function pressShoot() {
   if (S.mode !== 'play' || input.shootDown) return;
   if (ball.owner !== user) { if (ball.owner === null && S.uAir) userHeader('tiro'); return; }   // update 30: ESPACIO en balón aéreo = cabezazo
-  btnChutar.classList.add('pulsado');
+  btnAlto.classList.add('pulsado');
   input.shootDown = true; input.charge = 0;
 }
 function releaseShoot(cancel) {
-  btnChutar.classList.remove('pulsado');
+  btnAlto.classList.remove('pulsado');
   if (!input.shootDown) return;
   input.shootDown = false;
-  if (!cancel && ball.owner === user && S.mode === 'play') { const ch = 0.15 + 0.85 * input.charge; playerKick(user, user.face.clone(), ch, { assist: true, power: ch }); }
+  if (!cancel && ball.owner === user && S.mode === 'play') playerKick(user, user.face.clone(), input.charge < 0.12 ? TRUNK.TAP_EXT : input.charge, { assist: true });   // u61: ESPACIO: toque = recto; mantener = extensión
   input.charge = 0;
 }
 
@@ -2470,7 +2390,7 @@ function tryDribble(a, forceDir) {
   a.dribbleT = DRIBBLE_T; a.dribbleCd = DRIBBLE_CD / a.sf.reg;
   a.dribSp = DRIBBLE_SPEED * a.sf.reg;
   a.vel.copy(dir).multiplyScalar(a.dribSp);   // impulso inmediato
-  if (a === user) { input.shootDown = false; input.charge = 0; btnChutar.classList.remove('pulsado'); }
+  if (a === user) { input.shootDown = false; input.charge = 0; btnAlto.classList.remove('pulsado'); }
   sfx.dribble(); LOG('regate', a, { dir: [+dir.x.toFixed(2), +dir.y.toFixed(2)] });
   return true;
 }
@@ -2526,7 +2446,7 @@ function patCan(a) { return !!a && ball.owner === a && !a.keeper && !a.pm && !(a
 function tryPattern(a, moves) {
   if (!moves || !moves.length || !patCan(a)) return false;
   a.pmQ = moves.slice(1); patStart(a, moves[0]);
-  if (a === user) { input.shootDown = false; input.charge = 0; btnChutar.classList.remove('pulsado'); }
+  if (a === user) { input.shootDown = false; input.charge = 0; btnAlto.classList.remove('pulsado'); }
   LOG('patron', a, { m: moves.join('+') }); return true;
 }
 function patStart(a, k) {
@@ -2896,108 +2816,97 @@ function effectCurve(a, dir, L, sp, k = 1, toward = null) {   // compat (tests v
   dir.rotateAround(new THREE.Vector2(), pl.rot); return pl.ef;
 }
 function applyEffect(pl) { ball.fx.ef = pl ? pl.ef : 0; ball.fx.efS = pl ? pl.efS : 0; ball.fx.efS0 = pl ? pl.efS0 || pl.efS : 0; ball.fx.efH = null; }
-// update 32: TIRO/PASE (botón de chut normal): tiro / pase controlado, mucho más lento que el antiguo CHUTAR.
-// Opción AJ.tiroPase (SÍ por defecto; NO = CHUTAR con la potencia de antes). CHUT ALTO y chut por deslizamiento no cambian.
-function tpOn() { return AJ.tiroPase !== false; }
-const TP_V0 = 11.6, TP_V1 = 9.15;   // legado u33, YA NO SE USA. El chut va por shotSp (con TIR). El 21 m/s del vídeo era el CHUT ALTO con largoStat=NO (k=TIR 99).
-function shoot(a, dir, power, assist, loft, hspeed, soft) {
+// u61: shoot() programa el tiro (animación de chut) y releaseShot() lo suelta con trunkParams.
+// ext = extensión del joystick 0..1. Solo el SAQUE del portero (keeperLoft) usa su despeje propio, que no es un tiro.
+function shoot(a, dir, ext, assist, keeperLoft) {
   if (a.trampaShot && a !== user) { const gy = goalCenter(a.team).y; dir = new THREE.Vector2(a.trampaShot.x - a.pos.x, gy - a.pos.y); a.trampaShot = null; LOG('trampa_tiro', a, {}); }   // update 31: tras el balón trampa, al otro palo
   if (a.kickPending || a.freezeT > 0 || a.slipT > 0) return;
   dir = dir.clone(); if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1);
   dir.normalize();
   a.face.copy(dir);
+  const kp = a.keeper && keeperLoft !== undefined ? { power: ext, loft: keeperLoft } : null;
   const impact = a.meta.Kick.impact / 30 / KICK_RATE;
-  // Jugador humano: la animación arranca ya avanzada (se salta la preparación) y el balón sale a los ~70 ms
-  // en lugar de ~210 ms -> el chut se siente inmediato. La IA mantiene la animación completa.
+  // Jugador humano: la animación arranca ya avanzada y el balón sale en el mismo frame; la IA mantiene la animación completa.
   const t = a === user ? Math.min(impact, USER_KICK_DELAY) : impact;
   a.kickAnimT = a.meta.Kick.frames / 30 / KICK_RATE * 0.8 - (impact - t);
   a.play('Kick', a === user ? 0.03 : 0.06, true);
   if (a === user && impact > t) { const k = a.actions.Kick; if (k) k.time = (impact - t) * KICK_RATE; }
-  if (a === user && t <= 0) { releaseShot(a, dir, power, assist, loft, hspeed, soft); return; }   // update 12: el balón sale en el mismo frame del toque
-  a.kickPending = { dir, power, assist, loft, hspeed, t, soft };
+  if (a === user && t <= 0) { releaseShot(a, dir, ext, assist, kp); return; }
+  a.kickPending = { dir, ext, assist, kp, t };
 }
 function updateKick(a, dt) {
   const k = a.kickPending; if (!k) return;
   a.vel.multiplyScalar(Math.exp(-9 * dt));
   if (ball.owner !== a) { a.kickPending = null; return; }
   k.t -= dt;
-  if (k.t <= 0) { a.kickPending = null; if (k.pass) { releasePass(a, k.tgt, k.lofted, k.m); return; } releaseShot(a, k.dir, k.power, k.assist, k.loft, k.hspeed, k.soft); }
+  if (k.t <= 0) { a.kickPending = null; if (k.pass) { releasePass(a, k.tgt, k.lofted, k.m); return; } releaseShot(a, k.dir, k.ext, k.assist, k.kp); }
 }
 const _wv = new THREE.Vector3(), _wa = new THREE.Vector3();
-function releaseShot(a, dir, power, assist, loft, hspeed, soft) {
-  dir = dir.clone().normalize();
-  if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1);
-  if (assist) {
-    // u54: la asistencia ya no clava el tiro en la portería (aplanaba la PRECISIÓN). Corrige solo una fracción según PRE.
+function releaseShot(a, dir, ext, assist, kp) {
+  dir = dir.clone(); if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1); dir.normalize();
+  const tp = kp ? null : trunkParams(a, ext);
+  if (assist && tp) {   // asistencia (solo el toque): corrige una fracción hacia la portería según PRE
     const gy = goalCenter(a.team).y;
     if (dir.y * Math.sign(gy) > 0.3) {
       const tHit = (gy - a.pos.y) / dir.y; const xh = a.pos.x + dir.x * tHit;
       if (Math.abs(xh) < 10) {
-        const mix = THREE.MathUtils.clamp((shotPreOf(a) - 40) / 55, 0.12, 0.82);
+        const mix = THREE.MathUtils.clamp((tp.pre - 40) / 55, 0.12, 0.82);
         const xt = THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8);
-        const x2 = xh + (xt - xh) * mix;
-        dir.set(x2 - a.pos.x, gy - a.pos.y).normalize();
+        dir.set(xh + (xt - xh) * mix - a.pos.x, gy - a.pos.y).normalize();
       }
     }
   }
-  const stickForShot = THREE.MathUtils.clamp(power, 0, 1);
-  let sp = hspeed !== undefined ? hspeed : shotSp(a, power, !!soft);
-  if (!a.keeper) {   // PRECISIÓN + palanca: más desvío con poca PRE / TIR y al chutar alto
-    const deg = hspeed !== undefined ? a.sf.jitterDeg * 0.5 : trunkJitterDeg(a, stickForShot);
-    const j = THREE.MathUtils.degToRad(deg) * (Math.random() * 2 - 1);
+  let vh, vz;
+  if (kp) { vh = 16.5 + 14 * THREE.MathUtils.clamp(kp.power, 0, 1); vz = kp.loft; }   // saque del portero
+  else {
+    vh = tp.vh; vz = tp.vz;
+    let jd = tp.spreadDeg * (Math.random() * 2 - 1);   // PRECISIÓN
+    if (tp.overDeg > 0) jd += (Math.random() < 0.5 ? -1 : 1) * tp.overDeg * (0.6 + 0.4 * Math.random());   // estirado a tope: se va desviado sí o sí
+    const j = THREE.MathUtils.degToRad(jd);
     if (j) dir.rotateAround(new THREE.Vector2(), j);
   }
-  const lob = hspeed !== undefined, bfx = a === user ? bootShot(dir, lob) : null;
-  if (bfx) { sp *= bfx.speed; if (loft !== undefined) loft *= bfx.speed; if (bfx.jitter) dir.rotateAround(new THREE.Vector2(), bfx.jitter); }
-  Object.assign(ball.fx, { curve: bfx ? bfx.curve : 0, lift: bfx ? bfx.lift : 0, dip: bfx ? bfx.dip : 0 }); applyEffect(null);
-  const tra = !!a.trallazoShot; a.trallazoShot = 0; if (tra) { sp *= 1.2; ball.fx.dip = Math.max(ball.fx.dip || 0, 0.9); LOG('esp_trallazo', a, { sp: +sp.toFixed(1) }); }   // update 47: TRALLAZO de Kaledy
-  let efLift = 0, efPl = null;
-  if (!a.keeper) {   // update 31: CHUT LEJANO (tiro) + EFECTO. update 34: curva en C (effectPlan): sale abierto y se cierra hasta donde apuntas
-    const g = goalCenter(a.team), Lg = Math.hypot(g.x - a.pos.x, g.y - a.pos.y);
-    if (Lg > 18 && hspeed === undefined && !soft) sp *= a.sf.lejos;
-    efPl = effectPlan(a, dir, sp, lob ? 0.85 : soft ? 0.8 : 1, null, null, ball.pos);   // desde donde sale el balón (la curva acaba justo donde apuntas)
-  }
+  const bfx = a === user ? bootShot(dir, !!tp && tp.e > 0.6) : null;
+  if (bfx) { vh *= bfx.speed; vz *= bfx.speed; if (bfx.jitter) dir.rotateAround(new THREE.Vector2(), bfx.jitter); }
+  Object.assign(ball.fx, { curve: bfx ? bfx.curve : 0, lift: bfx ? bfx.lift : 0, dip: Math.max(tp ? tp.dip : 0, bfx ? bfx.dip : 0) }); applyEffect(null);
+  const tra = !!a.trallazoShot; a.trallazoShot = 0; if (tra) { vh *= 1.2; ball.fx.dip = Math.max(ball.fx.dip || 0, 0.9); LOG('esp_trallazo', a, { vh: +vh.toFixed(1) }); }   // update 47: TRALLAZO de Kaledy
+  let efPl = null;
+  if (!a.keeper) efPl = effectPlan(a, dir, vh, 1, null, null, ball.pos);   // EFECTO: curva en C (sale abierto y cierra hacia donde apuntas)
   const dir0 = dir.clone(), o0 = new THREE.Vector2(ball.pos.x, ball.pos.y); if (efPl) dir.rotateAround(_efO, efPl.rot);
   ball.owner = null; ball.noCatch = a; ball.noCatchT = 0.35; ball.lastTouch = a;
   if (Math.hypot(ball.pos.x - a.pos.x, ball.pos.y - a.pos.y) < PR + BR * 0.5) {
     ball.pos.set(a.pos.x + dir.x * (PR + BR + 0.15), a.pos.y + dir.y * (PR + BR + 0.15), BR + 0.05);
-    if (efPl) {   // el balón se ha recolocado: se recalcula la curva desde aquí hacia el MISMO punto apuntado
+    if (efPl) {
       const P = new THREE.Vector2(o0.x + dir0.x * efPl.L, o0.y + dir0.y * efPl.L), d2 = P.clone().sub(ball.pos).normalize();
-      const p2 = effectPlan(a, d2, sp, lob ? 0.85 : soft ? 0.8 : 1, null, P.distanceTo(ball.pos), ball.pos); if (p2) { efPl = p2; dir.copy(d2).rotateAround(_efO, efPl.rot); }
+      const p2 = effectPlan(a, d2, vh, 1, null, P.distanceTo(ball.pos), ball.pos); if (p2) { efPl = p2; dir.copy(d2).rotateAround(_efO, efPl.rot); }
     }
   }
-  if (efPl) { applyEffect(efPl); efLift = lob ? 0 : 0.5 * a.sf.cur; LOG('efecto', a, { th: Math.round(THREE.MathUtils.radToDeg(efPl.th)), L: +efPl.L.toFixed(1), sgn: efPl.sgn }); }
+  if (efPl) { applyEffect(efPl); LOG('efecto', a, { th: Math.round(THREE.MathUtils.radToDeg(efPl.th)), L: +efPl.L.toFixed(1), sgn: efPl.sgn }); }
   ball.pos.z = Math.max(ball.pos.z, BR + 0.05);
-  if (loft === undefined && hspeed === undefined) loft = trunkLoft(a, stickForShot, { stable: a !== user });   // u54: trompa de elefante (IA sin ruido)
-  ball.vel.set(dir.x * sp, dir.y * sp, loft + (hspeed === undefined ? efLift * 0.35 : 0));
-  if (hspeed !== undefined) ball.pos.z = BR + 0.02;
-  if (hspeed !== undefined && a.lobErr) {   // update 44: chut alto con poca TIR: desvío + potencia irregular + vuelo errático
-    const er = a.lobErr, c = Math.cos(er.rot), s_ = Math.sin(er.rot), vx = ball.vel.x;
-    ball.vel.x = (vx * c - ball.vel.y * s_) * er.pot; ball.vel.y = (vx * s_ + ball.vel.y * c) * er.pot; ball.vel.z *= 0.5 + 0.5 * er.pot;
-    ball.fx.curve += er.curve; ball.fx.dip = Math.max(ball.fx.dip || 0, er.dip);
-  }
-  if (hspeed !== undefined) a.lobErr = null;
-  // giro: chut raso = rueda hacia delante; chut alto = efecto de retroceso (más en la vaselina suave)
-  ball.backspin = hspeed !== undefined ? THREE.MathUtils.clamp(1.1 - hspeed / 28, 0.1, 1) * (bfx ? bfx.backspin : 1) : 0;
-  if ((bfx && bfx.dip) || tra) ball.backspin = 0;
-  ball.w.set(0, 1, 0).cross(_wv.set(ball.vel.x, 0, -ball.vel.y)).multiplyScalar((ball.backspin > 0 ? -0.6 * ball.backspin : bfx && bfx.dip ? 0.05 : 0.7) / BR);
-  if (ball.fx.curve) ball.w.y += ball.fx.curve * 60;   // giro vertical visible en la rosca
-  if (ball.fx.ef) ball.w.y += ball.fx.ef * sp * 2.2;     // update 34: giro visible de la curva en C
+  ball.vel.set(dir.x * vh, dir.y * vh, vz);
+  ball.backspin = 0;
+  ball.w.set(0, 1, 0).cross(_wv.set(ball.vel.x, 0, -ball.vel.y)).multiplyScalar(0.5 / BR);   // gira hacia delante (la trompa cae)
+  if (ball.fx.curve) ball.w.y += ball.fx.curve * 60;
+  if (ball.fx.ef) ball.w.y += ball.fx.ef * vh * 2.2;
   a.kickT = 0.35; a.face.copy(dir);
   if (a.espDecoy) { espSpawnDecoy(a, a.espDecoy); a.espDecoy = null; }   // update 29: BALÓN TRAMPA
-  S.shots++; ball.kickN = (ball.kickN || 0) + 1; sfx.kick(power); LOG('tiro', a, { soft: !!soft, pos: [+a.pos.x.toFixed(1), +a.pos.y.toFixed(1)], vel: [+ball.vel.x.toFixed(1), +ball.vel.y.toFixed(1), +ball.vel.z.toFixed(1)] });
-  try { fxOnShot(a, dir, power); } catch (_) {}
-  if (a === user) try { tiroCueShow(shotTirOf(a), sp, a.sf && a.sf.cur); } catch (_) {}
+  const v3 = Math.hypot(vh, vz), pw = THREE.MathUtils.clamp(v3 / 30, 0.2, 1);
+  shotTrk = { who: NAME(a), user: a === user, e: tp ? +tp.e.toFixed(3) : null, tir: tp ? tp.tir : null, pre: tp ? tp.pre : null, v: +v3.toFixed(2), vh: +vh.toFixed(2), vz: +vz.toFixed(2),
+    ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), dip: +(ball.fx.dip || 0).toFixed(2), x0: ball.pos.x, y0: ball.pos.y, z0: ball.pos.z, t0: S.t, apex: ball.pos.z, land: null, path: [] };
+  S.shots++; ball.kickN = (ball.kickN || 0) + 1; sfx.kick(pw); LOG('tiro', a, { e: shotTrk.e, tir: shotTrk.tir, v: shotTrk.v, ang: shotTrk.ang, pos: [+a.pos.x.toFixed(1), +a.pos.y.toFixed(1)] });
+  try { fxOnShot(a, dir, pw); } catch (_) {}
 }
-function tiroCueShow(tir, sp, cur) {
-  const el = document.getElementById('tiroCue'); if (!el) return;
-  const t = Math.round(+tir || 0), v = Math.round(+sp || 0);
-  const tag = t >= 80 ? ' · CAÑÓN' : t <= 62 ? ' · FLOJO' : '';
-  const rosca = (cur || 0) >= 0.25 ? ' · ROSCA' : '';
-  el.textContent = 'TIR ' + t + '  ' + v + ' m/s' + tag + rosca;
-  el.className = 'on' + (t >= 80 ? ' fuerte' : t <= 62 ? ' flojo' : '');
-  clearTimeout(tiroCueShow.t);
-  tiroCueShow.t = setTimeout(() => { el.classList.remove('on'); }, 1500);
+// u61: registro del vuelo del último tiro (pico, primer bote, distancia) para el indicador y las pruebas
+let shotTrk = null;
+function trackShot() {
+  const k = shotTrk; if (!k || k.land) return;
+  if (ball.owner) { k.land = { cortado: true, t: +(S.t - k.t0).toFixed(2) }; return; }
+  if (k.path.length < 400) k.path.push(+ball.pos.x.toFixed(2), +ball.pos.y.toFixed(2), +ball.pos.z.toFixed(2));
+  if (ball.pos.z > k.apex) k.apex = ball.pos.z;
+}
+function shotLand() {
+  const k = shotTrk; if (ball.pos.z > k.apex) k.apex = ball.pos.z;
+  k.land = { x: +ball.pos.x.toFixed(2), y: +ball.pos.y.toFixed(2), d: +Math.hypot(ball.pos.x - k.x0, ball.pos.y - k.y0).toFixed(2), t: +(S.t - k.t0).toFixed(2), apex: +k.apex.toFixed(2) };
+  k.path.push(+ball.pos.x.toFixed(2), +ball.pos.y.toFixed(2), +ball.pos.z.toFixed(2));
 }
 function giveBall(a) {
   LOG('posesion', a, { from: ball.owner ? NAME(ball.owner) : null, b: [+ball.pos.x.toFixed(1), +ball.pos.y.toFixed(1), +ball.pos.z.toFixed(1)] });
@@ -3102,51 +3011,6 @@ function predictFlight(pos, vel, out, maxT = 5, h = 1 / 120, fx) {
   }
   return { x: _pp.x, y: _pp.y, t, peak, dist: Math.hypot(_pp.x - pos.x, _pp.y - pos.y) };
 }
-// CHUT ALTO con carga (update 14), 'trompa de elefante': la carga c (0-1) se acumula desde que se toca el botón (~1,1 s al 100 %).
-// Poca carga = vaselina suave, lenta, alta y corta. ~50 % (zona perfecta 45-60 %) = chut tenso, rápido y más plano que entra a media
-// altura bajo el larguero. Mucha carga = muy rápido y recto pero llega demasiado alto y se va por encima. Al subir la carga sube la
-// velocidad, baja el ángulo de salida y (a partir de la mitad) sube la altura con la que llega a la portería.
-const ALTO_CHARGE_S = 1.1, ALTO_PERFECT = [0.45, 0.6];
-// update 46 (t98u: «la trompa direccional de tiro se extienda más rápido si se tiene menos stats de tiro dificultando puntería»):
-// fracción del recorrido del mini-joystick (o del tiempo de carga con Q) que hace falta para la carga COMPLETA del chut alto.
-// TIR 99 = 1 (todo el recorrido, lenta y controlable), 75 ~0,63, 60 = 0,4 (la trompa sale disparada con poco dedo), <60 hasta 0,32.
-function altoSens(t) { return t >= 60 ? 0.4 + 0.6 * THREE.MathUtils.clamp((t - 60) / 39, 0, 1) : Math.max(0.32, 0.4 - (60 - t) * 0.004); }
-function altoSensU() { return AJ.largoStat === false || !user ? 1 : altoSens(lobTir(user)); }
-// update 32: el CHUT LARGO depende de la stat TIR de la carta (k 0-1, interpolación suave): k = 1 (TIR alto) = la 'trompa de elefante'
-// de siempre (larga, potente); k = 0 (TIR bajo) = vaselina suave: salida alta y lenta que no llega lejos aunque cargues al máximo.
-// update 37: NERF del chut alto/largo: TIR 99 rinde como antes TIR 70 (potencia, distancia y precisión) y escala proporcional hacia
-// abajo (TIR equivalente = 30 + (TIR − 30)·40/69); con 30 o menos sigue siendo malo. El indicador usa esta misma función.
-const LOB_NERF = (t) => t <= 30 ? t : 30 + (t - 30) * 40 / 69;
-// update 44 (Aritz: «para que se chute fácilmente sea 99 y con 60 la trompa cueste»): la potencia/alcance sale de la TIR real
-// (sin el nerf de la v37): 99 = 1 (la trompa entera), 90 ~0,79, 80 ~0,57, 70 ~0,35, 60 ~0,14 (vaselina corta), <=52 = 0.
-const lobTir = (a) => a && a.sf && a.sf.t ? a.sf.t.tir : a && STATS[a.charKey] ? STATS[a.charKey].tir : 80;
-function lobStatK(a) {
-  const x = THREE.MathUtils.clamp((lobTir(a) - 52) / (99 - 52), 0, 1); return Math.pow(x, 1.1);
-}
-// update 44: ERROR del chut alto (0 con TIR 99 -> 1 con TIR 60): desvío de dirección, potencia irregular y vuelo errático (se va de lado / cae)
-function lobErrK(a) { return Math.pow(THREE.MathUtils.clamp((99 - lobTir(a)) / 39, 0, 1), 1.2); }
-const LOB_ERR = { deg: 12, pot: 0.22, curve: 0.32, dip: 0.3 };
-function lobErrRoll(e) {
-  const r = () => (Math.random() + Math.random()) - 1;   // triangular -1..1 (más casos cerca del centro)
-  return { e, rot: THREE.MathUtils.degToRad(LOB_ERR.deg * e * r()), pot: 1 - LOB_ERR.pot * e * Math.random(), curve: LOB_ERR.curve * e * r(), dip: Math.random() < 0.5 ? LOB_ERR.dip * e * Math.random() : 0 };
-}
-const LOB_K_MAX = () => lobStatK({ sf: { t: { tir: 99 } } });   // update 37: tope (TIR 99 nerfeado = antes TIR 70)
-function lobParams(c, k = 1) {
-  c = THREE.MathUtils.clamp(c, 0, 1); k = THREE.MathUtils.clamp(k, 0, 1);
-  // update 46 (t98u «el chut alto sigue muy chetado aún en 60»): tiro más FLOJO: TIR 99 al máximo ~30 m (antes 52), 75 ~16 m (antes 33), 60 ~8 m (antes 17)
-  const vHi = 9 + 13.5 * c, vLo = 6.2 + 1.6 * c;
-  const v = vLo + (vHi - vLo) * k;
-  let s = Math.min(1, c / 0.55); s = s * s * (3 - 2 * s);
-  const angHi = 62 - 42 * s + 1.5 * Math.max(0, c - 0.55) / 0.45, angLo = 58 - 8 * c;
-  const ang = THREE.MathUtils.degToRad(angLo + (angHi - angLo) * k);
-  return { c, k, v, ang, h: v * Math.cos(ang), vz: v * Math.sin(ang) };
-}
-function shootLob(a, dir, c) {
-  const lp = lobParams(c, lobStatK(a));   // u60: la TIR SIEMPRE marca la potencia (antes, largoStat NO igualaba a todos a 21 m/s)
-  const er = lobErrRoll(AJ.largoStat === false ? 0 : lobErrK(a)); a.lobErr = er;   // update 44: se aplica al soltar el balón (releaseShot)
-  shoot(a, dir, 0.3 + 0.7 * lp.c, false, lp.vz, lp.h);
-  LOG('chut_alto', a, { k: +lp.k.toFixed(2), c: +lp.c.toFixed(2), v: +lp.v.toFixed(1), ang: Math.round(THREE.MathUtils.radToDeg(lp.ang)), err: +er.e.toFixed(2), rot: +THREE.MathUtils.radToDeg(er.rot).toFixed(1), pot: +er.pot.toFixed(2), curve: +er.curve.toFixed(2), dip: +er.dip.toFixed(2) });
-}
 // ---- RED DE GOL CON FÍSICA (update 16) ----
 // La red es un muelle muy amortiguado: el balón la abomba (hasta ~0,7 m), pierde casi toda la velocidad y cae dentro.
 // eje 'x' (laterales), 'y' (fondo), 'z' (techo); sgn = sentido hacia fuera; lim = coordenada del plano (con el radio) en ese eje
@@ -3232,6 +3096,7 @@ function stepBall(dt, prev) {
   // suelo: bote con restitución y algo de fricción en el impacto; rodadura con rozamiento
   if (b.pos.z < BR) {
     b.pos.z = BR;
+    if (shotTrk && !shotTrk.land && b === ball) shotLand();   // u61: primer bote del tiro (dentro del subpaso)
     if (b.vel.z < -BOUNCE_MIN) {
       // bote: restitución 0,65 (menos en impactos fuertes) y fricción con el césped proporcional al golpe; el retroceso 'muerde'
       const vin = -b.vel.z, e = BOUNCE_E - Math.min(0.1, vin * 0.006);
@@ -3395,7 +3260,7 @@ function aiFieldRaw(a, opp, dt) {
       const pre = a.sf.t.pre, mishit = Math.random() < 0.08;            // a veces la pega mal (error humano)
       const err = (Math.random() - 0.5) * (1.6 + distGoal * 0.08) * (0.7 + (100 - pre) / 40) * (mishit ? 2 : 1);
       const dir = new THREE.Vector2(aimX + err, atkY).sub(a.pos);
-      shoot(a, dir, mishit ? 0.35 + Math.random() * 0.2 : 0.45 + Math.random() * 0.5, false); a.holdT = 0;
+      shoot(a, dir, mishit ? 0.9 + Math.random() * 0.1 : 0.5 + Math.random() * 0.2, false); a.holdT = 0;   // u61: IA = tiro recto (pifia = se pasa de extensión)
       LOG('bot_tiro', a, { d: +distGoal.toFixed(1), err: +err.toFixed(2), mishit });
       return wish.set(0, 0);
     }
@@ -3509,7 +3374,7 @@ function aiKeeper(k, dt) {
     const out = THREE.MathUtils.clamp((18 - dGoal) * 0.4, 0, dGoal < 10 && Math.abs(h.pos.x) < GW + 2 ? 5 : 4) * THREE.MathUtils.clamp(k.sf.pos || 1, 0.75, 1.15);   // update 37: COLOCACIÓN   // 1 contra 1: sale más
     if (out > 0) { ty = lineY - s * out; tx = THREE.MathUtils.clamp(h.pos.x * 0.45, -GW + 0.6, GW - 0.6); }
     // update 44: ANTICIPACIÓN: si el rival arma el chut (o apunta), se adelanta un poco hacia donde mira su cuerpo
-    if (h.kickPending || (h === user && aim.active && (aim.kind === 'chutar' || aim.kind === 'alto'))) {
+    if (h.kickPending || (h === user && aim.active && aim.kind === 'chutar')) {
       const fy = h.face.y * s; if (fy > 0.2) { const px = h.pos.x + h.face.x / h.face.y * (ty - h.pos.y); tx = THREE.MathUtils.clamp(tx + (THREE.MathUtils.clamp(px, -GW, GW) - tx) * GK44.antic * THREE.MathUtils.clamp(k.sf.pos || 1, 0.8, 1.2), -GW + 0.5, GW - 0.5); }
     }
     k.outY = ty;
@@ -3774,7 +3639,7 @@ const ESP_FN = {
     const gk = espGkFoe(a), gy = goalCenter(a.team).y;
     const sReal = gk && gk.pos.x > 0.3 ? -1 : gk && gk.pos.x < -0.3 ? 1 : (Math.random() < 0.5 ? -1 : 1);
     a.espDecoy = { x: -sReal * (GW - 1.1), y: gy };
-    shoot(a, new THREE.Vector2(sReal * (GW - 1.2) - a.pos.x, gy - a.pos.y), 0.92, a === user);
+    shoot(a, new THREE.Vector2(sReal * (GW - 1.2) - a.pos.x, gy - a.pos.y), 0.6, a === user);
     return true;
   },
   conazo(a, foe) {   // barrera de 3 conos en el camino del rival, 3 s
@@ -3884,7 +3749,7 @@ const ESP_FN = {
     const gk = espGkFoe(a), gy = goalCenter(a.team).y;
     const sd = gk && Math.abs(gk.pos.x) > 0.3 ? -Math.sign(gk.pos.x) : (Math.random() < 0.5 ? -1 : 1);
     a.trallazoShot = 1;
-    shoot(a, new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), 1, a === user);
+    shoot(a, new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), 0.6, a === user);
     if (ball.owner === a && !a.kickPending) { a.trallazoShot = 0; return false; }   // no ha podido chutar (congelado, resbalando…)
     if (gk) gk.fetidaT = Math.max(gk.fetidaT || 0, 1.4);
     espIcon(a, '¡TRALLAZO!', '#ff3b3b', 1.3, 1.5); espShock(a.pos.x, a.pos.y, 0xff3b3b, 3.2, 0.5, 0.1, 0.3);
@@ -5280,7 +5145,7 @@ function update(dt) {
   moveActor(user, canMove ? wish : new THREE.Vector2(), userSp, dt);
   if (user) stepJump(user, dt);
   if (input.shootDown) {
-    if (ball.owner !== user) { input.shootDown = false; input.charge = 0; btnChutar.classList.remove('pulsado'); }
+    if (ball.owner !== user) { input.shootDown = false; input.charge = 0; btnAlto.classList.remove('pulsado'); }
     else input.charge = Math.min(1, input.charge + dt / 0.85);
   }
   // --- rival IA ---
@@ -5325,6 +5190,7 @@ function update(dt) {
     // subpasos para que los tiros rápidos no atraviesen postes
     const n = Math.ceil(Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z) * dt / 0.15) || 1;
     for (let i = 0; i < Math.min(n, 8); i++) { const p = _stepPrev.copy(ball.pos); stepBall(dt / Math.min(n, 8), p); }   // update 35: sin clone por subpaso
+    trackShot();   // u61
     if (ball.postHit) {   // update 32: ¡PALO! / ¡LARGUERO!
       if (S.mode === 'play' && !ball.lineEvent && S.t - (S.paloT || -9) > 1) { S.paloT = S.t; LOG('palo', ball.lastTouch, { k: ball.postHit }); MS_ev('palo', ball.lastTouch); }   // update 34: sin rótulo ¡PALO! / ¡LARGUERO! (se sigue contando para las estadísticas)
       ball.postHit = null;
@@ -5408,10 +5274,6 @@ function update(dt) {
   }
   const ring = (el, fill) => { if (!el) return; const v = Math.round(289 * (1 - Math.max(0, Math.min(1, fill)))); if (el._v !== v) { el._v = v; el.style.strokeDashoffset = v; } };   // update 35: pasos de 1/289 (antes 0,1: repintaba el SVG casi cada frame)
   ring(cargaAro, input.shootDown ? input.charge : (aim.active && aim.kind === 'chutar' && aim.dragged && !aim.cancel ? aim.power : 0));
-  const altoC = aim.active && aim.kind === 'alto' && !aim.cancel ? (aim.dragged ? aim.power : 0) : -1;
-  const qC = input.qT0 && hasBall ? altoCharge(input.qT0) : -1;   // teclado Q: carga por tiempo (solo teclado)
-  ring(cargaAlto, Math.max(0, altoC, qC));
-  updateChargeBar(qC);
   ring(cargaRegate, user ? (user.dribbleCd > 0 ? 1 - user.dribbleCd / DRIBBLE_CD : 1) : 1);
   ring(cargaEntrada, user ? (user.dashCd > 0 ? 1 - user.dashCd / DASH_CD_USER : 1) : 1);
   ring(cargaTurbo, user ? user.energy : 1);
@@ -5479,79 +5341,30 @@ function updateEfTrail() {
   for (let i = 0; i < n; i++) { const sc = 0.25 + 0.75 * (i + 1) / n; _m4.makeScale(sc, sc, sc).setPosition(efTr.pts[i * 3], efTr.pts[i * 3 + 2], -efTr.pts[i * 3 + 1]); efTrail.setMatrixAt(i, _m4); }
   efTrail.count = n; efTrail.instanceMatrix.needsUpdate = true;
 }
-// barra de carga del CHUT ALTO encima del botón (zona perfecta marcada); c < 0 = oculta
-const cargaBarra = document.getElementById('cargaBarra'), cargaFill = cargaBarra && cargaBarra.querySelector('.fill');
-if (cargaBarra) document.getElementById('app').appendChild(cargaBarra);   // relativo a #app, no al panel de botones
-let _cbOn = false, _cbW = '';
-function updateChargeBar(c) {
-  if (!cargaBarra) return;
-  const on = c >= 0;
-  if (on !== _cbOn) {
-    _cbOn = on; cargaBarra.classList.toggle('on', on);
-    if (on) {   // colocar sobre el botón (el usuario puede haberlo movido en el editor)
-      const r = btnRect(btnAlto), app = document.getElementById('app').getBoundingClientRect();
-      cargaBarra.style.left = (r.left - app.left + r.width / 2) + 'px';
-      cargaBarra.style.top = (r.top - app.top + r.height / 2 - aimRadius(btnAlto) - 8) + 'px';   // por encima del mini-joystick
-    }
-  }
-  if (!on) return;
-  const w = (c * 100).toFixed(1) + '%';
-  if (w !== _cbW) {
-    _cbW = w; cargaFill.style.width = w;
-    cargaBarra.dataset.z = c < ALTO_PERFECT[0] ? 'suave' : c <= ALTO_PERFECT[1] ? 'perfecta' : 'alta';
-  }
-}
 const _efDir = new THREE.Vector2(), _efFx = { curve: 0, lift: 0, dip: 0, ef: 0, efS: 0, efS0: 0 };
 function efFx(bf, pl) { _efFx.curve = bf ? bf.curve || 0 : 0; _efFx.lift = bf ? bf.lift || 0 : 0; _efFx.dip = bf ? bf.dip || 0 : 0; _efFx.ef = pl ? pl.ef : 0; _efFx.efS = pl ? pl.efS : 0; _efFx.efS0 = pl ? pl.efS0 || pl.efS : 0; return _efFx; }
-function updateShotPreview() {   // update 15: con botas de efecto, el chut con mini-joystick enseña su trayectoria (curva / caída)
-  lobArc.count = lobGround.count = LOB_DOTS;
-  const bf = bootShot(aim.dir, false, true), stick = THREE.MathUtils.clamp(aim.power, 0, 1), pw = 0.35 + 0.65 * stick, sp = shotSp(user, pw, tpOn()) * bf.speed;
-  const pl = effectPlan(user, aim.dir, sp, tpOn() ? 0.8 : 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);   // update 34: el indicador enseña la curva en C
+// u61: previsualización de la trompa: arco de puntos con la MISMA física y los MISMOS parámetros que el tiro + diana de caída
+function updateShotPreview(on) {
+  if (!lobArc) return;
+  lobArc.visible = lobGround.visible = lobLand.visible = !!on;
+  if (!on) { aim.trunk = null; return; }
+  const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.e > 0.6, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
+  const pl = effectPlan(user, aim.dir, vh, 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);
   const start = new THREE.Vector3(ball.pos.x + d0.x * 0.4, ball.pos.y + d0.y * 0.4, BR + 0.05);
-  const vzPrev = trunkLoft(user, stick, { stable: true }) + (pl ? 0.35 * user.sf.cur : 0);
-  predictFlight(start, new THREE.Vector3(d0.x * sp, d0.y * sp, vzPrev), _lobPts, 1.6, 1 / 120, efFx(bf, pl));
+  const fx = efFx(bf, pl); fx.dip = Math.max(fx.dip, tp.dip);
+  const land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 5, 1 / 120, fx);
   const n = _lobPts.length / 3;
+  lobArc.count = lobGround.count = LOB_DOTS;
   for (let i = 0; i < LOB_DOTS; i++) {
     const k = Math.min(n - 1, Math.round((i + 0.5) / LOB_DOTS * (n - 1))) * 3;
     _m4.makeTranslation(_lobPts[k], _lobPts[k + 2], -_lobPts[k + 1]); lobArc.setMatrixAt(i, _m4);
     _m4.makeTranslation(_lobPts[k], 0.03, -_lobPts[k + 1]); lobGround.setMatrixAt(i, _m4);
   }
   lobArc.instanceMatrix.needsUpdate = true; lobGround.instanceMatrix.needsUpdate = true;
-  lobArc.material.color.setHex(aim.onGoal ? 0x5dff8a : BOOTS[bootEquip()].c1v);
-  aim.shotPrev = { curve: +bf.curve.toFixed(3), dip: bf.dip, end: [+_lobPts[(n - 1) * 3].toFixed(2), +_lobPts[(n - 1) * 3 + 1].toFixed(2)] };
-}
-function updateLobPreview(on, shotPrev) {
-  if (!lobArc) return;
-  lobArc.visible = lobGround.visible = !!(on || shotPrev); lobLand.visible = !!on && AJ.ocultaCaida !== true;   // update 33: diana de caída visible (como v31) salvo opción
-  if (shotPrev && !on) { updateShotPreview(); return; }
-  if (!on) return;
-  if (!aim.dragged) aim.dir.copy(lobDir());
-  aim.lobP = aim.dragged && !aim.cancel ? aim.power : 0;
-  const lp = lobParams(aim.lobP, lobStatK(user));   // u60: la previsualización coincide con el chut real (TIR)
-  const start = new THREE.Vector3(ball.pos.x + aim.dir.x * 0.4, ball.pos.y + aim.dir.y * 0.4, BR + 0.02);
-  const bf = bootShot(aim.dir, true, true);
-  const pl = effectPlan(user, aim.dir, lp.h * bf.speed, 0.85, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);   // update 34: curva en C también en el CHUT ALTO (trayectoria y diana reales)
-  const land = predictFlight(start, new THREE.Vector3(d0.x * lp.h * bf.speed, d0.y * lp.h * bf.speed, lp.vz * bf.speed), _lobPts, 5, 1 / 120, efFx(bf, pl));
-  let n = _lobPts.length / 3;
-  if (AJ.ocultaCaida === true) {   // update 32 (opcional desde v33): indicador corto = solo la salida (~30 % del vuelo, máx. 6 m): da la dirección, NO dónde cae
-    let m = Math.max(2, Math.round(n * 0.4));
-    for (let i = 1; i < m; i++) if (Math.hypot(_lobPts[i * 3] - start.x, _lobPts[i * 3 + 1] - start.y) > 6) { m = i; break; }
-    n = m;
-  }
-  aim.lobDots = n; lobArc.count = lobGround.count = AJ.ocultaCaida === true ? 9 : LOB_DOTS;   // corto: pocos puntos
-  for (let i = 0; i < LOB_DOTS; i++) {
-    const k = Math.min(n - 1, Math.round((i + 0.5) / LOB_DOTS * (n - 1))) * 3;
-    const x = _lobPts[k], y = _lobPts[k + 1], z = _lobPts[k + 2];
-    _m4.makeTranslation(x, z, -y); lobArc.setMatrixAt(i, _m4);
-    _m4.makeTranslation(x, 0.03, -y); lobGround.setMatrixAt(i, _m4);
-  }
-  lobArc.instanceMatrix.needsUpdate = true; lobGround.instanceMatrix.needsUpdate = true;
   lobLand.position.set(land.x, 0, -land.y);
-  lobLand.scale.setScalar(1 + 1.3 * (AJ.largoStat === false ? 0 : lobErrK(user)));   // update 44: diana más grande = chut alto impreciso (TIR baja)
-  lobLand.children[0].material.color.setHex(0xffffff);   // update 22: diana de caída siempre blanca (sin pista verde/roja)
-  aim.lobLand = { c: +aim.lobP.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2) };
-  const perf = aim.lobP >= ALTO_PERFECT[0] && aim.lobP <= ALTO_PERFECT[1];
-  void perf; lobArc.material.color.setHex(0xffffff);   // update 22: arco siempre blanco (sin pista de la zona perfecta)
+  lobLand.scale.setScalar(1 + (100 - tp.pre) / 60 + tp.overDeg / 6);   // diana más grande = menos PRE / estirado de más
+  lobArc.material.color.setHex(aim.onGoal ? 0x5dff8a : 0xffffff);
+  aim.trunk = { e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2) };
 }
 function updateFlightMark() {
   if (!flightMark) return;
@@ -5566,10 +5379,9 @@ function updateAimLine() {
   updateEfTrail();   // update 44: la estela va aparte (no depende de la línea de apuntado)
   if (!aimLine) return;
   const on = aim.active && aim.shown && !aim.cancel && user && (aim.kind === 'entrada' ? ball.owner !== user : ball.owner === user) && S.mode === 'play';
-  updateLobPreview(on && aim.kind === 'alto', on && aim.kind === 'chutar' && aim.dragged && (bootEquip() !== 'clasicas' || (user.sf.cur || 0) >= 0.12));   // update 44: con EFECTO se ve la curva al apuntar
+  updateShotPreview(!!on && aim.kind === 'chutar' && aim.dragged);   // u61: al arrastrar TIRO se ve la trompa entera (arco + caída)
   updateFlightMark();
-  if (aimJoy) { const be = !!on && aim.kind === 'alto' && lobDeEspaldas(user, aim.dragged ? aim.dir : lobDir()); if (aimJoy._be !== be) { aimJoy._be = be; aimJoy.classList.toggle('deEspaldas', be); } }   // update 35
-  aimLine.visible = !!on && aim.kind !== 'alto';
+  aimLine.visible = !!on && !(aim.kind === 'chutar' && aim.dragged);
   if (!aimLine.visible) return;
   if (!aim.dragged) {      // mantenido sin arrastrar: enseña la dirección del toque rápido
     const md = moveDir();
@@ -6070,6 +5882,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TIRO NUEVO: TROMPA DE ELEFANTE', d: 'El tiro se ha rehecho desde cero y va en el botón TIRO (donde estaba CHUT ALTO). Arrastra su joystick: poco = VASELINA alta y suave, a media distancia = tiro RECTO y tenso, a tope = te pasas: sale muy alto y desviado. Verás el arco antes de soltar. Más TIR = mucho más rápido y más lejos (Tiburón vuela; Conazo se queda corto). El antiguo TIRO/PASE ahora es solo PASE. Un toque en TIRO = tiro recto a portería.', c: '#5dff8a' },   // update 61
   { t: 'EL CHUT YA NO SALE IGUAL', d: 'El fallo no era la caché: si tenías «CHUT ALTO SEGÚN LA STAT TIR» en NO, Conazo y Tiburón (TIR 59 y 89) salían los dos a 21 m/s, rasos y al mismo sitio. Ahora la TIR manda siempre: un cañonero sale claramente más rápido y llega a puerta desde el medio. El césped ya no frena como barro, y en el móvil se recuperan el contorno y las sombras de contacto (v60).', c: '#7cff6a' },   // update 60
   { t: 'CONAZO Y PEPI CHUTAN PARECIDO', d: 'No es un fallo de caché: Conazo (TIR 62) y Pepi (TIR 66) son casi el mismo disparo, y en una cuenta nueva eran los dos únicos de campo. Ahora sales también con Kaledy, el cañonero (TIR 99): el balón sale el doble de rápido y no se va por encima. En cada chut verás TIR y velocidad (v59). Prueba a Kaledy o Pantera frente a Conazo.', c: '#7cff6a' },   // update 59
   { t: 'CHUT QUE SE NOTA', d: 'Cada bestia chuta como dice su carta, ya en bronce: un TIR alto sale claramente más rápido y estable; uno bajo, con la palanca a tope, se va por encima del larguero. La trompa elegante se ve en el aire; Conazo y los de efecto 0 van rectos.', c: '#ffd23f' },   // update 58
@@ -7189,15 +7002,15 @@ function setupField(campo) {
 // ===================== CONTROLES PERSONALIZABLES + EDITOR (update 10) =====================
 const CTRL = {
   joy: { el: joyBase, name: 'Joystick' },
-  chutar: { el: btnChutar, name: 'Chutar' },
+  chutar: { el: btnChutar, name: 'Pase' },
+  alto: { el: btnAlto, name: 'Tiro' },
   turbo: { el: btnTurbo, name: 'Turbo' },
   entrada: { el: btnEntrada, name: 'Entrada' },
-  alto: { el: btnAlto, name: 'Chut alto' },
   especial: { el: btnEspecial, name: 'Especial' },
   pase: { el: document.getElementById('btnPase'), name: 'Pase (2 VS 2)' },   // update 30
   patron: { el: document.getElementById('btnPatron'), name: 'Regates (patrón)' },   // update 35
 };
-const BTN_IDS = ['chutar', 'turbo', 'entrada', 'alto', 'especial', 'pase', 'patron'];   // update 38: sin 'regate'
+const BTN_IDS = ['chutar', 'turbo', 'entrada', 'alto', 'especial', 'pase', 'patron'];   // u61: 'alto' = TIRO, 'chutar' = PASE   // update 38: sin 'regate'
 const S_MIN = 0.6, S_MAX = 1.6, CTRL_MARGIN = 6, TOP_RESERVE = 46;   // TOP_RESERVE: marcador
 const clampS = (v) => Math.max(S_MIN, Math.min(S_MAX, +v || 1));
 let _ins = null, _insKey = '';
@@ -7218,17 +7031,17 @@ function clampCenter(cx, cy, w, h, W, H, ins, box) {
   return [cl(cx, x0, x1), cl(cy, y0, y1)];
 }
 function liveCtrl() { return editor.on ? editor.draft : AJ.ctrl; }
-function chutLbl() { return AJ.swipeShot ? 'DESLIZA' : tpOn() ? 'TIRO/PASE' : 'CHUTAR'; }
+function chutLbl() { return 'PASE'; }   // u61: el antiguo TIRO/PASE es solo PASE
 const ICO_CHUTAR = btnChutar.querySelector('.icono') ? btnChutar.querySelector('.icono').outerHTML : '';
 const ICO_TP = '<svg class="icono icoGrande icoTP" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.2" cy="15.8" r="5" fill="#fff" stroke="currentColor" stroke-width="1.6"/><path d="M7.2 11.6l2.3 1.7-.9 2.7H5.8l-.9-2.7z" fill="currentColor"/><path d="M13 9.6h5.2M14.2 6.6h4.6M13 12.6h3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M18.4 3.8l3.4 3.1-3.4 3.1z" fill="currentColor"/></svg>';
-function applyTiroPase() {   // update 32: botón TIRO/PASE (nuevo nombre, icono y color); NO = CHUTAR clásico
-  const on = tpOn() && !AJ.swipeShot;
-  btnChutar.classList.toggle('tiroPase', on);
-  const ic = btnChutar.querySelector('.icono'); const want = on ? ICO_TP : ICO_CHUTAR;
-  if (ic && want && ic.outerHTML !== want) ic.outerHTML = want;
-  const t = btnChutar.querySelector('.btnTxt'); if (t && !btnChutar.classList.contains('cabeza')) t.textContent = chutLbl();
-  btnChutar.setAttribute('aria-label', on ? 'Tiro / pase' : 'Chutar');
-  if (CTRL.chutar) CTRL.chutar.name = on ? 'Tiro / Pase' : 'Chutar';
+const ICO_PASE = '<svg class="icono icoGrande" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="18" r="2.6"/><circle cx="19.5" cy="6" r="2.6"/><path d="M7 16.2l8.6-6.9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M17.4 7.6l-.6 5.2-4.4-3.6z"/></svg>';
+function applyTiroBtn() {   // u61: antiguo TIRO/PASE -> PASE (solo pase, mismo sitio); el TIRO está en el botón de CHUT ALTO
+  btnChutar.classList.add('tiroPase', 'soloPase');
+  const ic = btnChutar.querySelector('.icono'); if (ic && ic.outerHTML !== ICO_PASE) ic.outerHTML = ICO_PASE;
+  const t = btnChutar.querySelector('.btnTxt'); if (t) t.textContent = chutLbl();
+  btnChutar.setAttribute('aria-label', 'Pase');
+  if (CTRL.chutar) CTRL.chutar.name = 'Pase';
+  if (btnAlto) { btnAlto.setAttribute('aria-label', 'Tiro'); const ta = btnAlto.querySelector('.btnTxt'); if (ta && !btnAlto.classList.contains('cabeza')) ta.textContent = 'TIRO'; }
 }
 function applyComboTR() {   // update 38: TURBO simple y sin botón REGATE. 'sinRegate' = disposición en la que REGATES ocupa el sitio del antiguo REGATE
   document.body.classList.remove('comboTR'); document.body.classList.add('sinRegate');
@@ -7495,16 +7308,14 @@ function setSwipeRegate(on) {
   if (b) { b.textContent = 'REGATE CON DESLIZAMIENTO DE DEDO: ' + (AJ.swipeRegate ? 'SÍ' : 'NO'); b.classList.toggle('on', AJ.swipeRegate); }
   if (n) n.style.display = AJ.swipeRegate ? '' : 'none';
 }
-function setSwipeShot(on) {
-  AJ.swipeShot = !!on; saveAjustes();
-  btnAjDesliz.textContent = 'CHUT POR DESLIZAMIENTO: ' + (AJ.swipeShot ? 'SÍ' : 'NO'); btnAjDesliz.classList.toggle('on', AJ.swipeShot);
-  if (ajDeslizNota) ajDeslizNota.style.display = AJ.swipeShot ? '' : 'none';
-  document.body.classList.toggle('desliz', AJ.swipeShot);
-  applyTiroPase();
-  if (!AJ.swipeShot) swipeEnd(null, true);
+function setSwipeShot() {   // u61: el chut por deslizamiento ya no existe (un solo tiro: el joystick de TIRO)
+  AJ.swipeShot = false;
+  if (btnAjDesliz) btnAjDesliz.style.display = 'none'; if (ajDeslizNota) ajDeslizNota.style.display = 'none';
+  document.body.classList.remove('desliz');
+  applyTiroBtn();
+  swipeEnd(null, true);
 }
-btnAjDesliz.addEventListener('click', () => setSwipeShot(!AJ.swipeShot));
-setSwipeShot(AJ.swipeShot);
+setSwipeShot();
 const btnAjRegDesliz = document.getElementById('ajRegateDesliz');
 if (btnAjRegDesliz) btnAjRegDesliz.addEventListener('click', () => setSwipeRegate(!AJ.swipeRegate));
 setSwipeRegate(AJ.swipeRegate);
@@ -7517,8 +7328,8 @@ btnAjAsist.addEventListener('click', () => setAimAssist(!AJ.aimAssist));
 setAimAssist(AJ.aimAssist);
 // update 30: cabezazos, salto automático, porteros mejorados y cambio de jugador (2 VS 2)
 const AJ30 = [['ajCabezazos', 'cabezazos', 'CABEZAZOS (SALTAR A BALONES ALTOS)'], ['ajSaltoAuto', 'saltoAuto', 'SALTO AUTOMÁTICO A BALONES ALTOS'],
-  ['ajPorteros', 'porteros', 'PORTEROS: SALTO Y ESTIRADA ALTA'], ['ajCabCirculo', 'cabCirculo', 'CABEZAZO SOLO DENTRO DEL CÍRCULO DE CAÍDA'], ['ajTrampa', 'trampaApunta', 'BALÓN TRAMPA: APUNTAS Y SIGUES CON TU BALÓN'], ['ajDiscos', 'discos2v2', '2 VS 2: CÍRCULOS AZUL (TU EQUIPO) / ROJO (RIVALES)'], ['ajCambio', 'cambio', '2 VS 2: PASE SIN BALÓN = CAMBIAR DE JUGADOR'], ['ajTiroPase', 'tiroPase', 'BOTÓN TIRO/PASE (CHUT SUAVE Y CONTROLADO)'], ['ajLargoStat', 'largoStat', 'CHUT ALTO SEGÚN LA STAT TIR'], ['ajOcultaCaida', 'ocultaCaida', 'CHUT ALTO: INDICADOR CORTO (OCULTA DÓNDE CAE)']];
-function setAj30(id, k, txt, on) { AJ[k] = !!on; saveAjustes(); if (k === 'tiroPase') applyTiroPase(); if (k === 'discos2v2' && typeof applyTeamDiscs === 'function' && user) applyTeamDiscs(); const b = document.getElementById(id); if (b) { b.textContent = txt + ': ' + (AJ[k] ? 'SÍ' : 'NO'); b.classList.toggle('on', AJ[k]); } }
+  ['ajPorteros', 'porteros', 'PORTEROS: SALTO Y ESTIRADA ALTA'], ['ajCabCirculo', 'cabCirculo', 'CABEZAZO SOLO DENTRO DEL CÍRCULO DE CAÍDA'], ['ajTrampa', 'trampaApunta', 'BALÓN TRAMPA: APUNTAS Y SIGUES CON TU BALÓN'], ['ajDiscos', 'discos2v2', '2 VS 2: CÍRCULOS AZUL (TU EQUIPO) / ROJO (RIVALES)'], ['ajCambio', 'cambio', '2 VS 2: PASE SIN BALÓN = CAMBIAR DE JUGADOR']];
+function setAj30(id, k, txt, on) { AJ[k] = !!on; saveAjustes(); if (k === 'discos2v2' && typeof applyTeamDiscs === 'function' && user) applyTeamDiscs(); const b = document.getElementById(id); if (b) { b.textContent = txt + ': ' + (AJ[k] ? 'SÍ' : 'NO'); b.classList.toggle('on', AJ[k]); } }
 for (const [id, k, txt] of AJ30) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => setAj30(id, k, txt, !AJ[k])); setAj30(id, k, txt, AJ[k]); }
 applyComboTR();   // update 38: TURBO simple, sin botón REGATE (antes lo llamaba el ajuste turboRegate)
 document.getElementById('ajEspeciales').addEventListener('click', () => setEspeciales(!espOn()));
@@ -7542,8 +7353,8 @@ Object.assign(window.__game, {
   forceGoal: (team) => goalScored(team),
   selectChar: (i) => selectChar(i), STATS, openColeccion, closeColeccion, colGo, menuPlay: (pr) => menuPlay(pr), goalWindow, setAimAssist, BOOTS, BOOTS_ST, bootShot, openTienda, closeTienda,
   playerKick, APP_VER, inputDebug: () => ({ joyId, aimId: aim.id, aimKind: aim.kind, aimPower: aim.power, aimDragged: aim.dragged, jx: input.jx, jy: input.jy, swipeId: swipe.id, turbo: !!input.turboDown }), aimReset: () => { try { if (aim.id !== null) aimEnd(null, true); } catch (_) {} },
-  shootUser: (p, dx, dy, loft) => playerKick(user, new THREE.Vector2(dx, dy), p, { assist: false, power: p, loft, loftOpts: { stable: true } }),
-  humanAimed: (dx, dy, stick) => aimedShot(new THREE.Vector2(dx, dy), stick),
+  shootUser: (ext, dx, dy) => playerKick(user, new THREE.Vector2(dx, dy), ext, { assist: false }),
+  humanAimed: (dx, dy, ext) => aimedShot(new THREE.Vector2(dx, dy), ext),
   humanQuick: () => quickShot(),
   equipBoots: (k) => { if (!BOOTS_ST.owned.includes(k)) BOOTS_ST.owned.push(k); BOOTS_ST.equip = k; saveBoots(); refreshBootsVisual(); }, openMenu: () => openMenu(),
  setRival: (i) => { rivalSel = i; }, CHARS,
@@ -7556,28 +7367,12 @@ Object.assign(window.__game, {
   ofertaFijar: (v) => { OFERTA_FIJA = v; if (tiendaEl.classList.contains('visible')) renderTiendaTodo(); tiendaAvisos(); }, ofertasDia, skinPrecio, OFERTA_DTO, tiendaIr, tiendaAvisos, tiendaDetAbrir, diaLocal, renderTiendaTodo,
   SKINS, probModel, glowN: () => GLOW_MATS.size, skinsSt: () => SKINS_ST, skinsReload: () => { SKINS_ST = skinsLoad(); return refreshSkinsVisual(); }, skinComprar, skinEquipar, skinOf, refreshSkinsVisual, applySkin, tiendaSkinVer, renderProbador, prog: () => PROG, retratos: () => { for (const k of [...PORT_DIRTY]) portraitNow(k); return PORTRAITS; },   // (tests: pinta ya lo pendiente)
  
-  // pruebas: simula con la física real (stepBall, con postes/larguero/red) un chut alto con carga c desde D m de la línea de gol
-  simAlto: (c, D, dt = 1 / 120) => {
-    const sv = { pos: ball.pos.clone(), vel: ball.vel.clone(), owner: ball.owner, le: ball.lineEvent, bs: ball.backspin };
-    const lp = lobParams(c); ball.owner = null; ball.lineEvent = null; ball.backspin = 0; const fx0 = { ...ball.fx }; Object.assign(ball.fx, { curve: 0, lift: 0, dip: 0, ef: 0, efS: 0, efS0: 0 });
-    ball.pos.set(0, HL - D, BR + 0.02); ball.vel.set(0, lp.h, lp.vz);
-    const prev = new THREE.Vector3(); let t = 0, zGoal = null, tGoal = null, tBounce = null, peak = 0;
-    for (; t < 6 && !ball.lineEvent; t += dt) {
-      prev.copy(ball.pos); stepBall(dt, prev); peak = Math.max(peak, ball.pos.z);
-      if (zGoal === null && prev.y < HL && ball.pos.y >= HL) { const k = (HL - prev.y) / (ball.pos.y - prev.y); zGoal = +(prev.z + (ball.pos.z - prev.z) * k).toFixed(2); tGoal = +(t + dt * k).toFixed(2); }
-      if (tBounce === null && ball.pos.z <= BR + 1e-6 && prev.z > BR) tBounce = +(t + dt).toFixed(2);
-    }
-    const ev = ball.lineEvent;
-    const r = { c, D, v: +lp.v.toFixed(1), ang: +THREE.MathUtils.radToDeg(lp.ang).toFixed(1), result: ev ? ev.type : (zGoal === null ? 'no llega' : 'rechazado'), zLinea: zGoal, tLinea: tGoal, tBounce, peak: +peak.toFixed(2) };
-    ball.pos.copy(sv.pos); ball.vel.copy(sv.vel); ball.owner = sv.owner; ball.lineEvent = sv.le; ball.backspin = sv.bs; Object.assign(ball.fx, fx0); ball.postHit = null;
-    return r;
-  },
   giveBall: (who) => giveBall(who === 'gkA' ? gkA : who === 'gkB' ? gkB : who === 'rival' ? rival : who === 'mateA' ? mateA : who === 'mateB' ? mateB : user), AI,   // update 22 (pruebas IA)
-  lobParams, predictFlight, shootLob: (p, dx, dy) => shootLob(user, new THREE.Vector2(dx, dy), p),
+  predictFlight, TRUNK, trunkParams, trunkTir, trunkPre, trunkSpeed,
   get aim() { return aim; },
   get menuChars() { return menuChars; }, get PORTRAITS() { return PORTRAITS; },
   comp: { newTorneo, newLiga, compRecord, standings, simScore, simPens, roundRobin, compRng, compNextOpp, compUserAlive, openComp: (t, f) => openComp(t, f), compPlay: () => compPlay(), compAfterMatch: (a, b) => compAfterMatch(a, b), get COMP() { return COMP; }, KEY: COMP_KEY },
-  swipeMap, swipeShotParams, SW, setSwipeShot: (on) => setSwipeShot(on), get swipe() { return swipe; }, get trail() { return trail; },
+  swipeMap, SW, get swipe() { return swipe; }, get trail() { return trail; },
   relayout: () => onViewportChange(),
   setupMatch,
   AJ, QS, setQuality, applyQuality, setOutlinePx, TOON, applyControls, setShowFps, setInstantTap: (on) => setInstantTap(on), lastAction: null,
@@ -7869,7 +7664,7 @@ function trampaBot(a, w) {
   }
   if (a.trampaShot && S.t >= a.trampaShot.at) {
     const t = a.trampaShot; a.trampaShot = null;
-    if (ball.owner === a && S.mode === 'play') { const gy = goalCenter(a.team).y; a.trampaShot = t; shoot(a, new THREE.Vector2(t.x - a.pos.x, gy - a.pos.y), 0.9, false); }
+    if (ball.owner === a && S.mode === 'play') { const gy = goalCenter(a.team).y; a.trampaShot = t; shoot(a, new THREE.Vector2(t.x - a.pos.x, gy - a.pos.y), 0.6, false); }
   }
   return w;
 }
@@ -8169,6 +7964,7 @@ function paseUp() {
   if (!t0 || S.mode !== 'play' || ball.owner !== user) return;
   userPass(performance.now() - t0 >= PASE_HOLD_MS);
 }
+bindHold(btnChutar, (e) => paseDown(e), () => paseUp());   // u61: el antiguo TIRO/PASE es solo PASE
 if (btnPase) {
   bindHold(btnPase, (e) => paseDown(e), () => paseUp());
   btnPase.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -8186,9 +7982,10 @@ function u30UI() {
   if (editor.on) return;
   const air = !!user && S.mode === 'play' && ball.owner !== user && !hatVivo() && headersOn() && !!((S.uAir && inLandCircle(user)) || user.jumping || user.jumpQ);
   if (acciones._air !== air) {
-    acciones._air = air; acciones.classList.toggle('aereo', air); btnChutar.classList.toggle('cabeza', air);
-    const t = btnChutar.querySelector('.btnTxt'); if (t) t.textContent = air ? 'CABEZA' : chutLbl();
+    acciones._air = air; acciones.classList.toggle('aereo', air); if (btnAlto) btnAlto.classList.toggle('cabeza', air);
+    const t = btnAlto && btnAlto.querySelector('.btnTxt'); if (t) t.textContent = air ? 'CABEZA' : 'TIRO';
   }
+  { const ap = !user || !mateOf(user); if (btnChutar._ap !== ap) { btnChutar._ap = ap; btnChutar.classList.toggle('apagado', ap); } }   // u61: PASE sin compañero (1 VS 1) = apagado
   if (btnPase && is2v2()) {
     const has = ball.owner === user, mateHas = ball.owner === mateA;
     const lbl = air ? 'PASE' : has ? (input.paseT0 && performance.now() - input.paseT0 >= PASE_HOLD_MS ? 'ELEVADO' : 'PASE') : mateHas ? 'PÍDELA' : AJ.cambio ? 'CAMBIO' : 'PASE';
@@ -8293,16 +8090,16 @@ Object.assign(window.__game, {
   open2v2, close2v2, play2v2, M2, ai2Raw,
 });
 Object.assign(window.__game, { cardHTML, shoot, THREE, effectCurve, applyTeamDiscs, discosOn, trampaFire: (x, y) => trampaFire(x === undefined ? null : { x, y }), screenToField, trampaPointer, landPt: () => { const l = landPt(); return l && { x: l.x, y: l.y }; }, inLandCircle: (a) => inLandCircle(a || user), LAND_R });   // update 31
-Object.assign(window.__game, { avisoEvento, hatVivo, MS_get, msShow, msHide, get MS() { return MS; }, marcadorSet, marcGol, CTRL, TR, applyComboTR, applyTiroPase, showBanner, ROT_LOG, confeti, lobStatK: (k) => lobStatK({ charKey: k }), tpOn });   // update 32
+Object.assign(window.__game, { avisoEvento, hatVivo, MS_get, msShow, msHide, get MS() { return MS; }, marcadorSet, marcGol, CTRL, TR, applyComboTR, applyTiroBtn, showBanner, ROT_LOG, confeti });   // update 32
 Object.defineProperties(window.__game, { perf: { get: () => PERF, configurable: true }, rueda: { get: () => ({ pos: RUEDA.pos, target: RUEDA.target, sp: RUEDA.sp, n: RUEDA.items.length }), configurable: true } });   // update 35 (getters de verdad: Object.assign los congela)
 Object.defineProperty(window.__game, 'campoDeco', { get: () => campoDeco, configurable: true });   // update 39
 Object.defineProperty(window.__game, 'campoRoot', { get: () => campoRoot, configurable: true });   // update 40: para el escaneo del terreno de juego
 Object.defineProperty(window.__game, 'camera', { get: () => camera, configurable: true });
 Object.defineProperty(window.__game, 'renderer', { get: () => renderer, configurable: true });
 Object.defineProperty(window.__game, 'scene', { get: () => scene, configurable: true });
-Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53 }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, lobDeEspaldas, LOB_BACK_DEG, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
+Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53 }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
 Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS, GK_ONLY, GK_STATS, GK_STAT_KEYS, statsAt, progCurve, lvCost, LV_MAX, LV_REF, TIERS, tierDe, progMejorar, monedasPartido, monedasTitulo, MON_PARTIDO, MON_TITULO,
-  rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, LOB_NERF, LOB_K_MAX, GK44, lobErrK, lobErrRoll, LOB_ERR, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
+  rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, GK44, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
   setLv: (k, lv) => { PROG.lv[k] = lv; progSave(); lbRender(); }, setMon: (m) => { PROG.mon = m; progSave(); lbRender(); },
   setChapa: (m) => { PROG.chapa = m; progSave(); lbRender(); }, chapasPartido, chapasTitulo, CHAPA_PARTIDO, CHAPA_TITULO, rarezaDe, CHAR_RAREZA, RAREZAS, uiIco,
@@ -8315,7 +8112,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=60' : 'assets/audio/menu_musica.mp3?v=60'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=61' : 'assets/audio/menu_musica.mp3?v=61'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8353,9 +8150,10 @@ document.getElementById('ajFusion')?.addEventListener('click', () => setFusion(!
 Object.assign(window.__game, { skinGC, skinTexN: () => Object.keys(SKIN_TEX_R).length, skinTexAniso: () => Object.values(SKIN_TEX_R).map((t) => t.anisotropy), portraitsPend: () => PORT_DIRTY.size, setFusion, fusion: () => ({ on: fusionOn(), id: FU.id, activo: FU.on, n: FU.n, dirs: PG.dirs.slice(), pg: PG.id, dwell: FU.dwell, dead: FU.dead, turbo: !!input.turboDown }), taqOpen, taqClose, taqEquip, taqStep, taqShow, taq: () => ({ open: TAQ.open, c: TAQ.c, dirty: TAQ.dirty, skin: TAQ.c ? skinOf(TAQ.c) : null,
   shown: (() => { const m = TAQ.c && taqModel(TAQ.c); return m ? { visible: m.root.visible, skin: m.model.userData.skin || null } : null; })(),
   others: menuChars.filter((m) => m.root.visible).length + Object.values(GK_PROB).filter((g) => g.root.visible).length, view: menuCam.view ? { ...menuCam.view } : null }) });
-Object.assign(window.__game, { regalo: () => ({ hoy: REGALO_HOY, key: REGALO_KEY, mon: REGALO_MON }), HL, lobStatKTir: (t) => lobStatK({ sf: { t: { tir: t } } }), altoSens, altoSensU });
+Object.assign(window.__game, { regalo: () => ({ hoy: REGALO_HOY, key: REGALO_KEY, mon: REGALO_MON }), HL });
 Object.defineProperties(window.__game, { META: { get: () => META, configurable: true }, PROG: { get: () => PROG, configurable: true }, ALIN: { get: () => ALIN, configurable: true }, matchSig: { get: () => matchSig, configurable: true } });
-Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, shotTirK, shotSp, shotTirOf, shotPreOf, trunkLoft, trunkJitterDeg, STATS, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
+Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53, releaseShot, gkCurveCross: (lineY, s) => { const r = gkCurveCross(lineY, s); return r && { tt: r.tt, x: r.x, z: r.z }; } });   // update 34 / 53
+Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
