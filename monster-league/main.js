@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=71';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=72';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '71';   // update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '72';   // update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -20,12 +20,23 @@ if (HORIZONTAL) document.body.classList.add('horizontal');
 // update 54: jugable +15 % extra sobre u53 (total ×1,29375 vs v52). La cámara se queda en la escala de u53 (×1,125) para que el campo SE NOTE más grande en partido (en v53 se alejó al mismo ritmo y no se veía).
 // Porterías: mismo tamaño de boca (G_SCALE u53); postes rehechos (radio proporcionado, codos limpios, sin esferas).
 const F_SCALE_U53 = 1.125, F_EXTRA = 1.15, F_SCALE = F_SCALE_U53 * F_EXTRA, CAM_SCALE = F_SCALE_U53, G_SCALE = 1.175;
-const HW = 19 * F_SCALE, HL = 24 * F_SCALE;   // 24,581 × 31,05  (jugable 49,16 × 62,10 m)
-const WX = 21.2 * F_SCALE, WY = 28.0 * F_SCALE;
-const SIDE_X = HW;                        // update 37: pared invisible de banda (centro del balón / límite de jugadores de campo)
-const GW = 5.0 * G_SCALE, POST_R = 0.17, GH = 4.0 * G_SCALE, GD = 2.8 * G_SCALE;   // u54: postes más finos y limpios (u53: 0,33 era un taco)
-const POST_X = GW + POST_R;
-const NET_X = POST_X - POST_R, NET_Z = GH - POST_R;   // cara interior del marco (red atada)
+// u72: ancho, paredes y porterías POR CAMPO (setGeo): el CHAMPIONS ORIGINAL usa las líneas de su propio glb (más estrecho). El largo (HL) no cambia.
+let HW = 19 * F_SCALE; const HL = 24 * F_SCALE;   // 24,581 × 31,05  (jugable 49,16 × 62,10 m)
+let WX = 21.2 * F_SCALE; const WY = 28.0 * F_SCALE;
+let SIDE_X = HW;                        // update 37: pared invisible de banda (centro del balón / límite de jugadores de campo)
+let GW = 5.0 * G_SCALE, GH = 4.0 * G_SCALE, GD = 2.8 * G_SCALE; const POST_R = 0.17;   // u54: postes más finos y limpios (u53: 0,33 era un taco)
+let POST_X = GW + POST_R;
+let NET_X = POST_X - POST_R, NET_Z = GH - POST_R;
+const GEO_STD = { HW, WX, GW, GH, GD };
+const estelarMats = [], ESTELAR_AMB = { value: 1 };   // u72: materiales del CHAMPIONS (applyQuality los ajusta; declarado arriba porque applyQuality corre al arrancar)
+// CHAMPIONS ORIGINAL (glb R-LAB a escala uniforme 1,5498): bandas pintadas a ±16,34 m; porterías dentro de su área pequeña (±4,45 m)
+const GEO_CAMPO = { champions: { HW: 16.34, WX: 16.34 + 2.85, GW: 3.7, GH: 3.6, GD: 2.6 } };
+function setGeo(key) {
+  const g = GEO_CAMPO[key] || GEO_STD;
+  HW = g.HW; SIDE_X = g.HW; WX = g.WX; GW = g.GW; GH = g.GH; GD = g.GD; POST_X = GW + POST_R; NET_X = POST_X - POST_R; NET_Z = GH - POST_R;
+  if (window.__game && window.__game.GEO) Object.assign(window.__game.GEO, { HW, WX, SIDE_X, GW, POST_X, GH, GD, NET_X, NET_Z });
+  if (typeof camClipPlane !== 'undefined' && camClipPlane) { camClipPlane.constant = WX + 3.0; if (camApron) camApron.position.x = WX + 3.0 + 35; }
+}   // cara interior del marco (red atada)
 const BR = 0.35;                           // radio del balón (un pelín mayor que el 0,30 del glb para que se lea en móvil)
 // update 14: física del balón más realista. Gravedad algo por encima de 9,81 (balón y personajes a escala ×1,3) para que pese;
 // rozamiento del aire cuadrático (a = -k·|v|·v), bote con restitución 0,65 y pérdida por fricción en el impacto, rodadura en césped.
@@ -41,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=71';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=72';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -863,6 +874,7 @@ renderer.shadowMap.autoUpdate = false;   // se marca needsUpdate desde render() 
 let shadowEvery = 1;
 function applyQuality(reason) {
   const q = QUALITY[AJ.quality];
+  if (estelarMats.length) estelarLuz();   // u72
   const pr = targetPixelRatio();
   if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) { renderer.setPixelRatio(pr); if (typeof layout === 'function' && reason !== 'init') { try { layout(); } catch (_) {} } }
   const size = shadowSize();
@@ -6046,6 +6058,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'CHAMPIONS STADIUM ORIGINAL', d: 'El CHAMPIONS STADIUM ahora es el estadio original completo: su propio césped con sus líneas, sus gradas, su techo, sus focos y sus texturas tal cual, con la luz del juego. El campo se juega exactamente sobre sus líneas: el balón sale por sus bandas y sus líneas de fondo, y las porterías están justo en sus líneas de gol. Elígelo en CAMPO, arriba en el menú (sigue marcado como NUEVO).', c: '#4a5cf0' },   // update 72
   { t: 'CHAMPIONS STADIUM REHECHO', d: 'El CHAMPIONS STADIUM vuelve con todo el detalle: asientos de verdad fila a fila (azules, rojos, morados y turquesa), escalones, dos anillos de gradas, techo blanco con su estructura amarilla, focos, escaleras y túneles. Elígelo en CAMPO, arriba en el menú (sigue marcado como NUEVO).', c: '#4a5cf0' },   // update 71
   { t: 'NUEVO: CHAMPIONS STADIUM', d: 'Estrena estadio: el CHAMPIONS STADIUM, un estadio de final con dos anillos de gradas de colores, techo completo, focos y publicidad de BEAST STRIKERS y MONSTER LEAGUE. Elígelo en CAMPO, arriba en el menú (sale marcado como NUEVO). Los demás campos siguen igual.', c: '#4a5cf0' },   // update 70
   { t: 'CÁMARA AL HOMBRO', d: 'La primera persona se cambia por una cámara AL HOMBRO, estilo Fortnite: justo detrás de tu jugador y muy cerca, un poco por encima del hombro. Ves tu personaje, el balón y la portería; la cámara sigue hacia donde corres y gira suave hacia el balón cuando no lo llevas. Actívala en AJUSTES: CÁMARA: AL HOMBRO (si tenías la primera persona puesta, se cambia sola).' },
@@ -6242,7 +6255,7 @@ function campoUI() {
   if (n) n.textContent = CAMPO_NOM[c]; if (b) b.dataset.c = c;
   for (const t of document.querySelectorAll('.lbCampoOp')) { const on = t.dataset.c === c; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
-function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); return true; }
+function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); if (c === 'champions' && campoGLTF) estelarCargar(); return true; }   // u72: precarga el estadio al elegirlo
 function campoBuildUI() {
   const L = $id('lbCampoLista'); if (!L) return;
   L.innerHTML = CAMPO_OPS.map((c) => `<button class="lbCampoOp" data-c="${c}" aria-label="${CAMPO_NOM[c]}"><span class="lbCampoVista"><b class="dec"></b><i class="mini"></i>${c === 'aleatorio' ? '<em>?</em>' : ''}${CAMPO_NUEVO[c] ? '<i class="lbCinta lbCampoNuevo">NUEVO</i>' : ''}</span><span class="lbCampoN">${CAMPO_NOM[c]}</span></button>`).join('');
@@ -7021,30 +7034,39 @@ function campoElegido() { const c = AJ.campo; return c === 'aleatorio' ? CAMPOS[
 // Usa la base del ESTADIO (césped, líneas, vallas, publicidad, porterías nuevas) sin sus gradas, y carga las gradas nuevas aparte
 // (assets/champions.glb, perezoso): 'Estelar_Norte' (laterales + fondo norte) y 'Estelar_Sur' (detrás de nuestra portería).
 let estelarP = null, estelarObj = null;
-function estelarAds() {   // cinta de publicidad de la grada: textos propios, colores planos y nítidos
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d');
-  const pz = [['#ff3b4a', '#ffffff', 'BEAST STRIKERS'], ['#1e2a4a', '#ffd23f', 'MONSTER LEAGUE'], ['#ffd23f', '#1e2a4a', 'BEAST STRIKERS'], ['#3b7dff', '#ffffff', 'MONSTER LEAGUE']];
-  pz.forEach(([bg, fg, t], k) => { g.fillStyle = bg; g.fillRect(k * 256, 0, 256, 128); g.fillStyle = fg; g.font = '900 34px system-ui, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, k * 256 + 128, 66, 236); });
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+let _estEnv = null;
+// u72: luz del CHAMPIONS. ALTA/ULTRA: PBR completo con mapa de entorno (reflejos en asientos, barandillas y focos). MEDIA/BAJA (móvil por
+// defecto): sin mapa de entorno (cuesta ~25 % de FPS) y metal suavizado para que barandillas/cercha no queden negras solo con sol + hemisferio.
+function estelarLuz(env) {
+  const full = AJ.quality === 'alta' || AJ.quality === 'ultra'; env = env || _estEnv;
+  for (const m of estelarMats) { const e = full ? env : null; if (m.envMap !== e) { m.envMap = e; m.needsUpdate = true; } m.envMapIntensity = 1.0; m.metalness = full ? m.userData.met0 : m.userData.met0 * 0.35; }
+  ESTELAR_AMB.value = full ? 1 : 2.0;   // sin entorno: el ambiente (hemisferio) sube lo que aportaba el entorno; cuesta 1 multiplicación
+  if (window.__game) window.__game.estelarEnv = full;
 }
-function ESTELAR_LUZ(m) {   // u71: sombreado suave tipo toon: luz ambiente propia (las gradas no quedan negras) y contraste de la luz principal intacto
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n\treflectedLight.indirectDiffuse *= 1.25;'); };
-  m.customProgramCacheKey = () => 'estelar71';
+function estelarEnv() {   // u72: entorno PMREM hecho aquí (cielo azul claro arriba, suelo verde-gris abajo, «sol» blanco): sin archivos extra
+  if (_estEnv) return _estEnv;
+  const es = new THREE.Scene(), g = new THREE.SphereGeometry(50, 32, 16), c = [], p = g.attributes.position, top = new THREE.Color('#bfe3ff'), hor = new THREE.Color('#ffffff'), bot = new THREE.Color('#7f8f86'), tc = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) tc.copy(hor).lerp(top, Math.pow(y, 0.6)); else tc.copy(hor).lerp(bot, Math.min(1, -y * 3)); c.push(tc.r, tc.g, tc.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 5.5) })); sun.position.set(20, 35, 15); es.add(sun);
+  const pm = new THREE.PMREMGenerator(renderer); _estEnv = pm.fromScene(es, 0.02).texture; pm.dispose(); g.dispose(); return _estEnv;
 }
 function estelarCargar() {
   if (estelarP) return estelarP;
   estelarP = new Promise((res) => loader.load('assets/champions.glb?' + ASSET_V, (g) => {
     const s = g.scene; s.name = 'Estelar';
-    // u71: materiales del propio glb (texturas originales R-LAB recoloreadas + color de vértice por sector), nítidos (mipmaps + anisotropía)
-    const mAds = new THREE.MeshBasicMaterial({ map: estelarAds(), name: 'estelar_ads' });
-    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1), seen = new Set();
-    s.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; o.receiveShadow = false; o.userData.estelar = true;
-      if (/_ads$/.test(o.material.name || '')) { o.material = mAds; return; }
-      const m = o.material; if (seen.has(m)) return; seen.add(m);
-      m.roughness = 1; m.metalness = 0; m.side = THREE.FrontSide; m.vertexColors = !!o.geometry.attributes.color;
-      for (const t of [m.map, m.emissiveMap, m.normalMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
-      if (m.emissiveMap) m.emissiveIntensity = 1.6;
-      ESTELAR_LUZ(m); });
+    // u72: glb ORIGINAL de R-LAB con sus materiales PBR y texturas tal cual. Solo se añade luz: mapa de entorno (cielo claro) para que el
+    // PBR no quede oscuro/plano, texturas nítidas (mipmaps + anisotropía) y el campo recibe las sombras de los jugadores.
+    const aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1), seen = new Set(), env = estelarEnv();
+    s.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; o.userData.estelar = true;
+      const m = o.material; o.receiveShadow = m.name === 'Field_Entrance';   // su césped (y túneles) recibe la sombra de los jugadores
+      if (seen.has(m)) return; seen.add(m);
+      for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
+      m.userData.met0 = m.metalness; estelarMats.push(m);
+      m.onBeforeCompile = (sh) => { sh.uniforms.uEstAmb = ESTELAR_AMB; sh.fragmentShader = 'uniform float uEstAmb;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', '\treflectedLight.indirectDiffuse *= uEstAmb;\n#include <aomap_fragment>'); };
+      m.customProgramCacheKey = () => 'estelar72'; });
+    estelarLuz(env);
     window.__game.estelarTris = 0; s.traverse((o) => { if (o.isMesh) window.__game.estelarTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
     estelarObj = s; res(s);
   }, undefined, (e) => { console.warn('champions.glb', e); estelarP = null; res(null); }));
@@ -7065,6 +7087,7 @@ function buildCampo(key) {
     Object.assign(NET_FX, { mesh: null, base: null, imps: [] }); NET_MESHES.length = 0;
   }
   const CH = key === 'champions', T = CH ? null : (TEMAS[key] || null);   // u70: CHAMPIONS = base del estadio + gradas nuevas
+  setGeo(key);   // u72: ancho/porterías de este campo ANTES de construir porterías y red
   const root = campoGLTF.scene.clone(true);
   root.scale.set(F_SCALE, 1, F_SCALE);   // update 54: campo visual al mismo F_SCALE que la física (+15 % sobre u53)
   const mats = new Map();
@@ -7120,7 +7143,8 @@ function buildCampo(key) {
   campoDeco = T ? buildDeco(THREE, key, { mergeStatic, ensureSmoothN, outlineMat: OUTLINE_MAT, outlineMatEst: OUTLINE_MAT_EST, baja: AJ.quality === 'baja' }) : null;
   if (campoDeco) wrap.children[0].add(campoDeco.group);   // deco en el glb escalado, mismas unidades locales
   try { styleGrass(THREE, wrap.children[0], CH ? 'estadio' : key, T); } catch (_) {}
-  try {
+  if (CH) campoLife = null;   // u72: sin público/banderines/vallas nuestras en el CHAMPIONS ORIGINAL (todo es del glb)
+  else try {
     campoLife = buildLife(THREE, key, { baja: AJ.quality === 'baja', lite: IS_TOUCH0 || AJ.quality === 'media', spots: !IS_TOUCH0 && AJ.quality !== 'baja' });
     if (campoLife) wrap.children[0].add(campoLife.group);
   } catch (_) { campoLife = null; }
@@ -7132,7 +7156,8 @@ function buildCampo(key) {
   try { applyQuality('campo'); } catch (_) {}
   if (CH) estelarCargar().then((s) => {
     if (!s || campoRoot !== wrap) return;
-    wrap.add(s); estelarSurVis(); _clipC.root = null; window.__game.estelarListo = true;
+    wrap.add(s); wrap.children[0].visible = false;   // u72: fuera TODA nuestra base (césped, líneas, pavimento, vallas, estadio viejo): campo y estadio del glb
+    estelarSurVis(); _clipC.root = null; window.__game.estelarListo = true;
     if (camClipPlane) applyCamClip(HORIZONTAL && !fpActive() && camCfg().layout === 'side');
   });
   else window.__game.estelarListo = false;
@@ -7178,6 +7203,7 @@ function teselarSuelo(mesh, paso = 3, lim = 72) {
 function campoAplicar() { const k = campoElegido(); if (k !== campoActual) buildCampo(k); }
 function setupField(campo) {
   campoGLTF = campo;
+  if (AJ.campo === 'champions' || AJ.campo === 'aleatorio') estelarCargar();   // u72: precarga (el glb tarda) para que el partido empiece con su campo
   buildCampo(campoElegido());
   // Recorte de la grada derecha: solo en cámaras de LADO (A/B/C). D/E/F ven el estadio entero.
   camClipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), WX + 3.0);
@@ -8315,7 +8341,8 @@ Object.defineProperty(window.__game, 'campoRoot', { get: () => campoRoot, config
 Object.defineProperty(window.__game, 'camera', { get: () => camera, configurable: true });
 Object.defineProperty(window.__game, 'renderer', { get: () => renderer, configurable: true });
 Object.defineProperty(window.__game, 'scene', { get: () => scene, configurable: true });
-Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53 }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, precompileFx, SIDE_X, QUALITY });   // update 35 / 53
+Object.assign(window.__game, { startDive, startGkJump, buildCampo, setCampo, campoAplicar, CAMPO_OPS, CROP: { CROP_X, CROP_Y, CROP_H }, GEO: { HW, HL, WX, WY, SIDE_X, GW, POST_X, POST_R, GH, GD, NET_X, NET_Z, BR, F_SCALE, G_SCALE, CAM_SCALE, F_SCALE_U53 }, CAMS, CAMPOS, TEMAS, NOVEDADES, comboOn, patParse, patParseDirs, patDir, tryPattern: (m, who) => tryPattern(who || user, m), patImmune, PAT, get PG() { return PG; }, precompileFx, QUALITY });   // update 35 / 53
+Object.defineProperty(window.__game, 'SIDE_X', { get: () => SIDE_X, configurable: true, enumerable: true });   // u72: depende del campo (setGeo)
 Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS, GK_ONLY, GK_STATS, GK_STAT_KEYS, statsAt, progCurve, lvCost, LV_MAX, LV_REF, TIERS, tierDe, progMejorar, monedasPartido, monedasTitulo, MON_PARTIDO, MON_TITULO,
   rivalLv, rivalGK, alinSet, abrirMejora, mejorarAhora, gkEspFire, gkEnCampo, GK44, actorStats, progLv, isGK, LV_REF_MODE, COL_KEYS, openColeccion, colGo,
   progReload: () => { PROG = progLoad(); lbRender(); return PROG; }, alinReload: () => { ALIN = alinLoad(); return ALIN; },
@@ -8330,7 +8357,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=71' : 'assets/audio/menu_musica.mp3?v=71'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=72' : 'assets/audio/menu_musica.mp3?v=72'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
