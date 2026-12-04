@@ -1,7 +1,7 @@
 {
   "name": "Beast Strikers",
   "short_name": "Beast Strikers",
-  "start_url": "./?v=70",
+  "start_url": "./?v=71",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
