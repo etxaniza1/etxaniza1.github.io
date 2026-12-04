@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=66';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=67';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '66';   // update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '67';   // update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=66';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=67';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -5450,7 +5450,7 @@ function setShotRibbon(pts) {
   return L;
 }
 // update 44: ESTELA del tiro con EFECTO: puntos que se encogen detrás del balón mientras dura la curva (se ve la rosca en vuelo)
-const EF_TRAIL_N = 26; let efTrail = null; const efTr = { pts: [], last: 0, hold: 0 };
+const EF_TRAIL_N = 26; let efTrail = null; const efTr = { pts: [], last: 0, hold: 0 }, _efM4 = new THREE.Matrix4();   // u67: _m4 se borró en u64 -> ReferenceError en CADA frame de un tiro con EFECTO (pantalla congelada)
 function makeEfTrail() {   // update 44: estela del tiro con EFECTO (no depende de haber apuntado un CHUT ALTO antes)
   if (efTrail) return;
   efTrail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, depthWrite: false }), EF_TRAIL_N);
@@ -5463,40 +5463,17 @@ function updateEfTrail() {
   if (act || (now < efTr.hold && !ball.owner)) { if (now - efTr.last > 28) { efTr.last = now; efTr.pts.push(ball.pos.x, ball.pos.y, ball.pos.z); if (efTr.pts.length > EF_TRAIL_N * 3) efTr.pts.splice(0, 3); } }
   else if (efTr.pts.length) efTr.pts.splice(0, 6);
   const n = efTr.pts.length / 3; efTrail.visible = n > 1; if (n < 2) return;
-  for (let i = 0; i < n; i++) { const sc = 0.25 + 0.75 * (i + 1) / n; _m4.makeScale(sc, sc, sc).setPosition(efTr.pts[i * 3], efTr.pts[i * 3 + 2], -efTr.pts[i * 3 + 1]); efTrail.setMatrixAt(i, _m4); }
+  for (let i = 0; i < n; i++) { const sc = 0.25 + 0.75 * (i + 1) / n; _efM4.makeScale(sc, sc, sc).setPosition(efTr.pts[i * 3], efTr.pts[i * 3 + 2], -efTr.pts[i * 3 + 1]); efTrail.setMatrixAt(i, _efM4); }
   efTrail.count = n; efTrail.instanceMatrix.needsUpdate = true;
 }
 const _efDir = new THREE.Vector2(), _efFx = { curve: 0, lift: 0, dip: 0, ef: 0, efS: 0, efS0: 0 };
 function efFx(bf, pl) { _efFx.curve = bf ? bf.curve || 0 : 0; _efFx.lift = bf ? bf.lift || 0 : 0; _efFx.dip = bf ? bf.dip || 0 : 0; _efFx.ef = pl ? pl.ef : 0; _efFx.efS = pl ? pl.efS : 0; _efFx.efS0 = pl ? pl.efS0 || pl.efS : 0; return _efFx; }
 // u61/u64: previsualización = la MISMA física y los MISMOS parámetros que el tiro
-// u64: la cámara mira el tiro desde detrás, así que en 3D la altura se confunde con la distancia. Al lado del joystick se dibuja
-// la MISMA trayectoria vista de perfil (escala real, 1 px = 1 px en x y z): un trazo verde sobre fondo oscuro, como el dibujo de Aritz
-const PERFIL_W = 132, PERFIL_H = 52, PERFIL_M = 60;   // css px; metros que caben a lo ancho
-let perfilCv = null, perfilKey = '';
-function drawPerfil(on, pts, land, raso) {
-  if (!aimJoy) return;
-  if (!perfilCv) { perfilCv = document.createElement('canvas'); perfilCv.id = 'aimPerfil'; aimJoy.appendChild(perfilCv); }
-  perfilCv.classList.toggle('on', !!on);
-  if (!on) { perfilKey = ''; return; }
-  const n = pts.length / 3, x0 = pts[0], y0 = pts[1], key = n + ':' + land.dist.toFixed(2) + ':' + land.peak.toFixed(2);
-  if (key === perfilKey) return; perfilKey = key;
-  const dpr = Math.min(3, window.devicePixelRatio || 1), W = PERFIL_W * dpr, H = PERFIL_H * dpr;
-  if (perfilCv.width !== W) { perfilCv.width = W; perfilCv.height = H; }
-  const c = perfilCv.getContext('2d'), m = 7 * dpr, sc = (W - 2 * m) / PERFIL_M, gy = H - m;
-  c.clearRect(0, 0, W, H);
-  c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = dpr; c.beginPath(); c.moveTo(m * 0.5, gy + 0.5 * dpr); c.lineTo(W - m * 0.5, gy + 0.5 * dpr); c.stroke();
-  const X = (i) => m + Math.min(PERFIL_M, Math.hypot(pts[i * 3] - x0, pts[i * 3 + 1] - y0)) * sc, Y = (i) => Math.max(m * 0.5, gy - (raso ? 0 : Math.max(0, pts[i * 3 + 2] - BR)) * sc);
-  const path = () => { c.beginPath(); c.moveTo(X(0), Y(0)); for (let i = 1; i < n; i++) c.lineTo(X(i), Y(i)); };
-  c.lineCap = c.lineJoin = 'round';
-  path(); c.strokeStyle = 'rgba(4,34,12,.75)'; c.lineWidth = 6 * dpr; c.stroke();
-  const ex = X(n - 1), g = c.createLinearGradient(m, 0, Math.max(ex, m + 1), 0); g.addColorStop(0, '#8dff5c'); g.addColorStop(0.75, '#8dff5c'); g.addColorStop(1, 'rgba(141,255,92,.55)');
-  path(); c.strokeStyle = g; c.lineWidth = 3 * dpr; c.stroke();
-  c.beginPath(); c.ellipse(ex, gy, 3.2 * dpr, 1.6 * dpr, 0, 0, Math.PI * 2); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.2 * dpr; c.stroke();
-}
+// u67: FUERA el gráfico lateral del tiro (perfil 132×52 junto al joystick): solo queda la cinta verde y el aro de caída.
 function updateShotPreview(on) {
   if (!shotRib) return;
   shotRib.visible = lobLand.visible = !!on;
-  if (!on) { aim.trunk = null; drawPerfil(false); return; }
+  if (!on) { aim.trunk = null; return; }
   const tp = trunkParams(user, aim.power), bf = bootShot(aim.dir, tp.zi === 0, true), vh = tp.vh * bf.speed, vz = tp.vz * bf.speed;
   const pl = effectPlan(user, aim.dir, vh, 1, null, null, ball.pos), d0 = _efDir.copy(aim.dir); if (pl) d0.rotateAround(_efO, pl.rot);
   const start = new THREE.Vector3(ball.pos.x + d0.x * 0.4, ball.pos.y + d0.y * 0.4, BR + 0.05);
@@ -5504,7 +5481,6 @@ function updateShotPreview(on) {
   const land = predictFlight(start, new THREE.Vector3(d0.x * vh, d0.y * vh, vz), _lobPts, 6, 1 / 120, fx);
   _lobPts.unshift(start.x, start.y, start.z);
   const len = setShotRibbon(_lobPts);
-  drawPerfil(true, _lobPts, land, false);
   lobLand.position.set(land.x, 0, -land.y);
   lobLand.scale.setScalar(1 + (100 - tp.pre) / 250 + tp.overDeg / 10);   // u62: aro pequeño; apenas crece con poca PRE
   aim.trunk = { zone: tp.zone, e: +tp.e.toFixed(2), v: +Math.hypot(vh, vz).toFixed(2), ang: +THREE.MathUtils.radToDeg(Math.atan2(vz, vh)).toFixed(1), peak: +land.peak.toFixed(2), dist: +land.dist.toFixed(2), x: +land.x.toFixed(2), y: +land.y.toFixed(2), len: +len.toFixed(2) };
@@ -5568,7 +5544,7 @@ function render(dt) {
     aimArrow.scale.set(1, 1, 0.6 + 2.4 * input.charge);
     aimArrow.children[0].material.color.setHSL(0.13 - 0.13 * input.charge, 1, 0.55);
   } else aimArrow.visible = false;
-  updateAimLine();
+  try { updateAimLine(); } catch (e) { if (!render.errAim) { render.errAim = 1; console.error('indicador', e); } }   // u67: un fallo del indicador/estela ya no corta el frame (antes: imagen congelada)
   if (HORIZONTAL) updateHorizCam(false);
   try { fxApplyShake(); } catch (_) {}
   if (renderer.shadowMap.enabled && (++render.n % shadowEvery) === 0) renderer.shadowMap.needsUpdate = true;
@@ -6025,6 +6001,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TIROS CON EFECTO SIN CONGELONES', d: 'Arreglado de verdad el parón al chutar con jugadores de mucho EFECTO (DJ Carnero, Pantera, Dante, Frogetto, Conejo...): la estela de la rosca fallaba y congelaba la imagen mientras el balón giraba. Ahora la curva y su estela van fluidas. Y fuera el gráfico pequeño del tiro junto al joystick: basta con la línea verde y el aro de caída.', c: '#ff7ad9' },
   { t: 'TIRO SIN TIRONES Y CÁMARA DE BALÓN', d: 'Arreglado el parón de casi un segundo al chutar (sobre todo en LARGO Y ALTO): ahora todo lo que sale al tirar (la línea verde, el aro de caída, las chispas, la estela y el fondo del estadio) se prepara antes del saque y el juego va fluido al soltar TIRO. En CÁMARA: PRIMERA PERSONA la cámara sigue en tu cabeza pero mira SIEMPRE al balón, suave: con él en tus pies, mientras apuntas y durante todo el vuelo del tiro.', c: '#7dff6a' },
   { t: 'PRIMERA PERSONA Y TIRO MÁS PRECISO', d: 'El TIRO ya no tiene raso: al arrastrar su joystick empiezas en VASELINA, luego DIRECTO y, casi al límite, LARGO Y ALTO. Su joystick es un 50 % más grande para apuntar con más precisión. Nuevo en AJUSTES: CÁMARA: PRIMERA PERSONA (ves el partido desde los ojos de tu jugador; el joystick mueve hacia donde miras). El estadio VOLCÁN ya no tiene público ni rocas flotando sobre las porterías.', c: '#5dff8a' },   // update 65
   { t: 'TIRO REHECHO', d: 'Arrastra el joystick de TIRO y mira la línea verde: 1) poco = RASO, línea plana, el balón va por el césped; 2) un poco más = VASELINA, arco estrecho, alto y corto; 3) más = DIRECTO, una trompa larga y recta; 4) casi al límite = LARGO Y ALTO: el tiro potente que desde tu campo llega a la otra portería (ya no sale desviado). La línea sigue el vuelo real y el aro pequeño marca dónde cae. Más TIR = más rápido y más lejos. Un toque = directo a portería.', c: '#5dff8a' },   // update 64
@@ -8268,7 +8245,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=66' : 'assets/audio/menu_musica.mp3?v=66'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=67' : 'assets/audio/menu_musica.mp3?v=67'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();

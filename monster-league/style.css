@@ -1965,6 +1965,4 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #btnAlto.cabeza{background:#ffb627;animation:cabezaPulso .4s ease-in-out infinite alternate}
 #btnChutar.soloPase.apagado{filter:saturate(.45) brightness(.8)}
 /* u64: fuera las 4 bandas / tintes / rótulo de v63: el aro del TIRO vuelve a ser uno solo */
-/* u64: perfil del tiro (la trayectoria vista de lado) a la izquierda del joystick de TIRO, solo mientras arrastras */
-#aimPerfil{position:absolute;right:calc(100% + 12px);top:50%;width:132px;height:52px;margin-top:-26px;border-radius:10px;background:rgba(6,16,10,.72);box-shadow:0 0 0 1px rgba(141,255,92,.28);display:none;pointer-events:none}
-#aimJoy.chutar #aimPerfil.on{display:block}
+/* u67: fuera el gráfico lateral del tiro (#aimPerfil) */
