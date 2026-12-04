@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=67';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=68';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '67';   // update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '68';   // update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=67';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=68';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -716,7 +716,10 @@ const DRIBBLE_PUSH = 0.55;   // cuánto se adelanta el balón tras cada toque (m
 const app = document.getElementById('app');
 const canvas = document.getElementById('c');
 const IS_TOUCH0 = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH0, powerPreference: 'high-performance', stencil: false });
+// u68: MSAA también en móvil (antes apagado en táctil: postes, red, líneas del campo y gradas con dientes de sierra). En las GPU de
+// móvil (por teselas) el 4x MSAA cuesta muy poco. Solo en calidad BAJA guardada se queda sin él (se decide al crear el contexto).
+const AA_ON = (() => { if (!IS_TOUCH0) return true; try { const a = JSON.parse(localStorage.getItem('ml_ajustes_v1') || '{}'); return a.quality !== 'baja' && localStorage.getItem('ml_aa_off') !== '1'; } catch (_) { return true; } })();   // ml_aa_off: lo pone el ajuste automático si el móvil no llega ni al mínimo
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: AA_ON, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH0 ? 1.5 : (HORIZONTAL ? 2 : 1.5)));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -743,8 +746,8 @@ const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer: co
 const QUALITY = {
   baja:  { label: 'Baja',  pr: () => Math.min(DPR(), 1),   prFloor: 0.75, shadow: 0,    soft: false, aniso: 1,  lod: 0.2,  lodErr: 0.012 },
   media: { label: 'Media', pr: () => Math.min(DPR(), 1.25), prFloor: 1,   shadow: 0,    soft: false, aniso: 4,  lod: 0.35, lodErr: 0.006, olLod: 0.22 },
-  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.5 : 1.75), prFloor: 1,   shadow: 1024, soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, shLod: 0.16, shadowEvery: 2 },   // u60: sombras 1024 también en Alta (el comentario de u35 ya lo decía; Media sigue sin mapa para ir fluido)
-  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 1.75 : 2), prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
+  alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 2 : 1.75),   /* u68: 1,5 -> 2 en móvil */ prFloor: 1,   shadow: 1024, soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, shLod: 0.16, shadowEvery: 2 },   // u60: sombras 1024 también en Alta (el comentario de u35 ya lo decía; Media sigue sin mapa para ir fluido)
+  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 2.5 : 2.5),   /* u68: 1,75 -> 2,5 (pantallas de 3x nítidas; el ajuste automático baja si no llega) */ prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
 };
 const DEFAULT_QUALITY = IS_TOUCH ? 'media' : 'alta';
 function DPR() { return window.devicePixelRatio || 1; }
@@ -899,6 +902,7 @@ function setQuality(level, explicit = true) {
   if (!QUALITY[level]) return;
   AJ.quality = level; if (explicit) AJ.qSet = true;
   Object.assign(QS, { prStep: 0, shadowLevel: 0, lowSecs: 0, highSecs: 0, steps: 0, hist: [], upLocked: false });
+  if (explicit) try { localStorage.removeItem('ml_aa_off'); } catch (_) {}   // u68: al elegir calidad a mano se vuelve a probar el antialiasing
   saveAjustes(); applyQuality();
 }
 // Ajuste automático (todas las calidades, solo en partida): FPS < 45 durante 3 s seguidos -> un paso abajo
@@ -920,6 +924,7 @@ function qualityTick(fps) {
     if (QS.hist.wasUp) QS.upLocked = true;
     QS.hist.wasUp = false;
     if (qualityStepDown()) { QS.steps++; applyQuality('fallback'); }
+    else if (AA_ON && IS_TOUCH0) { try { localStorage.setItem('ml_aa_off', '1'); } catch (_) {} }   // u68: ya en el mínimo y sigue < 45 FPS: la próxima vez sin MSAA
   } else if (QS.highSecs >= 10 && QS.hist.length && !QS.upLocked) {
     QS.highSecs = 0;
     const k = QS.hist.pop(); if (k === 's') QS.shadowLevel--; else QS.prStep--;
@@ -6001,6 +6006,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'GRÁFICOS MÁS NÍTIDOS', d: 'Adiós a los bordes con dientes de sierra: ahora el juego usa antialiasing también en el móvil, así que los postes, las líneas del campo, las gradas, las vallas y los personajes se ven limpios. La red de la portería es nueva: una malla de verdad, sin líneas rotas ni parpadeos. En calidad ALTA y ULTRA el juego dibuja a más resolución para aprovechar las pantallas de los móviles (si tu móvil no llega, se ajusta solo para seguir fluido).' },
   { t: 'TIROS CON EFECTO SIN CONGELONES', d: 'Arreglado de verdad el parón al chutar con jugadores de mucho EFECTO (DJ Carnero, Pantera, Dante, Frogetto, Conejo...): la estela de la rosca fallaba y congelaba la imagen mientras el balón giraba. Ahora la curva y su estela van fluidas. Y fuera el gráfico pequeño del tiro junto al joystick: basta con la línea verde y el aro de caída.', c: '#ff7ad9' },
   { t: 'TIRO SIN TIRONES Y CÁMARA DE BALÓN', d: 'Arreglado el parón de casi un segundo al chutar (sobre todo en LARGO Y ALTO): ahora todo lo que sale al tirar (la línea verde, el aro de caída, las chispas, la estela y el fondo del estadio) se prepara antes del saque y el juego va fluido al soltar TIRO. En CÁMARA: PRIMERA PERSONA la cámara sigue en tu cabeza pero mira SIEMPRE al balón, suave: con él en tus pies, mientras apuntas y durante todo el vuelo del tiro.', c: '#7dff6a' },
   { t: 'PRIMERA PERSONA Y TIRO MÁS PRECISO', d: 'El TIRO ya no tiene raso: al arrastrar su joystick empiezas en VASELINA, luego DIRECTO y, casi al límite, LARGO Y ALTO. Su joystick es un 50 % más grande para apuntar con más precisión. Nuevo en AJUSTES: CÁMARA: PRIMERA PERSONA (ves el partido desde los ojos de tu jugador; el joystick mueve hacia donde miras). El estadio VOLCÁN ya no tiene público ni rocas flotando sobre las porterías.', c: '#5dff8a' },   // update 65
@@ -6815,6 +6821,7 @@ function bindNet(mesh) {
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N.set([v.x, v.y, v.z], i * 3); }
     g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   }
+  if (mesh.geometry.attributes.uv) g.setAttribute('uv', mesh.geometry.attributes.uv.clone());   // u68: la red lleva textura de malla
   if (mesh.geometry.index) g.setIndex(mesh.geometry.index.clone());
   g.computeBoundingSphere();
   const mat = mesh.material.clone(); mat.side = THREE.DoubleSide;
@@ -6833,13 +6840,26 @@ function setupNet() {
   const o = NET_MESHES[0]; if (!o) return;
   bindNet(o);
 }
+let _netTex = null;
+function netTex() {   // u68: celda de red 128 px: cuerdas en 2 bordes (al repetir = cuadrícula), velo suave dentro; mipmaps + anisotrópico
+  if (_netTex) return _netTex;
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(255,255,255,0.16)'; x.fillRect(0, 0, N, N);
+  const w = 11; x.fillStyle = 'rgba(255,255,255,1)'; x.fillRect(0, 0, N, w); x.fillRect(0, 0, w, N);
+  x.fillStyle = 'rgba(205,214,226,1)'; x.fillRect(0, w - 2, N, 2); x.fillRect(w - 2, 0, 2, N);   // leve sombreado: cuerda con volumen
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 1;
+  _netTex = t; return t;
+}
 function buildPorterias(T) {
   const group = new THREE.Group(); group.name = 'Porterias_u55';
   const postCol = new THREE.Color((T && T.colors && T.colors.post) || '#f3f5fa');
   const netCol = new THREE.Color((T && T.colors && T.colors.net) || '#e8eef6');
   const postMat = new THREE.MeshToonMaterial({ color: postCol, name: 'post' }); postMat.userData.toon = true;
-  const netSheet = new THREE.MeshBasicMaterial({ color: netCol, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, name: 'netSheet' });
-  const netRope = new THREE.MeshBasicMaterial({ color: netCol.clone().lerp(new THREE.Color('#ffffff'), 0.35), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, name: 'net' });
+  // u68: la red ya no son cintas finas de geometría (de canto desaparecían: líneas rotas y parpadeo). Es UNA malla con textura de
+  // malla (canvas con mipmaps + anisotrópico): de cerca cuerdas nítidas, de lejos se funden en un velo suave sin moiré.
+  const netRope = new THREE.MeshBasicMaterial({ map: netTex(), color: netCol.clone().lerp(new THREE.Color('#ffffff'), 0.35), transparent: true, side: THREE.DoubleSide, depthWrite: false, name: 'net' });
   const R = POST_R, Rm = POST_R * 0.92, segs = 16, tubeSegs = 10;   // u55: menos segmentos; el marco se fusiona en 1 malla + 1 outline
   const addOl = (mesh) => { /* u55: el outline se aplica al marco fusionado, no a cada pieza */ };
   const addCyl = (parent, ax, len, r, gx, gy, gz, name) => {
@@ -6864,7 +6884,7 @@ function buildPorterias(T) {
     return mesh;
   };
   // red: caras (fondo, laterales, techo) con caída y panza, más malla de cuerdas
-  const netPos = [], netIdx = [], ropePos = [], ropeIdx = [];
+  const netPos = [], netIdx = [], netUv = [], NET_CELL = 0.42;   // u68: tamaño de la celda de la malla (m)
   const pushV = (arr, gx, gy, gz) => { const p = g2t(gx, gy, gz); arr.push(p.x, p.y, p.z); };
   const sagPt = (x, y, z, s) => {
     const u = THREE.MathUtils.clamp((Math.abs(y) - HL) / GD, 0, 1);
@@ -6876,38 +6896,16 @@ function buildPorterias(T) {
     return { x, y: y + s * back, z: Math.max(0.04, z - drop) };
   };
   const faceGrid = (sx, sy, sz, xu, yu, zu, xv, yv, zv, nu, nv, s) => {
-    const base = netPos.length / 3;
+    const base = netPos.length / 3, LU = Math.hypot(xu, yu, zu) / NET_CELL, LV = Math.hypot(xv, yv, zv) / NET_CELL;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv;
       const q = sagPt(sx + xu * u + xv * v, sy + yu * u + yv * v, sz + zu * u + zv * v, s);
-      pushV(netPos, q.x, q.y, q.z);
+      pushV(netPos, q.x, q.y, q.z); netUv.push(u * LU, v * LV);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = base + j * (nu + 1) + i, b = a + 1, c = a + (nu + 1), d = c + 1;
       netIdx.push(a, c, b, b, c, d);
     }
-    // cuerdas: quads finos en u y en v
-    const thick = 0.028;
-    const ptAt = (i, j) => {
-      const u = i / nu, v = j / nv;
-      return sagPt(sx + xu * u + xv * v, sy + yu * u + yv * v, sz + zu * u + zv * v, s);
-    };
-    const addRope = (a, b) => {
-      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz) || 1;
-      // normal aproximada hacia el interior de la portería (eje X o Z)
-      let px = -dy / L, py = dx / L, pz = 0;
-      if (Math.abs(pz) + Math.abs(px) + Math.abs(py) < 1e-6) { px = 0; py = 0; pz = 1; }
-      const nL = Math.hypot(px, py, pz) || 1; px = px / nL * thick; py = py / nL * thick; pz = pz / nL * thick;
-      const i0 = ropePos.length / 3;
-      pushV(ropePos, a.x + px, a.y + py, a.z + pz);
-      pushV(ropePos, a.x - px, a.y - py, a.z - pz);
-      pushV(ropePos, b.x + px, b.y + py, b.z + pz);
-      pushV(ropePos, b.x - px, b.y - py, b.z - pz);
-      ropeIdx.push(i0, i0 + 1, i0 + 2, i0 + 2, i0 + 1, i0 + 3);
-    };
-    const stepU = 2, stepV = 2;   // u55: se mantiene el paso; la cuadrícula es más ligera (NX/NZ/ND)
-    for (let j = 0; j <= nv; j += stepV) for (let i = 0; i < nu; i++) addRope(ptAt(i, j), ptAt(i + 1, j));
-    for (let i = 0; i <= nu; i += stepU) for (let j = 0; j < nv; j++) addRope(ptAt(i, j), ptAt(i, j + 1));
   };
 
   for (const s of [-1, 1]) {
@@ -6952,7 +6950,7 @@ function buildPorterias(T) {
     }
     group.add(side);
 
-    const NX = 8, NZ = 5, ND = 5;   // u55: menos cuerdas/segmentos, misma silueta de red
+    const NX = 12, NZ = 6, ND = 6;   // u68: algo más de subdivisión para que la red se abombe suave (la malla la pinta la textura)   // u55: menos cuerdas/segmentos, misma silueta de red
     // fondo (boca opuesta), laterales, techo
     faceGrid(-GW, y1, 0,  2 * GW, 0, 0,  0, 0, GH, NX, NZ, s);           // fondo
     faceGrid(-GW, y0, 0,  0, s * GD, 0,  0, 0, GH, ND, NZ, s);            // lateral izq
@@ -6962,13 +6960,10 @@ function buildPorterias(T) {
 
   const sheetG = new THREE.BufferGeometry();
   sheetG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(netPos), 3));
+  sheetG.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(netUv), 2));
   sheetG.setIndex(netIdx);
   sheetG.computeVertexNormals();
-  const sheet = new THREE.Mesh(sheetG, netSheet); sheet.name = 'Red_Capa'; sheet.frustumCulled = false; group.add(sheet);
-  const ropeG = new THREE.BufferGeometry();
-  ropeG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ropePos), 3));
-  ropeG.setIndex(ropeIdx);
-  const ropes = new THREE.Mesh(ropeG, netRope); ropes.name = 'net'; ropes.frustumCulled = false; group.add(ropes);
+  const ropes = new THREE.Mesh(sheetG, netRope); ropes.name = 'net'; ropes.frustumCulled = false; group.add(ropes);
   return { group, net: ropes };
 }
 
@@ -8245,7 +8240,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=67' : 'assets/audio/menu_musica.mp3?v=67'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=68' : 'assets/audio/menu_musica.mp3?v=68'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8289,6 +8284,7 @@ Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS,
 Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
 Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
 Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurable: true });
+Object.assign(window.__game, { qualityTick, AA_ON });   // u68 (pruebas)
 Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
