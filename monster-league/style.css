@@ -1966,3 +1966,10 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 #btnChutar.soloPase.apagado{filter:saturate(.45) brightness(.8)}
 /* u64: fuera las 4 bandas / tintes / rótulo de v63: el aro del TIRO vuelve a ser uno solo */
 /* u67: fuera el gráfico lateral del tiro (#aimPerfil) */
+
+/* update 70: CHAMPIONS STADIUM en el selector de campo (cinta NUEVO) y créditos discretos en AJUSTES */
+[data-c="champions"]{--cbg:linear-gradient(180deg,#8fd0ff,#4a5cf0 40%,#2a3796);--cpc:#3f9a2f;--clc:#ffffff;--dc:#4a5cf0}
+[data-c="champions"] .dec{top:12%;width:84%;height:26%;border-radius:40% 40% 6px 6px/60% 60% 6px 6px;background:repeating-linear-gradient(90deg,#3b7dff 0 12%,#ff3b4a 12% 24%,#8a5bc0 24% 36%,#ffd23f 36% 48%);box-shadow:inset 0 5px 0 #4a5cf0,inset 0 7px 0 #fff4c8}
+.lbCampoVista .lbCampoNuevo{top:4px;right:4px;font-size:clamp(9px,calc(var(--u)*2.5),12px)}
+.ajCredLab{margin-top:6px;opacity:.75}
+.ajCred{font-size:clamp(9px,2.6vmin,11px);color:#9fb3e0;opacity:.8}

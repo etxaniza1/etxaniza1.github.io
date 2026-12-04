@@ -3,8 +3,8 @@
 // SOLO ASPECTO: colores de campo.glb (suelo, líneas, vallas, porterías, red) + decorado exterior low-poly.
 // Nada jugable cambia: el campo, las vallas, las porterías y la red son los mismos del estadio (la física va por constantes en main.js).
 // Rendimiento móvil: todo el decorado se FUSIONA en 3 mallas (props con contorno toon, planos, brillos) + cielo + partículas.
-export const CAMPOS = ['estadio', 'volcan', 'hielo', 'setas'];
-export const CAMPO_NOM = { estadio: 'ESTADIO', volcan: 'VOLCÁN', hielo: 'HIELO', setas: 'BOSQUE DE SETAS', aleatorio: 'ALEATORIO' };
+export const CAMPOS = ['estadio', 'volcan', 'hielo', 'setas', 'champions'];   // u70: CHAMPIONS STADIUM
+export const CAMPO_NOM = { estadio: 'ESTADIO', volcan: 'VOLCÁN', hielo: 'HIELO', setas: 'BOSQUE DE SETAS', champions: 'CHAMPIONS STADIUM', aleatorio: 'ALEATORIO' };
 // gradas, rótulos, marcador, banquillos, árboles, cuenco de hormigón, barandillas: fuera (los sustituye el decorado del tema)
 const HIDE = /^(Grada_|Texto_|Publicidad_|Marcador|Banquillos_|PortaBalones_|Arboles|Bordillo|Muros|Porteria_Propia_Marco)/;
 const CROP = /^Banderines/;   // vallas + porterías + banderines (y restos de gradas que se recortan)
@@ -14,6 +14,9 @@ const nada = () => {};   // update 40: pieza anulada (dentro del campo)
 // update 41: alturas de las capas del suelo en los temas: mismo orden que campo.glb pero separadas 2,5 cm (antes ground y path
 // coincidían a -0.043 y el resto iba a 3–12 mm): sin z-fighting ni con la poca precisión de profundidad de los móviles.
 const SUELOS = { grassRun: -0.02, pavingDark: -0.045, track: -0.07, paving: -0.095, path: -0.12, ground: -0.145 };
+// update 70: CHAMPIONS STADIUM = base del ESTADIO (sus colores, vallas, publicidad, porterías nuevas) sin gradas/rótulos/cuenco,
+// con los restos mezclados de 'Banderines' recortados como en los temas; las gradas nuevas (assets/champions.glb) las pone main.js.
+export const CHAMP_BASE = { hide: /^(Grada_|Marcador|Texto_Marcador|Texto_Techo|Texto_Anuncio|Arboles|Bordillo|Porteria_Propia_Marco|Banquillos_|PortaBalones_)/, crop: CROP, colors: {}, suelos: SUELOS };
 export const TEMAS = {
   dbg: { hide: HIDE, crop: CROP, bg: '#000000', apron: '#000000', colors: { blue: '#0000ff', red: '#ff0000', white: '#00ff00', paving: '#ff88cc', pavingDark: '#8800ff', track: '#884400', ground: '#556600', path: '#ffffff', net: '#888888' } },
   volcan: {
@@ -694,7 +697,7 @@ export function buildLife(T, key, o = {}) {
   const r = rng(0x573001 + (key.length * 17));
   const baja = !!o.baja;
   const wx = 22.25, wy = 29.35;
-  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : key === 'volcan' ? 0 : 240;   // u65: el VOLCÁN sin público   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
+  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : key === 'volcan' || key === 'champions' ? 0 : 240;   // u65: el VOLCÁN sin público   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
   // u57b: figuras low-poly tipo Brawl (cabeza redonda + cuerpo + brazos), opacas, sin textura ni discard:
   // 3 InstancedMesh (cuerpos brazos arriba / abajo, cabezas). Sombreado horneado en color de vértice x color de instancia.
   const nUp = Math.ceil(nCrowd * 0.55), nDn = nCrowd - nUp;
@@ -794,7 +797,7 @@ export function buildLife(T, key, o = {}) {
   }
   boards.instanceMatrix.needsUpdate = true;
   boards.frustumCulled = false; boards.userData.deco = true;
-  if (key !== 'estadio') flags.add(boards);
+  if (key !== 'estadio' && key !== 'champions') flags.add(boards);
   group.add(flags);
 
   // focos (conos aditivos baratos); fuera en Baja

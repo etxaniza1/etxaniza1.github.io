@@ -2,7 +2,7 @@
    Actualiza solo: skipWaiting + clients.claim, borra cachés viejas y no sirve
    HTML/JS/CSS stale (network-first / no-store). Así un móvil con PWA no se queda
    en un main.js anterior aunque la web ya vaya en v59. */
-const VER = '69';
+const VER = '70';
 const CACHE = 'bs-v' + VER;
 
 self.addEventListener('install', (event) => {
