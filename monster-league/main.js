@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=72';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=73';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '72';   // update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '73';   // update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -30,7 +30,7 @@ let NET_X = POST_X - POST_R, NET_Z = GH - POST_R;
 const GEO_STD = { HW, WX, GW, GH, GD };
 const estelarMats = [], ESTELAR_AMB = { value: 1 };   // u72: materiales del CHAMPIONS (applyQuality los ajusta; declarado arriba porque applyQuality corre al arrancar)
 // CHAMPIONS ORIGINAL (glb R-LAB a escala uniforme 1,5498): bandas pintadas a ±16,34 m; porterías dentro de su área pequeña (±4,45 m)
-const GEO_CAMPO = { champions: { HW: 16.34, WX: 16.34 + 2.85, GW: 3.7, GH: 3.6, GD: 2.6 } };
+const GEO_CAMPO = {};   // u73: el CHAMPIONS ya usa la geometría ESTÁNDAR (su estadio se ensancha en build_medida.mjs); setGeo queda para campos futuros
 function setGeo(key) {
   const g = GEO_CAMPO[key] || GEO_STD;
   HW = g.HW; SIDE_X = g.HW; WX = g.WX; GW = g.GW; GH = g.GH; GD = g.GD; POST_X = GW + POST_R; NET_X = POST_X - POST_R; NET_Z = GH - POST_R;
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=72';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=73';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -6058,6 +6058,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'CHAMPIONS STADIUM A MEDIDA', d: 'El CHAMPIONS STADIUM original ahora tiene el campo de juego a la misma medida que el resto de estadios: más ancho, con porterías y líneas estándar. Las gradas, el techo y las vallas se han ampliado repitiendo sus propios módulos, sin estirar nada (sigue marcado como NUEVO).', c: '#ffd23f' },   // update 73
   { t: 'CHAMPIONS STADIUM ORIGINAL', d: 'El CHAMPIONS STADIUM ahora es el estadio original completo: su propio césped con sus líneas, sus gradas, su techo, sus focos y sus texturas tal cual, con la luz del juego. El campo se juega exactamente sobre sus líneas: el balón sale por sus bandas y sus líneas de fondo, y las porterías están justo en sus líneas de gol. Elígelo en CAMPO, arriba en el menú (sigue marcado como NUEVO).', c: '#4a5cf0' },   // update 72
   { t: 'CHAMPIONS STADIUM REHECHO', d: 'El CHAMPIONS STADIUM vuelve con todo el detalle: asientos de verdad fila a fila (azules, rojos, morados y turquesa), escalones, dos anillos de gradas, techo blanco con su estructura amarilla, focos, escaleras y túneles. Elígelo en CAMPO, arriba en el menú (sigue marcado como NUEVO).', c: '#4a5cf0' },   // update 71
   { t: 'NUEVO: CHAMPIONS STADIUM', d: 'Estrena estadio: el CHAMPIONS STADIUM, un estadio de final con dos anillos de gradas de colores, techo completo, focos y publicidad de BEAST STRIKERS y MONSTER LEAGUE. Elígelo en CAMPO, arriba en el menú (sale marcado como NUEVO). Los demás campos siguen igual.', c: '#4a5cf0' },   // update 70
@@ -7060,7 +7061,7 @@ function estelarCargar() {
     // PBR no quede oscuro/plano, texturas nítidas (mipmaps + anisotropía) y el campo recibe las sombras de los jugadores.
     const aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1), seen = new Set(), env = estelarEnv();
     s.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; o.userData.estelar = true;
-      const m = o.material; o.receiveShadow = m.name === 'Field_Entrance';   // su césped (y túneles) recibe la sombra de los jugadores
+      const m = o.material; o.receiveShadow = m.name === 'Field_Entrance' || m.name === 'Pitch73';   // su césped (y túneles) recibe la sombra de los jugadores
       if (seen.has(m)) return; seen.add(m);
       for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
       m.userData.met0 = m.metalness; estelarMats.push(m);
@@ -8357,7 +8358,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=72' : 'assets/audio/menu_musica.mp3?v=72'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=73' : 'assets/audio/menu_musica.mp3?v=73'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
