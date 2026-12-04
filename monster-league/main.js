@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=65';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65
+import { CAMPOS, CAMPO_NOM, TEMAS, buildDeco, styleGrass, buildLife } from './campos.js?v=66';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '65';   // update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '66';   // update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -41,7 +41,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=65';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=66';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -846,8 +846,10 @@ function shadowFlags(root, cast, receive) {
 // sombras: nivel 0 = las de la calidad; 1 = sin suavizado; 2 = 1024 px; 3 = solo sombra "blob"
 function shadowSize() {
   const q = QUALITY[AJ.quality];
-  if (!q.shadow || QS.shadowLevel >= 3) return 0;
-  return QS.shadowLevel >= 2 ? Math.min(q.shadow, 1024) : q.shadow;
+  if (!q.shadow) return 0;
+  // u66: el último paso ya NO apaga las sombras (apagarlas obliga a recompilar TODOS los shaders: congelón de 0,3-1 s en mitad del
+  // partido, justo cuando bajan los FPS, p. ej. al chutar). Se quedan en 512 px y se repintan cada 3 frames: mismo coste, sin tirón.
+  return QS.shadowLevel >= 3 ? Math.min(q.shadow, 512) : QS.shadowLevel >= 2 ? Math.min(q.shadow, 1024) : q.shadow;
 }
 function targetPixelRatio() {
   const q = QUALITY[AJ.quality], top = q.pr();
@@ -863,10 +865,13 @@ function applyQuality(reason) {
   const on = size > 0;
   // r187: PCFSoftShadowMap ya no existe; PCFShadowMap filtra con shadow.radius (suavizado real)
   const type = THREE.PCFShadowMap, soft = q.soft && QS.shadowLevel < 1;
-  const changed = renderer.shadowMap.enabled !== on || renderer.shadowMap.type !== type || (on && sun.shadow.mapSize.x !== size);
+  // u66: cambiar solo el TAMAÑO de la sombra (bajada automática 2048 -> 1024) no cambia los shaders: antes se marcaban TODOS los
+  // materiales para recompilar (congelón de ~1 s en móvil en mitad del partido). Solo se recompila si se encienden/apagan.
+  const progChange = renderer.shadowMap.enabled !== on || renderer.shadowMap.type !== type;
+  const changed = progChange || (on && sun.shadow.mapSize.x !== size);
   renderer.shadowMap.enabled = on; renderer.shadowMap.type = type;
   sun.castShadow = on;
-  shadowEvery = Math.max(1, (q.shadowEvery || 1) + (QS.shadowLevel >= 2 ? 1 : 0));
+  shadowEvery = Math.max(1, (q.shadowEvery || 1) + (QS.shadowLevel >= 3 ? 2 : QS.shadowLevel >= 2 ? 1 : 0));
   if (on) {
     sun.shadow.mapSize.set(size, size);
     const c = sun.shadow.camera, E = 38;
@@ -878,7 +883,7 @@ function applyQuality(reason) {
   }
   if (changed) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-    scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) m.needsUpdate = true; });
+    if (progChange) scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) m.needsUpdate = true; });
   }
   // sombras "blob" bajo los personajes: más suaves si hay sombra real (siguen dando contacto con el suelo)
   let acts = []; try { acts = actors; } catch (_) {}
@@ -1046,12 +1051,20 @@ let camMode = CAMS[CAM_MODE] ? CAM_MODE : 'A';
 let camFollowY = 0;
 let campoRoot = null, camApron = null, camClipPlane = null;
 function camCfg() { return CAMS[camMode]; }
+// u66 (rendimiento): antes recorría TODO el estadio 2 veces POR FRAME y creaba un array nuevo por material (basura -> pausas del GC).
+// Ahora solo cuando cambia algo (estadio, cámara lateral, marcador) y, por si se añade algo al estadio, como mucho cada ~2 s.
+const _clipC = { root: null, side: null, hb: null, n: 0, on: null, off: [] };
 function applyCamClip(side) {
   if (!campoRoot || !camClipPlane) return;
+  side = !!side; const hb0 = HORIZONTAL && !side && !camCfg().showBoard;
+  if (_clipC.root === campoRoot && _clipC.side === side && _clipC.hb === hb0 && ++_clipC.n < 120) return;
+  _clipC.root = campoRoot; _clipC.side = side; _clipC.hb = hb0; _clipC.n = 0;
+  if (!_clipC.on || _clipC.on[0] !== camClipPlane) _clipC.on = [camClipPlane];
+  const arr = side ? _clipC.on : _clipC.off;
   campoRoot.traverse((o) => {
     if (!o.isMesh) return;
     const ms = Array.isArray(o.material) ? o.material : [o.material];
-    ms.forEach((m) => { m.clippingPlanes = side ? [camClipPlane] : []; });
+    for (const m of ms) if (m && m.clippingPlanes !== arr) m.clippingPlanes = arr;
   });
   if (camApron) camApron.visible = !!side;
   // Videomarcador 3D: oculto en D/E/F (se recorta y choca con el HUD). G/G2 pueden remostrarlo.
@@ -1105,10 +1118,14 @@ function updateBrawlCam(cfg, snap) {
 }
 // u65: CÁMARA EN PRIMERA PERSONA (Ajustes). Ojos en la cabeza de tu jugador, mirando hacia donde corre / apunta, con suavizado.
 // Tu propio jugador (cuerpo, aro y flecha) se oculta (no tapa la vista). Los mandos pasan a ser relativos a la cámara (arriba = hacia delante).
-const fp = { yaw: Math.PI / 2, hid: null, t: 0, eye: 0 }, _fpO = new THREE.Vector2(), _fpBox = new THREE.Box3(), _fpL = new THREE.Vector3();
-const FP = { FOV: 76, NEAR: 0.1, BACK: 1.3, PITCH: 24, K_RUN: 2.2, K_IDLE: 3 };
+// u66: CÁMARA DE BALÓN. La cámara sigue en tu cabeza (detrás de tus ojos) pero SIEMPRE mira al balón, suavizada: con él en los pies,
+// en el aire, mientras arrastras TIRO y durante todo el vuelo. Al arrastrar un joystick su «arriba» se fija al empezar (aim.fpYaw),
+// así el tiro no se mueve solo aunque la cámara gire siguiendo el balón.
+const fp = { yaw: Math.PI / 2, pitch: -24, hid: null, t: 0, eye: 0 }, _fpO = new THREE.Vector2(), _fpBox = new THREE.Box3(), _fpL = new THREE.Vector3();
+const FP = { FOV: 76, NEAR: 0.1, BACK: 1.3, PITCH: 24, K_OWN: 4, K_BALL: 6, K_PITCH: 6, P_MIN: -34, P_MAX: 50, NEAR_D: 0.9 };
 function fpActive() { return !!(AJ.primeraPersona && HORIZONTAL && user && S.mode !== 'menu'); }
 function fpRot() { return fpActive() ? fp.yaw - Math.PI / 2 : 0; }
+function fpAimRot() { if (!fpActive()) return 0; if (aim.fpYaw == null) aim.fpYaw = fp.yaw; return aim.fpYaw - Math.PI / 2; }
 function fpRotV(v) { const r = fpRot(); if (r) v.rotateAround(_fpO, r); return v; }
 function fpRestore() { if (fp.hid) { fp.hid.root.visible = true; fp.hid = null; } }
 function fpEye(a) {   // altura de los ojos (≈ 90 % de la altura del modelo en reposo), una vez por jugador
@@ -1119,17 +1136,23 @@ function updateFpCam(snap) {
   const now = performance.now(), dt = snap || !fp.t ? 1 : Math.min(0.1, (now - fp.t) / 1000); fp.t = now;
   if (fp.hid !== user) { fpRestore(); fp.hid = user; snap = true; }
   user.root.visible = false;   // tu cuerpo, tu aro y tu flecha no tapan la vista
-  if (!(aim.active && aim.dragged)) {   // mientras apuntas la vista se queda quieta (la línea del tiro manda)
-    const sp = Math.hypot(user.vel.x, user.vel.y);
-    const tgt = sp > 1.2 ? Math.atan2(user.vel.y, user.vel.x) : ball.owner === user ? Math.atan2(user.face.y, user.face.x) : Math.atan2(ball.pos.y - user.pos.y, ball.pos.x - user.pos.x);
-    const k = snap ? 1 : 1 - Math.exp(-(sp > 1.2 ? FP.K_RUN : FP.K_IDLE) * dt);
-    fp.yaw = wrapAng(fp.yaw + wrapAng(tgt - fp.yaw) * k);
-  }
-  const cx = Math.cos(fp.yaw), cy = Math.sin(fp.yaw), eye = fpEye(user);
-  camera.position.copy(g2tS(user.pos.x - cx * FP.BACK, user.pos.y - cy * FP.BACK, eye));
+  const eye = fpEye(user), own = ball.owner === user;
+  const bx = ball.pos.x - user.pos.x, by = ball.pos.y - user.pos.y, d = Math.hypot(bx, by);
+  let tgt;   // rumbo: hacia el balón; si lo tienes justo encima, hacia donde corres / miras
+  if (d > FP.NEAR_D) tgt = Math.atan2(by, bx);
+  else { const sp = Math.hypot(user.vel.x, user.vel.y); tgt = sp > 1.2 ? Math.atan2(user.vel.y, user.vel.x) : Math.atan2(user.face.y, user.face.x); }
+  const k = snap ? 1 : 1 - Math.exp(-(own ? FP.K_OWN : FP.K_BALL) * dt);
+  fp.yaw = wrapAng(fp.yaw + wrapAng(tgt - fp.yaw) * k);
+  const cx = Math.cos(fp.yaw), cy = Math.sin(fp.yaw);
+  const px = user.pos.x - cx * FP.BACK, py = user.pos.y - cy * FP.BACK;
+  // inclinación: hacia el balón (arriba si va alto, abajo si está en tus pies, con tope para no mirar solo el césped)
+  const hd = Math.max(0.5, Math.hypot(ball.pos.x - px, ball.pos.y - py));
+  const pt = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.atan2(ball.pos.z - eye, hd)), FP.P_MIN, FP.P_MAX);
+  fp.pitch = snap ? pt : fp.pitch + (pt - fp.pitch) * (1 - Math.exp(-FP.K_PITCH * dt));
+  camera.position.copy(g2tS(px, py, eye));
   camera.up.set(0, 1, 0);
-  const pd = 10, dz = -pd * Math.tan(THREE.MathUtils.degToRad(FP.PITCH));
-  camera.lookAt(_fpL.set(user.pos.x + cx * pd, eye + dz, -(user.pos.y + cy * pd)));
+  const pr = THREE.MathUtils.degToRad(fp.pitch), cp = Math.cos(pr) * 10;
+  camera.lookAt(_fpL.set(px + cx * cp, eye + Math.sin(pr) * 10, -(py + cy * cp)));
   camera.fov = FP.FOV; camera.near = FP.NEAR;
 }
 function updateHorizCam(snap) {
@@ -1965,7 +1988,7 @@ joyZona.addEventListener('touchcancel', joyTouchEnd, { passive: false });
 // al soltar se ejecuta. Volver al centro cancela. Independiente del joystick de mover (multitáctil).
 const AIM_TAP_MS = 180, AIM_SHOW_MS = 110;
 const aimJoy = document.getElementById('aimJoy'), aimKnob = document.getElementById('aimKnob');
-const aim = { id: null, kind: null, el: null, cx: 0, cy: 0, t0: 0, dragged: false, shown: false, dx: 0, dy: 0, R: 60, dir: new THREE.Vector2(0, 1), power: 0, cancel: false, active: false };
+const aim = { id: null, kind: null, el: null, cx: 0, cy: 0, t0: 0, dragged: false, shown: false, dx: 0, dy: 0, R: 60, dir: new THREE.Vector2(0, 1), power: 0, cancel: false, active: false, fpYaw: null };
 function aimRadius(el, kind) {
   const r = btnRect(el), base = Math.max(46, Math.min(84, r.width * 0.95));
   if (kind !== 'chutar') return base;
@@ -1995,7 +2018,7 @@ function aimUpdateFromPointer(x, y) {
   if (aimKnob) aimKnob.style.transform = `translate(${aim.dx}px,${aim.dy}px)`;
   aim.cancel = aim.dragged && L < aimDeadPx();
   if (L > 1) {   // pantalla arriba = hacia la portería rival (+y), cámara G mira a +y
-    const raw = Math.atan2(-dy, dx) + fpRot();   // u65: en primera persona, «arriba» = hacia donde miras
+    const raw = Math.atan2(-dy, dx) + fpAimRot();   // u65: en primera persona, «arriba» = hacia donde miras (u66: fijado al empezar a arrastrar)
     const w = AJ.aimAssist && aim.dragged && aim.kind === 'chutar' ? goalWindow() : null;
     if (w && aim.rawAng !== undefined) {
       // update 15: fricción de mira. Si la dirección pasa por la portería rival, el giro del dedo cuenta al 45 % y hay un leve imán
@@ -2111,7 +2134,7 @@ function aimEnd(e, cancelAll) {
     else { if (quick) tryDribble(user); else tryDribble(user, aim.dir); }
   } else if (aim.cancel) LOG('apuntado_cancelado', user, { kind });
   el.classList.remove('pulsado', 'apuntando');
-  aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false;
+  aim.fpYaw = null; aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false;
   lastAimEndAt = performance.now();
   showAimJoy(false);
 }
@@ -4289,13 +4312,29 @@ function precompileFx() {
   const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
   try {   // sin KHR_parallel_shader_compile, compileAsync avisa por consola y no aporta nada: compilación normal (antes del saque)
     const par = renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile');
-    if (par && renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); else renderer.compile(scene, camera);
+    if (par && renderer.compileAsync) renderer.compileAsync(scene, camera).then(() => warmDraw(), () => {}); else renderer.compile(scene, camera);
   } catch (_) {}
   // update 48: los retratos ya no se pintan todos al arrancar (antes subían de paso las texturas de todos a la GPU): se suben aquí,
   // antes del saque, para que la primera vez no tironee justo en el saque (initTexture solo sube las que aún no están)
   try { if (renderer.initTexture) { const vistas = new Set(); scene.traverse((o) => { if (!o.isMesh) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m) for (const k of ['map', 'normalMap', 'emissiveMap']) { const t = m[k]; if (t && t.isTexture && !vistas.has(t)) { vistas.add(t); renderer.initTexture(t); } } }); } } catch (_) {}
   for (const o of hid) o.visible = false;
   precompileFx.done = matchKeys + '|' + AJ.quality + '|' + renderer.shadowMap.enabled; precompileFx.n = hid.length;
+  if (!(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile') && renderer.compileAsync)) warmDraw();
+}
+// u66: «se congela 1 s al chutar». Compilar (precompileFx) no basta: el driver del móvil termina el shader, sube los buffers de la
+// geometría y prepara el estado de mezcla la PRIMERA VEZ QUE SE DIBUJA cada objeto. Lo que solo sale al chutar (cinta del tiro,
+// aro de caída, chispas/onda del golpe, estela, marca de vuelo) o lo que la cámara aún no había visto (fondo del estadio al seguir un
+// tiro largo y alto) se dibujaba por primera vez justo al soltar TIRO -> tirón. Aquí se DIBUJA todo una vez (oculto y fuera de cámara
+// incluidos, con su sombra) antes del saque y en el mismo instante se vuelve a pintar la imagen normal (no se llega a ver).
+function warmDraw() {
+  if (!renderer || !user) return;   // se llama desde startGame (aún en modo menú, justo antes del saque)
+  const hid = [], cul = [], t0 = performance.now();
+  scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cul.push(o); o.frustumCulled = false; } });
+  try { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); } catch (_) {}
+  for (const o of hid) o.visible = false;
+  for (const o of cul) o.frustumCulled = true;
+  try { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); } catch (_) {}
+  warmDraw.ms = Math.round(performance.now() - t0); warmDraw.n = (warmDraw.n || 0) + 1;
 }
 function startGame() {
   if (!user) return;
@@ -5986,6 +6025,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TIRO SIN TIRONES Y CÁMARA DE BALÓN', d: 'Arreglado el parón de casi un segundo al chutar (sobre todo en LARGO Y ALTO): ahora todo lo que sale al tirar (la línea verde, el aro de caída, las chispas, la estela y el fondo del estadio) se prepara antes del saque y el juego va fluido al soltar TIRO. En CÁMARA: PRIMERA PERSONA la cámara sigue en tu cabeza pero mira SIEMPRE al balón, suave: con él en tus pies, mientras apuntas y durante todo el vuelo del tiro.', c: '#7dff6a' },
   { t: 'PRIMERA PERSONA Y TIRO MÁS PRECISO', d: 'El TIRO ya no tiene raso: al arrastrar su joystick empiezas en VASELINA, luego DIRECTO y, casi al límite, LARGO Y ALTO. Su joystick es un 50 % más grande para apuntar con más precisión. Nuevo en AJUSTES: CÁMARA: PRIMERA PERSONA (ves el partido desde los ojos de tu jugador; el joystick mueve hacia donde miras). El estadio VOLCÁN ya no tiene público ni rocas flotando sobre las porterías.', c: '#5dff8a' },   // update 65
   { t: 'TIRO REHECHO', d: 'Arrastra el joystick de TIRO y mira la línea verde: 1) poco = RASO, línea plana, el balón va por el césped; 2) un poco más = VASELINA, arco estrecho, alto y corto; 3) más = DIRECTO, una trompa larga y recta; 4) casi al límite = LARGO Y ALTO: el tiro potente que desde tu campo llega a la otra portería (ya no sale desviado). La línea sigue el vuelo real y el aro pequeño marca dónde cae. Más TIR = más rápido y más lejos. Un toque = directo a portería.', c: '#5dff8a' },   // update 64
   { t: 'TIRO EN 4 ZONAS', d: 'Arrastra el joystick del botón TIRO y, según lo lejos que lo estires: 1) RASO, el balón rueda por el césped; 2) VASELINA, bombeada, no va directa; 3) DIRECTO, tenso y a toda velocidad; 4) ALTO, casi al límite: se va arriba y desviado. El aro del joystick y la línea de puntos te enseñan qué tiro sale (el ALTO se ve rojizo). Más TIR = más velocidad y más alcance. Un toque = directo a portería.', c: '#5dff8a' },   // update 63
@@ -8228,7 +8268,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=65' : 'assets/audio/menu_musica.mp3?v=65'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=66' : 'assets/audio/menu_musica.mp3?v=66'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8272,7 +8312,7 @@ Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS,
 Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
 Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
 Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurable: true });
-Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K });   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
+Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
