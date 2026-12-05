@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=78';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=79';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '78';   // update 78: REGATE CON JOYSTICK (ajuste REGATE: BOTÓN / JOYSTICK), sonido metálico al dar al palo / larguero y fuera la cámara AL HOMBRO; update 77: CARGA INSTANTÁNEA (el estadio CHAMPIONS se deja listo en el menú: texturas, shaders y geometría; glb en caché del SW); update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '79';   // update 79: TODOS LOS REGATES EN JOYSTICK (el joystick de regate lee la gramática del patrón: rueda, arrastre, bicicleta, sombreritos, croqueta, cadenas + arrancada); update 78: REGATE CON JOYSTICK (ajuste REGATE: BOTÓN / JOYSTICK), sonido metálico al dar al palo / larguero y fuera la cámara AL HOMBRO; update 77: CARGA INSTANTÁNEA (el estadio CHAMPIONS se deja listo en el menú: texturas, shaders y geometría; glb en caché del SW); update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=78';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=79';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -2805,86 +2805,146 @@ function pgEnd(e, cancel) {
   if (cola) LOG('patron_cola', user, { m: moves.join('+') });
   PG.hideT = setTimeout(() => { patronGrid.className = ''; }, ok || cola ? 460 : 560);
 }
-// ===================== u78 (t166u): REGATE CON JOYSTICK (ajuste REGATE: BOTÓN / JOYSTICK; BOTÓN por defecto) =====================
-// Con JOYSTICK el botón REGATES se convierte en un mini-joystick (mismo sitio, mismo tamaño y halo táctil). Se arrastra el pulgar en una
-// dirección (relativa a hacia dónde mira tu jugador, como el patrón: arriba = hacia delante) y el regate sale al pasar el umbral (o al soltar
-// si no se llegó, pasada la zona muerta). Mismos trucos, animaciones, enfriamientos y lógica de éxito que el botón:
-//   ← / → = RUEDA (salida lateral, la del patrón → / ←) · ↓ = ARRASTRE (cola de vaca, la del patrón ↓) · ↑ = ARRANCADA (el regate
-//   clásico tryDribble: toque largo hacia delante y acelerón). Si se pide durante el enfriamiento o el truco anterior, queda en búfer
-//   (PAT.buf s), igual que el patrón. Un solo regate por arrastre: para otro, soltar y volver a arrastrar.
-const RJ = { id: null, sx: 0, sy: 0, R: 42, k: null, done: false, n: 0, last: null, buf: null, hideT: 0, DEAD: 0.3, FIRE: 0.62, KNOB: 0.55 };
-const RJ_MOVE = { L: 'L', R: 'R', D: 'B', U: 'F' }, RJ_NAMES = { L: '◄ RUEDA', R: 'RUEDA ►', D: 'ARRASTRE ▼', U: 'ARRANCADA ▲' };
+// ===================== u78 (t166u) + u79 (t169u): REGATE CON JOYSTICK — TODOS LOS REGATES =====================
+// Ajuste REGATE: BOTÓN (patrón, por defecto) / JOYSTICK. Con JOYSTICK el botón REGATES es un mini-joystick (mismo sitio, tamaño y halo).
+// u79: da acceso a TODOS los regates del juego con la MISMA gramática que el patrón (patParseDirs: mismos trucos, cadenas, enfriamientos,
+// búfer y lógica de éxito) + la ARRANCADA (tryDribble). Se arrastra el pulgar desde donde toca; cada tramo de RJ.th px es una dirección
+// de 8 (relativa a hacia dónde mira tu jugador: arriba = delante). El regate sale al PARAR el pulgar (RJ.dwell ms; RJ.dwellV tras ↑ / ↓,
+// que pueden seguir a sombrerito o bicicleta), al SOLTAR, o al instante en un sombrerito (cierra la cadena) ya cruzado el centro.
+//   ↑ ARRANCADA · → ← RUEDA · ↓ (↘ ↙) ARRASTRE · ↗ ↖ BICICLETA · ↓↑ SOMBRERITO · ↑↓ SOMBRERITO DE TACÓN · →← / ←→ CROQUETA (ida y vuelta)
+//   Encadenar (hasta 3, como el patrón): varios trazos seguidos en un gesto (↓→ = arrastre + rueda), o, sin soltar, volver al centro y
+//   hacer otro gesto mientras dura el regate. Volver al centro al final NO cuenta (→ y vuelta = RUEDA; → cruzando a ← = CROQUETA).
+const RJ = { id: null, ox: 0, oy: 0, ax: 0, ay: 0, x: 0, y: 0, R: 42, th: 24, dead: 22, dirs: [], tMove: 0, armed: true, n: 0, last: null, buf: null, hideT: 0, nameT: 0,
+  chainN: 0, dwell: 120, dwellV: 190, KNOB: 0.55 };
+const RJ_FNAME = 'ARRANCADA ▲';
 function rjOn() { return AJ.regateModo === 'joy'; }
-function rjDir(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'); }   // 4 sectores de 90°
+function rjMoves(dirs) {   // trazos -> regates (gramática del patrón; ↑ suelto = ARRANCADA)
+  const mv = patParseDirs(dirs);
+  if (mv.length) return mv;
+  const d = dirs.filter((x, i) => x && (i === 0 || x !== dirs[i - 1]));
+  return d.length === 1 && d[0] === 'U' ? ['F'] : [];
+}
+function rjName(mv) {
+  if (!mv || !mv.length) return '';
+  if (mv.length >= 2 && mv.every((k, i) => (k === 'R' || k === 'L') && (i === 0 || k !== mv[i - 1]))) return 'CROQUETA ' + mv.map((k) => (k === 'R' ? '►' : '◄')).join(' ');
+  return mv.map((k) => (k === 'F' ? RJ_FNAME : PAT_NAMES[k])).join(' + ');
+}
 function rjCanF(a) { return !!a && ball.owner === a && !a.keeper && !a.pm && !(a.dribbleCd > 0) && a.stun <= 0 && a.dribbleT <= 0 && a.dashT <= 0 && a.freezeT <= 0 && a.slipT <= 0 && a.chargeT <= 0 && !a.kickPending && !a.jumping; }
-function rjDo(k) {
-  if (!user) return false;
-  if (k === 'U') return rjCanF(user) ? tryDribble(user, user.face.clone()) : false;
-  return tryPattern(user, [RJ_MOVE[k]]);
+function rjChainable(a, mv) {   // ¿se puede ENCADENAR al regate en curso? (como las cadenas del patrón: máx. PAT.max; el sombrerito cierra)
+  if (!a || !a.pm || ball.owner !== a || mv.includes('F')) return false;
+  const q = a.pmQ || [], tail = q.length ? q[q.length - 1] : a.pm.k;
+  return !/^H/.test(tail || '') && a.pm.type !== 'hat' && RJ.chainN + mv.length <= PAT.max;
+}
+function rjExec(mv) {   // -> 'ok' | 'cadena' | 'cola' | 'mal'
+  const u = user; if (!u || !mv.length) return 'mal';
+  if (u.pm && rjChainable(u, mv)) { u.pmQ = (u.pmQ || []).concat(mv); RJ.chainN += mv.length; return 'cadena'; }
+  let ok = false;
+  if (mv[0] === 'F') ok = rjCanF(u) ? tryDribble(u, u.face.clone()) : false;
+  else { ok = tryPattern(u, mv); if (ok) RJ.chainN = mv.length; }
+  if (ok) return 'ok';
+  if (ball.owner === u && (u.patCd > 0 || u.pm || u.dribbleT > 0 || u.dashT > 0 || u.kickPending || (mv[0] === 'F' && u.dribbleCd > 0))) { RJ.buf = { mv, t: PAT.buf }; return 'cola'; }
+  return 'mal';
 }
 let rjEls = null;
+const RJ_ARROWS = ['U', 'UR', 'R', 'DR', 'D', 'DL', 'L', 'UL'];
 function rjBuild() {
   if (rjEls || !btnPatron) return rjEls;
   const b = document.createElement('div'); b.className = 'rjBase';
-  b.innerHTML = '<i class="rjFl rjU"></i><i class="rjFl rjD"></i><i class="rjFl rjL"></i><i class="rjFl rjR"></i><div class="rjKnob"></div>';
-  btnPatron.appendChild(b); rjEls = { base: b, knob: b.querySelector('.rjKnob') }; return rjEls;
+  b.innerHTML = RJ_ARROWS.map((d) => `<i class="rjFl rj${d}${d.length === 2 ? ' rjDiag' : ''}"></i>`).join('') + '<div class="rjKnob"></div>';
+  btnPatron.appendChild(b);
+  const nm = document.createElement('div'); nm.id = 'rjNombre'; nm.setAttribute('aria-hidden', 'true'); (app || document.body).appendChild(nm);
+  rjEls = { base: b, knob: b.querySelector('.rjKnob'), name: nm }; return rjEls;
 }
 function rjDraw(dx, dy, k, st) {
   const e = rjBuild(); if (!e) return;
   const L = Math.hypot(dx, dy), m = RJ.R * RJ.KNOB, f = L > m ? m / L : 1;
   e.knob.style.transform = L ? `translate(${(dx * f).toFixed(1)}px,${(dy * f).toFixed(1)}px)` : '';
   btnPatron.dataset.rj = k || ''; btnPatron.dataset.rjSt = st || '';
+  const tr = RJ.dirs.length ? RJ.dirs : (st ? RJ.lastDirs || [] : []); btnPatron.dataset.rjTr = tr.join(' ');
+  for (const d of RJ_ARROWS) { const a = e.base.querySelector('.rj' + d); if (a) a.classList.toggle('tr', tr.includes(d)); }
+}
+function rjShowName(txt, st, ms) {   // nombre del regate junto al joystick (en vivo y, al salir, un destello breve)
+  const e = rjBuild(); if (!e) return; clearTimeout(RJ.nameT);
+  const r = btnRect(btnPatron), ar = appRect();
+  if (r && r.width) { e.name.style.left = (r.left - ar.left) + 'px'; e.name.style.top = (r.top + r.height / 2 - ar.top) + 'px'; }   // a la izquierda del joystick (encima está TIRO)
+  e.name.textContent = txt || ''; e.name.className = txt ? 'on ' + (st || '') : '';
+  if (txt && ms) RJ.nameT = setTimeout(() => { e.name.className = ''; }, ms);
 }
 function rjStart(e) {
   if (RJ.id !== null || e.pointerId === joyId) return;
   if (S.mode !== 'play' || S.paused || !user || editor.on) return;
   e.preventDefault(); e.stopPropagation();
   RJ.id = e.pointerId; try { btnPatron.setPointerCapture(e.pointerId); } catch (_) {}
-  const r = btnRect(btnPatron); RJ.R = Math.max(30, (r && r.width ? r.width : 84) / 2);
-  RJ.sx = e.clientX; RJ.sy = e.clientY; RJ.k = null; RJ.done = false; clearTimeout(RJ.hideT);
-  btnPatron.classList.add('pulsado'); rjDraw(0, 0, null, '');
+  const r = btnRect(btnPatron); RJ.R = Math.max(26, (r && r.width ? r.width : 84) / 2);
+  RJ.th = THREE.MathUtils.clamp(RJ.R * 0.6, 20, 30); RJ.dead = RJ.th * 0.9;   // un tramo = 20-30 px (como el patrón: 26)
+  RJ.ox = RJ.ax = RJ.x = e.clientX; RJ.oy = RJ.ay = RJ.y = e.clientY; RJ.dirs = []; RJ.armed = true; RJ.tMove = performance.now();
+  clearTimeout(RJ.hideT); btnPatron.classList.add('pulsado'); rjDraw(0, 0, null, ''); rjShowName('', '');
 }
-function rjFeed(x, y, ev) {
-  const dx = x - RJ.sx, dy = y - RJ.sy, L = Math.hypot(dx, dy);
-  const k = L >= RJ.R * RJ.DEAD ? rjDir(dx, dy) : null;
-  if (!RJ.done) RJ.k = k;
-  rjDraw(dx, dy, RJ.done ? RJ.k : k, RJ.done ? btnPatron.dataset.rjSt : '');
-  if (!RJ.done && k && L >= RJ.R * RJ.FIRE) rjFire(k, ev);
+function rjFeed(x, y) {
+  RJ.x = x; RJ.y = y;
+  if (!RJ.armed) {   // tras un regate sin soltar: hay que volver al centro para el siguiente gesto (volver no es un regate)
+    if (Math.hypot(x - RJ.ox, y - RJ.oy) < RJ.dead) { RJ.armed = true; RJ.ax = x; RJ.ay = y; RJ.dirs = []; RJ.tMove = performance.now(); }
+    rjDraw(x - RJ.ox, y - RJ.oy, btnPatron.dataset.rj, btnPatron.dataset.rjSt); return;
+  }
+  const dx = x - RJ.ax, dy = y - RJ.ay;
+  if (Math.hypot(dx, dy) >= RJ.th) {
+    const d = patDir(dx, dy); RJ.ax = x; RJ.ay = y; RJ.tMove = performance.now();
+    if (RJ.dirs[RJ.dirs.length - 1] !== d && RJ.dirs.length < 12) { RJ.dirs.push(d); const mv = rjMoves(RJ.dirs); rjShowName(mv.length ? rjName(mv) : '…', 'vivo'); }
+  } else if (Math.hypot(dx, dy) > 5) RJ.tMove = performance.now();
+  // sombrerito al instante, pero solo cuando el pulgar ya ha CRUZADO el centro (si solo vuelve al centro es un arrastre)
+  if (RJ.dirs.length >= 2) { const mv = rjMoves(RJ.dirs), last = RJ.dirs[RJ.dirs.length - 1];
+    if (mv.length && /^H/.test(mv[mv.length - 1]) && Math.hypot(x - RJ.ox, y - RJ.oy) >= RJ.dead && patDir(x - RJ.ox, y - RJ.oy) === last) { rjCommit(false); return; } }
+  rjDraw(x - RJ.ox, y - RJ.oy, RJ.dirs[RJ.dirs.length - 1] || null, '');
 }
 function rjMove(e) {
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = evs && evs.length ? evs : [e];
-  for (const ev of list) { rjFeed(ev.clientX, ev.clientY, e); if (RJ.done) break; }
-  if (RJ.done) { const l = list[list.length - 1]; rjDraw(l.clientX - RJ.sx, l.clientY - RJ.sy, RJ.k, btnPatron.dataset.rjSt); }
+  for (const ev of list) rjFeed(ev.clientX, ev.clientY);
 }
-function rjFire(k, e) {
-  RJ.done = true; RJ.k = k;
-  if (e) markAction('patron', e);
-  const ok = rjDo(k); let cola = false;
-  if (!ok && user && ball.owner === user && (user.patCd > 0 || user.pm || user.dribbleT > 0 || user.dashT > 0 || user.kickPending || (k === 'U' && user.dribbleCd > 0))) { RJ.buf = { k, t: PAT.buf }; cola = true; }
-  RJ.n++; RJ.last = { k, m: RJ_MOVE[k], ok, cola, t: performance.now() };
-  btnPatron.dataset.rjSt = ok ? 'ok' : cola ? 'cola' : 'mal';
-  LOG(ok ? 'regate_joy' : cola ? 'regate_joy_cola' : 'regate_joy_fallido', user, { k, m: RJ_MOVE[k] });
-  return ok;
+function rjCommit(cancel, e) {   // lee el gesto y lanza el regate
+  if (!RJ.armed) return;
+  const inDead = Math.hypot(RJ.x - RJ.ox, RJ.y - RJ.oy) < RJ.dead;
+  const d2 = inDead && RJ.dirs.length >= 2 ? RJ.dirs.slice(0, -1) : RJ.dirs;   // el tramo final que vuelve al centro no es un regate
+  const dirs = RJ.dirs.slice(); RJ.armed = false;
+  if (cancel || !d2.length) { RJ.dirs = []; rjDraw(RJ.x - RJ.ox, RJ.y - RJ.oy, null, ''); rjShowName('', ''); if (!cancel && dirs.length) RJ.armed = true; return; }
+  const mv = rjMoves(d2);
+  if (e) markAction('patron', e); else markAction('patron', { timeStamp: performance.now() });
+  const st = mv.length ? rjExec(mv) : 'mal';
+  RJ.n++; RJ.last = { dirs: d2.join(' '), mv: mv.join('+'), name: rjName(mv), st, ok: st === 'ok' || st === 'cadena', cola: st === 'cola', t: performance.now() };
+  const k = d2[d2.length - 1]; RJ.lastDirs = d2.slice(); RJ.dirs = [];
+  rjDraw(RJ.x - RJ.ox, RJ.y - RJ.oy, k, st === 'mal' ? 'mal' : 'ok');
+  rjShowName(mv.length ? (st === 'cola' ? rjName(mv) : st === 'cadena' ? '+ ' + rjName(mv) : st === 'mal' ? 'ESPERA…' : rjName(mv)) : 'NO VALE', st === 'mal' ? 'mal' : 'ok', 650);
+  LOG(st === 'ok' || st === 'cadena' ? 'regate_joy' : st === 'cola' ? 'regate_joy_cola' : 'regate_joy_fallido', user, { dirs: d2.join(' '), m: mv.join('+'), st });
+  RJ.dirs = [];
+  if (Math.hypot(RJ.x - RJ.ox, RJ.y - RJ.oy) < RJ.dead) { RJ.armed = true; RJ.ax = RJ.x; RJ.ay = RJ.y; }
 }
 function rjEnd(e, cancel) {
   if (RJ.id === null) return;
-  if (!cancel && !RJ.done && e && e.clientX != null) rjFeed(e.clientX, e.clientY, e);
-  if (!cancel && !RJ.done && RJ.k) rjFire(RJ.k, e);
+  if (!cancel && e && e.clientX != null) rjFeed(e.clientX, e.clientY);
+  if (RJ.armed && RJ.dirs.length) rjCommit(!!cancel, e);
   RJ.id = null; btnPatron.classList.remove('pulsado');
-  const st = btnPatron.dataset.rjSt, k = RJ.done ? RJ.k : null; rjDraw(0, 0, k, st);
-  RJ.hideT = setTimeout(() => { if (RJ.id === null) rjDraw(0, 0, null, ''); }, st ? 320 : 0);
+  rjDraw(0, 0, btnPatron.dataset.rj, btnPatron.dataset.rjSt);
+  const st = btnPatron.dataset.rjSt; RJ.hideT = setTimeout(() => { if (RJ.id === null) { RJ.dirs = []; rjDraw(0, 0, null, ''); } }, st ? 320 : 0);
 }
-function rjReset() { if (RJ.id !== null) { try { btnPatron.releasePointerCapture(RJ.id); } catch (_) {} } RJ.id = null; RJ.buf = null; RJ.done = false; RJ.k = null; if (btnPatron) { btnPatron.classList.remove('pulsado'); rjDraw(0, 0, null, ''); } }
+function rjTick() {   // pulgar quieto -> sale el regate dibujado (sin soltar)
+  if (RJ.id === null || !RJ.armed || !RJ.dirs.length) return;
+  const idle = performance.now() - RJ.tMove, last = RJ.dirs[RJ.dirs.length - 1];
+  if (idle < (last === 'D' || last === 'U' ? RJ.dwellV : RJ.dwell)) return;   // ↓ / ↑ pueden seguir a sombrerito o bicicleta: espera algo más
+  if (Math.hypot(RJ.x - RJ.ox, RJ.y - RJ.oy) < RJ.dead && RJ.dirs.length === 1) { if (idle > 700) { RJ.dirs = []; rjDraw(0, 0, null, ''); rjShowName('', ''); } return; }   // fue y volvió sin llegar a nada: espera
+  rjCommit(false);
+}
+function rjReset() { if (RJ.id !== null) { try { btnPatron.releasePointerCapture(RJ.id); } catch (_) {} } RJ.id = null; RJ.buf = null; RJ.dirs = []; RJ.armed = true; if (btnPatron) { btnPatron.classList.remove('pulsado'); rjDraw(0, 0, null, ''); } }
 function rjBufUpdate(dt) {
+  rjTick();
+  if (!user || !user.pm) RJ.chainN = 0;
   if (!RJ.buf) return;
   RJ.buf.t -= dt;
   if (RJ.buf.t <= 0 || !user || ball.owner !== user || S.mode !== 'play') { RJ.buf = null; return; }
-  const k = RJ.buf.k;
-  if (k === 'U' ? rjCanF(user) : patCan(user)) { RJ.buf = null; const ok = rjDo(k); if (RJ.last) RJ.last.okBuf = ok; }
+  const mv = RJ.buf.mv;
+  if (mv[0] === 'F' ? rjCanF(user) : patCan(user)) { RJ.buf = null; const st = rjExec(mv); if (RJ.last) RJ.last.okBuf = st === 'ok'; }
 }
-function rjCdUi() {   // u78: enfriamiento en el joystick (aro = el del patrón; flechas apagadas mientras su regate no está listo)
+function rjCdUi() {   // enfriamiento en el joystick (aro = el del patrón; flechas apagadas mientras su regate no está listo)
   if (!btnPatron) return;
-  const u = user, lat = !!(u && (u.patCd > 0 || u.pm)), fw = !!(u && (u.dribbleCd > 0 || u.pm || u.dribbleT > 0));
+  const u = user, lat = !!(u && (u.patCd > 0 || (u.pm && !rjChainable(u, ['R'])))), fw = !!(u && (u.dribbleCd > 0 || u.pm || u.dribbleT > 0));
   btnPatron.classList.toggle('rjCdLat', lat); btnPatron.classList.toggle('rjCdF', fw); btnPatron.classList.toggle('cd', lat && fw);
 }
 function setRegateModo(m) {
@@ -6155,6 +6215,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'TODOS LOS REGATES EN JOYSTICK', d: 'El joystick de REGATE ya hace TODOS los regates del juego, igual que el botón: ↑ arrancada · → ← rueda · ↓ arrastre (cola de vaca) · ↗ ↖ bicicleta · ↓↑ sombrerito · ↑↓ sombrerito de tacón · →← croqueta (ida y vuelta). Encadena hasta 3 con trazos seguidos o volviendo al centro durante el regate. Sale al parar el pulgar o al soltar; el gesto reconocido se ilumina y el nombre del regate aparece junto al joystick. Tienes la lista en AJUSTES, junto a REGATE.', c: '#19c9b0' },
   { t: 'REGATE CON JOYSTICK', d: 'Nuevo ajuste REGATE: BOTÓN / JOYSTICK. Con JOYSTICK, el botón REGATES se convierte en un mini-joystick en el mismo sitio: arrastra el pulgar y el regate sale en esa dirección (respecto a hacia dónde mira tu bestia): ← → rueda hacia ese lado, ↓ arrastre (cola de vaca) y ↑ arrancada hacia delante. Mismos trucos y enfriamientos; BOTÓN sigue siendo lo normal. Además: ¡CLANG! metálico al dar al palo o al larguero (más fuerte cuanto más fuerte llega el balón) y adiós a la cámara AL HOMBRO (si la tenías, vuelves a la cámara normal).', c: '#19c9b0' },
   { t: 'CARGA INSTANTÁNEA', d: 'El CHAMPIONS STADIUM ya no se hace esperar al pulsar JUGAR: con ese campo elegido, el estadio se va preparando en segundo plano mientras estás en el menú (sin notar nada al tocar o mover la pantalla) y el archivo queda guardado en el móvil para las próximas veces. Si pulsas JUGAR antes de que termine, sigue por donde iba. Misma imagen que antes (sigue marcado como NUEVO).', c: '#7a5cff' },   // update 77
   { t: 'MÁS FPS EN ALTA Y ULTRA', d: 'ULTRA y ALTA mucho más fluidas en el CHAMPIONS STADIUM: el césped y las gradas calculan su luz por vértice (el destello del sol en los asientos sigue igual), las sombras solo se miran donde hay jugadores o balón y ULTRA en móvil dibuja a 2,2× en vez de 2,5× (sigue más nítido que ALTA). Mismas texturas y mismas sombras.', c: '#ff7a3d' },   // update 76
@@ -8625,7 +8686,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=78' : 'assets/audio/menu_musica.mp3?v=78'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=79' : 'assets/audio/menu_musica.mp3?v=79'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8672,7 +8733,7 @@ Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurab
 Object.assign(window.__game, { qualityTick, AA_ON });
 Object.assign(window.__game, { u75Opt: (on) => { ESTELAR_IRR.opt = !!on; for (const m of estelarMats) m.needsUpdate = true; } });
 Object.assign(window.__game, { u76Opt: (on) => { ESTELAR_VL.on = !!on; ML_SH.on = !!on; ML_SH.r[0].x = 0; for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); }, get estVL() { return { ...ESTELAR_VL }; }, mlSh: () => ({ on: ML_SH.on, n: ML_SH.r[0].x, r: ML_SH.r.slice(1, 1 + Math.max(0, ML_SH.r[0].x)).map((v) => v.toArray().map((x) => +x.toFixed(4))) }), u76Dbg: (k) => { ESTELAR_VL.dbg = k; for (const m of estelarMats) m.needsUpdate = true; }, u76Set: (o) => { Object.assign(ESTELAR_VL, o); for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); } });   // u76 (pruebas)   // u75 (pruebas): optimizaciones de shader on/off   // u68 (pruebas)
-Object.assign(window.__game, { RJ, rjOn, setRegateModo, POST_SFX, postClang, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
+Object.assign(window.__game, { RJ, rjOn, rjMoves, rjName, setRegateModo, POST_SFX, postClang, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {

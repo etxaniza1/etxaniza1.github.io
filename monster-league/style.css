@@ -1979,17 +1979,34 @@ body.editando #acciones .btnAccion{visibility:visible !important;pointer-events:
 body.regJoy #btnPatron .rjBase{display:block}
 body.regJoy #btnPatron .btnInner{display:none}
 body.regJoy #btnPatron{background:radial-gradient(circle at 50% 42%,#1bd0b6 0,#0e9c8a 62%,#0a7a6c 100%)}
-#btnPatron .rjFl{position:absolute;width:0;height:0;border:8px solid transparent;opacity:.8;--c:#fff;transition:opacity .08s;filter:drop-shadow(0 1px 0 rgba(6,40,36,.6))}
-#btnPatron .rjFl.rjU{left:50%;top:6%;margin-left:-8px;border-top:0;border-bottom:11px solid var(--c)}
-#btnPatron .rjFl.rjD{left:50%;bottom:6%;margin-left:-8px;border-bottom:0;border-top:11px solid var(--c)}
-#btnPatron .rjFl.rjL{top:50%;left:6%;margin-top:-8px;border-left:0;border-right:11px solid var(--c)}
-#btnPatron .rjFl.rjR{top:50%;right:6%;margin-top:-8px;border-right:0;border-left:11px solid var(--c)}
 #btnPatron .rjKnob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;
   background:radial-gradient(circle at 40% 34%,#fff 0,#e6fffb 45%,#9fe9dd 100%);box-shadow:0 0 0 3px rgba(6,60,52,.55),0 3px 0 rgba(6,40,36,.45)}
-#btnPatron.rjCdLat .rjFl.rjL,#btnPatron.rjCdLat .rjFl.rjR,#btnPatron.rjCdLat .rjFl.rjD,#btnPatron.rjCdF .rjFl.rjU{opacity:.18}
-#btnPatron[data-rj="U"] .rjFl.rjU,#btnPatron[data-rj="D"] .rjFl.rjD,#btnPatron[data-rj="L"] .rjFl.rjL,#btnPatron[data-rj="R"] .rjFl.rjR{opacity:1;--c:#3ff0d2;filter:drop-shadow(0 0 5px #3ff0d2)}
-#btnPatron[data-rj-st][data-rj="U"] .rjFl.rjU,#btnPatron[data-rj-st][data-rj="D"] .rjFl.rjD,#btnPatron[data-rj-st][data-rj="L"] .rjFl.rjL,#btnPatron[data-rj-st][data-rj="R"] .rjFl.rjR{opacity:1}
-#btnPatron[data-rj-st="ok"][data-rj="U"] .rjFl.rjU,#btnPatron[data-rj-st="ok"][data-rj="D"] .rjFl.rjD,#btnPatron[data-rj-st="ok"][data-rj="L"] .rjFl.rjL,#btnPatron[data-rj-st="ok"][data-rj="R"] .rjFl.rjR,
-#btnPatron[data-rj-st="cola"][data-rj="U"] .rjFl.rjU,#btnPatron[data-rj-st="cola"][data-rj="D"] .rjFl.rjD,#btnPatron[data-rj-st="cola"][data-rj="L"] .rjFl.rjL,#btnPatron[data-rj-st="cola"][data-rj="R"] .rjFl.rjR{--c:#ffe14a;filter:drop-shadow(0 0 6px #ffe14a)}
 #btnPatron[data-rj-st="ok"] .rjKnob,#btnPatron[data-rj-st="cola"] .rjKnob{background:radial-gradient(circle at 40% 34%,#fff 0,#fff3a8 45%,#ffd23a 100%)}
 #btnPatron[data-rj-st="mal"] .rjKnob{background:radial-gradient(circle at 40% 34%,#fff 0,#ffd0d0 45%,#ff7a7a 100%)}
+/* u79 (t169u): 8 direcciones (flechas en las diagonales más pequeñas), trazo reconocido iluminado y nombre del regate junto al joystick */
+#btnPatron .rjFl{position:absolute;inset:0;pointer-events:none;--c:#fff;--o:.8;transform:rotate(var(--a,0deg))}
+#btnPatron .rjFl::before{content:'';position:absolute;left:50%;top:5%;margin-left:-8px;width:0;height:0;border:8px solid transparent;border-top:0;border-bottom:11px solid var(--c);opacity:var(--o);transition:opacity .08s;filter:drop-shadow(0 1px 0 rgba(6,40,36,.6))}
+#btnPatron .rjFl.rjDiag{--o:.55}
+#btnPatron .rjFl.rjDiag::before{margin-left:-6px;border-width:0 6px 8px;top:9%}
+#btnPatron .rjUR{--a:45deg}#btnPatron .rjR{--a:90deg}#btnPatron .rjDR{--a:135deg}#btnPatron .rjD{--a:180deg}#btnPatron .rjDL{--a:225deg}#btnPatron .rjL{--a:270deg}#btnPatron .rjUL{--a:315deg}
+#btnPatron.rjCdLat .rjFl:not(.rjU),#btnPatron.rjCdF .rjFl.rjU{--o:.18}
+#btnPatron .rjFl.tr{--o:1!important;--c:#3ff0d2}
+#btnPatron .rjFl.tr::before{filter:drop-shadow(0 0 5px #3ff0d2)}
+#btnPatron[data-rj-st="ok"] .rjFl.tr{--c:#ffe14a}
+#btnPatron[data-rj-st="ok"] .rjFl.tr::before{filter:drop-shadow(0 0 6px #ffe14a)}
+#btnPatron[data-rj-st="mal"] .rjFl.tr{--c:#ff8a8a}
+#rjNombre{display:none;position:absolute;transform:translate(calc(-100% - 10px),-50%);pointer-events:none;z-index:27;white-space:nowrap;opacity:0;
+  font:400 clamp(13px,3.8vmin,19px) "Lilita One",system-ui,sans-serif;color:#fff;-webkit-text-stroke:1.5px #0b2a3a;text-shadow:0 2px 0 #0b2a3a;transition:opacity .25s}
+body.regJoy.enPartido #rjNombre{display:block}
+#rjNombre.on{opacity:1;transition:none}
+#rjNombre.vivo{opacity:.85;color:#bdfcf1}
+#rjNombre.ok{color:#ffe14a}
+#rjNombre.mal{color:#ff9a9a}
+/* u79: ayuda de gestos del joystick de regate (AJUSTES) */
+.ajNota.rjAyuda{max-width:clamp(260px,96vmin,470px)}
+.rjAyuda .rjLista{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+.rjAyuda .rjLista li{display:flex;align-items:center;gap:6px;min-width:0}
+.rjAyuda .rjLista li:last-child{grid-column:1 / -1}
+.rjAyuda .rjLista i{flex:none;font-style:normal;min-width:44px;text-align:center;padding:2px 6px;border-radius:9px;background:#0e9c8a;color:#fff;font:400 14px/1.2 "Lilita One",system-ui,sans-serif;box-shadow:0 2px 0 #06695c}
+.rjAyuda .rjLista li{text-align:left}
+.rjAyuda .rjLista span{color:#fff;font-size:.95em}
