@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=77';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=78';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '77';   // update 77: CARGA INSTANTÁNEA (el estadio CHAMPIONS se deja listo en el menú: texturas, shaders y geometría; glb en caché del SW); update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '78';   // update 78: REGATE CON JOYSTICK (ajuste REGATE: BOTÓN / JOYSTICK), sonido metálico al dar al palo / larguero y fuera la cámara AL HOMBRO; update 77: CARGA INSTANTÁNEA (el estadio CHAMPIONS se deja listo en el menú: texturas, shaders y geometría; glb en caché del SW); update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=77';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=78';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -823,8 +823,8 @@ function loadAjustes() {
   a.campo = [...CAMPOS, 'aleatorio'].includes(a.campo) ? a.campo : 'estadio';   // update 39: campo elegido (u70: + champions; antes la lista fija lo borraba al recargar)
   a.musica = a.musica !== false;   // update 48: música del menú (SÍ por defecto)
   a.fusionTR = a.fusionTR === true;   // update 48: FUSIONAR REGATE Y TURBO (NO por defecto)
-  a.camHombro = a.camHombro === true || a.primeraPersona === true;   // u69: cámara AL HOMBRO (NO por defecto); migra la «primera persona» de u65-u68
-  delete a.primeraPersona;
+  delete a.camHombro; delete a.primeraPersona;   // u78 (t166u): fuera la cámara AL HOMBRO (y la primera persona de u65-u68): quien la tuviera vuelve a la cámara normal
+  a.regateModo = a.regateModo === 'joy' ? 'joy' : 'boton';   // u78 (t166u): REGATE: BOTÓN (patrón, por defecto) / JOYSTICK
   a.swipeRegate = a.swipeRegate === true;   // update 51: regate con deslizamiento (NO por defecto, como el chut por deslizamiento)
   if (!a.ctrl || typeof a.ctrl !== 'object') a.ctrl = {};
   return a;
@@ -1189,89 +1189,11 @@ function updateBrawlCam(cfg, snap) {
     camera.lookAt(g2t(0, cfg.yLook || 0, 0));
   }
 }
-// u69: CÁMARA AL HOMBRO (Ajustes; sustituye a la primera persona de u65/u66). Detrás de tu jugador, muy cerca (≈2,5 m), un poco
-// por encima del hombro y desplazada a la derecha (estilo Fortnite): ves tu cuerpo y, a su izquierda-delante, el balón y la portería.
-// Rumbo: con el balón en los pies (o muy cerca) hacia donde corres/miras; si no, hacia el balón (cámara de balón de u66), siempre
-// suavizado (exponencial, sin tirones). Mandos relativos a la cámara; al arrastrar un joystick su «arriba» se fija al empezar (aim.fpYaw).
-// Colisión: la cámara no sale del recinto (vallas); si al chocar queda pegada al jugador, este se vuelve semitransparente.
-// En gol / celebración / final vuelve la cámara normal.
-const fp = { yaw: Math.PI / 2, pitch: -14, hid: null, t: 0, eye: 0, fade: 1, on: false }, _fpO = new THREE.Vector2(), _fpBox = new THREE.Box3(), _fpL = new THREE.Vector3();
-const FP = { FOV: 72, NEAR: 0.1, BACK: 2.6, SIDE: 1.3, UP: 0.75, K_LOOK: 7, AHEAD: 5, FIT: 0.8, K_OWN: 3.2, K_BALL: 4.2, K_PITCH: 4.5, K_POS: 20, P_MIN: -32, P_MAX: 42, NEAR_D: 1.6, FADE_D: 1.5, WALL: 0.35 };
-const FP_MODES = { play: 1, kickoff: 1, out: 1 };
-function fpActive() { return !!(AJ.camHombro && HORIZONTAL && user && FP_MODES[S.mode]); }
-function fpRot() { return fpActive() ? fp.yaw - Math.PI / 2 : 0; }
-function fpAimRot() { if (!fpActive()) return 0; if (aim.fpYaw == null) aim.fpYaw = fp.yaw; return aim.fpYaw - Math.PI / 2; }
-function fpRotV(v) { const r = fpRot(); if (r) v.rotateAround(_fpO, r); return v; }
-function fpFade(a, al) {   // semitransparente si la cámara queda pegada (choque con la valla); 1 = normal
-  al = al >= 0.97 ? 1 : Math.round(al * 10) / 10;
-  if (!a || !a.model || a._fpFade === al) return; a._fpFade = al; const on = al < 1;
-  a.model.traverse((o) => {
-    if (!o.isMesh || o.userData.shadowProxy) return;
-    if (o.userData.outline) { o.visible = !on; return; }
-    const ms = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of ms) { if (!m) continue;
-      if (on) { if (m.userData.fpT == null) { m.userData.fpT = m.transparent; m.userData.fpO = m.opacity; m.userData.fpD = m.depthWrite; } m.transparent = true; m.opacity = al; m.depthWrite = false; }
-      else if (m.userData.fpT != null) { m.transparent = m.userData.fpT; m.opacity = m.userData.fpO; m.depthWrite = m.userData.fpD; m.userData.fpT = null; }
-    }
-  });
-}
-function fpRestore() { if (fp.hid) { fp.hid.root.visible = true; fpFade(fp.hid, 1); fp.hid = null; } fp.on = false; }
-function fpEye(a) {   // altura de los ojos (≈ 90 % de la altura del modelo en reposo), una vez por jugador
-  if (a._fpEye == null) { _fpBox.setFromObject(a.model); const h = _fpBox.isEmpty() ? 2 * ESCALA : _fpBox.max.y - Math.max(0, _fpBox.min.y); a._fpEye = THREE.MathUtils.clamp(h * 0.9, 1.2, 4.5); }
-  return a._fpEye;
-}
-const _fpPos = new THREE.Vector3();
-function updateFpCam(snap) {
-  const now = performance.now(); if (!fp.on) { fp.on = true; snap = true; }
-  const dt = snap || !fp.t ? 1 : Math.min(0.1, (now - fp.t) / 1000); fp.t = now;
-  if (fp.hid !== user) { fpRestore(); fp.on = true; fp.hid = user; snap = true; }
-  user.root.visible = true;   // u69: tu jugador SE VE (antes se ocultaba)
-  const eye = fpEye(user), hgt = eye / 0.9, own = ball.owner === user;
-  const bx = ball.pos.x - user.pos.x, by = ball.pos.y - user.pos.y, d = Math.hypot(bx, by);
-  const near = own || d <= FP.NEAR_D;
-  let tgt;   // rumbo: hacia el balón; si lo llevas / lo tienes encima, hacia donde corres / miras
-  if (!near) tgt = Math.atan2(by, bx);
-  else { const sp = Math.hypot(user.vel.x, user.vel.y); tgt = sp > 1.2 ? Math.atan2(user.vel.y, user.vel.x) : Math.atan2(user.face.y, user.face.x); }
-  const k = snap ? 1 : 1 - Math.exp(-(own ? FP.K_OWN : FP.K_BALL) * dt);
-  fp.yaw = wrapAng(fp.yaw + wrapAng(tgt - fp.yaw) * k);
-  const cx = Math.cos(fp.yaw), cy = Math.sin(fp.yaw), rx = cy, ry = -cx;   // delante y derecha (en el suelo)
-  let px = user.pos.x - cx * FP.BACK + rx * FP.SIDE, py = user.pos.y - cy * FP.BACK + ry * FP.SIDE;
-  // colisión con el recinto: la cámara no atraviesa vallas ni gradas
-  const LX = WX - FP.WALL, LY = WY - FP.WALL;
-  px = THREE.MathUtils.clamp(px, -LX, LX); py = THREE.MathUtils.clamp(py, -LY, LY);
-  const camH = hgt * 0.92 + FP.UP, hv = FP.FOV / 2 * FP.FIT;
-  // a dónde mirar: con el balón cerca, por delante del jugador; si no, al balón (que nunca se salga de la pantalla)
-  let tx, ty, tz;
-  if (near) { tx = user.pos.x + cx * FP.AHEAD; ty = user.pos.y + cy * FP.AHEAD; tz = 0; }
-  else { tx = ball.pos.x; ty = ball.pos.y; tz = ball.pos.z; }
-  const hd = Math.max(0.5, Math.hypot(tx - px, ty - py));
-  const pt = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.atan2(tz - camH, hd)), FP.P_MIN, FP.P_MAX);
-  fp.pitch = snap ? pt : fp.pitch + (pt - fp.pitch) * (1 - Math.exp(-FP.K_PITCH * dt));
-  // encuadre: que se vean los pies de tu jugador (tope arriba) y que el balón nunca se salga por arriba ni por abajo (manda el balón)
-  const R2D = THREE.MathUtils.radToDeg, dU = Math.max(0.3, Math.hypot(user.pos.x - px, user.pos.y - py)), dB = Math.max(0.3, Math.hypot(ball.pos.x - px, ball.pos.y - py));
-  const feetA = R2D(Math.atan2(0.05 - camH, dU)), ballA = R2D(Math.atan2(ball.pos.z - camH, dB));
-  if (dU > FP.FADE_D) fp.pitch = Math.min(fp.pitch, feetA + hv);   // pegada a la valla no se puede encuadrar el cuerpo entero: no mirar al suelo
-  fp.pitch = THREE.MathUtils.clamp(fp.pitch, ballA - hv, ballA + hv);
-  _fpPos.copy(g2tS(px, py, camH));
-  if (snap || camera.position.distanceToSquared(_fpPos) > 100) camera.position.copy(_fpPos);
-  else camera.position.lerp(_fpPos, 1 - Math.exp(-FP.K_POS * dt));   // suaviza el choque con la valla (sin saltos)
-  camera.up.set(0, 1, 0);
-  const pr = THREE.MathUtils.degToRad(fp.pitch), cp = Math.cos(pr) * 10, cpx = camera.position.x, cpz = camera.position.z;
-  // se mira DESDE la cámara hacia el objetivo (balón / punto por delante): el balón queda en el centro y tu jugador a la izquierda, sin taparlo
-  const lyT = Math.atan2(ty + cpz, tx - cpx); fp.ly = snap || fp.ly == null ? lyT : wrapAng(fp.ly + wrapAng(lyT - fp.ly) * (1 - Math.exp(-FP.K_LOOK * dt)));   // suavizado (sin giros bruscos)
-  const ly = fp.ly, lx = Math.cos(ly), lz = Math.sin(ly);
-  camera.lookAt(_fpL.set(cpx + lx * cp, camera.position.y + Math.sin(pr) * 10, cpz - lz * cp));
-  camera.fov = FP.FOV; camera.near = FP.NEAR;
-  // si la cámara queda pegada al jugador (choque con la valla), este se vuelve semitransparente
-  const cd = Math.hypot(cpx - user.pos.x, -cpz - user.pos.y);
-  fp.fade = THREE.MathUtils.clamp((cd - 0.6) / (FP.FADE_D - 0.6), 0.3, 1); fpFade(user, fp.fade);
-}
+// u78 (t166u): la cámara AL HOMBRO (u69) se ha quitado: solo queda la cámara normal (ajustes guardados migrados en loadAjustes).
 function updateHorizCam(snap) {
   if (!HORIZONTAL) return;
   const cfg = camCfg();
-  if (estelarObj && campoActual === 'champions') estelarSurVis();   // u70
-  if (fpActive()) { updateFpCam(snap); camera.updateProjectionMatrix(); applyCamClip(false); return; }
-  fpRestore(); if (camera.near !== 1) camera.near = 1;
+  if (camera.near !== 1) camera.near = 1;
   if (cfg.layout === 'brawl') updateBrawlCam(cfg, snap);
   else updateSideCam(cfg, snap);
   camera.fov = cfg.fov;
@@ -1550,7 +1472,32 @@ const sfx = {
   dash: () => beep(180, 0.1, 'sawtooth', 0.06, -80),
   miss: () => beep(110, 0.16, 'square', 0.05, -40),
   header: () => { beep(240, 0.09, 'triangle', 0.2, -110); beep(520, 0.05, 'sine', 0.05, 0); },   // update 30
+  post: (v) => postClang(v),   // u78 (t166u): ¡CLANG! al dar al palo o al larguero
 };
+// u78 (t166u): sonido METÁLICO del palo / larguero, sintetizado (WebAudio, como el resto de efectos). Un tubo de metal golpeado: parciales
+// inarmónicos (≈ 1 : 2,76 : 5,40 : 8,93, modos de flexión de una barra) que se apagan en ~0,9 s (los agudos antes) + un chasquido corto
+// de ruido filtrado para el golpe. El volumen depende de la velocidad del impacto (m/s): roce flojo = tintineo bajito, trallazo = CLANG
+// fuerte. Sin repeticiones: como mucho uno cada 150 ms (el choque puede repetirse en varios subpasos de la física).
+const POST_SFX = { n: 0, last: -1e9, vol: 0, v: 0, gap: 150, skip: 0 };
+function postClang(v) {
+  const now = performance.now();
+  if (now - POST_SFX.last < POST_SFX.gap) { POST_SFX.skip++; return false; }
+  POST_SFX.last = now; POST_SFX.n++; POST_SFX.v = v;
+  const k = THREE.MathUtils.clamp((v - 2) / 22, 0.12, 1), vol = 0.05 + 0.25 * k; POST_SFX.vol = vol;   // 0,05-0,30 (el chut va a 0,25)
+  if (!actx) return true;
+  const t0 = actx.currentTime, out = actx.createGain(); out.gain.value = vol; out.connect(actx.destination);
+  const base = 560 + Math.random() * 40;
+  for (const [r, a, d] of [[1, 1, 0.95], [2.76, 0.55, 0.6], [5.4, 0.32, 0.35], [8.93, 0.16, 0.2]]) {
+    const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = base * r;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(a, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d * (0.6 + 0.4 * k));
+    o.connect(g).connect(out); o.start(t0); o.stop(t0 + d + 0.05);
+  }
+  if (!_nb) { _nb = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const dd = _nb.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = Math.random() * 2 - 1; }
+  const n = actx.createBufferSource(), f = actx.createBiquadFilter(), ng = actx.createGain();
+  n.buffer = _nb; f.type = 'highpass'; f.frequency.value = 2500; ng.gain.setValueAtTime(0.5, t0); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
+  n.connect(f).connect(ng).connect(out); n.start(t0); n.stop(t0 + 0.08);
+  return true;
+}
 // update 45: toque de interfaz (solo si el audio ya está activo: no crea el contexto)
 function uiTap() { if (actx) beep(700, 0.05, 'triangle', 0.035, 220); }
 document.addEventListener('pointerdown', (e) => { const b = e.target.closest && e.target.closest('#menu .lbBtn, #menu .lbModo, #menu .lbPerfil, #menu .lbCopas, #menu .lbCampo, #menu .lbMonedas, #menu .lbChapas, #menu .mEngranaje, #menu .mFlecha, #menu .lbModoCard');
@@ -2100,7 +2047,7 @@ joyZona.addEventListener('touchcancel', joyTouchEnd, { passive: false });
 // al soltar se ejecuta. Volver al centro cancela. Independiente del joystick de mover (multitáctil).
 const AIM_TAP_MS = 180, AIM_SHOW_MS = 110;
 const aimJoy = document.getElementById('aimJoy'), aimKnob = document.getElementById('aimKnob');
-const aim = { id: null, kind: null, el: null, cx: 0, cy: 0, t0: 0, dragged: false, shown: false, dx: 0, dy: 0, R: 60, dir: new THREE.Vector2(0, 1), power: 0, cancel: false, active: false, fpYaw: null };
+const aim = { id: null, kind: null, el: null, cx: 0, cy: 0, t0: 0, dragged: false, shown: false, dx: 0, dy: 0, R: 60, dir: new THREE.Vector2(0, 1), power: 0, cancel: false, active: false };
 function aimRadius(el, kind) {
   const r = btnRect(el), base = Math.max(46, Math.min(84, r.width * 0.95));
   if (kind !== 'chutar') return base;
@@ -2130,7 +2077,7 @@ function aimUpdateFromPointer(x, y) {
   if (aimKnob) aimKnob.style.transform = `translate(${aim.dx}px,${aim.dy}px)`;
   aim.cancel = aim.dragged && L < aimDeadPx();
   if (L > 1) {   // pantalla arriba = hacia la portería rival (+y), cámara G mira a +y
-    const raw = Math.atan2(-dy, dx) + fpAimRot();   // u65: en primera persona, «arriba» = hacia donde miras (u66: fijado al empezar a arrastrar)
+    const raw = Math.atan2(-dy, dx);
     const w = AJ.aimAssist && aim.dragged && aim.kind === 'chutar' ? goalWindow() : null;
     if (w && aim.rawAng !== undefined) {
       // update 15: fricción de mira. Si la dirección pasa por la portería rival, el giro del dedo cuenta al 45 % y hay un leve imán
@@ -2163,7 +2110,7 @@ function goalWindow() {
 function moveDir() {
   const d = new THREE.Vector2(input.jx, input.jy);
   if (input.keys.u) d.y += 1; if (input.keys.d) d.y -= 1; if (input.keys.l) d.x -= 1; if (input.keys.r) d.x += 1;
-  return d.lengthSq() > 0.04 ? fpRotV(d.normalize()) : null;
+  return d.lengthSq() > 0.04 ? d.normalize() : null;
 }
 // u61: TODAS las rutas de tiro (toque y arrastre del botón TIRO, teclado, IA, especiales) acaban en shoot() -> releaseShot()
 // con trunkParams. No hay otra física de tiro.
@@ -2246,7 +2193,7 @@ function aimEnd(e, cancelAll) {
     else { if (quick) tryDribble(user); else tryDribble(user, aim.dir); }
   } else if (aim.cancel) LOG('apuntado_cancelado', user, { kind });
   el.classList.remove('pulsado', 'apuntando');
-  aim.fpYaw = null; aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false;
+  aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false;
   lastAimEndAt = performance.now();
   showAimJoy(false);
 }
@@ -2795,6 +2742,7 @@ function pgPreview() {   // update 36: nombre del truco en vivo mientras se desl
   nm.classList.toggle('vivo', !!PG.dirs.length);
 }
 function pgStart(e) {
+  if (rjOn()) return rjStart(e);   // u78: REGATE: JOYSTICK
   if (PG.id !== null || e.pointerId === joyId) return;
   if (S.mode !== 'play' || S.paused || !user || editor.on) return;
   e.preventDefault(); e.stopPropagation();
@@ -2827,6 +2775,7 @@ function pgFeed(x, y) {   // un punto del dedo: cuando se aleja PAT.th px del an
   return true;
 }
 function pgMove(e) {
+  if (RJ.id !== null && e.pointerId === RJ.id) return rjMove(e);   // u78
   if (e.pointerId !== PG.id) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = evs && evs.length ? evs : [e];
   let ch = false;
@@ -2836,6 +2785,7 @@ function pgMove(e) {
   pgDraw(lx + (last.clientX - PG.ax) - 0 * ar.left, ly + (last.clientY - PG.ay));
 }
 function pgEnd(e, cancel) {
+  if (RJ.id !== null && e && e.pointerId === RJ.id) return rjEnd(e, cancel);   // u78
   if (PG.id === null || (e && e.pointerId !== PG.id)) return;
   PG.id = null; btnPatron.classList.remove('pulsado');
   if (e && !cancel && e.clientX != null) { if (pgFeed(e.clientX, e.clientY)) pgPreview(); }
@@ -2854,6 +2804,96 @@ function pgEnd(e, cancel) {
   if (!ok && !cola && !cancel && PG.dirs.length) LOG('patron_fallido', user, { dirs: PG.dirs.join(' '), m: moves.join('+') });
   if (cola) LOG('patron_cola', user, { m: moves.join('+') });
   PG.hideT = setTimeout(() => { patronGrid.className = ''; }, ok || cola ? 460 : 560);
+}
+// ===================== u78 (t166u): REGATE CON JOYSTICK (ajuste REGATE: BOTÓN / JOYSTICK; BOTÓN por defecto) =====================
+// Con JOYSTICK el botón REGATES se convierte en un mini-joystick (mismo sitio, mismo tamaño y halo táctil). Se arrastra el pulgar en una
+// dirección (relativa a hacia dónde mira tu jugador, como el patrón: arriba = hacia delante) y el regate sale al pasar el umbral (o al soltar
+// si no se llegó, pasada la zona muerta). Mismos trucos, animaciones, enfriamientos y lógica de éxito que el botón:
+//   ← / → = RUEDA (salida lateral, la del patrón → / ←) · ↓ = ARRASTRE (cola de vaca, la del patrón ↓) · ↑ = ARRANCADA (el regate
+//   clásico tryDribble: toque largo hacia delante y acelerón). Si se pide durante el enfriamiento o el truco anterior, queda en búfer
+//   (PAT.buf s), igual que el patrón. Un solo regate por arrastre: para otro, soltar y volver a arrastrar.
+const RJ = { id: null, sx: 0, sy: 0, R: 42, k: null, done: false, n: 0, last: null, buf: null, hideT: 0, DEAD: 0.3, FIRE: 0.62, KNOB: 0.55 };
+const RJ_MOVE = { L: 'L', R: 'R', D: 'B', U: 'F' }, RJ_NAMES = { L: '◄ RUEDA', R: 'RUEDA ►', D: 'ARRASTRE ▼', U: 'ARRANCADA ▲' };
+function rjOn() { return AJ.regateModo === 'joy'; }
+function rjDir(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'); }   // 4 sectores de 90°
+function rjCanF(a) { return !!a && ball.owner === a && !a.keeper && !a.pm && !(a.dribbleCd > 0) && a.stun <= 0 && a.dribbleT <= 0 && a.dashT <= 0 && a.freezeT <= 0 && a.slipT <= 0 && a.chargeT <= 0 && !a.kickPending && !a.jumping; }
+function rjDo(k) {
+  if (!user) return false;
+  if (k === 'U') return rjCanF(user) ? tryDribble(user, user.face.clone()) : false;
+  return tryPattern(user, [RJ_MOVE[k]]);
+}
+let rjEls = null;
+function rjBuild() {
+  if (rjEls || !btnPatron) return rjEls;
+  const b = document.createElement('div'); b.className = 'rjBase';
+  b.innerHTML = '<i class="rjFl rjU"></i><i class="rjFl rjD"></i><i class="rjFl rjL"></i><i class="rjFl rjR"></i><div class="rjKnob"></div>';
+  btnPatron.appendChild(b); rjEls = { base: b, knob: b.querySelector('.rjKnob') }; return rjEls;
+}
+function rjDraw(dx, dy, k, st) {
+  const e = rjBuild(); if (!e) return;
+  const L = Math.hypot(dx, dy), m = RJ.R * RJ.KNOB, f = L > m ? m / L : 1;
+  e.knob.style.transform = L ? `translate(${(dx * f).toFixed(1)}px,${(dy * f).toFixed(1)}px)` : '';
+  btnPatron.dataset.rj = k || ''; btnPatron.dataset.rjSt = st || '';
+}
+function rjStart(e) {
+  if (RJ.id !== null || e.pointerId === joyId) return;
+  if (S.mode !== 'play' || S.paused || !user || editor.on) return;
+  e.preventDefault(); e.stopPropagation();
+  RJ.id = e.pointerId; try { btnPatron.setPointerCapture(e.pointerId); } catch (_) {}
+  const r = btnRect(btnPatron); RJ.R = Math.max(30, (r && r.width ? r.width : 84) / 2);
+  RJ.sx = e.clientX; RJ.sy = e.clientY; RJ.k = null; RJ.done = false; clearTimeout(RJ.hideT);
+  btnPatron.classList.add('pulsado'); rjDraw(0, 0, null, '');
+}
+function rjFeed(x, y, ev) {
+  const dx = x - RJ.sx, dy = y - RJ.sy, L = Math.hypot(dx, dy);
+  const k = L >= RJ.R * RJ.DEAD ? rjDir(dx, dy) : null;
+  if (!RJ.done) RJ.k = k;
+  rjDraw(dx, dy, RJ.done ? RJ.k : k, RJ.done ? btnPatron.dataset.rjSt : '');
+  if (!RJ.done && k && L >= RJ.R * RJ.FIRE) rjFire(k, ev);
+}
+function rjMove(e) {
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null, list = evs && evs.length ? evs : [e];
+  for (const ev of list) { rjFeed(ev.clientX, ev.clientY, e); if (RJ.done) break; }
+  if (RJ.done) { const l = list[list.length - 1]; rjDraw(l.clientX - RJ.sx, l.clientY - RJ.sy, RJ.k, btnPatron.dataset.rjSt); }
+}
+function rjFire(k, e) {
+  RJ.done = true; RJ.k = k;
+  if (e) markAction('patron', e);
+  const ok = rjDo(k); let cola = false;
+  if (!ok && user && ball.owner === user && (user.patCd > 0 || user.pm || user.dribbleT > 0 || user.dashT > 0 || user.kickPending || (k === 'U' && user.dribbleCd > 0))) { RJ.buf = { k, t: PAT.buf }; cola = true; }
+  RJ.n++; RJ.last = { k, m: RJ_MOVE[k], ok, cola, t: performance.now() };
+  btnPatron.dataset.rjSt = ok ? 'ok' : cola ? 'cola' : 'mal';
+  LOG(ok ? 'regate_joy' : cola ? 'regate_joy_cola' : 'regate_joy_fallido', user, { k, m: RJ_MOVE[k] });
+  return ok;
+}
+function rjEnd(e, cancel) {
+  if (RJ.id === null) return;
+  if (!cancel && !RJ.done && e && e.clientX != null) rjFeed(e.clientX, e.clientY, e);
+  if (!cancel && !RJ.done && RJ.k) rjFire(RJ.k, e);
+  RJ.id = null; btnPatron.classList.remove('pulsado');
+  const st = btnPatron.dataset.rjSt, k = RJ.done ? RJ.k : null; rjDraw(0, 0, k, st);
+  RJ.hideT = setTimeout(() => { if (RJ.id === null) rjDraw(0, 0, null, ''); }, st ? 320 : 0);
+}
+function rjReset() { if (RJ.id !== null) { try { btnPatron.releasePointerCapture(RJ.id); } catch (_) {} } RJ.id = null; RJ.buf = null; RJ.done = false; RJ.k = null; if (btnPatron) { btnPatron.classList.remove('pulsado'); rjDraw(0, 0, null, ''); } }
+function rjBufUpdate(dt) {
+  if (!RJ.buf) return;
+  RJ.buf.t -= dt;
+  if (RJ.buf.t <= 0 || !user || ball.owner !== user || S.mode !== 'play') { RJ.buf = null; return; }
+  const k = RJ.buf.k;
+  if (k === 'U' ? rjCanF(user) : patCan(user)) { RJ.buf = null; const ok = rjDo(k); if (RJ.last) RJ.last.okBuf = ok; }
+}
+function rjCdUi() {   // u78: enfriamiento en el joystick (aro = el del patrón; flechas apagadas mientras su regate no está listo)
+  if (!btnPatron) return;
+  const u = user, lat = !!(u && (u.patCd > 0 || u.pm)), fw = !!(u && (u.dribbleCd > 0 || u.pm || u.dribbleT > 0));
+  btnPatron.classList.toggle('rjCdLat', lat); btnPatron.classList.toggle('rjCdF', fw); btnPatron.classList.toggle('cd', lat && fw);
+}
+function setRegateModo(m) {
+  AJ.regateModo = m === 'joy' ? 'joy' : 'boton'; saveAjustes();
+  const on = rjOn(); document.body.classList.toggle('regJoy', on); if (on) rjBuild();
+  rjReset(); if (on && PG.id !== null && PG.id !== FU_PID) pgEnd(null, true);
+  if (btnPatron) btnPatron.setAttribute('aria-label', on ? 'Regate (joystick)' : 'Regates por patrón');
+  const b = document.getElementById('ajRegateModo'); if (b) { b.textContent = 'REGATE: ' + (on ? 'JOYSTICK' : 'BOTÓN'); b.classList.toggle('on', on); }
+  const n1 = document.getElementById('ajPatronNota'), n2 = document.getElementById('ajRegateJoyNota'); if (n1) n1.style.display = on ? 'none' : ''; if (n2) n2.style.display = on ? '' : 'none';
 }
 // ===================== update 48 (t106u): FUSIONAR REGATE Y TURBO (ajuste, NO por defecto) =====================
 // TURBO se convierte en un joystick mientras lo mantienes: sigues esprintando y, con balón, mover el pulgar dibuja los MISMOS regates
@@ -2920,6 +2960,7 @@ function setFusion(on) {
   if (!AJ.fusionTR && FU.on) fuCommit(true);
 }
 function pgBufUpdate(dt) {   // update 36: ejecuta el truco que quedó en el búfer
+  rjBufUpdate(dt);   // u78
   fuTick();   // update 48: turbo fusionado (se ejecuta al parar el pulgar)
   if (!PG.buf) return;
   PG.buf.t -= dt;
@@ -2931,7 +2972,7 @@ if (btnPatron) {
   btnPatron.addEventListener('pointermove', pgMove);
   btnPatron.addEventListener('pointerup', (e) => pgEnd(e, false));
   btnPatron.addEventListener('pointercancel', (e) => pgEnd(e, true));
-  btnPatron.addEventListener('lostpointercapture', (e) => { if (e.pointerId === PG.id) pgEnd(e, false); });
+  btnPatron.addEventListener('lostpointercapture', (e) => { if (e.pointerId === PG.id || e.pointerId === RJ.id) pgEnd(e, false); });
   btnPatron.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   btnPatron.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -3158,6 +3199,7 @@ function collideCircle2D(cx, cy, r, restitution) {
   if (L < min && L > 1e-5) {
     const nx = dx / L, ny = dy / L; ball.pos.x = cx + nx * min; ball.pos.y = cy + ny * min;
     const vn = ball.vel.x * nx + ball.vel.y * ny;
+    ball._hitV = vn < 0 ? -vn : 0;   // u78: velocidad del impacto (sonido del palo)
     if (vn < 0) { ball.vel.x -= (1 + restitution) * vn * nx; ball.vel.y -= (1 + restitution) * vn * ny; if (-vn > 4) sfx.kick(0.1); }
     return true;
   }
@@ -3328,12 +3370,12 @@ function stepBall(dt, prev) {
     const gl = s * HL, back = s * (HL + GD);
     const inY = (y) => (s > 0 ? (y > gl && y < back) : (y < gl && y > back));
     // postes y larguero
-    if (b.pos.z < GH + BR) { const sp0 = Math.hypot(b.vel.x, b.vel.y); if (collideCircle2D(POST_X, gl, POST_R, 0.62) | collideCircle2D(-POST_X, gl, POST_R, 0.62)) { b.vel.z *= 0.9; b.backspin = 0; if (sp0 > 6) b.postHit = 'palo'; } }
+    if (b.pos.z < GH + BR) { const sp0 = Math.hypot(b.vel.x, b.vel.y); if (collideCircle2D(POST_X, gl, POST_R, 0.62) | collideCircle2D(-POST_X, gl, POST_R, 0.62)) { b.vel.z *= 0.9; b.backspin = 0; if (sp0 > 6) b.postHit = 'palo'; if (b._hitV > 1.5) sfx.post(b._hitV); } }
     if (Math.abs(b.pos.x) < POST_X) {
       const dy = b.pos.y - gl, dz = b.pos.z - GH, L = Math.hypot(dy, dz), min = POST_R + BR;
       if (L < min && L > 1e-5) {
         const ny = dy / L, nz = dz / L; b.pos.y = gl + ny * min; b.pos.z = GH + nz * min;
-        const vn = b.vel.y * ny + b.vel.z * nz; if (vn < 0) { b.vel.y -= 1.62 * vn * ny; b.vel.z -= 1.62 * vn * nz; b.vel.x *= 0.9; b.backspin = 0; if (-vn > 3) sfx.kick(0.1); if (-vn > 4) b.postHit = 'larguero'; }
+        const vn = b.vel.y * ny + b.vel.z * nz; if (vn < 0) { b.vel.y -= 1.62 * vn * ny; b.vel.z -= 1.62 * vn * nz; b.vel.x *= 0.9; b.backspin = 0; if (-vn > 3) sfx.kick(0.1); if (-vn > 4) b.postHit = 'larguero'; if (-vn > 1.5) sfx.post(-vn); }
       }
     }
     // ¿balón dentro de la portería (incluida la red abombada)? así no se confunde con choques desde fuera
@@ -5334,7 +5376,7 @@ function update(dt) {
   const wish = new THREE.Vector2(input.jx, input.jy);
   if (input.keys.u) wish.y += 1; if (input.keys.d) wish.y -= 1; if (input.keys.l) wish.x -= 1; if (input.keys.r) wish.x += 1;
   if (user && user.invertT > 0) wish.multiplyScalar(-1);   // update 29: INTERFERENCIA (controles invertidos)
-  if (wish.lengthSq() > 1e-6) fpRotV(wish.normalize());   // u65: primera persona = relativo a la cámara   // update 23: el joystick solo da dirección; cualquier inclinación (fuera de la zona muerta del 12 %) = velocidad máxima
+  if (wish.lengthSq() > 1e-6) wish.normalize();   // update 23: el joystick solo da dirección; cualquier inclinación (fuera de la zona muerta del 12 %) = velocidad máxima
   const canMove = playing;
   if (playing) runBuffer();
   if (user) updateEnergy(user, playing && input.turboDown, wish.lengthSq() > 0.04, dt);
@@ -5478,7 +5520,7 @@ function update(dt) {
   ring(cargaEntrada, user ? (user.dashCd > 0 ? 1 - user.dashCd / DASH_CD_USER : 1) : 1);
   ring(cargaTurbo, user ? user.energy : 1);
   btnRegate.classList.toggle('cd', !!(user && user.dribbleCd > 0));
-  if (btnPatron) { ring(cargaPatron, user ? (user.patCd > 0 ? 1 - user.patCd / (PAT.cd / THREE.MathUtils.clamp(user.sf.reg, 0.8, 1.2)) : 1) : 1); btnPatron.classList.toggle('cd', !!(user && (user.patCd > 0 || user.pm))); }   // update 35
+  if (btnPatron) { ring(cargaPatron, user ? (user.patCd > 0 ? 1 - user.patCd / (PAT.cd / THREE.MathUtils.clamp(user.sf.reg, 0.8, 1.2)) : 1) : 1); if (rjOn()) rjCdUi(); else btnPatron.classList.toggle('cd', !!(user && (user.patCd > 0 || user.pm))); }   // u78: en JOYSTICK, por dirección   // update 35
   btnEntrada.classList.toggle('cd', !!(user && user.dashCd > 0));
   btnTurbo.classList.toggle('pulsado', !!input.turboDown);
   btnTurbo.classList.toggle('activo', !!(user && user.sprinting));
@@ -6113,6 +6155,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'REGATE CON JOYSTICK', d: 'Nuevo ajuste REGATE: BOTÓN / JOYSTICK. Con JOYSTICK, el botón REGATES se convierte en un mini-joystick en el mismo sitio: arrastra el pulgar y el regate sale en esa dirección (respecto a hacia dónde mira tu bestia): ← → rueda hacia ese lado, ↓ arrastre (cola de vaca) y ↑ arrancada hacia delante. Mismos trucos y enfriamientos; BOTÓN sigue siendo lo normal. Además: ¡CLANG! metálico al dar al palo o al larguero (más fuerte cuanto más fuerte llega el balón) y adiós a la cámara AL HOMBRO (si la tenías, vuelves a la cámara normal).', c: '#19c9b0' },
   { t: 'CARGA INSTANTÁNEA', d: 'El CHAMPIONS STADIUM ya no se hace esperar al pulsar JUGAR: con ese campo elegido, el estadio se va preparando en segundo plano mientras estás en el menú (sin notar nada al tocar o mover la pantalla) y el archivo queda guardado en el móvil para las próximas veces. Si pulsas JUGAR antes de que termine, sigue por donde iba. Misma imagen que antes (sigue marcado como NUEVO).', c: '#7a5cff' },   // update 77
   { t: 'MÁS FPS EN ALTA Y ULTRA', d: 'ULTRA y ALTA mucho más fluidas en el CHAMPIONS STADIUM: el césped y las gradas calculan su luz por vértice (el destello del sol en los asientos sigue igual), las sombras solo se miran donde hay jugadores o balón y ULTRA en móvil dibuja a 2,2× en vez de 2,5× (sigue más nítido que ALTA). Mismas texturas y mismas sombras.', c: '#ff7a3d' },   // update 76
   { t: 'MÁS RENDIMIENTO', d: 'Calidad ULTRA y ALTA más fluidas en el CHAMPIONS STADIUM: el césped y las gradas hacen menos trabajo por píxel sin cambiar nada de lo que se ve (mismas texturas, misma resolución, mismas sombras y misma luz).', c: '#4ec0ff' },   // update 75
@@ -7237,13 +7280,10 @@ function estelarCargar() {
     estelarIrrUp(env);   // u75: antes del primer render del CHAMPIONS (el programa del césped ya sale con la constante)
     estelarLuz(env);
     window.__game.estelarTris = 0; s.traverse((o) => { if (o.isMesh) window.__game.estelarTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+    { const sur = s.getObjectByName('Estelar_Sur'); if (sur && sur.parent) sur.parent.remove(sur); }   // u78: la grada SUR solo se veía con la cámara AL HOMBRO (quitada): fuera de la escena (no se precarga ni se recorre)
     estelarObj = s; res(s);
   }, undefined, (e) => { console.warn('champions.glb', e); estelarP = null; res(null); }));
   return estelarP;
-}
-function estelarSurVis() {   // la grada SUR (detrás de nuestra portería) solo con la cámara AL HOMBRO: con la normal taparía nuestra mitad
-  if (!estelarObj || campoActual !== 'champions') return;
-  const s = estelarObj.getObjectByName('Estelar_Sur'); if (s) s.visible = fpActive();
 }
 // ===== u77 (t165u «el estadio champions tarda en cargar al entrar a la partida»): PRECARGA EN EL MENÚ =====
 // Con CHAMPIONS elegido, mientras el menú está quieto (sin toques en los últimos 350 ms) se va dejando LISTO el estadio, un paso por
@@ -7391,8 +7431,8 @@ function buildCampo(key) {
   if (CH) estelarCargar().then((s) => {
     if (!s || campoRoot !== wrap) return;
     wrap.add(s); wrap.children[0].visible = false;   // u72: fuera TODA nuestra base (césped, líneas, pavimento, vallas, estadio viejo): campo y estadio del glb
-    estelarSurVis(); _clipC.root = null; window.__game.estelarListo = true;
-    if (camClipPlane) applyCamClip(HORIZONTAL && !fpActive() && camCfg().layout === 'side');
+    _clipC.root = null; window.__game.estelarListo = true;
+    if (camClipPlane) applyCamClip(HORIZONTAL && camCfg().layout === 'side');
   });
   else window.__game.estelarListo = false;
 }
@@ -7787,6 +7827,7 @@ function setSwipeShot() {   // u61: el chut por deslizamiento ya no existe (un s
   swipeEnd(null, true);
 }
 setSwipeShot();
+{ const b = document.getElementById('ajRegateModo'); if (b) b.addEventListener('click', () => setRegateModo(rjOn() ? 'boton' : 'joy')); setRegateModo(AJ.regateModo); }   // u78
 const btnAjRegDesliz = document.getElementById('ajRegateDesliz');
 if (btnAjRegDesliz) btnAjRegDesliz.addEventListener('click', () => setSwipeRegate(!AJ.swipeRegate));
 setSwipeRegate(AJ.swipeRegate);
@@ -7797,14 +7838,6 @@ function setAimAssist(on) {
 }
 btnAjAsist.addEventListener('click', () => setAimAssist(!AJ.aimAssist));
 setAimAssist(AJ.aimAssist);
-const btnAjPrimera = document.getElementById('ajPrimera');   // u65
-function setPrimera(on) {
-  AJ.camHombro = !!on; saveAjustes();
-  if (btnAjPrimera) { btnAjPrimera.textContent = 'CÁMARA: AL HOMBRO: ' + (AJ.camHombro ? 'SÍ' : 'NO'); btnAjPrimera.classList.toggle('on', AJ.camHombro); }
-  if (HORIZONTAL && S.mode !== 'menu') updateHorizCam(true);
-}
-if (btnAjPrimera) btnAjPrimera.addEventListener('click', () => setPrimera(!AJ.camHombro));
-setPrimera(AJ.camHombro);
 // update 30: cabezazos, salto automático, porteros mejorados y cambio de jugador (2 VS 2)
 const AJ30 = [['ajCabezazos', 'cabezazos', 'CABEZAZOS (SALTAR A BALONES ALTOS)'], ['ajSaltoAuto', 'saltoAuto', 'SALTO AUTOMÁTICO A BALONES ALTOS'],
   ['ajPorteros', 'porteros', 'PORTEROS: SALTO Y ESTIRADA ALTA'], ['ajCabCirculo', 'cabCirculo', 'CABEZAZO SOLO DENTRO DEL CÍRCULO DE CAÍDA'], ['ajTrampa', 'trampaApunta', 'BALÓN TRAMPA: APUNTAS Y SIGUES CON TU BALÓN'], ['ajDiscos', 'discos2v2', '2 VS 2: CÍRCULOS AZUL (TU EQUIPO) / ROJO (RIVALES)'], ['ajCambio', 'cambio', '2 VS 2: PASE SIN BALÓN = CAMBIAR DE JUGADOR']];
@@ -8592,7 +8625,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=77' : 'assets/audio/menu_musica.mp3?v=77'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=78' : 'assets/audio/menu_musica.mp3?v=78'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8639,7 +8672,7 @@ Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurab
 Object.assign(window.__game, { qualityTick, AA_ON });
 Object.assign(window.__game, { u75Opt: (on) => { ESTELAR_IRR.opt = !!on; for (const m of estelarMats) m.needsUpdate = true; } });
 Object.assign(window.__game, { u76Opt: (on) => { ESTELAR_VL.on = !!on; ML_SH.on = !!on; ML_SH.r[0].x = 0; for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); }, get estVL() { return { ...ESTELAR_VL }; }, mlSh: () => ({ on: ML_SH.on, n: ML_SH.r[0].x, r: ML_SH.r.slice(1, 1 + Math.max(0, ML_SH.r[0].x)).map((v) => v.toArray().map((x) => +x.toFixed(4))) }), u76Dbg: (k) => { ESTELAR_VL.dbg = k; for (const m of estelarMats) m.needsUpdate = true; }, u76Set: (o) => { Object.assign(ESTELAR_VL, o); for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); } });   // u76 (pruebas)   // u75 (pruebas): optimizaciones de shader on/off   // u68 (pruebas)
-Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
+Object.assign(window.__game, { RJ, rjOn, setRegateModo, POST_SFX, postClang, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
 Object.defineProperties(window.__game, {
