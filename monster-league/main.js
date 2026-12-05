@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=75';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=76';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '75';   // update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '76';   // update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=75';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=76';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -731,6 +731,21 @@ const IS_TOUCH0 = (navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && m
 // móvil (por teselas) el 4x MSAA cuesta muy poco. Solo en calidad BAJA guardada se queda sin él (se decide al crear el contexto).
 const AA_ON = (() => { if (!IS_TOUCH0) return true; try { const a = JSON.parse(localStorage.getItem('ml_ajustes_v1') || '{}'); return a.quality !== 'baja' && localStorage.getItem('ml_aa_off') !== '1'; } catch (_) { return true; } })();   // ml_aa_off: lo pone el ajuste automático si el móvil no llega ni al mínimo
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: AA_ON, powerPreference: 'high-performance', stencil: false });
+// u76 (rendimiento, EXACTO): el mapa de sombras solo tiene algo donde hay un objeto que proyecta sombra (personajes, balón, porterías).
+// Cada vez que se repinta, se calcula en la CPU el rectángulo (en coordenadas del mapa) de cada uno, ampliado con el radio del filtro;
+// el píxel que cae fuera de todos ellos lee 5 veces "iluminado" en el PCF, así que se salta las 5 lecturas y da 1.0, el mismo valor.
+// mlShR[0].x: 0 = sin datos (PCF normal) · -1 = no hay ninguno · n = rectángulos 1..n. Los vec4 se comparten entre materiales (clone hace slice).
+const ML_SH = { on: true, N: 24, r: null };
+ML_SH.r = Array.from({ length: ML_SH.N + 1 }, () => new THREE.Vector4());
+{
+  const ch = THREE.ShaderChunk.shadowmap_pars_fragment, k = 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0;';
+  if (ch.split(k).length >= 2) {
+    THREE.ShaderChunk.shadowmap_pars_fragment = '#if defined( USE_SHADOWMAP )\nuniform vec4 mlShR[ ' + (ML_SH.N + 1) + ' ];\nbool mlShIn( const in vec2 p ) {\n  int n = int( mlShR[ 0 ].x );\n  if ( n == 0 ) return true;\n' +
+      '  for ( int i = 1; i <= ' + ML_SH.N + '; i ++ ) { if ( i > n ) break; vec4 r = mlShR[ i ]; if ( p.x >= r.x && p.y >= r.y && p.x <= r.z && p.y <= r.w ) return true; }\n  return false;\n}\n#endif\n' +
+      ch.split(k).join('bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && mlShIn( shadowCoord.xy );');
+    for (const id of ['standard', 'physical', 'lambert', 'phong', 'toon']) if (THREE.ShaderLib[id]) THREE.ShaderLib[id].uniforms.mlShR = { value: ML_SH.r };
+  } else ML_SH.on = false;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH0 ? 1.5 : (HORIZONTAL ? 2 : 1.5)));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -758,7 +773,7 @@ const QUALITY = {
   baja:  { label: 'Baja',  pr: () => Math.min(DPR(), 1),   prFloor: 0.75, shadow: 0,    soft: false, aniso: 1,  lod: 0.2,  lodErr: 0.012 },
   media: { label: 'Media', pr: () => Math.min(DPR(), 1.25), prFloor: 1,   shadow: 0,    soft: false, aniso: 4,  lod: 0.35, lodErr: 0.006, olLod: 0.22 },
   alta:  { label: 'Alta',  pr: () => Math.min(DPR(), IS_TOUCH0 ? 2 : 1.75),   /* u68: 1,5 -> 2 en móvil */ prFloor: 1,   shadow: 1024, soft: false, aniso: 16, lod: 0.55, lodErr: 0.003, olLod: 0.3, shLod: 0.16, shadowEvery: 2 },   // u60: sombras 1024 también en Alta (el comentario de u35 ya lo decía; Media sigue sin mapa para ir fluido)
-  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 2.5 : 2.5),   /* u68: 1,75 -> 2,5 (pantallas de 3x nítidas; el ajuste automático baja si no llega) */ prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
+  ultra: { label: 'Ultra', pr: () => Math.min(DPR(), IS_TOUCH0 ? 2.2 : 2.5),   /* u68: 1,75 -> 2,5; u76: 2,2 en móvil (sigue por encima de Alta, 2; -23 % de píxeles) */ prFloor: 1,    shadow: 2048, soft: true,  aniso: 16, lod: 0.7,  lodErr: 0.002, olLod: 0.4, shLod: 0.16, shadowEvery: 1 },
 };
 const DEFAULT_QUALITY = IS_TOUCH ? 'media' : 'alta';
 function DPR() { return window.devicePixelRatio || 1; }
@@ -871,6 +886,45 @@ function targetPixelRatio() {
   return Math.max(Math.min(top, q.prFloor), top - 0.25 * QS.prStep);
 }
 renderer.shadowMap.autoUpdate = false;   // se marca needsUpdate desde render() cada shadowEvery frames
+const _mlV = new THREE.Vector3(), _mlRects = [];
+function mlShRects(lights, scene) {
+  const H = ML_SH.r[0];
+  if (!ML_SH.on || lights.length !== 1 || lights[0] !== sun || !sun.shadow.camera.isOrthographicCamera) { H.x = 0; return; }
+  const S = sun.shadow, M = S.matrix.elements, ms = S.mapSize, cam = S.camera;
+  const sx = Math.hypot(M[0], M[4], M[8]), sy = Math.hypot(M[1], M[5], M[9]), padT = Math.max(S.radius, 1) + 2.5, px = padT / ms.x, py = padT / ms.y, wPad = 0.06 + Math.abs(S.normalBias);
+  _mlRects.length = 0; let bad = false;
+  const box = [0, 0, 0, 0]; let has = false;
+  const add = (c, r) => { _mlV.copy(c).applyMatrix4(S.matrix); const R = r + wPad, u0 = _mlV.x - R * sx - px, v0 = _mlV.y - R * sy - py, u1 = _mlV.x + R * sx + px, v1 = _mlV.y + R * sy + py;
+    if (!has) { box[0] = u0; box[1] = v0; box[2] = u1; box[3] = v1; has = true; } else { box[0] = Math.min(box[0], u0); box[1] = Math.min(box[1], v0); box[2] = Math.max(box[2], u1); box[3] = Math.max(box[3], v1); } };
+  const visit = (o) => {
+    if (!o.visible || bad) return;
+    if ((o.isMesh || o.isLine || o.isPoints) && o.castShadow && o.layers.test(cam.layers)) {
+      has = false; const g = o.geometry;
+      if (o.isInstancedMesh) { if (!o.boundingSphere) o.computeBoundingSphere(); _mlV.copy(o.boundingSphere.center).applyMatrix4(o.matrixWorld); add(_mlV.clone(), o.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis()); }
+      else if (g && g.attributes && g.attributes.position) {
+        if (!g.boundingSphere) g.computeBoundingSphere(); const br = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
+        if (!isFinite(br)) { bad = true; return; }
+        const c0 = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld); add(c0, o.isSkinnedMesh ? br * 1.25 : br);
+        if (o.isSkinnedMesh && o.skeleton) for (const b of o.skeleton.bones) { const c = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); add(c, br * 0.6); }
+      } else { bad = true; return; }
+      if (has) _mlRects.push(box.slice());
+    }
+    for (const c of o.children) visit(c);
+  };
+  visit(scene);
+  if (bad) { H.x = 0; return; }
+  const R = _mlRects;
+  while (R.length > ML_SH.N) {   // junta los dos rectángulos cuya unión crece menos
+    let bi = 0, bj = 1, bc = Infinity;
+    for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const a = R[i], b = R[j], u = (Math.max(a[2], b[2]) - Math.min(a[0], b[0])) * (Math.max(a[3], b[3]) - Math.min(a[1], b[1])) - (a[2] - a[0]) * (a[3] - a[1]) - (b[2] - b[0]) * (b[3] - b[1]); if (u < bc) { bc = u; bi = i; bj = j; } }
+    const a = R[bi], b = R[bj]; R[bi] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; R.splice(bj, 1);
+  }
+  for (let i = 0; i < R.length; i++) ML_SH.r[i + 1].set(R[i][0], R[i][1], R[i][2], R[i][3]);
+  H.x = R.length ? R.length : -1;
+}
+{ const SM = renderer.shadowMap, orig = SM.render.bind(SM);
+  SM.render = function (lights, scene, camera) { const will = SM.enabled && (SM.autoUpdate || SM.needsUpdate) && lights.length > 0; orig(lights, scene, camera); if (will) { try { mlShRects(lights, scene); } catch (_) { ML_SH.r[0].x = 0; } } };
+}
 let shadowEvery = 1;
 function applyQuality(reason) {
   const q = QUALITY[AJ.quality];
@@ -6058,6 +6112,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'MÁS FPS EN ALTA Y ULTRA', d: 'ULTRA y ALTA mucho más fluidas en el CHAMPIONS STADIUM: el césped y las gradas calculan su luz por vértice (el destello del sol en los asientos sigue igual), las sombras solo se miran donde hay jugadores o balón y ULTRA en móvil dibuja a 2,2× en vez de 2,5× (sigue más nítido que ALTA). Mismas texturas y mismas sombras.', c: '#ff7a3d' },   // update 76
   { t: 'MÁS RENDIMIENTO', d: 'Calidad ULTRA y ALTA más fluidas en el CHAMPIONS STADIUM: el césped y las gradas hacen menos trabajo por píxel sin cambiar nada de lo que se ve (mismas texturas, misma resolución, mismas sombras y misma luz).', c: '#4ec0ff' },   // update 75
   { t: 'CÉSPED SIMÉTRICO', d: 'El césped del CHAMPIONS STADIUM ahora tiene las rayas perfectamente simétricas respecto al medio campo y al eje largo, con los mismos colores de siempre. El césped fuera de las líneas es verde más oscuro para ver bien el fuera (sigue marcado como NUEVO).', c: '#2fb35a' },   // update 74
   { t: 'CHAMPIONS STADIUM A MEDIDA', d: 'El CHAMPIONS STADIUM original ahora tiene el campo de juego a la misma medida que el resto de estadios: más ancho, con porterías y líneas estándar. Las gradas, el techo y las vallas se han ampliado repitiendo sus propios módulos, sin estirar nada (sigue marcado como NUEVO).', c: '#ffd23f' },   // update 73
@@ -7043,6 +7098,7 @@ let _estEnv = null;
 function estelarLuz(env) {
   const full = AJ.quality === 'alta' || AJ.quality === 'ultra'; env = env || _estEnv;
   for (const m of estelarMats) { const e = full ? env : null; if (m.envMap !== e) { m.envMap = e; m.needsUpdate = true; } m.envMapIntensity = 1.0; m.metalness = full ? m.userData.met0 : m.userData.met0 * 0.35; }
+  ESTELAR_VL.full = full; estVLgeom();   // u76
   ESTELAR_AMB.value = full ? 1 : 2.0;   // sin entorno: el ambiente (hemisferio) sube lo que aportaba el entorno; cuesta 1 multiplicación
   if (window.__game) window.__game.estelarEnv = full;
 }
@@ -7077,6 +7133,78 @@ function estelarIrrUp(env) {
   } catch (e) { console.info('irr', e && e.message); }
   finally { if (rt) rt.dispose(); if (mat) mat.dispose(); if (geo) geo.dispose(); if (window.__game) window.__game.estelarIrr = { ok: ESTELAR_IRR.ok, v: ESTELAR_IRR.value.toArray() }; }
 }
+// u76 (rendimiento ULTRA/ALTA): ILUMINACIÓN POR VÉRTICE para asientos y césped del CHAMPIONS. La fórmula PBR de three (sol + hemisferio
+// + entorno, con la misma BRDF, la misma tabla DFG y el mismo cubemap) se evalúa en el vertex shader para la cara delantera y la trasera;
+// como el material es dieléctrico (metal 0) la luz es lineal en el color de la textura: color = textura·(Dd·sombra + Di) + Sd·sombra + Si.
+// El fragment solo lee su textura y (en el césped) la sombra de los jugadores, por píxel como antes. El césped se subdivide en una malla
+// de ~1 m para que la interpolación siga la curva del brillo. Solo con mapa de entorno (ALTA/ULTRA); en MEDIA/BAJA el material es el de antes.
+const ESTELAR_VL = { on: true, lod: 5, pm: 'full', sm: 'dsp', cur: '', grid: true, cell: 1, full: true, pitch: null };   // u76 (Aritz t164u: «lo mínimo por máximo rendimiento»): césped y gradas con luz por vértice; el destello del sol en los asientos sigue por píxel   // modo por material: full | rad | irr | ind | off   // ind: solo la luz INDIRECTA (entorno+hemisferio) por vértice; sol, brillo y sombra por píxel
+const VL_VARY = () => (ESTELAR_VL.cur === 'ind' ? '#define ML_VL_IND\n' : '') + (ESTELAR_VL.cur === 'dsp' ? '#define ML_VL_DSP\n' : '') + 'varying vec3 vlDdF, vlSdF, vlDiF, vlSiF;\n#ifdef DOUBLE_SIDED\nvarying vec3 vlDdB, vlSdB, vlDiB, vlSiB;\n#endif\n';
+function estVLvert(v) {
+  if (ESTELAR_VL.cur === 'rad' || ESTELAR_VL.cur === 'irr') { const conRad = ESTELAR_VL.cur === 'rad';   // solo las 2 lecturas del mapa de entorno por vértice (dirección de reflejo e irradiancia); toda la BRDF sigue por píxel
+    const h = '#if defined( USE_ENVMAP )\n#define ML_VL\n#ifndef ENVMAP_TYPE_PMREM\n#define ENVMAP_TYPE_PMREM\n#endif\n#ifndef ENVMAP_MAX_LOD\n#define ENVMAP_MAX_LOD ' + ESTELAR_VL.lod.toFixed(1) + '\n#endif\n' + VL_RAD +
+      'uniform float roughness;\n#include <envmap_common_pars_fragment>\n#include <envmap_physical_pars_fragment>\n#endif\n';
+    const bd = '\n#ifdef ML_VL\n{ vec3 vlV = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( - mvPosition.xyz ); vec3 vlN = normalize( transformedNormal ); float vlR = min( max( roughness, 0.045 ), 1.0 );\n' +
+      '  ' + (conRad ? 'vlRadF = getIBLRadiance( vlV, vlN, vlR ); ' : 'vlRadF = vec3( 0.0 ); ') + 'vlIrrF = getIBLIrradiance( vlN );\n#ifdef DOUBLE_SIDED\n  ' + (conRad ? 'vlRadB = getIBLRadiance( vlV, - vlN, vlR ); ' : 'vlRadB = vec3( 0.0 ); ') + 'vlIrrB = getIBLIrradiance( - vlN );\n#endif\n}\n#endif\n';
+    if (!v.includes('#include <fog_vertex>') || !v.includes('void main()')) return v;
+    return v.replace('void main()', h + 'void main()').replace('#include <fog_vertex>', '#include <fog_vertex>' + bd);
+  }
+  const head = '#if defined( USE_ENVMAP )\n#define ML_VL\n#ifndef ENVMAP_TYPE_PMREM\n#define ENVMAP_TYPE_PMREM\n#endif\n#ifndef ENVMAP_MAX_LOD\n#define ENVMAP_MAX_LOD ' + ESTELAR_VL.lod.toFixed(1) + '\n#endif\n' + VL_VARY() +
+    'uniform float roughness;\n#include <lights_pars_begin>\n#include <lights_physical_pars_fragment>\n#include <envmap_common_pars_fragment>\n#include <envmap_physical_pars_fragment>\n' +
+    'void mlVL( const in vec3 n, const in vec3 p, const in vec3 v, out vec3 Dd, out vec3 Sd, out vec3 Di, out vec3 Si ) {\n' +
+    '  PhysicalMaterial material; material.diffuseColor = vec3( 1.0 ); material.diffuseContribution = vec3( 1.0 ); material.metalness = 0.0;\n' +
+    '  material.roughness = min( max( roughness, 0.045 ), 1.0 ); material.specularColor = vec3( 0.04 ); material.specularColorBlended = vec3( 0.04 ); material.specularF90 = 1.0;\n' +
+    '  float dotNVms = clamp( dot( n, v ), 0.0, 1.0 ); material.dfg = texture( dfgLUT, vec2( material.roughness, dotNVms ) ).rg;\n' +
+    '  float EssMs = material.dfg.x + material.dfg.y; material.multiScatteringCompensation = 1.0 + material.specularColorBlended * ( 1.0 / EssMs - 1.0 );\n' +
+    '  ReflectedLight rl = ReflectedLight( vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ) ); IncidentLight directLight;\n' +
+    '  #if NUM_DIR_LIGHTS > 0 && !defined( ML_VL_IND )\n  getDirectionalLightInfo( directionalLights[ 0 ], directLight ); RE_Direct_Physical( directLight, p, n, v, vec3( 0.0 ), material, rl );\n  #endif\n' +
+    '  vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );\n  #if NUM_HEMI_LIGHTS > 0\n  irradiance += getHemisphereLightIrradiance( hemisphereLights[ 0 ], n );\n  #endif\n' +
+    '  vec3 iblIrradiance = getIBLIrradiance( n ); vec3 radiance = getIBLRadiance( v, n, material.roughness );\n' +
+    '  RE_IndirectDiffuse_Physical( irradiance, p, n, v, vec3( 0.0 ), material, rl );\n  RE_IndirectSpecular_Physical( radiance, iblIrradiance, vec3( 0.0 ), p, n, v, vec3( 0.0 ), material, rl );\n' +
+    '  Dd = rl.directDiffuse; Sd = rl.directSpecular; Di = rl.indirectDiffuse; Si = rl.indirectSpecular;\n}\n#endif\n';
+  const body = '\n#ifdef ML_VL\n{ vec3 vlV = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( - mvPosition.xyz ); vec3 vlN = normalize( transformedNormal );\n' +
+    '  mlVL( vlN, mvPosition.xyz, vlV, vlDdF, vlSdF, vlDiF, vlSiF );\n#ifdef DOUBLE_SIDED\n  mlVL( - vlN, mvPosition.xyz, vlV, vlDdB, vlSdB, vlDiB, vlSiB );\n#endif\n}\n#endif\n';
+  if (!v.includes('#include <fog_vertex>') || !v.includes('void main()')) return v;
+  return v.replace('void main()', head + 'void main()').replace('#include <fog_vertex>', '#include <fog_vertex>' + body);
+}
+const VL_RAD = 'varying vec3 vlRadF, vlIrrF;\n#ifdef DOUBLE_SIDED\nvarying vec3 vlRadB, vlIrrB;\n#endif\n';
+function estVLfrag(f) {
+  const C = '#if defined( USE_ENVMAP )';
+  if (ESTELAR_VL.cur === 'rad' || ESTELAR_VL.cur === 'irr') { const conRad = ESTELAR_VL.cur === 'rad'; if (!f.includes('#include <lights_fragment_maps>')) return f;
+    return (C + '\n' + VL_RAD + '#endif\n') + f.replace('#include <lights_fragment_maps>', C + '\n#ifdef DOUBLE_SIDED\n  ' + (conRad ? 'radiance += gl_FrontFacing ? vlRadF : vlRadB; ' : 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ); ') + 'iblIrradiance += gl_FrontFacing ? vlIrrF : vlIrrB;\n#else\n  ' + (conRad ? 'radiance += vlRadF; ' : 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ); ') + 'iblIrradiance += vlIrrF;\n#endif\n#else\n#include <lights_fragment_maps>\n#endif'); }
+  const vlCode = C + '\n{ float vlSh = 1.0;\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n  if ( receiveShadow ) { DirectionalLightShadow vlS = directionalLightShadows[ 0 ]; vlSh = getShadow( directionalShadowMap[ 0 ], vlS.shadowMapSize, vlS.shadowIntensity, vlS.shadowBias, vlS.shadowRadius, vDirectionalShadowCoord[ 0 ] ); }\n#endif\n' +
+    '#ifdef DOUBLE_SIDED\n  bool vlF = gl_FrontFacing; vec3 Dd = vlF ? vlDdF : vlDdB, Sd = vlF ? vlSdF : vlSdB, Di = vlF ? vlDiF : vlDiB, Si = vlF ? vlSiF : vlSiB;\n#else\n  vec3 Dd = vlDdF, Sd = vlSdF, Di = vlDiF, Si = vlSiF;\n#endif\n' +
+    '  reflectedLight.directDiffuse = diffuseColor.rgb * Dd * vlSh; reflectedLight.directSpecular = Sd * vlSh; reflectedLight.indirectDiffuse = diffuseColor.rgb * Di; reflectedLight.indirectSpecular = Si; }\n#else\n';
+  if (!f.includes('#include <lights_fragment_begin>') || !f.includes('#include <lights_fragment_end>') || !f.includes('#include <lights_physical_fragment>') || !f.includes('#include <lights_fragment_maps>')) return f;
+  if (ESTELAR_VL.dbg) return (C + '\n' + VL_VARY() + '#ifndef DOUBLE_SIDED\n#define vlDiB vlDiF\n#define vlSiB vlSiF\n#endif\n#endif\n') + f.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nvec3 mlD = abs( diffuseColor.rgb * ( gl_FrontFacing ? vlDiF : vlDiB ) - reflectedLight.indirectDiffuse ), mlS = abs( ( gl_FrontFacing ? vlSiF : vlSiB ) - reflectedLight.indirectSpecular );').replace(/\}\s*$/, '  pc_fragColor = vec4( vec3( max( mlD.r, max( mlD.g, mlD.b ) ), max( mlS.r, max( mlS.g, mlS.b ) ), 0.0 ) * ' + ESTELAR_VL.dbg.toFixed(1) + ', 1.0 );\n}');
+  if (ESTELAR_VL.cur === 'ind') return (C + '\n' + VL_VARY() + '#endif\n') + f.replace('#include <lights_fragment_maps>', C + '\n#else\n#include <lights_fragment_maps>\n#endif')
+    .replace('#include <lights_fragment_end>', C + '\n{\n#ifdef DOUBLE_SIDED\n  vec3 Di = gl_FrontFacing ? vlDiF : vlDiB, Si = gl_FrontFacing ? vlSiF : vlSiB;\n#else\n  vec3 Di = vlDiF, Si = vlSiF;\n#endif\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * Di; reflectedLight.indirectSpecular += Si; }\n#else\n#include <lights_fragment_end>\n#endif');
+  if (ESTELAR_VL.cur === 'dsp') {   // u76: todo por vértice MENOS el brillo del sol (GGX por píxel, con la rugosidad geométrica): conserva el destello de los asientos
+    const dsp = vlCode.replace('reflectedLight.directSpecular = Sd * vlSh;', 'IncidentLight vlL; getDirectionalLightInfo( directionalLights[ 0 ], vlL ); vec3 vlVd = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( vViewPosition ); reflectedLight.directSpecular = saturate( dot( normal, vlL.direction ) ) * vlL.color * BRDF_GGX( vlL.direction, vlVd, normal, material ) * material.multiScatteringCompensation * vlSh;');
+    return (C + '\n' + VL_VARY() + '#endif\n') + f.replace('#include <lights_fragment_begin>', dsp + '#include <lights_fragment_begin>').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#endif');
+  }
+  return (C + '\n' + VL_VARY() + '#endif\n') + f.replace('#include <lights_physical_fragment>', '#if !defined( USE_ENVMAP )\n#include <lights_physical_fragment>\n#endif')
+    .replace('#include <lights_fragment_begin>', vlCode + '#include <lights_fragment_begin>').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#endif');
+}
+// césped en malla de ~1 m (mismas posiciones, normal y UV que el quad: la UV es afín en el rectángulo)
+function estelarPitchGrid(o) {
+  const g = o.geometry, P = g.attributes.position, U = g.attributes.uv, N = g.attributes.normal; if (!P || !U || P.count > 8) return;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < P.count; i++) { x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i)); z0 = Math.min(z0, P.getZ(i)); z1 = Math.max(z1, P.getZ(i)); }
+  const y = P.getY(0), near = (x, z) => { let b = 0, bd = Infinity; for (let i = 0; i < P.count; i++) { const d = (P.getX(i) - x) ** 2 + (P.getZ(i) - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
+  const c00 = near(x0, z0), c10 = near(x1, z0), c01 = near(x0, z1), c11 = near(x1, z1);
+  o.updateWorldMatrix(true, false); const ws = o.getWorldScale(new THREE.Vector3()), nx = Math.max(8, Math.round((x1 - x0) * Math.abs(ws.x) / ESTELAR_VL.cell)), nz = Math.max(8, Math.round((z1 - z0) * Math.abs(ws.z) / ESTELAR_VL.cell)), pos = [], uv = [], nor = [], idx = [];
+  const nrm = [N ? N.getX(0) : 0, N ? N.getY(0) : 1, N ? N.getZ(0) : 0];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const a = i / nx, b = j / nz; pos.push(x0 + (x1 - x0) * a, y, z0 + (z1 - z0) * b); nor.push(...nrm);
+    for (const k of [0, 1]) { const g00 = U.getComponent(c00, k), g10 = U.getComponent(c10, k), g01 = U.getComponent(c01, k), g11 = U.getComponent(c11, k); uv.push(g00 * (1 - a) * (1 - b) + g10 * a * (1 - b) + g01 * (1 - a) * b + g11 * a * b); } }
+  // mismo sentido de giro que el quad original (cara hacia arriba)
+  const e1 = [P.getX(1) - P.getX(0), P.getZ(1) - P.getZ(0)], e2 = [P.getX(2) - P.getX(0), P.getZ(2) - P.getZ(0)], ia = g.index ? g.index.array : null;
+  let up = true; if (ia) { const A = ia[0], B = ia[1], Cc = ia[2]; const ux = P.getX(B) - P.getX(A), uz = P.getZ(B) - P.getZ(A), vx = P.getX(Cc) - P.getX(A), vz = P.getZ(Cc) - P.getZ(A); up = (uz * vx - ux * vz) > 0; } void e1; void e2;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; if (up) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.setIndex(idx);
+  ng.computeBoundingBox(); ng.computeBoundingSphere(); o.userData.quadGeom = g; o.userData.gridGeom = ng; ESTELAR_VL.pitch = o; estVLgeom();
+}
+// malla fina solo cuando el césped usa la luz por vértice (ALTA/ULTRA); en MEDIA/BAJA, el quad original de siempre
+function estVLgeom() { const o = ESTELAR_VL.pitch; if (!o) return; o.geometry = ESTELAR_VL.on && ESTELAR_VL.grid && ESTELAR_VL.full && ESTELAR_VL.pm !== 'off' ? o.userData.gridGeom : o.userData.quadGeom; }
 function estelarCargar() {
   if (estelarP) return estelarP;
   estelarP = new Promise((res) => loader.load('assets/champions.glb?' + ASSET_V, (g) => {
@@ -7085,7 +7213,7 @@ function estelarCargar() {
     // PBR no quede oscuro/plano, texturas nítidas (mipmaps + anisotropía) y el campo recibe las sombras de los jugadores.
     const aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1), seen = new Set(), env = estelarEnv();
     s.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; o.userData.estelar = true;
-      const m = o.material; o.receiveShadow = m.name === 'Field_Entrance' || m.name === 'Pitch73';   // su césped (y túneles) recibe la sombra de los jugadores
+      const m = o.material; o.receiveShadow = m.name === 'Field_Entrance' || m.name === 'Pitch73'; if (m.name === 'Pitch73') estelarPitchGrid(o);   // su césped (y túneles) recibe la sombra de los jugadores
       if (seen.has(m)) return; seen.add(m);
       for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
       m.userData.met0 = m.metalness; estelarMats.push(m);
@@ -7093,11 +7221,15 @@ function estelarCargar() {
       // anisótropas x16 idénticas por píxel); (2) el césped (plano horizontal, sin normal map) tiene la irradiancia del entorno CONSTANTE:
       // se calcula una vez en la GPU (estelarIrrUp) y el shader ya no hace esa consulta al cubemap en cada píxel.
       const rmSh0 = !!(m.roughnessMap && m.roughnessMap === m.metalnessMap), pit0 = m.name === 'Pitch73' && !m.normalMap, rmSh = () => rmSh0 && ESTELAR_IRR.opt, pit = () => pit0 && ESTELAR_IRR.opt && ESTELAR_IRR.ok;
+      // u76: dieléctrico liso (metal 0, sin mapas de normal/rugosidad/metal): su luz (sol, hemisferio, entorno) se calcula EXACTA en cada vértice y se interpola
+      const vl0 = m.metalness === 0 && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && /^(Seats1|Seats2|Pitch73)$/.test(m.name), md = () => (m.name === 'Pitch73' ? ESTELAR_VL.pm : ESTELAR_VL.sm), vl = () => vl0 && ESTELAR_VL.on && md() !== 'off';
       m.onBeforeCompile = (sh) => { sh.uniforms.uEstAmb = ESTELAR_AMB; let f = 'uniform float uEstAmb;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', '\treflectedLight.indirectDiffuse *= uEstAmb;\n#include <aomap_fragment>');
         if (rmSh()) f = f.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n\tmetalnessFactor *= texelRoughness.b;\n#endif');
+        if (vl()) { ESTELAR_VL.cur = md(); sh.vertexShader = estVLvert(sh.vertexShader); f = estVLfrag(f); }
         if (pit()) { sh.uniforms.uIrrUp = ESTELAR_IRR; f = 'uniform vec3 uIrrUp;\n' + f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uIrrUp * envMapIntensity;')); }
         sh.fragmentShader = f; };
-      m.customProgramCacheKey = () => 'estelar75' + (rmSh() ? 'rm' : '') + (pit() ? 'irr' : ''); });
+      m.customProgramCacheKey = () => 'estelar76' + (rmSh() ? 'rm' : '') + (pit() ? 'irr' : '') + (vl() ? 'vl' + ESTELAR_VL.lod + md() + (ESTELAR_VL.dbg ? 'd' + ESTELAR_VL.dbg : '') : ''); });
+    ESTELAR_VL.lod = env && env.mipmaps && env.mipmaps.length > 1 ? env.mipmaps.length - 1 : (env && env.image && env.image.length ? 5 : 5);   // = ENVMAP_MAX_LOD del fragment
     estelarIrrUp(env);   // u75: antes del primer render del CHAMPIONS (el programa del césped ya sale con la constante)
     estelarLuz(env);
     window.__game.estelarTris = 0; s.traverse((o) => { if (o.isMesh) window.__game.estelarTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
@@ -8390,7 +8522,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=75' : 'assets/audio/menu_musica.mp3?v=75'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=76' : 'assets/audio/menu_musica.mp3?v=76'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8435,7 +8567,8 @@ Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurab
 Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
 Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurable: true });
 Object.assign(window.__game, { qualityTick, AA_ON });
-Object.assign(window.__game, { u75Opt: (on) => { ESTELAR_IRR.opt = !!on; for (const m of estelarMats) m.needsUpdate = true; } });   // u75 (pruebas): optimizaciones de shader on/off   // u68 (pruebas)
+Object.assign(window.__game, { u75Opt: (on) => { ESTELAR_IRR.opt = !!on; for (const m of estelarMats) m.needsUpdate = true; } });
+Object.assign(window.__game, { u76Opt: (on) => { ESTELAR_VL.on = !!on; ML_SH.on = !!on; ML_SH.r[0].x = 0; for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); }, get estVL() { return { ...ESTELAR_VL }; }, mlSh: () => ({ on: ML_SH.on, n: ML_SH.r[0].x, r: ML_SH.r.slice(1, 1 + Math.max(0, ML_SH.r[0].x)).map((v) => v.toArray().map((x) => +x.toFixed(4))) }), u76Dbg: (k) => { ESTELAR_VL.dbg = k; for (const m of estelarMats) m.needsUpdate = true; }, u76Set: (o) => { Object.assign(ESTELAR_VL, o); for (const m of estelarMats) m.needsUpdate = true; estVLgeom(); } });   // u76 (pruebas)   // u75 (pruebas): optimizaciones de shader on/off   // u68 (pruebas)
 Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
