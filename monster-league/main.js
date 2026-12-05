@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=74';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=75';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '74';   // update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '75';   // update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=74';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=75';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -6058,6 +6058,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'MÁS RENDIMIENTO', d: 'Calidad ULTRA y ALTA más fluidas en el CHAMPIONS STADIUM: el césped y las gradas hacen menos trabajo por píxel sin cambiar nada de lo que se ve (mismas texturas, misma resolución, mismas sombras y misma luz).', c: '#4ec0ff' },   // update 75
   { t: 'CÉSPED SIMÉTRICO', d: 'El césped del CHAMPIONS STADIUM ahora tiene las rayas perfectamente simétricas respecto al medio campo y al eje largo, con los mismos colores de siempre. El césped fuera de las líneas es verde más oscuro para ver bien el fuera (sigue marcado como NUEVO).', c: '#2fb35a' },   // update 74
   { t: 'CHAMPIONS STADIUM A MEDIDA', d: 'El CHAMPIONS STADIUM original ahora tiene el campo de juego a la misma medida que el resto de estadios: más ancho, con porterías y líneas estándar. Las gradas, el techo y las vallas se han ampliado repitiendo sus propios módulos, sin estirar nada (sigue marcado como NUEVO).', c: '#ffd23f' },   // update 73
   { t: 'CHAMPIONS STADIUM ORIGINAL', d: 'El CHAMPIONS STADIUM ahora es el estadio original completo: su propio césped con sus líneas, sus gradas, su techo, sus focos y sus texturas tal cual, con la luz del juego. El campo se juega exactamente sobre sus líneas: el balón sale por sus bandas y sus líneas de fondo, y las porterías están justo en sus líneas de gol. Elígelo en CAMPO, arriba en el menú (sigue marcado como NUEVO).', c: '#4a5cf0' },   // update 72
@@ -7054,6 +7055,28 @@ function estelarEnv() {   // u72: entorno PMREM hecho aquí (cielo azul claro ar
   const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6, 5.5) })); sun.position.set(20, 35, 15); es.add(sun);
   const pm = new THREE.PMREMGenerator(renderer); _estEnv = pm.fromScene(es, 0.02).texture; pm.dispose(); g.dispose(); return _estEnv;
 }
+// u75: irradiancia del entorno para la normal (0,1,0) = la que el shader estándar calculaba en CADA píxel del césped
+// (PI * textureLod(envMap, (0,1,0), ENVMAP_MAX_LOD)). Se lee una vez de la GPU en float; si no hay render a float se deja como estaba.
+const ESTELAR_IRR = { value: new THREE.Vector3(), ok: false, opt: true };   // opt: interruptor solo para las pruebas de píxel (u75_igual)
+function estelarIrrUp(env) {
+  if (ESTELAR_IRR.ok || !env) return;
+  let rt = null, mat = null, geo = null;
+  try {
+    const ext = renderer.extensions;
+    if (!ext.has('EXT_color_buffer_float')) return;
+    rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false });
+    mat = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 1 });
+    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4( PI * textureLod( envMap, envMapRotation * vec3( 0.0, 1.0, 0.0 ), ENVMAP_MAX_LOD ).rgb, 1.0 );'); };
+    mat.customProgramCacheKey = () => 'mlIrrUp75';
+    geo = new THREE.PlaneGeometry(4, 4); const q = new THREE.Mesh(geo, mat); q.frustumCulled = false;
+    const sc = new THREE.Scene(); sc.add(q); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10); cam.position.z = 1;
+    const prev = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate;
+    renderer.setRenderTarget(rt); renderer.autoClear = true; renderer.render(sc, cam); renderer.setRenderTarget(prev); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm;
+    const px = new Float32Array(4); renderer.readRenderTargetPixels(rt, 0, 0, 1, 1, px);
+    if (px.slice(0, 3).every((v) => Number.isFinite(v) && v > 0 && v < 100)) { ESTELAR_IRR.value.set(px[0], px[1], px[2]); ESTELAR_IRR.ok = true; }
+  } catch (e) { console.info('irr', e && e.message); }
+  finally { if (rt) rt.dispose(); if (mat) mat.dispose(); if (geo) geo.dispose(); if (window.__game) window.__game.estelarIrr = { ok: ESTELAR_IRR.ok, v: ESTELAR_IRR.value.toArray() }; }
+}
 function estelarCargar() {
   if (estelarP) return estelarP;
   estelarP = new Promise((res) => loader.load('assets/champions.glb?' + ASSET_V, (g) => {
@@ -7066,8 +7089,16 @@ function estelarCargar() {
       if (seen.has(m)) return; seen.add(m);
       for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
       m.userData.met0 = m.metalness; estelarMats.push(m);
-      m.onBeforeCompile = (sh) => { sh.uniforms.uEstAmb = ESTELAR_AMB; sh.fragmentShader = 'uniform float uEstAmb;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', '\treflectedLight.indirectDiffuse *= uEstAmb;\n#include <aomap_fragment>'); };
-      m.customProgramCacheKey = () => 'estelar72'; });
+      // u75 (rendimiento, mismo píxel): (1) si rugosidad y metal son la MISMA textura (ORM del glb) se lee una sola vez (antes 2 lecturas
+      // anisótropas x16 idénticas por píxel); (2) el césped (plano horizontal, sin normal map) tiene la irradiancia del entorno CONSTANTE:
+      // se calcula una vez en la GPU (estelarIrrUp) y el shader ya no hace esa consulta al cubemap en cada píxel.
+      const rmSh0 = !!(m.roughnessMap && m.roughnessMap === m.metalnessMap), pit0 = m.name === 'Pitch73' && !m.normalMap, rmSh = () => rmSh0 && ESTELAR_IRR.opt, pit = () => pit0 && ESTELAR_IRR.opt && ESTELAR_IRR.ok;
+      m.onBeforeCompile = (sh) => { sh.uniforms.uEstAmb = ESTELAR_AMB; let f = 'uniform float uEstAmb;\n' + sh.fragmentShader.replace('#include <aomap_fragment>', '\treflectedLight.indirectDiffuse *= uEstAmb;\n#include <aomap_fragment>');
+        if (rmSh()) f = f.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n\tmetalnessFactor *= texelRoughness.b;\n#endif');
+        if (pit()) { sh.uniforms.uIrrUp = ESTELAR_IRR; f = 'uniform vec3 uIrrUp;\n' + f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uIrrUp * envMapIntensity;')); }
+        sh.fragmentShader = f; };
+      m.customProgramCacheKey = () => 'estelar75' + (rmSh() ? 'rm' : '') + (pit() ? 'irr' : ''); });
+    estelarIrrUp(env);   // u75: antes del primer render del CHAMPIONS (el programa del césped ya sale con la constante)
     estelarLuz(env);
     window.__game.estelarTris = 0; s.traverse((o) => { if (o.isMesh) window.__game.estelarTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
     estelarObj = s; res(s);
@@ -8359,7 +8390,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=74' : 'assets/audio/menu_musica.mp3?v=74'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=75' : 'assets/audio/menu_musica.mp3?v=75'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8403,7 +8434,8 @@ Object.assign(window.__game, { effectPlan, EF_THETA, EF_A, EF_B, efShape, STATS,
 Object.defineProperty(window.__game, 'shotTrk', { get: () => shotTrk, configurable: true });   // u61: vuelo del último tiro (pruebas)
 Object.defineProperty(window.__game, 'lobLand', { get: () => lobLand, configurable: true });
 Object.defineProperty(window.__game, 'shotRib', { get: () => shotRib, configurable: true });
-Object.assign(window.__game, { qualityTick, AA_ON });   // u68 (pruebas)
+Object.assign(window.__game, { qualityTick, AA_ON });
+Object.assign(window.__game, { u75Opt: (on) => { ESTELAR_IRR.opt = !!on; for (const m of estelarMats) m.needsUpdate = true; } });   // u75 (pruebas): optimizaciones de shader on/off   // u68 (pruebas)
 Object.assign(window.__game, { fp, FP, fpActive, setPrimera, aimRadius, AIM_TIRO_K, warmDraw, precompileFx, applyCamClip, get clipC() { return _clipC; } });   // u66 (pruebas)   // u65 (pruebas)   // u64 (pruebas)   // u62: diana de caída (pruebas)
 Object.defineProperty(window.__game, 'efTrail', { get: () => efTrail, configurable: true });   // update 44 (getter vivo: Object.assign lo congelaba)
 Object.defineProperty(window.__game, 'trampa', { get: () => trampa && { t0: trampa.t0, tgt: trampa.tgt, held: trampa.held, pid: trampa.pid }, configurable: true });
