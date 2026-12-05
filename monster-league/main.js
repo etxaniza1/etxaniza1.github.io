@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=76';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=77';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '76';   // update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
+const APP_VER = '77';   // update 77: CARGA INSTANTÁNEA (el estadio CHAMPIONS se deja listo en el menú: texturas, shaders y geometría; glb en caché del SW); update 76: MÁS FPS EN ALTA Y ULTRA (CHAMPIONS: luz del césped por vértice en malla de 1 m + sombra solo donde hay quien la proyecta); update 75: MÁS RENDIMIENTO (ULTRA/ALTA: shaders del CHAMPIONS sin lecturas repetidas, mismo píxel); update 74: CÉSPED SIMÉTRICO (franjas impares espejadas en ambos ejes, césped no jugable más oscuro); update 73: CHAMPIONS STADIUM A MEDIDA (mismo estadio original ensanchado por módulos repetidos, sin estirar; campo y porterías estándar); update 72: CHAMPIONS STADIUM ORIGINAL (glb de R-LAB tal cual a escala uniforme, texturas originales, luz del juego; ancho y porterías adaptados a sus líneas); update 71: CHAMPIONS STADIUM rehecho fiel al original (asientos 3D, escalones, techo con cercha, focos), recoloreado a la paleta; update 70: CHAMPIONS STADIUM (estadio nuevo, gradas toon low-poly, NUEVO en el selector); update 69: cámara AL HOMBRO (detrás y muy cerca, estilo Fortnite; sustituye a la primera persona); update 68: gráficos nítidos (MSAA en móvil, más resolución en Alta/Ultra, red de portería con textura); update 67: arreglado el congelón de los tiros con EFECTO (ReferenceError _m4 en la estela) y fuera el gráfico lateral del tiro; update 66: sin tirones al chutar (dibujo previo de todo antes del saque, recorte de cámara sin basura por frame, sombras sin recompilar) y cámara de balón en primera persona; update 65: tiro sin RASO (VASELINA / DIRECTO / LARGO), joystick de TIRO más grande, cámara en primera persona, volcán sin público ni rocas flotantes
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=76';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=77';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -964,6 +964,7 @@ function applyQuality(reason) {
   applyTextureQuality();
   window.__game && (window.__game.quality = { level: AJ.quality, pixelRatio: renderer.getPixelRatio(), shadows: on ? size : 0, soft: on && soft, shadowEvery: on ? shadowEvery : 0, lod: q.lod, fallbackSteps: QS.steps, prStep: QS.prStep, shadowLevel: QS.shadowLevel });
   try { updateFpsMeter(); } catch (_) {}
+  try { estPreSchedule(600); } catch (_) {}   // u77: otra calidad = otros shaders del estadio: se vuelven a dejar listos en el menú
 }
 function setQuality(level, explicit = true) {
   if (!QUALITY[level]) return;
@@ -5629,7 +5630,7 @@ function updateAimLine() {
 }
 function render(dt) {
   updateNet(dt);
-  if (S.mode === 'menu') { renderMenu(dt); return; }
+  if (S.mode === 'menu') { if (EST_PRE.on) estPreFrame(); renderMenu(dt); return; }
   if (campoDeco && campoDeco.update) campoDeco.update(dt, camera);   // update 39: partículas del campo (brasas, nieve, luciérnagas)
   if (campoLife && campoLife.update) campoLife.update(dt, camera);
   for (const a of actors) a.sync(dt, S.t);
@@ -6112,6 +6113,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'CARGA INSTANTÁNEA', d: 'El CHAMPIONS STADIUM ya no se hace esperar al pulsar JUGAR: con ese campo elegido, el estadio se va preparando en segundo plano mientras estás en el menú (sin notar nada al tocar o mover la pantalla) y el archivo queda guardado en el móvil para las próximas veces. Si pulsas JUGAR antes de que termine, sigue por donde iba. Misma imagen que antes (sigue marcado como NUEVO).', c: '#7a5cff' },   // update 77
   { t: 'MÁS FPS EN ALTA Y ULTRA', d: 'ULTRA y ALTA mucho más fluidas en el CHAMPIONS STADIUM: el césped y las gradas calculan su luz por vértice (el destello del sol en los asientos sigue igual), las sombras solo se miran donde hay jugadores o balón y ULTRA en móvil dibuja a 2,2× en vez de 2,5× (sigue más nítido que ALTA). Mismas texturas y mismas sombras.', c: '#ff7a3d' },   // update 76
   { t: 'MÁS RENDIMIENTO', d: 'Calidad ULTRA y ALTA más fluidas en el CHAMPIONS STADIUM: el césped y las gradas hacen menos trabajo por píxel sin cambiar nada de lo que se ve (mismas texturas, misma resolución, mismas sombras y misma luz).', c: '#4ec0ff' },   // update 75
   { t: 'CÉSPED SIMÉTRICO', d: 'El césped del CHAMPIONS STADIUM ahora tiene las rayas perfectamente simétricas respecto al medio campo y al eje largo, con los mismos colores de siempre. El césped fuera de las líneas es verde más oscuro para ver bien el fuera (sigue marcado como NUEVO).', c: '#2fb35a' },   // update 74
@@ -6313,7 +6315,7 @@ function campoUI() {
   if (n) n.textContent = CAMPO_NOM[c]; if (b) b.dataset.c = c;
   for (const t of document.querySelectorAll('.lbCampoOp')) { const on = t.dataset.c === c; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
-function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); if (c === 'champions' && campoGLTF) estelarCargar(); return true; }   // u72: precarga el estadio al elegirlo
+function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); if (c === 'champions' && campoGLTF) { estelarCargar(); estPreSchedule(700); } return true; }   // u72: precarga el estadio al elegirlo
 function campoBuildUI() {
   const L = $id('lbCampoLista'); if (!L) return;
   L.innerHTML = CAMPO_OPS.map((c) => `<button class="lbCampoOp" data-c="${c}" aria-label="${CAMPO_NOM[c]}"><span class="lbCampoVista"><b class="dec"></b><i class="mini"></i>${c === 'aleatorio' ? '<em>?</em>' : ''}${CAMPO_NUEVO[c] ? '<i class="lbCinta lbCampoNuevo">NUEVO</i>' : ''}</span><span class="lbCampoN">${CAMPO_NOM[c]}</span></button>`).join('');
@@ -6420,6 +6422,7 @@ function lbRuedaStep(dt) {
 function openMenu() {
   const fromMatch = S.mode === 'end' || S.mode === 'play' || S.mode === 'kickoff' || document.body.classList.contains('enPartido');
   S.mode = 'menu';
+  try { estPreSchedule(2500); } catch (_) {}   // u77: de vuelta al menú, comprueba que el estadio sigue listo
   pantalla.classList.remove('visible'); menuEl.classList.add('visible'); hudSet(false);
   showBanner('', '', 0);
   lbCerrar(true);
@@ -6438,6 +6441,7 @@ async function menuPlay(practice = false) {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (!window.__game.ready) { btn.textContent = 'CARGANDO…'; btn.disabled = true; }
   await campoReady;
+  if (AJ.campo === 'champions' && EST_PRE.done !== estPreKey() && !EST_PRE.err) { btn.textContent = 'CARGANDO…'; btn.disabled = true; await estPreFinish(); }   // u77: continúa la precarga del estadio donde estaba
   btn.textContent = 'JUGAR'; btn.disabled = false;
   if (S.practice) { const rk = matchKeys && matchKeys[0] === CHARS[sel].key ? matchKeys[1] : CHARS[rivalSel].key; setupMatch(CHARS[sel].key, rk); }
   else setupMatch(CHARS[sel].key, CHARS[rivalSel].key);
@@ -7241,6 +7245,71 @@ function estelarSurVis() {   // la grada SUR (detrás de nuestra portería) solo
   if (!estelarObj || campoActual !== 'champions') return;
   const s = estelarObj.getObjectByName('Estelar_Sur'); if (s) s.visible = fpActive();
 }
+// ===== u77 (t165u «el estadio champions tarda en cargar al entrar a la partida»): PRECARGA EN EL MENÚ =====
+// Con CHAMPIONS elegido, mientras el menú está quieto (sin toques en los últimos 350 ms) se va dejando LISTO el estadio, un paso por
+// fotograma del menú: 1) glb leído y escena construida, 2) texturas subidas a la GPU de una en una, 3) shaders compilados con las luces y
+// sombras reales de la partida (compileAsync si el navegador lo admite), 4) cada malla dibujada una vez en 1 píxel (sube la geometría y
+// enlaza el programa) justo antes de que el menú pinte su fotograma. Al pulsar JUGAR continúa desde donde esté (estPreFinish), no empieza
+// de nuevo. Si cambia la calidad o el campo, se repite solo lo que haga falta.
+const EST_PRE = { on: false, busy: false, key: '', done: '', compiled: '', cp: null, lp: null, err: false, di: 0, next: 0, meshes: null, log: [], tm: 0, texDone: new WeakSet() };
+let _estIn = 0;
+for (const ev of ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'scroll']) addEventListener(ev, () => { _estIn = performance.now(); }, { capture: true, passive: true });
+const estPreKey = () => [AJ.quality, renderer.shadowMap.enabled ? 1 : 0, ESTELAR_VL.on ? 1 : 0, ESTELAR_VL.full ? 1 : 0, campoActual].join('|');
+const estPreWanted = () => AJ.campo === 'champions' && S.mode === 'menu' && !!campoGLTF;
+function estPreSchedule(ms = 500) {
+  if (window.__noEstPre) return;   // solo pruebas (comparar sin precarga)
+  clearTimeout(EST_PRE.tm);
+  EST_PRE.tm = setTimeout(() => { if (estPreWanted() && EST_PRE.done !== estPreKey()) EST_PRE.on = true; }, ms);
+}
+function estPreList() {
+  if (EST_PRE.meshes && EST_PRE.obj === estelarObj) return EST_PRE.meshes;
+  const l = []; estelarObj.traverse((o) => { if (o.isMesh) l.push(o); }); EST_PRE.obj = estelarObj; return (EST_PRE.meshes = l);
+}
+function estPreDraw(m) {   // dibuja SOLO esta malla en 1 píxel: sube sus buffers y enlaza su programa (el menú vuelve a pintar todo después)
+  const all = estPreList(), vis = all.map((o) => o.visible), anc = []; for (let p = m.parent; p && p !== estelarObj.parent; p = p.parent) anc.push([p, p.visible]);
+  const cul = m.frustumCulled, sc = renderer.getScissorTest(), ac = renderer.autoClear;
+  for (const o of all) o.visible = false;
+  m.visible = true; m.frustumCulled = false; for (const [p] of anc) p.visible = true;
+  renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.autoClear = false;
+  try { renderer.render(scene, camera); } finally {
+    renderer.setScissorTest(sc); renderer.autoClear = ac; m.frustumCulled = cul;
+    all.forEach((o, i) => { o.visible = vis[i]; }); for (const [p, v] of anc) p.visible = v;
+  }
+}
+function estPreNext() {   // un paso; devuelve 'work' (hay más), 'wait' (esperando algo asíncrono), 'done' o 'stop'
+  const P = EST_PRE, g = window.__game, t0 = performance.now(), L = (n) => { P.log.push([n, +(performance.now() - t0).toFixed(1)]); if (P.log.length > 200) P.log.shift(); return 'work'; };
+  if (P.err || !estPreWanted()) return 'stop';
+  const k = estPreKey(); if (P.key !== k) { P.key = k; P.compiled = ''; P.cp = null; P.di = 0; }
+  if (P.done === k) return 'done';
+  if (campoActual !== 'champions') { campoAplicar(); return L('campo'); }
+  if (!estelarObj) { if (!P.lp) P.lp = estelarCargar().then((o) => { if (!o) P.err = true; }); return 'wait'; }
+  if (!g.estelarListo) return 'wait';
+  const tex = []; for (const m of estelarMats) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap]) if (t && t.isTexture && !P.texDone.has(t) && !tex.includes(t)) tex.push(t);
+  if (tex.length) { const t = tex[0]; P.texDone.add(t); renderer.initTexture(t); return L('tex'); }
+  if (P.compiled !== k) {
+    const par = renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile') && renderer.compileAsync;
+    if (par) { if (!P.cp) P.cp = renderer.compileAsync(scene, camera).then(() => { P.compiled = k; }, () => { P.compiled = k; }); return 'wait'; }
+    renderer.compile(scene, camera); P.compiled = k; return L('compile');
+  }
+  const ms = estPreList(); if (P.di < ms.length) { estPreDraw(ms[P.di++]); return L('draw'); }
+  P.done = k; g.estPre = { done: k, steps: P.log.length }; return 'done';
+}
+function estPreFrame() {   // desde el bucle del menú, justo antes de pintarlo (el menú limpia y repinta todo: no queda rastro)
+  const P = EST_PRE; if (!P.on || P.busy) return;
+  const now = performance.now(); if (now < P.next || now - _estIn < 350) return;
+  P.busy = true; let r = 'stop';
+  try { do { r = estPreNext(); } while (r === 'work' && performance.now() - now < 7); } catch (e) { console.warn('estPre', e); P.err = true; } finally { P.busy = false; }   // varios pasos si caben en ~7 ms
+  P.next = now + (r === 'wait' ? 100 : 40); if (r === 'done' || r === 'stop') P.on = false;
+}
+Object.assign(window.__game, { EST_PRE, estPreKey });
+Object.defineProperty(window.__game, 'portDirty', { get: () => PORT_DIRTY.size, configurable: true });   // u77 (pruebas)
+async function estPreFinish() {   // al pulsar JUGAR: lo que falte, ahora y sin pausas (sigue donde estaba la precarga)
+  const P = EST_PRE; P.on = false; const t0 = performance.now();
+  while (!P.err && performance.now() - t0 < 25000) {
+    const r = estPreNext(); if (r === 'done' || r === 'stop') break;
+    if (r === 'wait') await new Promise((res) => setTimeout(res, 16));
+  }
+}
 function buildCampo(key) {
   if (!campoGLTF) return;
   if (!CAMPOS.includes(key) && !TEMAS[key]) key = 'estadio';
@@ -7370,6 +7439,7 @@ function setupField(campo) {
   campoGLTF = campo;
   if (AJ.campo === 'champions' || AJ.campo === 'aleatorio') estelarCargar();   // u72: precarga (el glb tarda) para que el partido empiece con su campo
   buildCampo(campoElegido());
+  estPreSchedule(900);   // u77: con CHAMPIONS elegido, el estadio se va dejando listo (texturas, shaders, geometría) mientras el menú está quieto
   // Recorte de la grada derecha: solo en cámaras de LADO (A/B/C). D/E/F ven el estadio entero.
   camClipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), WX + 3.0);
   renderer.localClippingEnabled = true;
@@ -8522,7 +8592,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=76' : 'assets/audio/menu_musica.mp3?v=76'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=77' : 'assets/audio/menu_musica.mp3?v=77'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8605,6 +8675,7 @@ Object.defineProperty(window.__game, 'vp', { get: () => lastVP });
     setTimeout(regaloBanner, 1100);   // update 47: después del fundido de la pantalla de carga
     requestAnimationFrame(frame);
     if (BOOT) { BOOT.set(0.96); requestAnimationFrame(() => requestAnimationFrame(() => BOOT.done())); }   // fundido cuando el menú ya está pintado
+    if (AJ.campo === 'champions') setTimeout(() => { try { estelarCargar(); } catch (_) {} }, 700);   // u77: el glb del estadio se pide ya (en paralelo al campo base), sin esperar a que este termine
     campoReady = load('assets/campo.glb?' + ASSET_V).then((campo) => { setupField(campo); window.__game.ready = true; });
     await campoReady;
   } catch (err) {

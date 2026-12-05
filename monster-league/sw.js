@@ -2,8 +2,12 @@
    Actualiza solo: skipWaiting + clients.claim, borra cachés viejas y no sirve
    HTML/JS/CSS stale (network-first / no-store). Así un móvil con PWA no se queda
    en un main.js anterior aunque la web ya vaya en v59. */
-const VER = '76';
+const VER = '77';
 const CACHE = 'bs-v' + VER;
+// u77: el glb del CHAMPIONS (6,4 MB) va en su PROPIA caché, cache-first y sin depender de la versión de la app (antes llevaba ?v= y se pedía
+// siempre a la red). Solo cambia GLB_REV si cambia el archivo champions.glb.
+const GLB_REV = 'f3735853';
+const GLB_CACHE = 'bs-glb-' + GLB_REV;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -12,7 +16,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== CACHE && k !== GLB_CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -28,6 +32,17 @@ self.addEventListener('fetch', (event) => {
   try { u = new URL(req.url); } catch (_) { return; }
   if (u.origin !== location.origin) return;
   const path = u.pathname;
+  if (/(?:^|\/)assets\/champions\.glb$/i.test(path)) {   // u77: cache-first (clave = ruta sin ?v=)
+    event.respondWith((async () => {
+      const cache = await caches.open(GLB_CACHE), key = new Request(u.origin + path);
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      const res = await fetch(new Request(u.origin + path));
+      if (res && res.ok && res.status === 200) { try { await cache.put(key, res.clone()); } catch (_) {} }
+      return res;
+    })().catch(() => fetch(req)));
+    return;
+  }
   const alwaysFresh = /\.(?:js|css|html|webmanifest)$/i.test(path)
     || u.searchParams.has('v')
     || path.endsWith('/')
