@@ -835,7 +835,7 @@ body:not(.practica) #marcador.m32 .mBad.dos img{width:28px;height:28px}
 #btnPatron .icono{width:21px;height:21px}
 #btnPatron .icono g circle{opacity:.95}
 #acciones.sin-balon #btnPatron{visibility:hidden;pointer-events:none}
-body.horizontal #btnPatron{--pb:calc(var(--btn-s) * 1.12);width:var(--pb);height:var(--pb);
+body.horizontal #btnPatron{--pb:calc(var(--btn-s) * 1.38);width:var(--pb);height:var(--pb);
   right:calc(var(--safe-r) + var(--ui-pad) + var(--btn-c) / 2 + var(--arc-r) * 1.98 - var(--pb) / 2);
   bottom:calc(var(--safe-b) + var(--ui-pad) + var(--btn-c) / 2 + var(--arc-r) * 0.06 - var(--pb) / 2)}
 /* update 38 (antes TURBO+REGATE, u32): sin botón REGATE -> REGATES ocupa su sitio a la izquierda de CHUTAR (sin hueco) */
@@ -2010,3 +2010,26 @@ body.regJoy.enPartido #rjNombre{display:block}
 .rjAyuda .rjLista i{flex:none;font-style:normal;min-width:44px;text-align:center;padding:2px 6px;border-radius:9px;background:#0e9c8a;color:#fff;font:400 14px/1.2 "Lilita One",system-ui,sans-serif;box-shadow:0 2px 0 #06695c}
 .rjAyuda .rjLista li{text-align:left}
 .rjAyuda .rjLista span{color:#fff;font-size:.95em}
+
+/* u80 (t172u): JOYSTICK DE REGATE más grande y con más recorrido: botón ×1,38 (mismo centro) y, al pulsar, el aro de flechas se abre ×1,5
+   (halo turquesa) para que se vea hasta dónde llega cada trazo */
+#btnPatron .rjBase::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,0);background:transparent;transform:scale(1);transition:transform .1s,border-color .1s,background .1s;pointer-events:none}
+#btnPatron.pulsado .rjBase::before{transform:scale(1.5);border-color:rgba(255,255,255,.45);background:radial-gradient(circle,rgba(25,201,176,.0) 52%,rgba(25,201,176,.30) 67%,rgba(10,122,108,.42) 100%)}
+#btnPatron .rjFl{transition:transform .1s}
+#btnPatron.pulsado .rjFl{transform:rotate(var(--a,0deg)) scale(1.5)}
+
+/* u80 (t172u): EDITAR CONTROLES por contexto. Pestañas grandes CON BALÓN / SIN BALÓN; solo se ven (y se tocan) los botones de esa pestaña */
+.edBarra{left:0;right:0;margin:0 auto;transform:none;width:max-content;max-width:96%;gap:3px;padding:5px 12px 7px}
+.edFilaVista{gap:4px 10px;max-width:min(94vw,700px)}
+.edFilaVista .edSel{color:#ffd23f}
+.edBarra .edVista button{font-size:clamp(12px,3.7vmin,16px) !important;padding:clamp(4px,1.3vmin,7px) clamp(12px,3.2vmin,18px) !important;min-height:clamp(30px,9vmin,40px);display:inline-flex;align-items:center;gap:6px}
+.edBarra .edVista button:not(.sel){background:#1a2a66;color:#cfe0ff}
+.edIco{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;flex:none}
+.edIcoCon{background:radial-gradient(circle at 35% 30%,#fff 0 28%,#e6e6e6 29% 60%,#14193a 61% 68%,#fff 69%);box-shadow:0 0 0 2px #14193a}
+.edIcoSin{background:radial-gradient(circle,#fff 0 30%,transparent 31%),radial-gradient(circle,transparent 0 58%,#fff 59% 70%,transparent 71%);box-shadow:0 0 0 2px #14193a inset;border-radius:50%;opacity:.95}
+.edNota{font:600 clamp(9px,2.7vmin,12px) system-ui,sans-serif;color:#dbe8ff;line-height:1.25;text-align:center}
+body.editando.edCon #btnEntrada,body.editando.edCon #btnPase,
+body.editando.edSin #btnAlto,body.editando.edSin #btnChutar,body.editando.edSin #btnPatron{visibility:hidden !important;pointer-events:none !important}
+body.editando #btnPase::after{content:'2 VS 2';position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:400 10px "Lilita One",system-ui,sans-serif;color:#fff;background:#14193a;border-radius:6px;padding:1px 5px;white-space:nowrap;pointer-events:none}
+/* en el partido: con balón el PASE grande hace el pase; el botón del 2 VS 2 es de SIN BALÓN (PÍDELA / CAMBIO) */
+#acciones.con-balon #btnPase{visibility:hidden;pointer-events:none}

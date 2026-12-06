@@ -2,7 +2,7 @@
    Actualiza solo: skipWaiting + clients.claim, borra cachés viejas y no sirve
    HTML/JS/CSS stale (network-first / no-store). Así un móvil con PWA no se queda
    en un main.js anterior aunque la web ya vaya en v59. */
-const VER = '79';
+const VER = '80';
 const CACHE = 'bs-v' + VER;
 // u77: el glb del CHAMPIONS (6,4 MB) va en su PROPIA caché, cache-first y sin depender de la versión de la app (antes llevaba ?v= y se pedía
 // siempre a la red). Solo cambia GLB_REV si cambia el archivo champions.glb.
