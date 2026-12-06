@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -35,7 +35,7 @@
   <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
   <button id="btnAct" class="abtn"><span id="lblAct">TAPÓN</span></button>
   <button id="btnJump" class="abtn"><span id="lblJump">TIRO</span></button>
-  <div id="meter" class="hidden"><div class="zone" id="meterZone"></div><div class="fill" id="meterFill"></div></div>
+  <div id="meter" class="hidden"><div class="fill" id="meterFill"></div><div class="mark"></div></div>
   <div id="tags"></div>
   <div id="hint" class="hidden"></div>
 </div>
@@ -64,6 +64,7 @@
     <div class="pick">ELIGE TU JUGADOR</div>
     <div id="cards">
       <button class="card" data-k="zora"><b>ZORA</b><small>Loba eléctrica · más rápida · mates con rayos</small></button>
+      <button class="card" data-k="kevin"><b>KEVIN</b><small>Base de la calle · regates de cine · tiro con muñeca</small></button>
       <button class="card" data-k="conejo"><b>CONEJO ANTENA</b><small>Capta la señal · mejor tirador · salta más</small></button>
     </div>
     <button id="playBtn" class="big">¡A JUGAR!</button>
@@ -88,6 +89,6 @@
 
 <div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=3"></script>
+<script type="module" src="main.js?v=4"></script>
 </body>
 </html>
