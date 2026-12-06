@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>Slam Bounce</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="boot">
+  <div class="logo big"><span class="l1">SLAM</span><span class="l2">BOUNCE</span></div>
+  <div class="bar"><i id="bootFill"></i></div>
+  <div class="bootTxt" id="bootTxt">Inflando el castillo…</div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="score">
+    <div class="side L"><span class="nm" id="nmL">ZORA</span><span class="pts" id="ptsL">0</span></div>
+    <div class="mid"><span id="clock">2:00</span><span id="goal">A 11</span></div>
+    <div class="side R"><span class="pts" id="ptsR">0</span><span class="nm" id="nmR">CONEJO</span></div>
+  </div>
+  <button id="pauseBtn" aria-label="Pausa">II</button>
+  <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
+  <button id="btnAct" class="abtn"><span id="lblAct">TAPÓN</span></button>
+  <button id="btnJump" class="abtn"><span id="lblJump">TIRO</span></button>
+  <div id="meter" class="hidden"><div class="zone" id="meterZone"></div><div class="fill" id="meterFill"></div></div>
+  <div id="tags"></div>
+  <div id="hint" class="hidden"></div>
+</div>
+
+<div id="popup"></div>
+<div id="count" class="hidden"></div>
+
+<div id="menu" class="hidden">
+  <div class="logo"><span class="l1">SLAM</span><span class="l2">BOUNCE</span></div>
+  <div class="pick">ELIGE TU JUGADOR</div>
+  <div id="cards">
+    <button class="card" data-k="zora"><b>ZORA</b><small>Loba eléctrica · más rápida · mates con rayos</small></button>
+    <button class="card" data-k="conejo"><b>CONEJO ANTENA</b><small>Capta la señal · mejor tirador · salta más</small></button>
+  </div>
+  <button id="playBtn" class="big">¡A JUGAR!</button>
+  <div class="rules">A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos</div>
+  <button id="muteBtn" aria-label="Sonido">♪</button>
+</div>
+
+<div id="pauseMenu" class="hidden">
+  <div class="panel"><h2>PAUSA</h2>
+  <button id="resumeBtn" class="big">SEGUIR</button>
+  <button id="quitBtn">SALIR AL MENÚ</button></div>
+</div>
+
+<div id="endMenu" class="hidden">
+  <div class="panel"><h2 id="endTitle">¡GANASTE!</h2>
+  <div id="endScore">11 - 7</div>
+  <button id="againBtn" class="big">REVANCHA</button>
+  <button id="menuBtn">MENÚ</button></div>
+</div>
+
+<div id="rotate"><div class="phone"></div><p>Gira el móvil para jugar</p></div>
+
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
