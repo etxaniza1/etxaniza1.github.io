@@ -145,3 +145,10 @@ body.mode-v #score .nm{max-width:72px;font-size:12px}
   .rules{margin-bottom:8px;text-align:center}
   #endMenu{justify-content:center;align-items:flex-end;padding:0 0 12vh;background:linear-gradient(rgba(12,10,36,0) 40%,rgba(12,10,36,.7))}
 }
+/* menú en horizontal bajo: tarjetas compactas para dejar ver a los personajes */
+@media (orientation:landscape) and (max-height:500px){
+  #stepC .card small{display:none}
+  #stepC .card{padding:4px 8px}
+  #stepC #playBtn{margin-top:4px}
+  #menu .logo span{font-size:32px}#menu .logo .l2{font-size:36px}
+}
