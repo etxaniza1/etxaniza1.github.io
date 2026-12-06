@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=80';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=81';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '80';   // update 80 (t172u): sillas del CHAMPIONS amarillas, TIRO POR CARGA con flecha en el suelo y zona perfecta, el joystick de regate es el único modo (más grande), EDITAR CONTROLES por contexto con/sin balón
+const APP_VER = '81';   // update 81 (t173u): esquinas del CHAMPIONS rehechas en arco (Blender) y FLECHA del tiro curva según el EFECTO de la bestia. update 80 (t172u): sillas del CHAMPIONS amarillas, TIRO POR CARGA con flecha en el suelo y zona perfecta, el joystick de regate es el único modo (más grande), EDITAR CONTROLES por contexto con/sin balón
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=80';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=81';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -190,7 +190,7 @@ const TRUNK_ZONES = ['vaselina', 'directo', 'largo'];
 // siendo el tiro rápido de siempre. ZONA PERFECTA = CHG.Z (tramo dorado de la flecha, dentro del DIRECTO): soltar ahí = TIRO PERFECTO
 // (sin dispersión de PRE ni desvío, +6 % de velocidad, «¡PERFECTO!»). Pasarse: la carga se QUEDA en el máximo (LARGO Y ALTO, con su
 // desvío de tope de siempre); no sale sola ni se descarga (lo más jugable: no castiga mantener un poco de más).
-const CHG = { T: 1.0, TAP_MS: 150, Z: [0.52, 0.66], PERF_V: 1.06, L: 8.5, W: 2.8 };   // L/W: flecha en m (visible desde la cámara del móvil)
+const CHG = { T: 1.0, TAP_MS: 150, Z: [0.52, 0.66], PERF_V: 1.06, L: 8.5, LC: 15, W: 2.8 };   // u81: LC = largo máximo de la flecha CURVA (tiros con EFECTO)   // L/W: flecha en m (visible desde la cámara del móvil)
 const chgPerfect = (c) => c >= CHG.Z[0] && c <= CHG.Z[1];
 function trunkParams(a, ext) {
   const T = TRUNK, cl = THREE.MathUtils.clamp, e = cl(+ext || 0, 0, 1), tir = trunkTir(a), pre = trunkPre(a);
@@ -3156,21 +3156,46 @@ function updateKick(a, dt) {
   k.t -= dt;
   if (k.t <= 0) { a.kickPending = null; if (k.pass) { releasePass(a, k.tgt, k.lofted, k.m); return; } releaseShot(a, k.dir, k.ext, k.assist, k.kp, k.perf); }
 }
+function shotAssist(a, dir, tp) {   // asistencia (solo el toque): corrige una fracción hacia la portería según PRE
+  const gy = goalCenter(a.team).y;
+  if (dir.y * Math.sign(gy) > 0.3) {
+    const tHit = (gy - a.pos.y) / dir.y; const xh = a.pos.x + dir.x * tHit;
+    if (Math.abs(xh) < 10) {
+      const mix = THREE.MathUtils.clamp((tp.pre - 40) / 55, 0.12, 0.82);
+      const xt = THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8);
+      dir.set(xh + (xt - xh) * mix - a.pos.x, gy - a.pos.y).normalize();
+    }
+  }
+  return dir;
+}
+// u81 (t173u): trayectoria EN EL SUELO del tiro que saldría ahora (misma asistencia, mismo effectPlan y mismo reajuste de salida que
+// releaseShot; la curva del EFECTO es por metro recorrido, igual en el aire que rodando -> no depende de la velocidad). Sin la dispersión
+// aleatoria (el tiro PERFECTO no la tiene). out = [x0,y0, x1,y1, ...] cada Lr/n metros.
+const _sgD = new THREE.Vector2(), _sgD0 = new THREE.Vector2(), _sgO = new THREE.Vector2(), _sgP = new THREE.Vector2();
+function shotGroundPath(a, dirIn, c, assist, Lr, n, out) {
+  const dir = _sgD.copy(dirIn); if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1); dir.normalize();
+  const tp = trunkParams(a, c); if (assist) shotAssist(a, dir, tp);
+  const bf = a === user ? bootShot(dir, tp.zi === 0, true) : null, vh = tp.vh * (bf ? bf.speed : 1);
+  let pl = a.keeper ? null : effectPlan(a, dir, vh, 1, null, null, ball.pos);
+  const d0 = _sgD0.copy(dir), o = _sgO.set(ball.pos.x, ball.pos.y); if (pl) dir.rotateAround(_efO, pl.rot);
+  if (Math.hypot(ball.pos.x - a.pos.x, ball.pos.y - a.pos.y) < PR + BR * 0.5) {
+    o.set(a.pos.x + dir.x * (PR + BR + 0.15), a.pos.y + dir.y * (PR + BR + 0.15));
+    if (pl) { const P = _sgP.set(ball.pos.x + d0.x * pl.L, ball.pos.y + d0.y * pl.L), Ld = P.distanceTo(o), d2 = P.sub(o).normalize();
+      const p2 = effectPlan(a, d2, vh, 1, null, Ld, o); if (p2) { pl = p2; dir.copy(d2).rotateAround(_efO, pl.rot); } }
+  }
+  let x = o.x, y = o.y, hx = dir.x, hy = dir.y, s = 0, efS = pl ? pl.efS : 0; const ef = pl ? pl.ef : 0, S0 = pl ? pl.efS0 || pl.efS : 0, K = 6, ds = Lr / n / K;
+  out.length = 0; out.push(x, y);
+  for (let i = 0; i < n; i++) { for (let k = 0; k < K; k++) {
+    const d = Math.min(ds, efS); if (ef && d > 0) { const u = S0 > 0 ? 1 - (efS - d / 2) / S0 : 0.5, an = ef * (EF_A + EF_B * u) * d, c_ = Math.cos(an), s_ = Math.sin(an), vx = hx; hx = vx * c_ - hy * s_; hy = vx * s_ + hy * c_; efS -= d; }
+    x += hx * ds; y += hy * ds; s += ds; }
+    out.push(x, y); }
+  return pl;
+}
 const _wv = new THREE.Vector3(), _wa = new THREE.Vector3();
 function releaseShot(a, dir, ext, assist, kp, perf) {
   dir = dir.clone(); if (dir.lengthSq() < 0.01) dir.set(0, a.team === 0 ? 1 : -1); dir.normalize();
   const tp = kp ? null : trunkParams(a, ext);
-  if (assist && tp) {   // asistencia (solo el toque): corrige una fracción hacia la portería según PRE
-    const gy = goalCenter(a.team).y;
-    if (dir.y * Math.sign(gy) > 0.3) {
-      const tHit = (gy - a.pos.y) / dir.y; const xh = a.pos.x + dir.x * tHit;
-      if (Math.abs(xh) < 10) {
-        const mix = THREE.MathUtils.clamp((tp.pre - 40) / 55, 0.12, 0.82);
-        const xt = THREE.MathUtils.clamp(xh, -GW + 0.8, GW - 0.8);
-        dir.set(xh + (xt - xh) * mix - a.pos.x, gy - a.pos.y).normalize();
-      }
-    }
-  }
+  if (assist && tp) shotAssist(a, dir, tp);   // u81: misma función que la flecha curva
   let vh, vz;
   if (kp) { vh = 16.5 + 14 * THREE.MathUtils.clamp(kp.power, 0, 1); vz = kp.loft; }   // saque del portero
   else {
@@ -5761,23 +5786,35 @@ void main() {
   if (hw - x < 0.12 || y < 0.016) { c = vec3(0.05, 0.07, 0.17); a = 0.9; }
   gl_FragColor = vec4(c, a * uOp);
 }`;
+const CHG_N = 32, _chgPts = [];   // u81: la flecha es una TIRA de 32 tramos que sigue la trayectoria real en el suelo (recta si el tiro no lleva EFECTO)
 function makeChgArrow() {
-  const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.5);   // uv.y 0 en la bestia -> 1 en la punta (-Z local = adelante)
-  const m = new THREE.ShaderMaterial({ vertexShader: CHG_VS, fragmentShader: CHG_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  const g = new THREE.BufferGeometry(), n = CHG_N + 1, uv = new Float32Array(n * 4), idx = [];
+  for (let i = 0; i < n; i++) { uv.set([0, i / CHG_N, 1, i / CHG_N], i * 4); if (i < CHG_N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }   // uv.y 0 en la bestia -> 1 en la punta
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({ vertexShader: CHG_VS, fragmentShader: CHG_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide,
     uniforms: { uF: { value: 0 }, uZ0: { value: CHG.Z[0] }, uZ1: { value: CHG.Z[1] }, uP: { value: 0 }, uOp: { value: 1 } } });
   chgArrow = new THREE.Mesh(g, m); chgArrow.renderOrder = 4; chgArrow.frustumCulled = false; chgArrow.visible = false; chgArrow.name = 'flechaCarga';
   scene.add(chgArrow); return chgArrow;
 }
-function updChgArrow(on, c, dir) {
+function updChgArrow(on, c, dir, assist) {
   if (!on || !user || !dir) { if (chgArrow) chgArrow.visible = false; return; }
   const m = chgArrow || makeChgArrow(); const d = _efDir.copy(dir); if (d.lengthSq() < 1e-6) d.set(0, 1); d.normalize();
-  const st = 0.55 * ESCALA;   // sale de delante de los pies
-  m.position.copy(g2tS(user.pos.x + d.x * st, user.pos.y + d.y * st, 0.05));
-  m.rotation.y = Math.atan2(-d.x, d.y);
-  m.scale.set(CHG.W, 1, CHG.L);
+  let pl = shotGroundPath(user, d, Math.max(c, 0.05), !!assist, CHG.L, CHG_N, _chgPts), P = _chgPts;   // u81: misma curva que el tiro (según el EFECTO de la bestia)
+  if (pl) { const Lc = THREE.MathUtils.clamp(pl.efS * 0.75, CHG.L, CHG.LC); if (Lc > CHG.L + 0.01) pl = shotGroundPath(user, d, Math.max(c, 0.05), !!assist, Lc, CHG_N, _chgPts); }   // con EFECTO la flecha es más larga para que se vea la curva
+  const pos = m.geometry.attributes.position, A = pos.array, hw = CHG.W / 2;
+  for (let i = 0; i <= CHG_N; i++) {
+    const j = Math.min(i, CHG_N - 1), tx0 = P[j * 2 + 2] - P[j * 2], ty0 = P[j * 2 + 3] - P[j * 2 + 1], k = Math.max(i - 1, 0), tx1 = P[k * 2 + 2] - P[k * 2], ty1 = P[k * 2 + 3] - P[k * 2 + 1];
+    let tx = tx0 + tx1, ty = ty0 + ty1; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;   // tangente media -> normal (-ty, tx)
+    const x = P[i * 2], y = P[i * 2 + 1];
+    A[i * 6] = x - ty * hw; A[i * 6 + 1] = 0; A[i * 6 + 2] = -(y + tx * hw);   // borde izquierdo (uv.x 0)
+    A[i * 6 + 3] = x + ty * hw; A[i * 6 + 4] = 0; A[i * 6 + 5] = -(y - tx * hw);
+  }
+  pos.needsUpdate = true; m.position.set(0, 0.05, 0);   // pegada al césped (y +0,05)
+  m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
   const u = m.material.uniforms; u.uF.value = c; u.uP.value = chgPerfect(c) ? 1 : 0;
   m.visible = true;
-  window.__game.chgArrowSt = { c: +c.toFixed(3), perf: chgPerfect(c), dir: [+d.x.toFixed(2), +d.y.toFixed(2)] };
+  const path = []; for (let i = 0; i <= CHG_N; i += 4) path.push([+P[i * 2].toFixed(3), +P[i * 2 + 1].toFixed(3)]);
+  window.__game.chgArrowSt = { c: +c.toFixed(3), perf: chgPerfect(c), dir: [+d.x.toFixed(2), +d.y.toFixed(2)], curva: !!pl, th: pl ? +pl.th.toFixed(3) : 0, sgn: pl ? pl.sgn : 0, assist: !!assist, path };
 }
 function updateAimLine() {
   updateEfTrail();   // update 44: la estela va aparte (no depende de la línea de apuntado)
@@ -5787,7 +5824,7 @@ function updateAimLine() {
   updateFlightMark();
   { const tiro = !!on && aim.kind === 'chutar', kb = !tiro && !!input.shootDown && !!user && ball.owner === user && S.mode === 'play';
     if (tiro && !aim.dragged) { const md = moveDir(); aim.dir.copy(md || goalCenter(user.team).sub(user.pos).normalize()); }
-    updChgArrow(tiro || kb, tiro ? aim.charge || 0 : input.charge, tiro ? aim.dir : user && user.face); }
+    updChgArrow(tiro || kb, tiro ? aim.charge || 0 : input.charge, tiro ? aim.dir : user && user.face, tiro ? !aim.dragged : true); }
   aimLine.visible = !!on && aim.kind !== 'chutar';
   if (!aimLine.visible) return;
   if (!aim.dragged) {      // mantenido sin arrastrar: enseña la dirección del toque rápido
@@ -6284,6 +6321,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'FLECHA CON EFECTO Y ESQUINAS NUEVAS', d: 'La FLECHA de carga del TIRO ahora se CURVA según el EFECTO de tu bestia: dibuja en el césped el camino real que va a hacer el balón (las bestias sin efecto, como Conazo, la siguen viendo recta). Además, las esquinas del estadio CHAMPIONS están rehechas: gradas en arco limpio, con las filas de asientos seguidas, sin huecos y con el túnel bien encajado.' },
   { t: 'TIRO CON CARGA', d: 'El TIRO ahora se CARGA: mantén el botón y una FLECHA en el césped sale de tu bestia y se va llenando (1 s hasta el máximo). Poca carga = vaselina, media = tiro directo, a tope = largo y alto. Suelta dentro del tramo DORADO de la flecha y sale un TIRO PERFECTO: sin desvío y más rápido. Si te pasas, se queda en el máximo. La dirección la sigue marcando el joystick del botón (o, sin arrastrarlo, tu joystick de mover / la portería); un toque corto es el tiro rápido de siempre. Además: el joystick de REGATE es ya el único modo, más grande y con más recorrido para clavar sombreritos, croquetas triples y cadenas de 3; EDITAR CONTROLES con pestañas CON BALÓN / SIN BALÓN (y en el partido solo ves los botones de ese momento); y todas las sillas del CHAMPIONS STADIUM son amarillas.', c: '#ffb020' },   // update 80
   { t: 'TODOS LOS REGATES EN JOYSTICK', d: 'El joystick de REGATE ya hace TODOS los regates del juego, igual que el botón: ↑ arrancada · → ← rueda · ↓ arrastre (cola de vaca) · ↗ ↖ bicicleta · ↓↑ sombrerito · ↑↓ sombrerito de tacón · →← croqueta (ida y vuelta). Encadena hasta 3 con trazos seguidos o volviendo al centro durante el regate. Sale al parar el pulgar o al soltar; el gesto reconocido se ilumina y el nombre del regate aparece junto al joystick. Tienes la lista en AJUSTES, junto a REGATE.', c: '#19c9b0' },
   { t: 'REGATE CON JOYSTICK', d: 'Nuevo ajuste REGATE: BOTÓN / JOYSTICK. Con JOYSTICK, el botón REGATES se convierte en un mini-joystick en el mismo sitio: arrastra el pulgar y el regate sale en esa dirección (respecto a hacia dónde mira tu bestia): ← → rueda hacia ese lado, ↓ arrastre (cola de vaca) y ↑ arrancada hacia delante. Mismos trucos y enfriamientos; BOTÓN sigue siendo lo normal. Además: ¡CLANG! metálico al dar al palo o al larguero (más fuerte cuanto más fuerte llega el balón) y adiós a la cámara AL HOMBRO (si la tenías, vuelves a la cámara normal).', c: '#19c9b0' },
@@ -8020,7 +8058,7 @@ Object.assign(window.__game, {
   SKINS, probModel, glowN: () => GLOW_MATS.size, skinsSt: () => SKINS_ST, skinsReload: () => { SKINS_ST = skinsLoad(); return refreshSkinsVisual(); }, skinComprar, skinEquipar, skinOf, refreshSkinsVisual, applySkin, tiendaSkinVer, renderProbador, prog: () => PROG, retratos: () => { for (const k of [...PORT_DIRTY]) portraitNow(k); return PORTRAITS; },   // (tests: pinta ya lo pendiente)
  
   giveBall: (who) => giveBall(who === 'gkA' ? gkA : who === 'gkB' ? gkB : who === 'rival' ? rival : who === 'mateA' ? mateA : who === 'mateB' ? mateB : user), AI,   // update 22 (pruebas IA)
-  predictFlight, TRUNK, trunkParams, trunkTir, trunkPre, trunkSpeed, trunkLobSpeed, CHG, chgPerfect, aim, getChgArrow: () => chgArrow,   // u80
+  predictFlight, TRUNK, trunkParams, trunkTir, trunkPre, trunkSpeed, trunkLobSpeed, CHG, chgPerfect, aim, getChgArrow: () => chgArrow, shotGroundPath, effectPlan,   // u80
   get aim() { return aim; },
   get menuChars() { return menuChars; }, get PORTRAITS() { return PORTRAITS; },
   comp: { newTorneo, newLiga, compRecord, standings, simScore, simPens, roundRobin, compRng, compNextOpp, compUserAlive, openComp: (t, f) => openComp(t, f), compPlay: () => compPlay(), compAfterMatch: (a, b) => compAfterMatch(a, b), get COMP() { return COMP; }, KEY: COMP_KEY },
@@ -8765,7 +8803,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=80' : 'assets/audio/menu_musica.mp3?v=80'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=81' : 'assets/audio/menu_musica.mp3?v=81'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();

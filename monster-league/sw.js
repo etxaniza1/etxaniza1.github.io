@@ -2,11 +2,11 @@
    Actualiza solo: skipWaiting + clients.claim, borra cachés viejas y no sirve
    HTML/JS/CSS stale (network-first / no-store). Así un móvil con PWA no se queda
    en un main.js anterior aunque la web ya vaya en v59. */
-const VER = '80';
+const VER = '81';
 const CACHE = 'bs-v' + VER;
 // u77: el glb del CHAMPIONS (6,4 MB) va en su PROPIA caché, cache-first y sin depender de la versión de la app (antes llevaba ?v= y se pedía
 // siempre a la red). Solo cambia GLB_REV si cambia el archivo champions.glb.
-const GLB_REV = 'f3735853';
+const GLB_REV = '5f44681c';   // u81: esquinas nuevas
 const GLB_CACHE = 'bs-glb-' + GLB_REV;
 
 self.addEventListener('install', (event) => {
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(GLB_CACHE), key = new Request(u.origin + path);
       const hit = await cache.match(key);
       if (hit) return hit;
-      const res = await fetch(new Request(u.origin + path));
+      const res = await fetch(new Request(u.origin + path), { cache: 'no-cache' });   // u81: al cambiar GLB_REV no vale la copia HTTP vieja
       if (res && res.ok && res.status === 200) { try { await cache.put(key, res.clone()); } catch (_) {} }
       return res;
     })().catch(() => fetch(req)));
