@@ -88,6 +88,55 @@ button{font-family:inherit;color:#fff;border:0;background:none;cursor:pointer;to
 #rotate{display:none;position:fixed;inset:0;z-index:99;background:#0c0a24;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:20px;color:#ffd23d}
 #rotate .phone{width:46px;height:80px;border:5px solid #fff;border-radius:10px;animation:rot 1.6s infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait) and (max-width:900px){#rotate{display:flex}}
+#rotate small{font-family:system-ui,sans-serif;font-size:12px;color:#a99be0;font-weight:600}
+#rotate .rv,body.mode-v #rotate .rh{display:none}body.mode-v #rotate .rv{display:block}
+body.mode-v #rotate .phone{animation:rotv 1.6s infinite}
+@keyframes rotv{0%,20%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+@media (orientation:portrait) and (max-width:900px){body.ingame.mode-h #rotate{display:flex}}
+@media (orientation:landscape) and (max-height:500px){body.ingame.mode-v #rotate{display:flex}}
 @media (max-height:390px){#btnJump{width:86px;height:86px;bottom:16px}#btnAct{width:62px;height:62px;right:calc(max(16px,env(safe-area-inset-right)) + 106px);bottom:22px}.logo span{font-size:38px}.logo .l2{font-size:44px}}
 @media (max-height:340px){#score .pts{font-size:22px}#clock{font-size:18px}}
+
+/* ===== update 2: menú en 3 pasos (orientación → modo → jugador) ===== */
+.step{flex:1;display:flex;flex-direction:column;align-items:center;width:100%;min-height:0}
+#crumb{margin-top:6px;font-size:12px;letter-spacing:1px;padding:2px 12px;border-radius:10px;background:#1b0f3dd9;border:2px solid #120a2b;color:#ffd23d;-webkit-text-stroke:2px #120a2b;paint-order:stroke fill}
+.opts{display:flex;gap:min(40vw,340px);margin-top:auto;margin-bottom:auto}
+.opt{width:min(28vw,230px);padding:9px 12px;border-radius:16px;background:#1b0f3dd9;border:3px solid #120a2b;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 #120a2b;transition:transform .1s}
+.opt b{font-weight:normal;font-size:22px;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+.opt small{font-family:system-ui,sans-serif;font-size:11px;color:#c9b8ff;font-weight:600}
+.opt.sel{background:linear-gradient(#ffb03b,#ff7a1f)}.opt.sel small{color:#fff}
+.opt:active{transform:translateY(3px)}
+.ph{display:block;border:4px solid #fff;border-radius:7px;margin:2px 0 3px;box-shadow:0 0 0 2px #120a2b}
+.ph.land{width:46px;height:28px}.ph.port{width:28px;height:46px}
+.ic{display:flex;align-items:center;justify-content:center;font-style:normal;width:42px;height:42px;border-radius:50%;border:3px solid #120a2b;font-size:17px;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill;margin-bottom:2px}
+.ic.vs{background:linear-gradient(#ff5a4e,#d23a2e)}.ic.pr{background:linear-gradient(#5cff8f,#1fc457);color:#ff9a1f;font-size:22px}
+#backBtn{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:40px;height:40px;border-radius:12px;background:#1b0f3dcc;border:3px solid #120a2b;font-size:30px;line-height:28px}
+/* marcador de práctica */
+#prac{display:none;position:absolute;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;align-items:center;column-gap:9px;padding:2px 14px 3px;border-radius:14px;background:linear-gradient(#3a2a7a,#1b0f3d);border:3px solid #120a2b;filter:drop-shadow(0 3px 0 rgba(10,6,30,.6));max-width:min(320px,70vw)}
+body.prac #prac{display:flex}body.prac #score{display:none}
+#prac .pl{font-size:12px;color:#4fd6ff;letter-spacing:1px;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+#prac .pn{font-size:25px;-webkit-text-stroke:4px #120a2b;paint-order:stroke fill}
+#prac .pn.bump{animation:bump .45s}
+#prac .pp{font-size:14px;color:#ffd23d;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+#prac .ps{width:100%;text-align:center;font-family:system-ui,sans-serif;font-size:10px;color:#c9b8ff;font-weight:700}
+/* ===== modo VERTICAL: controles para los pulgares ===== */
+body.mode-v #joyZone{width:44%;height:62%}
+body.mode-v #joyBase{left:calc(max(14px,env(safe-area-inset-left)) + 78px);top:calc(100% - 150px - env(safe-area-inset-bottom))}
+body.mode-v #btnJump{right:max(18px,env(safe-area-inset-right));bottom:calc(44px + env(safe-area-inset-bottom));width:100px;height:100px}
+body.mode-v #btnAct{right:calc(max(18px,env(safe-area-inset-right)) + 110px);bottom:calc(66px + env(safe-area-inset-bottom));width:74px;height:74px}
+body.mode-v #hint{bottom:auto;top:calc(max(6px,env(safe-area-inset-top)) + 64px)}
+body.mode-v #score .nm{max-width:72px;font-size:12px}
+@media (max-width:390px){body.mode-v #score .nm{max-width:58px;font-size:11px}body.mode-v #score .side{padding:2px 8px}body.mode-v #score .mid{padding:2px 8px}}
+/* menú en vertical */
+@media (orientation:portrait){
+  .logo span{font-size:44px}.logo .l2{font-size:50px}
+  .opts{flex-direction:column;gap:10px;width:100%;align-items:center;margin-top:auto;margin-bottom:10px}
+  .opt{width:min(86vw,360px);flex-direction:row;flex-wrap:wrap;justify-content:center;column-gap:12px;padding:10px 14px}
+  .opt small{width:100%;text-align:center}
+  .opt .ph,.opt .ic{margin:0}
+  #cards{gap:3vw}
+  .card{width:44vw;max-width:220px}
+  #playBtn{margin-top:8px}
+  .rules{margin-bottom:8px;text-align:center}
+  #endMenu{justify-content:center;align-items:flex-end;padding:0 0 12vh;background:linear-gradient(rgba(12,10,36,0) 40%,rgba(12,10,36,.7))}
+}

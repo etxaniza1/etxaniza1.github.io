@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -30,6 +30,7 @@
     <div class="mid"><span id="clock">2:00</span><span id="goal">A 11</span></div>
     <div class="side R"><span class="pts" id="ptsR">0</span><span class="nm" id="nmR">CONEJO</span></div>
   </div>
+  <div id="prac"><span class="pl">PRÁCTICA</span><span class="pn" id="pracNum">0/0</span><span class="pp" id="pracPct">–</span><span class="ps" id="pracStreak">RACHA 0 · MEJOR 0</span></div>
   <button id="pauseBtn" aria-label="Pausa">II</button>
   <div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
   <button id="btnAct" class="abtn"><span id="lblAct">TAPÓN</span></button>
@@ -44,13 +45,31 @@
 
 <div id="menu" class="hidden">
   <div class="logo"><span class="l1">SLAM</span><span class="l2">BOUNCE</span></div>
-  <div class="pick">ELIGE TU JUGADOR</div>
-  <div id="cards">
-    <button class="card" data-k="zora"><b>ZORA</b><small>Loba eléctrica · más rápida · mates con rayos</small></button>
-    <button class="card" data-k="conejo"><b>CONEJO ANTENA</b><small>Capta la señal · mejor tirador · salta más</small></button>
+  <div id="crumb" class="hidden"></div>
+  <div class="step" id="stepO">
+    <div class="pick">¿CÓMO QUIERES JUGAR?</div>
+    <div class="opts">
+      <button class="opt" data-o="h"><i class="ph land"></i><b>HORIZONTAL</b><small>Vista lateral de toda la pista</small></button>
+      <button class="opt" data-o="v"><i class="ph port"></i><b>VERTICAL</b><small>Cámara detrás de tu jugador</small></button>
+    </div>
   </div>
-  <button id="playBtn" class="big">¡A JUGAR!</button>
-  <div class="rules">A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos</div>
+  <div class="step hidden" id="stepM">
+    <div class="pick">ELIGE MODO</div>
+    <div class="opts">
+      <button class="opt" data-m="1v1"><i class="ic vs">VS</i><b>1 VS 1</b><small>Contra la CPU · a 11 o 2 minutos</small></button>
+      <button class="opt" data-m="prac"><i class="ic pr">●</i><b>PRÁCTICA</b><small>Tú solo · sin reloj · tiros y mates libres</small></button>
+    </div>
+  </div>
+  <div class="step hidden" id="stepC">
+    <div class="pick">ELIGE TU JUGADOR</div>
+    <div id="cards">
+      <button class="card" data-k="zora"><b>ZORA</b><small>Loba eléctrica · más rápida · mates con rayos</small></button>
+      <button class="card" data-k="conejo"><b>CONEJO ANTENA</b><small>Capta la señal · mejor tirador · salta más</small></button>
+    </div>
+    <button id="playBtn" class="big">¡A JUGAR!</button>
+    <div class="rules" id="rules">A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos</div>
+  </div>
+  <button id="backBtn" class="hidden" aria-label="Atrás">‹</button>
   <button id="muteBtn" aria-label="Sonido">♪</button>
 </div>
 
@@ -67,8 +86,8 @@
   <button id="menuBtn">MENÚ</button></div>
 </div>
 
-<div id="rotate"><div class="phone"></div><p>Gira el móvil para jugar</p></div>
+<div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=1"></script>
+<script type="module" src="main.js?v=2"></script>
 </body>
 </html>
