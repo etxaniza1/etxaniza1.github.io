@@ -1541,7 +1541,7 @@ function sim(dt) {
 }
 const CAM = { y: 6.0, z: 14.0, ly: 1.9, lz: 0, cx: 6.2, hfov: 66, vmin: 38 };
 // ---- cámara del modo VERTICAL: detrás del jugador, por encima del hombro, mirando al aro / a la jugada ----
-const VC = { dist: 4.9, h: 3.25, side: 0.65, ahead: 5.0, ly: 1.75, fovP: 62, fovL: 50, turn: 2.6, xMax: 9.0, zMin: -5.2, zMax: 9.5 };
+const VC = { dist: 6.1, h: 3.65, side: 0.65, ahead: 5.4, ly: 1.8, fovP: 62, fovL: 50, turn: 2.6, xMax: 9.0, zMin: -5.2, zMax: 9.5 };
 const _vt = new THREE.Vector3();
 function vTarget(h) {   // punto al que mira la cámara según la jugada
   const o = G.cpu;
@@ -1572,8 +1572,8 @@ function vCamera(rdt, pos, look) {
   G.camUp = lerp(G.camUp || 0, up, dampT(up > (G.camUp || 0) ? 4 : 2, rdt));
   const dk = h.state === 'dunk' || h.state === 'hang';
   G.zoom = lerp(G.zoom || 0, dk ? 1 : 0, dampT(dk ? 5 : 2.5, rdt));
-  const ay = h.pos.y * 0.55, dist = VC.dist + G.camUp * 0.55 + G.zoom * 1.3;
-  pos.set(h.pos.x - fx * dist + rx * VC.side, VC.h + ay + G.camUp * 0.5 + G.zoom * 0.9, h.pos.z - fz * dist + rz * VC.side);
+  const ay = h.pos.y * 0.55, dist = VC.dist + G.camUp * 0.69 + G.zoom * 1.62;
+  pos.set(h.pos.x - fx * dist + rx * VC.side, VC.h + ay + G.camUp * 0.56 + G.zoom * 1.01, h.pos.z - fz * dist + rz * VC.side);
   look.set(h.pos.x + fx * VC.ahead + rx * VC.side * 0.4, VC.ly + ay * 0.8 + G.camUp * 0.45, h.pos.z + fz * VC.ahead + rz * VC.side * 0.4);
   if (G.zoom > 0.01) look.lerp(h.rimPos(_v3), G.zoom * 0.45);
   // dentro del castillo: si la pared o el aro de atrás estorban, la cámara se acerca y sube
