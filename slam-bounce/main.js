@@ -328,9 +328,9 @@ function buildArena() {
     const sx = s * (RIMX + 2.35);
     put(new THREE.CylinderGeometry(0.85, 0.95, 1.1, 26), PAL.blue, [sx, 0.55, 0]);
     put(new THREE.TorusGeometry(0.88, 0.22, 10, 26), PAL.gold, [sx, 1.1, 0], [Math.PI / 2, 0, 0]);
-    put(post(3.3, 0.46), PAL.orange, [sx, 0.9, 0]);
+    put(post(2.55, 0.5), PAL.orange, [sx, 0.9, 0]);   // update 14: el poste no asoma por encima del tablero
     put(new THREE.TorusGeometry(0.47, 0.15, 10, 24), PAL.blue, [sx, 3.0, 0], [Math.PI / 2, 0, 0]);
-    put(new THREE.SphereGeometry(0.3, 12, 8), PAL.gold, [sx, 4.3, 0]);
+    put(new THREE.CylinderGeometry(0.4, 0.5, 0.22, 20), PAL.gold, [sx, 3.5, 0]);   // tapa del poste
     const armL = Math.abs(sx) - BX - 0.1;
     put(tubeX(armL, 0.17), PAL.blue, [s * (BX + 0.08 + armL / 2), 3.55, 0]);
     put(tubeX(armL * 0.8, 0.11), PAL.blue, [s * (BX + 0.08 + armL * 0.45), 3.0, 0], [0, 0, s * 0.38]);
@@ -351,7 +351,7 @@ function buildArena() {
     // aro (grupo que se dobla con los mates)
     const rimG = new THREE.Group(); rimG.position.set(s * (BX - RIMX), 0, 0); g.add(rimG);
     const rimMat = toonPatch(new THREE.MeshBasicMaterial({ color: 0xff5a1a }));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_T + 0.008, 8, 36), rimMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_T * 1.7 + 0.008, 10, 40), rimMat);
     rim.rotation.x = Math.PI / 2; rim.position.set(-s * (BX - RIMX), 0, 0); rimG.add(rim); addOutline(rim);
     const brk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.16), rimMat); brk.position.set(-s * 0.1, 0, 0); rimG.add(brk);
     // red
@@ -1098,16 +1098,16 @@ function releaseShot(p, tip = false) {
   const lay = p.kind === 'layup' && !tip;
   let q = tip ? 0.8 : p.chgQ;   // la calidad sale de la carga del muelle (zona dulce = perfecto); suelta sola en el ápice
   if (lay) q = Math.max(q, 0.62);
-  const dtA = p.over || p.charge > SW1 ? 1 : -1;
+  const dtA = p.over || p.charge > (p.sw1 ?? 0.93) ? 1 : -1;
   const o = p.opp(), dO = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z);
   let contest = o.air ? clamp(1 - (dO - 0.7) / 1.6, 0, 1) : clamp(1 - (dO - 0.5) / 1.1, 0, 1) * 0.45;
   if (Math.sign(o.pos.x - p.pos.x) !== p.dir && dO > 0.8) contest *= 0.4;   // el defensor por detrás molesta menos
   const dist = Math.hypot(p.takeoff.x - rim.x, p.takeoff.z);
   const pts = dist > THREE_R ? 3 : 2;
   // update 11: tras un regate (o amago) el defensor queda atras: tiro mas limpio; en modo fuego, aun mas
-  const open = !tip && !lay && (G.t - p.lastMoveT < 1.0 || G.t - (p.pumpedT || -9) < 1.0) && p.lastMoveType !== undefined;
+  const open = !tip && (G.t - p.lastMoveT < 1.0 || G.t - (p.pumpedT || -9) < 1.0) && p.lastMoveType !== undefined;
   if (open) contest *= p.lastMoveType === 'step' || p.lastMoveType === 'snatch' ? 0.3 : 0.55;
-  const sigma = ((p.human ? 0.03 : 0.045) + 0.014 * dist + (1 - q) * (lay ? 0.3 : 0.5) + contest * (lay ? 0.22 : 0.3)) * (open ? 0.88 : 1) * (p.human && G.fireT > 0 ? 0.8 : 1);
+  const sigma = (q >= 0.98 && lay ? 0.65 : 1) * ((p.human ? 0.03 : 0.045) + 0.014 * dist + (1 - q) * (lay ? 0.3 : 0.5) + contest * (lay ? 0.22 : 0.3)) * (open ? 0.88 : 1) * (p.human && G.fireT > 0 ? 0.8 : 1);
   const dirX = rim.x - from.x, dirZ = rim.z - from.z, dl = Math.hypot(dirX, dirZ) || 1;
   const ea = gauss() * sigma, el = gauss() * sigma * 0.55;
   const tgt = new THREE.Vector3(rim.x + dirX / dl * ea - dirZ / dl * el, RIMY + 0.03, rim.z + dirZ / dl * ea + dirX / dl * el);
@@ -1116,9 +1116,9 @@ function releaseShot(p, tip = false) {
   freeBall(); ball.shotActive = true; ball.shotBy = p; ball.shotPts = pts; ball.shotT = 0; ball.noCatch = p; ball.noCatchT = 0.5; ball.lastTouch = p; ball.trail = 1.2; ball.rimHits = 0;
   p.kind = 'jump'; p.relT = 0;
   if (p.human) {
-    const lbl = tip ? '' : q >= 0.98 ? '¡PERFECTO!' : lay ? '' : dtA < 0 ? 'PRONTO' : 'TARDE';
+    const lbl = tip ? '' : q >= 0.98 ? (lay ? '¡BANDEJA PERFECTA!' : '¡PERFECTO!') : lay ? '' : dtA < 0 ? 'PRONTO' : 'TARDE';
     if (lbl) toast(lbl, q >= 0.98 ? '#3dff7a' : '#ffd23d', p); else if (open) toast('¡LIBRE!', '#4fd6ff', p);
-    if (q >= 0.98) sfx.perfect();
+    if (q >= 0.98) { sfx.perfect(); addHeat(0.05); }
     $('meter').classList.add('hidden');
   }
   if (p.key === 'zora') { zapAround(ball.pos, 0.6, 3); sfx.zap(); } else { ring(ball.pos.clone(), p.c.fx, 0.1, 0.9, 0.35, false); sfx.signal(); }
@@ -1853,7 +1853,18 @@ function heatStep(dt) {
   else if (G.heat > 0 && G.state === 'play') G.heat = Math.max(0, G.heat - dt * 0.012);
   updHeat();
 }
-const CHG_T = 0.6, SW0 = 0.8, SW1 = 0.93;   // carga completa en 0,6 s; zona dulce 80-93 %
+const CHG_T = 0.6;   // carga completa en 0,6 s
+// update 14: la zona dulce depende del tiro: cuanto mas lejos, mas hay que cargar y mas estrecha es; el defensor pegado la reduce; en fuego se ensancha
+function shotZone(p) {
+  const d = p.distRim(), o = p.opp(), dO = o && o !== GHOST ? Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) : 9;
+  let c, w;
+  if (d < 2.4 || wantLayup(p, p.runV)) { c = 0.56; w = 0.22; }   // bandeja/mate: zona ancha y baja
+  else { c = clamp(0.55 + 0.04 * d, 0.62, 0.9); w = clamp(0.15 - 0.004 * d, 0.09, 0.15); }
+  if (dO < 2.0) w *= 0.75;
+  if (p.human && G.fireT > 0) w *= 1.5;
+  const a = clamp(c - w / 2, 0.3, 0.97 - w * 0.5);
+  return { a, b: Math.min(1, a + w) };
+}
 const dunkReach = (ch) => DUNK_R * (0.72 + 0.4 * ch);
 function canDunk(p, ch = 1) { return p.hasBall && ch >= 0.3 && p.distRim() < dunkReach(ch) && Math.abs(p.pos.z) < 3.6 && p.dir * (p.dir * RIMX - p.pos.x) > -0.6; }
 function towardRim(p) { const dx = p.dir * RIMX - p.pos.x, dz = -p.pos.z, d = Math.hypot(dx, dz) || 1; return (p.vel.x * dx + p.vel.z * dz) / d; }
@@ -1861,11 +1872,12 @@ function wantLayup(p, v = towardRim(p)) { const d = p.distRim(); return p.hasBal
 function startCrouch(p, kind) {
   if (p.move) endMove(p, true);   // cancelar animación: tirar corta el regate al instante
   p.state = 'crouch'; p.kind = kind; p.crouchT = 0.05; p.chgT = 0; p.charge = 0; p.over = false; p.runV = towardRim(p); p.relEarly = false;
+  { const z = shotZone(p); p.sw0 = z.a; p.sw1 = z.b; }
   p.vel.multiplyScalar(kind === 'block' ? 0.5 : 0.7);
   if (p.human && p.hasBall) { const m = $('meter'); m.classList.remove('hidden', 'good', 'over'); $('meterFill').style.height = '0%'; }
 }
-function chargeQ(p) { if (p.over) return 0.12; const c = p.charge; if (p.human && G.fireT > 0 && c >= SW0 - 0.12 && c <= SW1 + 0.06) return 1;   // en llamas la zona perfecta es mas ancha
-   if (c >= SW0 && c <= SW1) return 1; const d = c < SW0 ? SW0 - c : c - SW1; return clamp(1 - d / 0.3, 0, 1); }
+function chargeQ(p) { if (p.over) return 0.12; const c = p.charge, a = p.sw0 ?? 0.8, b = p.sw1 ?? 0.93;
+   if (c >= a && c <= b) return 1; const d = c < a ? a - c : c - b; return clamp(1 - d / 0.3, 0, 1); }
 function pumpFake(p) {   // update 11: toque rapido en TIRO = amago de tiro; el defensor cercano puede picar
   p.state = 'ground'; p.kind = 'jump'; p.pump = 0.38; p.pumpedT = G.t; p.lastMoveType = p.lastMoveType || 'pump'; p.cdAct = 0.2; p.charge = 0; p.chgT = 0; p.vel.multiplyScalar(0.6);
   if (p.human) $('meter').classList.add('hidden');
@@ -1957,6 +1969,12 @@ function slam(p) {
   if (p.key === 'zora') { for (let i = 0; i < 9; i++) zap(rp.clone(), _v1.set(rp.x + rand(-2.2, 2.2), rand(0.1, RIMY + 1.5), rand(-2, 2)).clone(), rand(0.08, 0.16), rand(0.2, 0.4)); sfx.zap(); }
   else { for (let i = 0; i < 4; i++) setTimeout(() => ring(rp.clone(), i % 2 ? 0x4fd6ff : p.c.fx, 0.2, 2 + i * 0.4, 0.5, false), i * 90); sfx.signal(); }
   G.stats.dunks[p.team]++;
+  // update 14: ¡POSTER! si el rival esta bajo el aro, se lo come
+  const o = p.opp();
+  if (o && o !== GHOST && o.state !== 'stun' && Math.hypot(o.pos.x - s * RIMX, o.pos.z) < 2.4) {
+    o.state = 'stun'; o.ankle = false; o.stunT = o.stunT0 = 1.0; o.vel.set(0, 0, 0);
+    toast('¡POSTER!', '#ff5a4e', p, true); shake(0.9); flashScreen('#ff5a4e', 0.5); if (p.human) addHeat(0.2);
+  }
 }
 // ---- REGATES (todos): cruce, entre piernas, por la espalda, giro, paso atrás, amago · se encadenan cancelando ----
 function startMove(p, type, it) {
@@ -2092,7 +2110,7 @@ function control(p, it, dt) {
       p.vel.x *= 1 - dampT(9, dt); p.vel.z *= 1 - dampT(9, dt);
       if (p.kind === 'block') { p.crouchT -= dt; if (p.crouchT <= 0) takeoff(p); break; }
       const pc = p.charge; p.chgT += dt; p.charge = Math.min(1, p.chgT / CHG_T);
-      if (p.human && p.hasBall && pc < SW0 && p.charge >= SW0) sfx.tick();
+      if (p.human && p.hasBall && pc < p.sw0 && p.charge >= p.sw0) { sfx.tick(); if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {} }
       if (!it.jumpHeld && p.chgT >= 0.06) { if (p.kind === 'shot' && p.hasBall && p.chgT < 0.24 && live && p.distRim() > 2.6 && !wantLayup(p, p.runV)) pumpFake(p); else takeoff(p); }
       else if (p.chgT > CHG_T + 0.32) { p.over = true; takeoff(p); }
       break;
@@ -2176,7 +2194,7 @@ function aiThink(p, it, dt) {
     const dR = p.distRim(), oDist = Math.hypot(rx, rz);
     if (P.k === 'drive' && canDunk(p) && dR < DUNK_R * 0.95 && !(o.air && oDist < 1.6) && Math.random() < dt * 7) { it.jumpPress = true; it.jumpHeld = true; A.chgAt = CHG_T * clamp((dR / DUNK_R - 0.72) / 0.4 + 0.2, 0.45, 1); A.plan = null; A.hold = 0; return; }
     const shootNow = (P.k !== 'drive' && d < 0.9 && (oDist > 1.7 || A.hold > 3.2)) || A.hold > 7 || (P.k === 'drive' && blocked && A.hold > 4.5);
-    if (shootNow) { it.jumpPress = true; it.jumpHeld = true; A.chgAt = CHG_T * clamp((SW0 + SW1) / 2 + gauss() * 0.085, 0.3, 1.3); A.plan = null; A.hold = 0; }
+    if (shootNow) { it.jumpPress = true; it.jumpHeld = true; { const z = shotZone(p); A.chgAt = CHG_T * clamp((z.a + z.b) / 2 + gauss() * 0.085, 0.3, 1.3); } A.plan = null; A.hold = 0; }
     return;
   }
   A.plan = null; A.hold = 0; it.jumpHeld = false;
@@ -2382,18 +2400,19 @@ function updateMeter(p) {   // medidor fino junto al jugador solo mientras tira:
   const s = toScreen(_v1.copy(p.root.position).add(_v2.set(0, p.H * 0.6, 0)));
   m.style.left = (s.x + Math.max(40, innerHeight * 0.075)) + 'px'; m.style.top = s.y + 'px';
   $('meterFill').style.height = (p.charge * 100) + '%';
-  const ok = !p.over && p.charge >= SW0 && p.charge <= SW1;
-  m.classList.toggle('good', ok); m.classList.toggle('over', p.over || p.charge > SW1);
+  const ok = !p.over && p.charge >= p.sw0 && p.charge <= p.sw1;
+  const zn = $('meterZone'); zn.style.bottom = (p.sw0 * 100) + '%'; zn.style.height = ((p.sw1 - p.sw0) * 100) + '%';
+  m.classList.toggle('good', ok); m.classList.toggle('over', p.over || p.charge > p.sw1);
 }
 function updateButtons() {
   const h = G.human; if (!h) return;
   const o = h.opp(), bj = $('btnJump'), ba = $('btnAct');
   let lj = 'SALTO', la = 'TAPÓN';
   if (h.hasBall) { lj = canDunk(h) && h.state === 'ground' ? 'MATE' : wantLayup(h) ? 'BANDEJA' : 'TIRO'; la = 'REGATE'; }
-  else if (ball.owner === o && o.state === 'ground' && Math.hypot(o.pos.x - h.pos.x, o.pos.z - h.pos.z) < 2.1) la = 'ROBO';
+  else if (ball.owner === o) la = 'ROBAR';
   if ($('lblJump').textContent !== lj) $('lblJump').textContent = lj;
   if ($('lblAct').textContent !== la) $('lblAct').textContent = la;
-  bj.classList.toggle('dunk', lj === 'MATE'); ba.classList.toggle('move', la === 'REGATE');
+  bj.classList.toggle('dunk', lj === 'MATE'); ba.classList.toggle('move', la === 'REGATE'); { const dz0 = $('dribZone'); if (dz0) dz0.classList.toggle('near', ball.owner === o && o.state === 'ground' && Math.hypot(o.pos.x - h.pos.x, o.pos.z - h.pos.z) < 2.1); }
   ba.classList.toggle('off', h.cdAct > 0); const dz = $('dribZone'); if (dz) dz.classList.toggle('hasBall', !!h.hasBall);
   // ayudas del primer partido
   const hint = $('hint');
@@ -2613,7 +2632,7 @@ function updatePlayerVisual(p, dt, i) {
   p.body.rotation.z = rz; p.root.position.y -= drop;
   if (grounded && p.landT > 0 && !p.c.mii) p.root.position.y -= Math.sin(Math.PI * (1 - p.landT / 0.3)) * 0.07;
   // anillo de carga del muelle (crece con la carga; blanco en la zona dulce)
-  const cr = p.chgRing; if (cr) { const on = p.state === 'crouch' && p.kind !== 'block'; const sw = on && p.charge >= SW0 && p.charge <= SW1 && !p.over; cr.material.opacity += ((on ? 0.9 : 0) - cr.material.opacity) * dampT(on ? 30 : 12, dt); const sc = 1.25 - 0.55 * chg; cr.scale.setScalar(sc); cr.material.color.set(sw ? 0xffffff : p.over ? 0xff5a4e : p.c.fx); }
+  const cr = p.chgRing; if (cr) { const on = p.state === 'crouch' && p.kind !== 'block'; const sw = on && p.charge >= p.sw0 && p.charge <= p.sw1 && !p.over; cr.material.opacity += ((on ? 0.9 : 0) - cr.material.opacity) * dampT(on ? 30 : 12, dt); const sc = 1.25 - 0.55 * chg; cr.scale.setScalar(sc); cr.material.color.set(sw ? 0xffffff : p.over ? 0xff5a4e : p.c.fx); }
   chooseAnim(p, dt);
   p.mixer.update(dt);
   poseProcedural(p, dt);
