@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -96,6 +96,22 @@
     <small>Deslizar: arrastras el dedo por la parte derecha de la pantalla</small></div>
   <div class="srow"><div class="slab">VELOCIDAD DE REGATES</div>
     <div class="sopts"><button data-speed="fast">RÁPIDOS</button><button data-speed="normal">NORMALES</button><button data-speed="slow">LENTOS</button></div></div>
+  <div class="srow"><button id="helpBtn" class="hbtn">AYUDA DE REGATES</button>
+    <div id="drHelp" class="hidden">
+      <p><b>Con balón</b>, desliza el dedo por la derecha de la pantalla:</p>
+      <ul>
+        <li><b>Toque</b> · amago</li>
+        <li><b>← →</b> · cruce (o dentro-fuera si vas hacia tu mano)</li>
+        <li><b>↓</b> · entre piernas · <b>↑</b> · por la espalda</li>
+        <li><b>↘ ↙</b> · paso atrás · <b>↗ ↖</b> · giro</li>
+        <li><b>Corriendo al aro</b>: ↑ eurostep · ↗ giro · ↓ shamgod · ← → cruce matador</li>
+      </ul>
+      <p><b>Dos golpes seguidos</b> = combo</p>
+      <ul><li>← → doble cruce · ↓ entre piernas x2 · ↑ espalda y cruce · ↘ ↙ snatch-back · ↗ ↖ medio giro</li></ul>
+      <p><b>Tres golpes</b> = especial</p>
+      <ul><li>← → amago y cruce · ↓ piernas y espalda · ↑ shamgod · ↘ ↙ cangrejo · ↗ ↖ giro inverso</li></ul>
+      <p><b>TIRO</b>: mantén y suelta con la barra en la <b>zona verde</b>. Toque rápido = amago de tiro.<br><b>Sin balón</b>: toca para robar o tapar. Tras un regate, tira libre.</p>
+    </div></div>
   <button id="setCloseBtn" class="big">LISTO</button></div>
 </div>
 
@@ -108,6 +124,6 @@
 
 <div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=14"></script>
+<script type="module" src="main.js?v=15"></script>
 </body>
 </html>
