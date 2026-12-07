@@ -742,8 +742,8 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 // ===================== PERSONAJES =====================
 const GLB = {};
 const CHARS = {
-  zora: { key: 'zora', name: 'ZORA', short: 'ZORA', css: '#3dff7a', fx: 0x5dff8a, speed: 7.6, jump: 1.0, shot: 1.0, headK: 0.36 },
-  conejo: { key: 'conejo', name: 'CONEJO ANTENA', short: 'CONEJO', css: '#b58cff', fx: 0xb58cff, speed: 7.1, jump: 1.07, shot: 1.3, headK: 0.36 },
+  oniboy: { key: 'oniboy', name: 'ONIBOY', short: 'ONIBOY', css: '#9be83a', fx: 0xa6f03c, speed: 7.7, jump: 1.0, shot: 1.0, headK: 0.1, mii: true },   // update 19: Oniboy y Ney sustituyen a Zora y Conejo (misma plantilla Mii de piezas sueltas)
+  ney: { key: 'ney', name: 'NEY', short: 'NEY', css: '#ffd9c2', fx: 0xffe3cf, speed: 7.1, jump: 1.07, shot: 1.28, headK: 0.1, mii: true },
   kevin: { key: 'kevin', name: 'KEVIN', short: 'KEVIN', css: '#ff9a3d', fx: 0xff9a3d, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true },   // update 6: Kevin Mii de piezas sueltas (animación procedural de autor)
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
@@ -1198,7 +1198,7 @@ function worldToYaw(p, yaw, w, out) { const c = Math.cos(yaw), s = Math.sin(yaw)
 const bodyYaw = (p) => p.yaw + p.extraYaw;
 // ---------- construcción ----------
 function setupMii(p, rig) {
-  const src = GLB.kevin.scene, S = KMII.S, mat = makeToonMat(src.getObjectByName('head_m').material);
+  const src = GLB[p.key].scene, S = KMII.S, mat = makeToonMat(src.getObjectByName('head_m').material);
   const piece = (name, parent) => {   // nodo 'name' = pivote; hijo 'name_m' = malla (con la des-cuantización de meshopt)
     const n = src.getObjectByName(name), g = src.getObjectByName(name + '_m'); ensureSmoothN(g.geometry);
     const node = new THREE.Group(); node.name = name; parent.add(node);
@@ -1669,13 +1669,13 @@ function miiHands(p, dt, defending, lose, gait) {
       if (v) LV(s * 0.42, hy + 1.25 + 0.1 * Math.sin(ph + s), 0.08, tg);   // brazos al cielo
       else LV(s * 0.4, hy + 0.85 + 0.42 * Math.max(0, Math.sin(ph + (s > 0 ? 0 : Math.PI))), 0.12, tg);   // puños alternos
     } else if (st === 'crouch' && !hb) LV(s * 0.42, hy + 0.05, -0.3, tg);   // brazos atrás: anticipación del salto
-    else if (st === 'steal') { const rs = p.camSideCached || 1; if (s === rs) { LV(s * 0.15, 0.62, 0.85, tg); freq = 3.2; } else LV(s * 0.45, hy + 0.3, -0.2, tg); }
+    else if (st === 'steal') { const rs = p.camSideCached || 1, sw = clamp(1 - p.stealT / 0.38, 0, 1); if (s === rs) { LV(s * (0.5 - 0.85 * smooth(sw)), 0.58 + 0.1 * Math.sin(sw * Math.PI), 0.8, tg); freq = 5; } else LV(s * 0.45, hy + 0.3, -0.2, tg); }
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
     else if (hb && ground) { const pr = M.pressure, mv = m ? 0.08 * bump(m.t / m.T, 0.05, 0.95) : 0; LV(s * (0.42 + 0.1 * pr + mv), hy + 0.36 + 0.08 * pr, 0.34 + 0.2 * pr, tg); }   // mano libre protegiendo: se adelanta con el defensor cerca
-    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.4, hy + 0.18 + 0.10 * Math.abs(sw), 0.08 + 0.32 * run * sw, tg); freq = 2.6; }   // braceo opuesto al pie
-    else LV(s * 0.4, hy + 0.12 + 0.015 * Math.sin(t * 2.1 + s), 0.06, tg);
+    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.33, hy + 0.12 + 0.12 * Math.abs(sw), 0.08 + 0.32 * run * sw, tg); freq = 2.6; }   // braceo opuesto al pie
+    else LV(s * 0.3, hy + 0.0 + 0.015 * Math.sin(t * 2.1 + s), 0.05, tg);
   }
   // alcance: la mano libre no se aleja más de un 'brazo' del hombro (no hay brazos, pero se lee como si los hubiera)
   for (const s of [1, -1]) { _q5.set(-s * 0.2, hy + 0.5, 0.02); _q6.subVectors(T[s], _q5); if (_q6.length() > 0.76) T[s].copy(_q5).addScaledVector(_q6.normalize(), 0.76); }
@@ -1729,15 +1729,25 @@ function miiHands(p, dt, defending, lose, gait) {
     if (H.sqI) { H.sq.v += H.sqI * 30; H.sqI = 0; }
     const q = clamp(H.sq.step(0, dt), -0.3, 0.3); node.scale.set(1 - q * 0.6, 1 + q, 1 - q * 0.6);
     const fl = s === p.shotSide && st === 'air' && !hb && p.airAnim === 'shot' && p.relT >= 0 ? 1.1 : 0;   // muñeca caída tras el tiro
-    // update 18: las manos tienen dedos: la palma mira al balón cuando lo tocan (el resto del tiempo, relajadas y con la muñeca del tiro)
-    _hq.setFromEuler(_he.set(H.rot.step(fl + (lw > 0.5 && hb && ground ? 0.3 : 0), dt), 0, 0));
-    const wgt = (hb ? lw : 0) * (ground ? 0.92 : 0.75);
-    if (wgt > 0.04) { _hd.subVectors(ballL, H.pos); if (_hd.lengthSq() > 1e-4) { _hd.normalize(); _hq2.setFromUnitVectors(_HDN, _hd); _hq.slerp(_hq2, wgt); } }
-    node.quaternion.copy(_hq);
+    // update 19: orientación natural de la mano: la palma mira al cuerpo (colgando) / al suelo (adelantada) / al balón (si lo toca); los dedos siguen la dirección del brazo (hombro→mano)
+    const wr = H.rot.step(fl + (lw > 0.5 && hb && ground ? 0.25 : 0), dt);
+    _hs.set(-s * 0.2, hy + 0.5, 0.02); _hd.subVectors(H.pos, _hs); if (_hd.lengthSq() < 0.01) _hd.set(0, -1, 0.1); _hd.normalize();
+    const hz = 1 - Math.abs(_hd.y), kd = clamp((hz - 0.35) / 0.45, 0, 1);   // 0 = brazo colgando, 1 = brazo horizontal
+    _hn.set(s * (1 - kd), -kd, 0.15 * (1 - kd)).normalize();   // palma: hacia el muslo al colgar, hacia abajo al extender
+    const wgt = (hb ? lw : 0) * (ground ? 0.95 : 0.8);
+    if (wgt > 0.04) { _hb.subVectors(ballL, H.pos); if (_hb.lengthSq() > 1e-4) _hn.lerp(_hb.normalize(), wgt).normalize(); }
+    _hf.copy(_hd); _hf.z += 0.18; _hf.addScaledVector(_hn, -_hf.dot(_hn));   // dedos: dirección del brazo (un poco hacia delante) proyectada en el plano de la palma
+    if (_hf.lengthSq() < 1e-4) _hf.set(0, 0, 1).addScaledVector(_hn, -_hn.z);
+    _hf.normalize(); _hy.copy(_hn).negate(); _hx.crossVectors(_hy, _hf);
+    _hm.makeBasis(_hx, _hy, _hf); _hq2.setFromRotationMatrix(_hm);
+    _hq.setFromAxisAngle(_hX, wr); _hq2.multiply(_hq);
+    if (!H.q) H.q = _hq2.clone();
+    H.q.slerp(_hq2, 1 - Math.exp(-dt * (wgt > 0.3 ? 30 : 12)));
+    node.quaternion.copy(H.q);
   }
 }
 const _hv = new THREE.Vector3(), _hz = new THREE.Vector3();
-const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hd = new THREE.Vector3(), _HDN = new THREE.Vector3(0, -1, 0);
+const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _hd = new THREE.Vector3(), _hs = new THREE.Vector3(), _hn = new THREE.Vector3(), _hb = new THREE.Vector3(), _hf = new THREE.Vector3(), _hy = new THREE.Vector3(), _hx = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hX = new THREE.Vector3(1, 0, 0);
 function miiAirHand(p, s, tg) {
   const M = p.mii, hy = M.hipY.x, st = p.state, hb = p.hasBall;
   if (st === 'hang') return LV(s * 0.2, 1.9, 0.3, tg);
@@ -2065,10 +2075,10 @@ function act(p, it) {
   if (p.hasBall && p.state === 'ground') { startMove(p, it.move || 'hesi', it); return; }
   if (p.state !== 'ground' || p.cdAct > 0) return;
   const dO = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z);
-  if (ball.owner === o && o.state === 'ground' && dO < 2.1) {   // ROBO
-    p.state = 'steal'; p.stealT = 0.38; p.stealDone = false; p.cdAct = 0.9; p.camSideCached = p.camSide();
-    const d = dO || 1; p.vel.set((o.pos.x - p.pos.x) / d * 7, 0, (o.pos.z - p.pos.z) / d * 7);
-    sfx.steal();
+  if (ball.owner === o && o.state === 'ground') {   // update 19: QUITE (manotazo al balón con un paso lanzado; ya no salta)
+    p.state = 'steal'; p.stealT = 0.38; p.stealDone = false; p.cdAct = 0.8; p.camSideCached = p.camSide();
+    const d = dO || 1, sp = clamp(4.5 + dO * 2.6, 6, 10.5); p.vel.set((o.pos.x - p.pos.x) / d * sp, 0, (o.pos.z - p.pos.z) / d * sp);
+    sfx.steal(); ring(_v1.set(p.pos.x, 0.06, p.pos.z), 0xffffff, 0.2, 1.1, 0.25);
   } else { startCrouch(p, 'block'); p.cdAct = 0.5; }
 }
 function updateSteal(p, dt) {
@@ -2077,11 +2087,11 @@ function updateSteal(p, dt) {
   if (!p.stealDone && p.stealT < 0.22) {
     p.stealDone = true;
     const d = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z);
-    if (ball.owner === o && o.state === 'ground' && d < 1.45 && Math.random() < (o.move ? 0.12 : p.human ? 0.6 : 0.42)) {
+    if (ball.owner === o && o.state === 'ground' && d < 1.55 && Math.random() < (o.move ? 0.14 : p.human ? 0.65 : 0.42)) {
       giveBall(p); o.state = 'stun'; o.stunT = 0.45; o.vel.multiplyScalar(0.2);
       if (p.human) addHeat(0.2); toast('¡ROBO!', '#4fd6ff', p); sfx.steal(); burst(_v1.copy(ball.pos), 0x4fd6ff, 14, 3, 0.2, 0.4, 3); G.stats.steals[p.team]++;
       if (p.key === 'zora') zapAround(_v1.copy(ball.pos), 0.5, 2);
-    } else p.recover = 0.45;
+    } else p.recover = 0.4; burst(_v1.set((p.pos.x + o.pos.x) / 2, 1.0, (p.pos.z + o.pos.z) / 2), 0xffffff, 6, 2.5, 0.12, 0.2, 2);
   }
   if (p.stealT <= 0) p.state = 'ground';
 }
@@ -2356,7 +2366,7 @@ function endMatch() {
 function goMenu() {
   const first = G.state === 'loading';
   G.state = 'menu'; hide('hud'); hide('endMenu'); hide('pauseMenu'); hide('count'); show('menu'); setBodyMode();
-  G.menuChars = [getPlayer('zora', 0, false), getPlayer('kevin', 1, false), getPlayer('conejo', 1, false)];
+  G.menuChars = [getPlayer('oniboy', 0, false), getPlayer('kevin', 1, false), getPlayer('ney', 1, false)];
   for (const p of G.players) if (!G.menuChars.includes(p)) scene.remove(p.root, p.blob, p.ringM);
   G.players = G.menuChars; G.players.forEach((p) => scene.add(p.root, p.blob, p.ringM));
   G.menuChars[0].reset(-1.55, 0.35); G.menuChars[1].reset(0, 0.6); G.menuChars[2].reset(1.55, 0.35); G.menuChars.forEach((p) => p.ringM.material.color.set(0xffd23d));
@@ -2461,7 +2471,7 @@ const SKY_BUBBLES = [], SKY_GULLS = [];
   };
   const boxes = (list, m) => { const geos = list.map(([sx, sy, sz, x, y, z]) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z)); const mm = new THREE.Mesh(mergeGeometries(geos), m); SKY.add(mm); return mm; };
   const fr = [], frH = [], pads = [], padL = [], steel = [], steelH = [], lamps = [], rails = [], slab = [];
-  const PW = 4, PH = 3;   // módulos de cristal 4 x 3 m
+  const PW = 9, PH = 5.4;   // módulos de cristal 4 x 3 m
   const y0 = 1.6, y1 = 12.4;
   // montantes y travesaños (con arista clara) de la pared del fondo y los dos testeros
   for (let x = -RXr; x <= RXr + 0.01; x += PW) { fr.push([0.3, y1 - y0, 0.34, x, (y0 + y1) / 2, zA]); frH.push([0.06, y1 - y0, 0.36, x + 0.1, (y0 + y1) / 2, zA + 0.02]); }
@@ -2504,7 +2514,7 @@ const SKY_BUBBLES = [], SKY_GULLS = [];
   }
   // burbujas flotando
   const bubTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 20, 64, 64, 60); gr.addColorStop(0, 'rgba(180,225,255,0)'); gr.addColorStop(0.82, 'rgba(190,230,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,.9)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(44, 40, 11, 6, -0.7, 0, Math.PI * 2); g.fill(); });
-  for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubTex, transparent: true, depthWrite: false, opacity: 0.85 })); const sc = 0.35 + Math.random() * 0.9; sp.scale.set(sc, sc, 1); sp.userData = { x: rand(-RXr + 3, RXr - 3), y: rand(0.5, 12), z: rand(zA + 2, CD + 10), sp: rand(0.15, 0.45), ph: rand(0, 6), sx: rand(0.2, 0.8) }; sp.userData.noMirror = true; SKY.add(sp); SKY_BUBBLES.push(sp); }
+  for (let i = 0; i < 0; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubTex, transparent: true, depthWrite: false, opacity: 0.85 })); const sc = 0.35 + Math.random() * 0.9; sp.scale.set(sc, sc, 1); sp.userData = { x: rand(-RXr + 3, RXr - 3), y: rand(0.5, 12), z: rand(zA + 2, CD + 10), sp: rand(0.15, 0.45), ph: rand(0, 6), sx: rand(0.2, 0.8) }; sp.userData.noMirror = true; SKY.add(sp); SKY_BUBBLES.push(sp); }
   // ---- update 17: mas profundidad en el exterior (sol, nubes en capas con parallax, gaviotas) ----
   const drawCloud = (g, x, y, sc, r) => {
     const gr2 = g.createLinearGradient(0, y - sc * 0.9, 0, y + sc * 0.45); gr2.addColorStop(0, 'rgba(255,255,255,1)'); gr2.addColorStop(0.62, 'rgba(250,253,255,1)'); gr2.addColorStop(1, 'rgba(172,208,250,1)');
@@ -2527,9 +2537,7 @@ const SKY_BUBBLES = [], SKY_GULLS = [];
   const gullTex = canvasTex(64, 32, (g) => { g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(4, 20); g.quadraticCurveTo(18, 2, 32, 18); g.quadraticCurveTo(46, 2, 60, 20); g.stroke(); });
   for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gullTex, transparent: true, depthWrite: false, fog: false })); sp.scale.set(2.2, 1.1, 1); sp.userData = { x: rand(-80, 80), y: rand(6, 22), z: -rand(40, 80), v: rand(2, 4), ph: rand(0, 6), noMirror: true }; SKY.add(sp); SKY_GULLS.push(sp); }
   // ---- interior: columnas, halos de los focos, galerias en los testeros y tiras LED ----
-  { const cg = [], cr = [];
-    for (let x = -RXr + 6; x <= RXr - 5; x += 9) { cg.push(new THREE.CylinderGeometry(0.34, 0.38, HC - 0.2, 20).translate(x, (HC - 0.2) / 2, zA + 4.6)); cr.push(new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 1.2, zA + 4.6), new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 6.5, zA + 4.6), new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 11.5, zA + 4.6)); }
-    SKY.add(new THREE.Mesh(mergeGeometries(cg), new THREE.MeshBasicMaterial({ color: 0xe6f1ff }))); SKY.add(new THREE.Mesh(mergeGeometries(cr), new THREE.MeshBasicMaterial({ color: 0x4fd6ff }))); }
+  // update 19: sin columnas blancas delante de los ventanales (tapaban la vista)
   { const strip = [], slabE = [], railE = [];
     strip.push([2 * RXr, 0.08, 0.1, 0, 1.78, zA + 0.32], [2 * RXr, 0.08, 0.1, 0, y1 + 0.02, zA + 0.32]);
     for (const sx of [-1, 1]) {
@@ -2617,7 +2625,7 @@ function updateButtons() {
   const o = h.opp(), bj = $('btnJump'), ba = $('btnAct');
   let lj = 'SALTO', la = 'TAPÓN';
   if (h.hasBall) { lj = canDunk(h) && h.state === 'ground' ? 'MATE' : wantLayup(h) ? 'BANDEJA' : 'TIRO'; la = 'REGATE'; }
-  else if (ball.owner === o) la = 'ROBAR';
+  else if (ball.owner === o && o.state === 'ground') la = 'QUITE';
   if ($('lblJump').textContent !== lj) $('lblJump').textContent = lj;
   if ($('lblAct').textContent !== la) $('lblAct').textContent = la;
   bj.classList.toggle('dunk', lj === 'MATE'); ba.classList.toggle('move', la === 'REGATE'); { const dz0 = $('dribZone'); if (dz0) dz0.classList.toggle('near', ball.owner === o && o.state === 'ground' && Math.hypot(o.pos.x - h.pos.x, o.pos.z - h.pos.z) < 2.1); }
@@ -2628,7 +2636,7 @@ function updateButtons() {
   if (G.state === 'play' && G.hintStage < 3) {
     if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta con el aro en la zona verde</b>' : (SET.drib === 'swipe' ? '<b>Desliza el dedo</b> por la parte derecha de la pantalla para regatear' : 'Palanca de <b>REGATE</b>') + ': un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · tres golpes: regates especiales · en carrera: eurostep y cruce matador';
     else if (G.mode === 'prac' && !h.hasBall && ball.mode === 'free' && !ball.shotActive && G.pracResetT <= 0) txt = 'Recoge el balón o espera: <b>vuelve solo</b>';
-    else if (!h.hasBall && ball.owner === o) txt = '<b>TAPÓN</b> en el aire · <b>ROBO</b> si está cerca';
+    else if (!h.hasBall && ball.owner === o) txt = '<b>QUITE</b> para quitarle el balón · <b>TAPÓN</b> en el aire';
   }
   if (txt) { if (hint.innerHTML !== txt) hint.innerHTML = txt; hint.classList.remove('hidden'); } else hint.classList.add('hidden');
 }
@@ -3077,13 +3085,11 @@ function frame(now) {
 }
 // ===================== CARGA =====================
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const prog = { zora: 0, conejo: 0, kevin: 0 };
-const updBoot = () => { const p = (prog.zora + prog.conejo + prog.kevin) / 3; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
+const prog = { oniboy: 0, ney: 0, kevin: 0 };
+const updBoot = () => { const p = (prog.oniboy + prog.ney + prog.kevin) / 3; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
-async function loadKevin() {   // Kevin Mii: un GLB de piezas sueltas (rig3/split.py + meshopt)
-  GLB.kevin = await loadG(QP.has('oldkevin') ? 'assets/kevin/kevin_mii.glb' : 'assets/kevin/kevin_mii2.glb', 'kevin');   // update 18: Kevin con manos (modelo nuevo, 7 piezas sueltas) prog.kevin = 1; updBoot();
-}
-Promise.all([...['zora', 'conejo'].map((k) => loadG(`assets/${k}_anim.glb`, k).then((g) => { GLB[k] = g; prog[k] = 1; updBoot(); })), loadKevin()])
+async function loadMii(k, url) { GLB[k] = await loadG(url, k); prog[k] = 1; updBoot(); }   // update 19: personajes Mii de piezas sueltas
+Promise.all([loadMii('kevin', QP.has('oldkevin') ? 'assets/kevin/kevin_mii.glb' : 'assets/kevin/kevin_mii2.glb'), loadMii('oniboy', 'assets/chars/oniboy.glb'), loadMii('ney', 'assets/chars/ney.glb')])
   .then(() => {
     $('bootTxt').textContent = '¡Saltando a la pista!';
     onResize();
