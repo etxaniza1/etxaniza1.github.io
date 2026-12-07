@@ -3139,7 +3139,7 @@ const prog = { verde: 0, blu: 0, rojo: 0 };
 const updBoot = () => { const p = (prog.verde + prog.blu + prog.rojo) / 3; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
 async function loadMii(k, url) { GLB[k] = await loadG(url, k); prog[k] = 1; updBoot(); }   // update 19: personajes Mii de piezas sueltas
-Promise.all([loadMii('blu', 'assets/robot/blu.glb'), loadMii('verde', 'assets/robot/verde.glb'), loadMii('rojo', 'assets/robot/rojo.glb')])
+Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=27'), loadMii('verde', 'assets/robot/verde.glb?v=27'), loadMii('rojo', 'assets/robot/rojo.glb?v=27')])
   .then(() => {
     $('bootTxt').textContent = '¡Saltando a la pista!';
     onResize();
