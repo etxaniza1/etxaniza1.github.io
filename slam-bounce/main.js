@@ -1290,6 +1290,7 @@ function setupMii(p, rig) {
     p.eyes.push({ grp, body, hi, sx });
   }
   applyLook(p);
+  for (const k of ['handL', 'handR']) R[k].userData.axisV = new THREE.Vector3(...src.getObjectByName(k).userData.axis).normalize();
   p.limbs = {};
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) {
     const n = src.getObjectByName(k), g = src.getObjectByName(k + '_m'), ax = n.userData && n.userData.axis;
@@ -1788,8 +1789,7 @@ function miiLimbs(p, dt) {
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
     if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }
     node.userData.mesh.visible = false; Lb.mesh.visible = true;
-    miiShoulder(p, s, _la); _lt.copy(node.position); _ld.subVectors(_lt, _la); if (_ld.lengthSq() > 1e-6) _lt.addScaledVector(_ld.normalize(), 0.16);
-    if (!M.ball || !M.ball.loc || _lt.distanceTo(M.ball.loc) > 0.5) { _lt.x = _la.x + (_lt.x - _la.x) * 0.7; _lt.y -= 0.1; }   // mano libre: más relajada, pegada al cuerpo
+    _la.set(-s * 0.19, 0.52, 0).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L / 2);
     limbIK(Lb, _la, _lt, _lpole.set(-s * 0.9, -0.35, -0.5));
   }
 }
@@ -1797,7 +1797,7 @@ function miiHands(p, dt, defending, lose, gait) {
   const M = p.mii, R = p.R, st = p.state, hb = p.hasBall, b = M.ball, m = st === 'ground' ? p.move : null, hy = M.hipY.x, t = M.t;
   const run = clamp(M.spd / 7, 0, 1), ground = st === 'ground' && !p.celebrate;
   const T = { 1: _q1, '-1': _q2 }, L = { 1: 0, '-1': 0 }, LT = { 1: _q3, '-1': _q4 }; let freq = 2.2, zeta = 0.85;
-  const ballL = b.loc;
+  const ballL = b.loc, RW = { 1: 0, '-1': 0 }, SWZ = { 1: 0, '-1': 0 };   // update 30: RW = mano en reposo (brazo como en el GLB), SWZ = balanceo adelante/atrás
   // 1) objetivos libres
   for (const s of [1, -1]) {
     const tg = T[s];
@@ -1811,9 +1811,9 @@ function miiHands(p, dt, defending, lose, gait) {
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
-    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.06 * bump(m.t / m.T, 0.05, 0.95) : 0, br = Math.sin(t * 2.2 + s) * 0.012; LV(s * (0.31 + 0.04 * pr + mv), hy + 0.1 + 0.06 * pr + br, 0.04 + 0.1 * pr, tg); }   // mano libre relajada, caída junto al costado (se adelanta un poco con el defensor cerca)   // mano libre protegiendo: se adelanta con el defensor cerca
-    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.33, hy + 0.1 + 0.16 * run * Math.max(0, sw) + 0.03 * Math.abs(sw), 0.04 + 0.34 * run * sw, tg); freq = 3.2; }   // braceo con codo flexionado   // braceo opuesto al pie
-    else LV(s * 0.32, hy + 0.1 + 0.012 * Math.sin(t * 2.1 + s), 0.04 + 0.02 * Math.sin(t * 1.3 + s * 2), tg);
+    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.06 * bump(m.t / m.T, 0.05, 0.95) : 0, br = Math.sin(t * 2.2 + s) * 0.012; RW[s] = 0.9; LV(s * (0.36 + 0.03 * pr + mv), hy + 0.36 + 0.05 * pr + br, 0.02 + 0.08 * pr, tg); }   // mano libre relajada, caída junto al costado (se adelanta un poco con el defensor cerca)   // mano libre protegiendo: se adelanta con el defensor cerca
+    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); RW[s] = 1; SWZ[s] = 0.34 * run * sw; LV(s * 0.39, hy + 0.39 + 0.07 * run * Math.max(0, sw) + 0.02 * Math.abs(sw), 0.02 + 0.34 * run * sw, tg); freq = 3.2; }   // braceo con codo flexionado   // braceo opuesto al pie
+    else { RW[s] = 1; LV(s * 0.39, hy + 0.39 + 0.012 * Math.sin(t * 2.1 + s), 0.02 + 0.02 * Math.sin(t * 1.3 + s * 2), tg); }
   }
   // alcance: la mano libre no se aleja más de un 'brazo' del hombro (no hay brazos, pero se lee como si los hubiera)
   for (const s of [1, -1]) { miiShoulder(p, s, _q5); _q6.subVectors(T[s], _q5); if (_q6.length() > 0.86) T[s].copy(_q5).addScaledVector(_q6.normalize(), 0.86); }
@@ -1870,11 +1870,14 @@ function miiHands(p, dt, defending, lose, gait) {
     // update 19: orientación natural de la mano: la palma mira al cuerpo (colgando) / al suelo (adelantada) / al balón (si lo toca); los dedos siguen la dirección del brazo (hombro→mano)
     const wr = H.rot.step(fl + (lw > 0.5 && hb && ground ? 0.25 : 0), dt);
     miiShoulder(p, s, _hs); _hd.subVectors(H.pos, _hs); if (_hd.lengthSq() < 0.01) _hd.set(0, -1, 0.1); _hd.normalize();
+    H.rw = lerp(H.rw || 0, RW[s], dampT(10, dt));
+    if (H.rw > 0.01) { _hv.copy(node.userData.axisV); _hv.z += SWZ[s] * 1.7; _hv.normalize(); _hd.lerp(_hv, H.rw).normalize(); }   // reposo: el brazo tiene la inclinación del modelo original
     const hz = 1 - Math.abs(_hd.y), kd = clamp((hz - 0.35) / 0.45, 0, 1);   // 0 = brazo colgando, 1 = brazo horizontal
     _hn.set(s * (1 - kd), -kd, 0.15 * (1 - kd)).normalize();   // palma: hacia el muslo al colgar, hacia abajo al extender
+    if (H.rw > 0.01) _hn.lerp(_hz.set(0, 0, 1), H.rw).normalize();
     const wgt = (hb ? lw : 0) * (ground ? 0.95 : 0.8);
     if (wgt > 0.04) { _hb.subVectors(ballL, H.pos); if (_hb.lengthSq() > 1e-4) _hn.lerp(_hb.normalize(), wgt).normalize(); }
-    _hf.copy(_hd); _hf.z += 0.18; _hf.addScaledVector(_hn, -_hf.dot(_hn));   // dedos: dirección del brazo (un poco hacia delante) proyectada en el plano de la palma
+    _hf.copy(_hd); _hf.z += 0.18 * (1 - H.rw); _hf.addScaledVector(_hn, -_hf.dot(_hn));   // dedos: dirección del brazo (un poco hacia delante) proyectada en el plano de la palma
     if (_hf.lengthSq() < 1e-4) _hf.set(0, 0, 1).addScaledVector(_hn, -_hn.z);
     _hf.normalize(); _hy.copy(_hn).negate(); _hx.crossVectors(_hy, _hf);
     _hm.makeBasis(_hx, _hy, _hf); _hq2.setFromRotationMatrix(_hm);
