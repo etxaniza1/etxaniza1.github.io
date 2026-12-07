@@ -151,4 +151,5 @@ body.mode-v #score .nm{max-width:72px;font-size:12px}
   #stepC .card{padding:4px 8px}
   #stepC #playBtn{margin-top:4px}
   #menu .logo span{font-size:32px}#menu .logo .l2{font-size:36px}
+  #menu:has(#stepC:not(.hidden)) .logo{display:none}   /* update 6: sin el logo en la elección de jugador -> personajes más grandes */
 }
