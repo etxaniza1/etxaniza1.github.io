@@ -1236,14 +1236,14 @@ function setupMii(p, rig) {
     const node = new THREE.Group(); node.name = name; parent.add(node);
     const m = new THREE.Mesh(g.geometry, mat); m.position.copy(g.position).multiplyScalar(S); m.scale.copy(g.scale).multiplyScalar(S); m.frustumCulled = false; node.add(m);
     node.userData.rest = n.position.clone().multiplyScalar(S); node.userData.mesh = m;
+    if (n.userData && n.userData.axis) m.quaternion.setFromUnitVectors(new THREE.Vector3(...n.userData.axis).normalize(), new THREE.Vector3(0, 0, 1));   // update 26: la malla del brazo va tal cual, solo se alinea su eje con Z del nodo
     return node;
   };
   const R = {};
   const pv = (nm) => src.getObjectByName(nm).position.clone().multiplyScalar(S);
-  const hipsP = pv('shorts').lerp(pv('torso'), 0.5);
+  const hipsP = pv('torso');
   R.hips = new THREE.Group(); R.hips.name = 'hips'; rig.add(R.hips);
-  R.shorts = piece('shorts', R.hips); R.shorts.position.copy(pv('shorts')).sub(hipsP);
-  R.shorts.visible = false;   // update 25: la pelvis inventada sobraba entre piernas y torso
+  R.shorts = new THREE.Group(); R.shorts.name = 'shorts'; R.hips.add(R.shorts);   // update 26: sin pelvis, solo las 6 mallas originales del robot
   R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
   R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
@@ -1817,7 +1817,7 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.105 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
+  let wide = 0.165 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
@@ -1900,11 +1900,6 @@ function miiFeet(p, dt, gait) {
     if (!air) _q4.y = Math.max(_q4.y, 0);
     node.position.copy(_q4);
     F.sqz = Math.max(0, (F.sqz || 0) - dt * 7); const sq = F.sqz * F.sqz; node.scale.set(1 + 0.14 * sq, 1 - 0.22 * sq, 1 + 0.1 * sq);   // aplastamiento al pisar
-    {   // update 25: la pierna se estira hasta la cadera (sin hueco ni pieza intermedia)
-      const topY = R.hips.position.y + R.torso.position.y + 0.16, hLeg = 0.317 * KMII.S;
-      const sy = clamp((topY - node.position.y) / hLeg, 0.85, 2.6), th = 1 / Math.sqrt(sy);
-      node.scale.set(node.scale.x * th, node.scale.y * sy, node.scale.z * th);
-    }
     node.rotation.set(F.pitchS = lerp(F.pitchS || 0, pitch, dampT(20, dt)), wrapA(fyaw - yaw), 0, 'YXZ');   // pies rectos, sin openedura de pato
   }
 }
