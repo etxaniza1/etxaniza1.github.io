@@ -742,9 +742,9 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 // ===================== PERSONAJES =====================
 const GLB = {};
 const CHARS = {
-  verde: { key: 'verde', name: 'LIMA', short: 'LIMA', css: '#7dff4a', fx: 0x8dff5a, speed: 7.7, jump: 1.0, shot: 1.0, headK: 0.1, mii: true, hipLift: 0.03 },   // update 24: robots metálicos (el modelo del robot azul en 3 colores)
-  blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: 0.03 },
-  rojo: { key: 'rojo', name: 'RUBÍ', short: 'RUBÍ', css: '#ff5a6a', fx: 0xff6a7a, speed: 7.1, jump: 1.07, shot: 1.28, headK: 0.1, mii: true, hipLift: 0.03 },
+  verde: { key: 'verde', name: 'LIMA', short: 'LIMA', css: '#7dff4a', fx: 0x8dff5a, speed: 7.7, jump: 1.0, shot: 1.0, headK: 0.1, mii: true, hipLift: -0.01 },   // update 24: robots metálicos (el modelo del robot azul en 3 colores)
+  blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: -0.01 },
+  rojo: { key: 'rojo', name: 'RUBÍ', short: 'RUBÍ', css: '#ff5a6a', fx: 0xff6a7a, speed: 7.1, jump: 1.07, shot: 1.28, headK: 0.1, mii: true, hipLift: -0.01 },
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
 const G_UP = 26, G_HANG = 8.5, G_DOWN = 30, HANG_V = 2.9, JUMP_V = 11.0;
@@ -847,9 +847,9 @@ function getPlayer(key, team, human) {
 const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _lp = new THREE.Vector3();
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 // ---- ajustes del jugador (se guardan en el móvil) ----
-const SET = { drib: 'swipe', speed: 'slow' };   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
+const SET = { drib: 'swipe', speed: 'slow', bones: false };   // bones: codos y rodillas (prueba)   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
 const SPEED_K = { fast: 1, normal: 1.3, slow: 1.6 };   // multiplica la duración de los regates (y reparte la misma distancia)
-try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.bones === true; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
 const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 10 })); } catch (e) {} };
 const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
@@ -1229,6 +1229,18 @@ function miiMat(key) {
 	vec3 outgoingLight = diffuseColor.rgb * ( 0.3 + 1.2 * matcapColor.rgb ) + vec3( 1.0 ) * pow( mL, 7.0 ) * 0.6 + vec3( 0.55, 0.88, 1.0 ) * pow( 1.0 - abs( normal.z ), 3.0 ) * 0.3;`); };
   m.customProgramCacheKey = () => 'sbMetal1'; gl.miiMat = m; return m;
 }
+// update 28: miembros con 2 huesos (codo/rodilla) — la malla original del brazo/pierna con piel; eje del miembro = +Z, extremo proximal en z=0
+function makeLimb(geo0, S, qAlign, mat, rig) {
+  const geo = geo0.clone(); geo.applyQuaternion(qAlign); geo.scale(S, S, S); geo.computeBoundingBox();
+  const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z); const L = bb.max.z - bb.min.z;
+  const pos = geo.attributes.position, n = pos.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { const t = clamp(pos.getZ(i) / L, 0, 1), w = clamp((t - 0.36) / 0.28, 0, 1), k = w * w * (3 - 2 * w); si[i * 4 + 1] = 1; sw[i * 4] = 1 - k; sw[i * 4 + 1] = k; }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const b0 = new THREE.Bone(), b1 = new THREE.Bone(); b1.position.set(0, 0, L / 2); b0.add(b1);
+  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.frustumCulled = false; mesh.add(b0); rig.add(mesh); rig.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton([b0, b1])); mesh.visible = false;
+  return { mesh, b0, b1, L };
+}
 function setupMii(p, rig) {
   const src = GLB[p.key].scene, S = KMII.S, mat = miiMat(p.key);
   const piece = (name, parent) => {   // nodo 'name' = pivote; hijo 'name_m' = malla
@@ -1247,6 +1259,12 @@ function setupMii(p, rig) {
   R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
   R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
+  p.limbs = {};
+  for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) {
+    const n = src.getObjectByName(k), g = src.getObjectByName(k + '_m'), ax = n.userData && n.userData.axis;
+    const qa = k.startsWith('hand') ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...ax).normalize(), new THREE.Vector3(0, 0, 1)) : new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1));
+    p.limbs[k] = makeLimb(g.geometry, S, qa, mat, rig);
+  }
   p.R = R; p.H = 1.75; p.kScale = S;
   p.mii = {
     hip0: hipsP.clone(), torsoOff: R.torso.position.clone(), headOff: R.head.position.clone(), shortsOff: R.shorts.position.clone(),
@@ -1561,6 +1579,7 @@ function miiPose(p, dt) {
   miiBall(p, dt);
   miiHands(p, dt, defending, lose, gait);
   miiFeet(p, dt, gait);
+  miiLimbs(p, dt);
 }
 // regates: caderas/tronco con anticipación, peso de lado a lado y exageración para que se lean desde las dos cámaras
 function miiMovePose(p, m, P) {
@@ -1692,6 +1711,36 @@ function miiShoulder(p, s, out) {   // hombro en el espacio del rig (sigue la in
   const R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   return out.set(-s * 0.15, 0.4, 0).applyMatrix4(_sm);
 }
+const _la = new THREE.Vector3(), _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lk = new THREE.Vector3(), _le0 = new THREE.Vector3(), _le1 = new THREE.Vector3(), _lpole = new THREE.Vector3(), _lq0 = new THREE.Quaternion(), _lq1 = new THREE.Quaternion(), _lz = new THREE.Vector3(0, 0, 1), _lK = new THREE.Vector3();
+function limbIK(Lb, A, T, pole) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
+  const half = Lb.L / 2; _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
+  _ld.divideScalar(D); if (D > Lb.L * 0.999) { D = Lb.L * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }   // fuera de alcance: la raíz se despega (la punta manda)
+  D = Math.max(D, Lb.L * 0.18);
+  const al = Math.acos(clamp(D / Lb.L, 0, 1));
+  _lk.copy(pole).addScaledVector(_ld, -pole.dot(_ld)); if (_lk.lengthSq() < 1e-6) _lk.set(0, 0, 1); _lk.normalize();
+  _le0.copy(_ld).multiplyScalar(Math.cos(al)).addScaledVector(_lk, Math.sin(al));
+  _lK.copy(A).addScaledVector(_le0, half); _le1.subVectors(T, _lK); if (_le1.lengthSq() < 1e-8) _le1.copy(_le0); _le1.normalize();
+  Lb.b0.position.copy(A); _lq0.setFromUnitVectors(_lz, _le0); Lb.b0.quaternion.copy(_lq0);
+  _lq1.setFromUnitVectors(_lz, _le1); Lb.b1.quaternion.copy(_lq0.clone().invert().multiply(_lq1));
+}
+function miiLimbs(p, dt) {
+  const R = p.R, M = p.mii, bones = SET.bones, S = KMII.S;
+  R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
+  for (const k of ['shoeL', 'shoeR']) {   // piernas: caderas bajo el torso → pie
+    const s = k === 'shoeR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
+    _la.set(-s * 0.1, 0.1, 0).applyMatrix4(_sm); _lt.copy(node.position);
+    if (bones) { node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(0, 0, 1)); }
+    else { Lb.mesh.visible = false; node.userData.mesh.visible = true; _ld.subVectors(_la, _lt); if (_ld.lengthSq() > 1e-6) { _ld.normalize(); node.quaternion.setFromUnitVectors(_shY, _ld); } }   // pierna rígida que pivota desde la cadera
+  }
+  for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
+    const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
+    if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }
+    node.userData.mesh.visible = false; Lb.mesh.visible = true;
+    miiShoulder(p, s, _la); _lt.copy(node.position); _ld.subVectors(_lt, _la); if (_ld.lengthSq() > 1e-6) _lt.addScaledVector(_ld.normalize(), 0.16);
+    if (!M.ball || !M.ball.loc || _lt.distanceTo(M.ball.loc) > 0.5) { _lt.x = _la.x + (_lt.x - _la.x) * 0.7; _lt.y -= 0.1; }   // mano libre: más relajada, pegada al cuerpo
+    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.9, -0.35, -0.5));
+  }
+}
 function miiHands(p, dt, defending, lose, gait) {
   const M = p.mii, R = p.R, st = p.state, hb = p.hasBall, b = M.ball, m = st === 'ground' ? p.move : null, hy = M.hipY.x, t = M.t;
   const run = clamp(M.spd / 7, 0, 1), ground = st === 'ground' && !p.celebrate;
@@ -1817,7 +1866,7 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.165 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
+  let wide = 0.14 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
@@ -1832,7 +1881,7 @@ function miiFeet(p, dt, gait) {
   };
   // fase de la zancada
   const runGait = !air && st === 'ground' && !m && spd > 1.3;
-  if (runGait) { const stride = clamp(0.95 + spd * 0.18, 1.05, 2.3); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
+  if (runGait) { const stride = clamp(0.8 + spd * 0.13, 0.9, 1.7); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
   else M.gOn = false;
   const duty = lerp(0.5, 0.62, clamp(spd / 7, 0, 1)), cad = M.cad || 1;
   for (const s of [1, -1]) {
@@ -1857,7 +1906,7 @@ function miiFeet(p, dt, gait) {
           F.stance = 0; if (F.swing <= 0) { F.swing = 1e-4; F.from.copy(F.plant); F.fromYaw = F.yaw; F.mode = 'gait'; }
           const k = ph / duty, rem = (1 - k) * duty / cad + 0.5 * (1 - duty) / cad;
           _q3.copy(_q2).addScaledVector(p.vel, rem); _q3.y = rp.y;
-          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.pow(Math.sin(Math.PI * k), 0.8) * lerp(0.15, 0.27, clamp(spd / 7, 0, 1));
+          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.pow(Math.sin(Math.PI * k), 0.9) * lerp(0.07, 0.15, clamp(spd / 7, 0, 1));
           fyaw = F.fromYaw + wrapA(yaw - F.fromYaw) * eIO(k); pitch = k < 0.35 ? 0.7 * Math.sin(Math.PI * k / 0.35) : -0.35 * Math.sin(Math.PI * (k - 0.35) / 0.65);
           F.lastK = k;
         } else if (F.swing > 0) { F.swing = 0; F.plant.copy(F.pos); F.yaw = fyaw = yaw; F.sqz = 1; }
@@ -2839,12 +2888,14 @@ function applySet() {
   document.body.classList.toggle('swipe-drib', SET.drib === 'swipe');
   document.querySelectorAll('#settings [data-drib]').forEach((b) => b.classList.toggle('sel', b.dataset.drib === SET.drib));
   document.querySelectorAll('#settings [data-speed]').forEach((b) => b.classList.toggle('sel', b.dataset.speed === SET.speed));
+  document.querySelectorAll('#settings [data-bones]').forEach((b) => b.classList.toggle('sel', (b.dataset.bones === 'on') === SET.bones));
 }
 function openSettings(from) { setBack = from; applySet(); show('settings'); }
 function closeSettings() { hide('settings'); if (setBack === 'pause') show('pauseMenu'); setBack = null; }
 $('helpBtn').addEventListener('click', () => { audioInit(); sfx.click(); $('drHelp').classList.toggle('hidden'); $('helpBtn').classList.toggle('sel'); });
 document.querySelectorAll('#settings [data-drib]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.drib = b.dataset.drib; saveSet(); applySet(); }));
 document.querySelectorAll('#settings [data-speed]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.speed = b.dataset.speed; saveSet(); applySet(); }));
+document.querySelectorAll('#settings [data-bones]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.bones = b.dataset.bones === 'on'; saveSet(); applySet(); }));
 $('setBtn').addEventListener('click', () => { audioInit(); sfx.click(); openSettings('menu'); });
 $('setPauseBtn').addEventListener('click', () => { sfx.click(); hide('pauseMenu'); openSettings('pause'); });
 $('setCloseBtn').addEventListener('click', () => { sfx.click(); closeSettings(); });
