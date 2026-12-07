@@ -1144,9 +1144,9 @@ function dribPlan(p, s, sc, out) {
   return out;
 }
 const MOVE_BALL = {   // [u suelta, u bote, u recogida, A(r,y,z), B, C, misma mano]; flights[] = varios botes en un combo
-  cross: { ur: 0.14, ub: 0.38, uc: 0.68, A: [0.48, 0.62, 0.3], B: [0.0, 0, 0.42], C: [-0.44, 0.66, 0.28] },
+  cross: { ur: 0.14, ub: 0.38, uc: 0.68, A: [0.54, 0.62, 0.3], B: [0.0, 0, 0.42], C: [-0.5, 0.66, 0.28] },
   btw: { ur: 0.22, ub: 0.46, uc: 0.74, A: [0.42, 0.6, 0.2], B: [0.0, 0, 0.02], C: [-0.42, 0.62, -0.04] },
-  behind: { ur: 0.26, ub: 0.5, uc: 0.8, A: [0.5, 0.72, -0.24], B: [0.0, 0, -0.52], C: [-0.48, 0.75, -0.06] },
+  behind: { ur: 0.26, ub: 0.5, uc: 0.8, A: [0.54, 0.72, -0.24], B: [0.0, 0, -0.52], C: [-0.52, 0.75, -0.06] },
   spin: { ur: 0.68, ub: 0.8, uc: 1.0, A: [0.42, 0.8, 0.04], B: [-0.15, 0, 0.5], C: [-0.4, 0.75, 0.32] },
   step: { ur: 0.12, ub: 0.36, uc: 0.64, A: [0.3, 0.75, 0.36], B: [-0.05, 0, 0.62], C: [-0.38, 0.75, 0.3] },
   hesi: { ur: 0.3, ub: 0.56, uc: 0.84, A: [0.4, 1.0, 0.38], B: [0.42, 0, 0.58], C: [0.4, 0.8, 0.4], same: true },
@@ -1334,6 +1334,7 @@ function miiPose(p, dt) {
   // inclinación por la aceleración (anticipación natural al arrancar / frenar)
   P.hp += clamp(M.acc.z * 0.007, -0.14, 0.14); P.hr += clamp(-M.acc.x * 0.006, -0.12, 0.12);
   P.tp += clamp(M.acc.z * 0.006, -0.12, 0.12); P.tr += clamp(-M.acc.x * 0.008, -0.14, 0.14);
+  if (m) { P.hr += clamp(-vL * 0.012, -0.12, 0.12); P.tr += clamp(-vL * 0.016, -0.14, 0.14); P.tp += clamp(vF * 0.005, 0, 0.05); }   // update 8: el cuerpo se inclina hacia donde viaja
   // --- regates (curvas de autor) ---
   if (m) miiMovePose(p, m, P), hy += P.dy || 0;
   // --- aire ---
@@ -1399,23 +1400,25 @@ function miiMovePose(p, m, P) {
   const u = clamp(m.t / m.T, 0, 1), s = m.s0; P.dy = 0;
   switch (m.type) {
     case 'cross':   // se hunde y lanza el peso al otro lado
-      P.dy = -trk(u, [[0, 0.02], [0.2, 0.13, eOut], [0.6, 0.1], [1, 0.03]]);
-      P.hx = trk(u, [[0, 0], [0.18, s * -0.06, eOut], [0.62, s * 0.1, eOutBack], [1, s * 0.04]]);   // x local: +izq; s=1 (dcha) -> primero a la derecha
-      P.hr = trk(u, [[0, 0], [0.18, s * 0.12], [0.6, -s * 0.18, eOutBack], [1, 0]]); P.tr += trk(u, [[0, 0], [0.2, s * 0.15], [0.62, -s * 0.22, eOutBack], [1, 0]]);
-      P.hp += 0.1 * bump(u, 0.05, 0.9); P.tw += trk(u, [[0, 0], [0.2, -s * 0.25], [0.6, s * 0.3, eOutBack], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.02], [0.18, 0.17, eOut], [0.34, 0.18], [0.6, 0.12, eOut], [1, 0.03]]);   // update 8: más hundido, pausa corta y explosión
+      P.hx = trk(u, [[0, 0], [0.18, s * -0.14, eOut], [0.32, s * -0.15], [0.6, s * 0.2, eOutBack], [1, s * 0.05]]);   // x local: +izq; s=1 (dcha) -> primero a la derecha
+      P.hr = trk(u, [[0, 0], [0.18, s * 0.18], [0.32, s * 0.2], [0.6, -s * 0.26, eOutBack], [1, 0]]); P.tr += trk(u, [[0, 0], [0.2, s * 0.2], [0.32, s * 0.22], [0.62, -s * 0.3, eOutBack], [1, 0]]);
+      P.hp += 0.14 * bump(u, 0.05, 0.9); P.tw += trk(u, [[0, 0], [0.2, -s * 0.32], [0.32, -s * 0.34], [0.6, s * 0.4, eOutBack], [1, 0]]);
       break;
     case 'btw':   // paso largo, muy bajo, el balón pasa bajo el pantalón entre las zapatillas
-      P.dy = -trk(u, [[0, 0.03], [0.25, 0.17, eOut], [0.72, 0.15], [1, 0.05]]);
-      P.hp += 0.14 * bump(u, 0.05, 0.95); P.tp += 0.08 * bump(u, 0.1, 0.9);
-      P.hr = trk(u, [[0, 0], [0.3, s * 0.1], [0.75, -s * 0.12], [1, 0]]); P.tw += trk(u, [[0, 0], [0.3, s * 0.35, eOut], [0.8, -s * 0.15], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.03], [0.25, 0.21, eOut], [0.72, 0.19], [1, 0.05]]);
+      P.hx = trk(u, [[0, 0], [0.3, s * -0.09, eOut], [0.72, s * 0.11, eOutBack], [1, 0]]);
+      P.hp += 0.17 * bump(u, 0.05, 0.95); P.tp += 0.1 * bump(u, 0.1, 0.9);
+      P.hr = trk(u, [[0, 0], [0.3, s * 0.14], [0.75, -s * 0.16], [1, 0]]); P.tw += trk(u, [[0, 0], [0.3, s * 0.42, eOut], [0.8, -s * 0.2], [1, 0]]);
       break;
     case 'behind':   // el tronco gira hacia la mano del balón y luego latigazo al otro lado
-      P.dy = -trk(u, [[0, 0.03], [0.25, 0.1], [0.7, 0.1], [1, 0.04]]);
-      P.tw += trk(u, [[0, 0], [0.22, s * 0.5, eOut], [0.58, -s * 0.45, eOutBack], [1, 0]]); P.hw += trk(u, [[0, 0], [0.25, s * 0.25], [0.6, -s * 0.25, eOutBack], [1, 0]]);
-      P.hp += 0.12 * bump(u, 0.05, 0.95); P.tr += trk(u, [[0, 0], [0.3, s * 0.12], [0.7, -s * 0.15], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.03], [0.25, 0.14], [0.7, 0.13], [1, 0.04]]);
+      P.hx = trk(u, [[0, 0], [0.24, s * -0.1, eOut], [0.6, s * 0.14, eOutBack], [1, 0]]);
+      P.tw += trk(u, [[0, 0], [0.22, s * 0.62, eOut], [0.34, s * 0.64], [0.58, -s * 0.55, eOutBack], [1, 0]]); P.hw += trk(u, [[0, 0], [0.25, s * 0.3], [0.6, -s * 0.3, eOutBack], [1, 0]]);
+      P.hp += 0.15 * bump(u, 0.05, 0.95); P.tr += trk(u, [[0, 0], [0.3, s * 0.16], [0.7, -s * 0.2], [1, 0]]);
       break;
     case 'spin':   // agachado y compacto durante el giro, se abre al salir
-      P.dy = -trk(u, [[0, 0.04], [0.12, 0.13, eOut], [0.7, 0.11], [1, 0.05]]); P.hp += 0.04 * bump(u, 0.05, 0.95); P.tr += 0.05 * s * bump(u, 0.1, 0.7); P.hr *= 0.4; P.tr *= 0.5;
+      P.dy = -trk(u, [[0, 0.04], [0.12, 0.17, eOut], [0.7, 0.14], [1, 0.05]]); P.hp += 0.07 * bump(u, 0.05, 0.95); P.tr += 0.12 * s * bump(u, 0.1, 0.7); P.hr *= 0.4; P.tr *= 0.7;
       break;
     case 'step':   // salto hacia atrás: se echa atrás en el aire y frena bajo
       P.dy = trk(u, [[0, -0.04], [0.1, -0.12, eOut], [0.3, 0.06, eOut], [0.5, -0.14, eIn], [0.7, -0.1], [1, -0.05]]);
@@ -1509,7 +1512,7 @@ function miiHands(p, dt, defending, lose, gait) {
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
-    else if (hb && ground) LV(s * 0.42, hy + 0.36, 0.34, tg);   // mano libre protegiendo
+    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.08 * bump(m.t / m.T, 0.05, 0.95) : 0; LV(s * (0.42 + 0.1 * pr + mv), hy + 0.36 + 0.08 * pr, 0.34 + 0.2 * pr, tg); }   // mano libre protegiendo: se adelanta con el defensor cerca
     else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.4, hy + 0.18 + 0.10 * Math.abs(sw), 0.08 + 0.32 * run * sw, tg); freq = 2.6; }   // braceo opuesto al pie
     else LV(s * 0.4, hy + 0.12 + 0.015 * Math.sin(t * 2.1 + s), 0.06, tg);
   }
@@ -1600,13 +1603,13 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0);
+  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
       const u = m.t / m.T, s0 = m.s0;
       if (m.type === 'btw') { out.z += (s === -s0 ? 0.42 : -0.26) * bump(u, 0.0, 1.05); out.x *= 1.5; }   // pie contrario delante: el balón pasa entre las zapatillas
-      else if (m.type === 'cross' || m.type === 'behind') out.x *= 1.35;
+      else if (m.type === 'cross' || m.type === 'behind') out.x *= 1.6;
       else if (m.type === 'step') out.z += s === s0 ? -0.15 : 0.12;
     }
     if (st === 'steal') out.z += s === (p.camSideCached || 1) ? 0.35 : -0.2;
@@ -1803,7 +1806,7 @@ function endMove(p, cancel) {
   p.move = null; p.extraYaw = 0; p.dribPh = 0; p.blendT = 0.1;
 }
 const MOVE_SPD = {
-  cross: (u) => (u < 0.2 ? 2.5 : u < 0.85 ? 9.8 : 7.5), btw: (u) => (u < 0.3 ? 1.5 : 8.8), behind: (u) => (u < 0.28 ? 3 : 9),
+  cross: (u) => (u < 0.3 ? 1.8 : u < 0.85 ? 10.4 : 7.5), btw: (u) => (u < 0.3 ? 1.5 : 9.2), behind: (u) => (u < 0.3 ? 2 : 9.4),
   spin: (u) => (u < 0.12 ? 3 : u < 0.75 ? 6.6 : 8.4), step: (u) => (u < 0.1 ? 0 : u < 0.55 ? 7.8 : 0.4), hesi: (u) => (u < 0.55 ? 1.0 : 10.2),
   inOut: (u) => (u < 0.55 ? 1.2 : 9.5), kcross: (u) => (u < 0.15 ? 3 : u < 0.8 ? 11 : 8), dcross: (u) => (u < 0.2 ? 2.2 : 9),
   bbcross: (u) => (u < 0.25 ? 2.5 : 9), btw2: (u) => (u < 0.2 ? 1.8 : 8.6), snatch: (u) => (u < 0.12 ? 0.4 : u < 0.6 ? 8.5 : 0.6),
