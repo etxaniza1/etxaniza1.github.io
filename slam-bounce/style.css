@@ -44,11 +44,6 @@ button{font-family:inherit;color:#fff;border:0;background:none;cursor:pointer;to
 #btnAct{right:calc(max(16px,env(safe-area-inset-right)) + 118px);bottom:30px;width:70px;height:70px;font-size:13px;background:radial-gradient(circle at 40% 30%,#8fd0ff,#2b8cff 60%,#1d5fd6);box-shadow:0 4px 0 #0f3a8a}
 #btnAct span,#btnJump span{font-size:inherit}
 #btnAct.off{filter:grayscale(.7) brightness(.7)}
-#meter{position:absolute;width:8px;height:66px;border-radius:4px;background:#0b0720e8;border:1.5px solid #0b0720;box-shadow:0 0 0 1px #ffffff26;transform:translate(-50%,-50%);pointer-events:none}
-#meter .fill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:3px;background:#2fe86a}
-#meter .mark{position:absolute;left:-4px;right:-4px;bottom:86.5%;height:2px;background:#fff;box-shadow:0 0 4px #fff}
-#meter.good .fill{background:#7dffa6;box-shadow:0 0 10px #3dff7a}
-#meter.over .fill{background:#ff5a4e}
 #btnAct.move{background:radial-gradient(circle at 40% 30%,#b9f3ff,#2bd2ff 55%,#1a8fd6);box-shadow:0 4px 0 #0f3a8a,inset 0 0 0 3px #ffffff40}
 #btnAct.move::after{content:'↔ ↕';position:absolute;bottom:9px;left:0;right:0;font-size:10px;opacity:.75;letter-spacing:1px}
 #dribZone{position:absolute;right:calc(max(16px,env(safe-area-inset-right)) + 112px);bottom:22px;width:96px;height:96px;pointer-events:auto;z-index:5}
@@ -214,12 +209,6 @@ body.mode-v.swipe-drib #dribZone{left:30%}
 body.prac #heat{top:calc(max(6px,env(safe-area-inset-top)) + 44px)}
 
 /* ===== update 14: barra de tiro con zona dinamica + boton ROBAR visible ===== */
-#meter{width:16px!important;height:112px!important;border-radius:9px!important;border:3px solid #120a2b!important;background:#0b0720f0!important;overflow:visible;box-shadow:0 0 0 2px #ffffff40!important}
-#meter .zone{position:absolute;left:-5px;right:-5px;bottom:80%;height:13%;border-radius:5px;background:#3dff7a55;border:2px solid #3dff7a;box-shadow:0 0 8px #3dff7a99}
-#meter .fill{border-radius:5px!important;background:linear-gradient(0deg,#ffb03d,#ffe14a)!important;z-index:1}
-#meter.good .fill{background:linear-gradient(0deg,#3dff7a,#b6ffc9)!important;box-shadow:0 0 12px #3dff7a!important}
-#meter.good .zone{background:#3dff7aaa;box-shadow:0 0 16px #3dff7a}
-#meter.over .fill{background:linear-gradient(0deg,#ff5a4e,#ff9a8a)!important}
 body.swipe-drib #dribZone:not(.hasBall) #lblAct{display:flex!important;position:fixed;right:calc(max(16px,env(safe-area-inset-right)) + 112px);bottom:22px;width:84px;height:84px;border-radius:50%;align-items:center;justify-content:center;font-size:14px;background:radial-gradient(circle at 40% 30%,#8fd0ff,#2b8cff 60%,#1d5fd6);border:4px solid #120a2b;box-shadow:0 5px 0 #0f3a8a;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill;z-index:5}
 body.swipe-drib #dribZone.near:not(.hasBall) #lblAct{background:radial-gradient(circle at 40% 30%,#ffe9a0,#ffb03d 60%,#e8741f);box-shadow:0 5px 0 #8a4a0a,0 0 16px #ffb03d;animation:pulse .35s infinite alternate}
 @media (max-height:390px){body.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(16px,env(safe-area-inset-right)) + 102px);bottom:16px;width:70px;height:70px;font-size:12px}}
@@ -236,21 +225,30 @@ body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(s
 #drHelp b{color:#fff}
 
 /* ===== update 17: barra de tiro estilo cristal ===== */
-#meter{width:30px!important;height:132px!important;border:none!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important}
-#meter .track{position:absolute;left:7px;top:0;width:16px;height:100%;border-radius:10px;background:linear-gradient(180deg,#0e2468f2,#0a1745f2);border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 2px #0a1745,0 0 14px rgba(79,214,255,.55),inset 0 0 8px rgba(0,0,0,.6);overflow:visible;
-  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 1px,transparent 1px 10%),linear-gradient(180deg,#0e2468f2,#0a1745f2)}
-#meter .fill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:7px!important;background:linear-gradient(0deg,#1f7bff,#4fd6ff 70%,#bff3ff)!important;box-shadow:0 0 10px rgba(79,214,255,.8)!important;z-index:1}
-#meter .zone{position:absolute!important;left:-9px!important;right:-9px!important;bottom:80%;height:13%;border-radius:7px!important;background:linear-gradient(90deg,#3dff7a40,#3dff7a88,#3dff7a40)!important;border:2px solid #7dffa6!important;box-shadow:0 0 12px #3dff7acc!important;z-index:2;pointer-events:none}
-#meter .zone span{position:absolute;left:30px;top:50%;transform:translateY(-50%);font-size:9px;letter-spacing:.8px;color:#9dffbd;opacity:.9;white-space:nowrap;-webkit-text-stroke:2.5px #0a1745;paint-order:stroke fill}
-#meter .knob{position:absolute;left:3px;width:24px;height:24px;margin-bottom:-12px;bottom:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffc04d,#ff7a1f 65%,#d9541f);border:3px solid #fff;box-shadow:0 0 0 2px #0a1745,0 0 12px rgba(255,150,40,.9);z-index:3}
-#meter .cue{position:absolute;left:44px;top:-4px;font-size:15px;color:#7dffa6;opacity:0;transform:scale(.7);transition:opacity .08s,transform .08s;-webkit-text-stroke:4px #0a1745;paint-order:stroke fill;white-space:nowrap}
-#meter.good .fill{background:linear-gradient(0deg,#19d86a,#7dffa6 70%,#e5ffee)!important;box-shadow:0 0 16px #3dff7a!important}
-#meter.good .zone{background:linear-gradient(90deg,#3dff7a80,#3dff7acc,#3dff7a80)!important;box-shadow:0 0 22px #3dff7a!important;animation:zonepulse .25s infinite alternate}
-#meter.good .knob{box-shadow:0 0 0 2px #0a1745,0 0 18px #3dff7a;border-color:#caffd9}
-#meter.good .cue{opacity:1;transform:scale(1.1)}
-#meter.near .zone{box-shadow:0 0 16px #ffd23d!important;border-color:#ffd23d!important}
-#meter.over .fill{background:linear-gradient(0deg,#ff3d2e,#ff9a8a)!important;box-shadow:0 0 12px #ff5a4e!important}
-#meter.over .knob{border-color:#ffb3ab;box-shadow:0 0 0 2px #0a1745,0 0 14px #ff5a4e}
-#meter.over .track{animation:meshake .12s infinite alternate}
-@keyframes zonepulse{to{transform:scaleX(1.12)}}
-@keyframes meshake{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
+
+/* ===== update 18: indicador de tiro = icono de balón con anillo ===== */
+#meter{position:absolute;width:104px;height:104px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,20,.5));animation:mPop .18s ease-out}
+#meter svg{overflow:visible}
+#meter #mBall{transform:translate(60px,60px) scale(var(--bs,1)) rotate(var(--br,0deg));transform-origin:0 0;transition:none}
+#meter #mFill{filter:drop-shadow(0 0 4px #ffb03d)}
+#meter .cue{position:absolute;left:50%;top:-22px;transform:translateX(-50%) scale(.6);font-size:16px;color:#7dffa6;opacity:0;white-space:nowrap;-webkit-text-stroke:4px #0a1745;paint-order:stroke fill;transition:opacity .08s,transform .12s}
+#meter.near #mZone{stroke:#ffd23d;animation:mBlink .2s infinite alternate}
+#meter.good #mZone{stroke:#b6ffc9;stroke-width:15;filter:drop-shadow(0 0 7px #3dff7a);animation:mBlink .16s infinite alternate}
+#meter.good #mFill{stroke:#7dffa6;filter:drop-shadow(0 0 8px #3dff7a)}
+#meter.good .cue{opacity:1;transform:translateX(-50%) scale(1.15)}
+#meter.good #mBall{filter:drop-shadow(0 0 8px #3dff7a)}
+#meter.over #mFill{stroke:#ff4a3a}
+#meter.over svg{animation:mShake .1s infinite alternate}
+#meter.over #mBall circle:first-child{fill:#9a3a2a}
+#mPop{position:absolute;width:104px;height:104px;transform:translate(-50%,-50%);pointer-events:none;z-index:6}
+#mPop i{position:absolute;inset:6px;border-radius:50%;border:5px solid #7dffa6;box-shadow:0 0 18px #3dff7a,inset 0 0 14px #3dff7a;animation:mRing .55s ease-out forwards}
+#mPop i:nth-child(2){animation-delay:.08s;border-color:#fff}
+#mPop b{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;background:#ffe14a;border-radius:2px;transform:rotate(var(--a)) translateY(0);animation:mSpark .5s ease-out forwards}
+#mPop.ok i{border-color:#ffd23d;box-shadow:0 0 12px #ffd23d}
+#mPop.bad i{border-color:#ff5a4e;box-shadow:0 0 12px #ff5a4e;animation-duration:.35s}
+#mPop.bad b,#mPop.ok b{display:none}
+@keyframes mPop{from{transform:translate(-50%,-50%) scale(.4);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes mBlink{to{stroke-opacity:.55}}
+@keyframes mShake{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+@keyframes mRing{from{transform:scale(.8);opacity:1}to{transform:scale(2.1);opacity:0}}
+@keyframes mSpark{to{transform:rotate(var(--a)) translateY(-62px) scale(.3);opacity:0}}
