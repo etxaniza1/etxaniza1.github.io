@@ -2033,3 +2033,53 @@ body.editando.edSin #btnAlto,body.editando.edSin #btnChutar,body.editando.edSin 
 body.editando #btnPase::after{content:'2 VS 2';position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:400 10px "Lilita One",system-ui,sans-serif;color:#fff;background:#14193a;border-radius:6px;padding:1px 5px;white-space:nowrap;pointer-events:none}
 /* en el partido: con balón el PASE grande hace el pase; el botón del 2 VS 2 es de SIN BALÓN (PÍDELA / CAMBIO) */
 #acciones.con-balon #btnPase{visibility:hidden;pointer-events:none}
+
+/* ---------- u82 (t174u) ---------- */
+/* opacidad por botón (--bo) sin pisar los estados que ya usan opacity */
+#acciones .btnAccion{opacity:var(--bo,1)}
+#acciones .btnAccion.apuntando{opacity:calc(var(--bo,1) * .55)}
+#acciones .btnAccion.ctrlGhost{opacity:calc(var(--bo,1) * .38)}
+/* sin botón PÍDELA / CAMBIO; el compañero bot pide el balón -> late el PASE */
+#btnPase{display:none !important}
+#btnChutar.sugerido::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:5px solid rgba(127,211,255,.85);animation:paseSug .45s ease-in-out infinite alternate;pointer-events:none}
+/* editor compacto y plegable: 1 fila (modo, con/sin balón, GUARDAR, ⋯); la de tamaño/opacidad sale al elegir un control; el resto en ⋯ */
+.edBarra{gap:3px !important;padding:4px 8px 5px !important;border-radius:12px !important;max-width:98% !important}
+.edBarra .edFila{gap:6px}
+.edBarra .edModo button,.edBarra .edVista button{font-size:clamp(11px,3.3vmin,14px) !important;padding:clamp(3px,1vmin,6px) clamp(7px,2vmin,12px) !important;min-height:clamp(28px,8vmin,36px)}
+.edBarra .edModo button:not(.sel){background:#1a2a66;color:#cfe0ff}
+.edBarra .edModo button.sel{background:#ff8a1e}
+.edBarra #edGuardar{min-height:clamp(28px,8vmin,36px);padding:2px 12px}
+.edBarra .edMas{min-width:clamp(32px,9vmin,40px);min-height:clamp(28px,8vmin,36px);padding:0 6px !important;background:#14193a;color:#fff !important;font-size:20px !important;-webkit-text-stroke:0 !important;line-height:1}
+.edBarra .edFila2,.edBarra .edFila3,.edBarra .edOcultos{display:none !important}
+.edBarra.edSelOn .edFila2,.edBarra.edAbierto .edFila2{display:flex !important}
+.edBarra.edAbierto .edFila3{display:flex !important}
+.edBarra.edAbierto .edOcultos:not([hidden]):not(:empty){display:flex !important}
+.edBarra .edFila2 .edSel{color:#ffd23f;min-width:4.5em}
+.edBarra .edFila2 .edSl input{width:clamp(64px,16vmin,120px)}
+.edBarra .edHide{padding:3px 8px;font-size:12px}
+.edBarra .edCopiar{background:#2f9e5a}
+.edBarra .edNota{flex-basis:100%}
+/* u82 (t174u): SOBRES. El volteo dependía de backface-visibility dentro de un contexto 3D; cuando el navegador lo aplana (móvil, capas
+   compuestas) se veía la TRASERA de las cartas (el resumen final salía con todas las cartas boca abajo). Ahora el cambio de cara va
+   por opacidad a mitad del giro (funciona aplanado o no) y el RESUMEN no gira: cartas de frente, más grandes, entrando en cascada. */
+#sobreCartas .sbCara{backface-visibility:visible !important;-webkit-backface-visibility:visible !important}
+#sobreCartas .sbCard:not(.flip) .sbCara.front{opacity:0}
+#sobreCartas .sbCard.flip .sbCara.back{animation:sbCaraOff .55s linear forwards}
+#sobreCartas .sbCard.flip .sbCara.front{animation:sbCaraOn .55s linear forwards}
+@keyframes sbCaraOff{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes sbCaraOn{0%,49%{opacity:0}50%,100%{opacity:1}}
+#sobreCartas .sbCard.res .sbInner{animation:sbPop .38s ease-out both !important;animation-delay:var(--d,0s) !important;transform:none}
+#sobreCartas .sbCard.res .sbCara.back{display:none}
+#sobreCartas .sbCard.res .sbCara.front{transform:none;opacity:1;animation:none !important}
+@keyframes sbPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1);opacity:1}}
+#sobreCartas.fila{padding:46px 8px 66px !important;gap:10px !important}
+#sobreCartas.fila .sbCard{width:min(17vw,150px) !important;height:min(54vh,200px) !important;max-height:calc(100vh - 124px) !important}
+#sobreCartas.fila.n5 .sbCard{width:min(16.5vw,140px) !important}
+#sobreCapa.done .sbTit{display:block}
+#sobreCapa .sbTit{display:none;position:absolute;top:max(10px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#ffd23f;font:800 clamp(16px,5vh,24px)/1 Lilita,sans-serif;letter-spacing:.08em;-webkit-text-stroke:1px #14193a;text-shadow:0 3px 0 #14193a;pointer-events:none;z-index:5}
+#sobreCapa.done .sbCont.armando{opacity:.55}
+/* u82: CONTINUAR ya no está debajo de «TOCA PARA SEGUIR» (los toques para pasar cartas caían en él y cerraban el resumen al instante) */
+#sobreCapa .sbCont{left:auto !important;transform:none !important;right:max(14px,env(safe-area-inset-right)) !important;bottom:max(12px,env(safe-area-inset-bottom)) !important}
+/* u82b: OLIMPO en el selector de campo */
+[data-c="dioses"]{--cbg:linear-gradient(180deg,#ffe7b0,#f2b45a 40%,#8a5a2a);--cpc:#3f9a2f;--clc:#ffffff;--dc:#f4f0e6}
+[data-c="dioses"] .dec{top:12%;width:84%;height:26%;border-radius:40% 40% 6px 6px/60% 60% 6px 6px;background:repeating-linear-gradient(90deg,#f4f0e6 0 9%,#d9c9a3 9% 12%),#f4f0e6;box-shadow:inset 0 -4px 0 #e0a92a,0 0 0 2px #14193a}

@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=81';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
+import { CAMPOS, CAMPO_NOM, TEMAS, CHAMP_BASE, buildDeco, styleGrass, buildLife } from './campos.js?v=82';   // update 39 / 55 / 57 / 60 / 61 / 62 / 63 / 64 / 65 / 66 / 67 / 68 / 69 / 70 / 71 / 72 / 73 / 74 / 75
 
 // ===================== CONSTANTES (metros, coords "Blender": x derecha, y hacia la portería rival) =====================
-const APP_VER = '81';   // update 81 (t173u): esquinas del CHAMPIONS rehechas en arco (Blender) y FLECHA del tiro curva según el EFECTO de la bestia. update 80 (t172u): sillas del CHAMPIONS amarillas, TIRO POR CARGA con flecha en el suelo y zona perfecta, el joystick de regate es el único modo (más grande), EDITAR CONTROLES por contexto con/sin balón
+const APP_VER = '82';   // update 82 (t174u): especiales con TÉCNICA (joystick de apuntar), porteros suaves, controles nuevos por modo, sin CAMBIO/PÍDELA, sobres arreglados. u81:   // update 81 (t173u): esquinas del CHAMPIONS rehechas en arco (Blender) y FLECHA del tiro curva según el EFECTO de la bestia. update 80 (t172u): sillas del CHAMPIONS amarillas, TIRO POR CARGA con flecha en el suelo y zona perfecta, el joystick de regate es el único modo (más grande), EDITAR CONTROLES por contexto con/sin balón
 const P = new URLSearchParams(location.search);
 const ESCALA = parseFloat(P.get('escala') || '1.47');     // escala de personajes (1 = 2,00 m). update 50 (t109u): 1.3 -> 1.47 (+13 %): todo lo que depende del cuerpo (radio, pies/regate, cabeza, alcance y estiradas del portero, sombra, aros, discos, marcador) va ×ESCALA
 const LAND_R = 1.9;   // update 31: radio del círculo de caída (m): solo se cabecea dentro
@@ -52,7 +52,7 @@ const TURBO_MULT = 1.38, TURBO_DRAIN = 1 / 2.5, TURBO_REGEN = 1 / 4.2, TURBO_MIN
 const g2t = (x, y, z = 0) => new THREE.Vector3(x, z, -y);   // juego -> three (Y-up)
 const _g2tS = new THREE.Vector3(), g2tS = (x, y, z = 0) => _g2tS.set(x, z, -y);   // update 31: versión sin crear objeto (solo para .copy inmediato)
 // personajes jugables (glb con rig + animaciones) y parámetros de animación (anim_meta.json, exportado desde Blender)
-const ASSET_V = 'v=81';   // cache busting de modelos y tarjetas
+const ASSET_V = 'v=82';   // cache busting de modelos y tarjetas
 const uiIco = (k, cls = 'icoUi') => `<img class="${cls}" src="assets/ui/ico-${k}.webp?${ASSET_V}" alt="" draggable="false">`;
 const MONEDA_SVG = uiIco('monedas', 'icoMoneda icoUi');
 const CHAPA_ICO = uiIco('chapas', 'icoChapa icoUi');
@@ -579,14 +579,18 @@ function sobreSkip() {
   sbShowResumen();
   sfx.dribble && actx && sfx.dribble();
 }
+const SB_CONT_MS = 1000;
 function sbShowResumen() {
   const el = sbEl(), box = document.getElementById('sobreCartas');
   SB.fase = 'done';
   el.classList.remove('carta', 'spec', 'flasha', 'espera', 'shake', 'tear');
   el.classList.add('visible', 'done');
-  box.className = 'fila'; box.innerHTML = '';
-  for (const it of SB.items) { const c = sbMkCard(it); c.classList.add('flip'); box.appendChild(c); }
+  box.className = 'fila' + (SB.items.length >= 5 ? ' n5' : ''); box.innerHTML = '';
+  SB.items.forEach((it, i) => { const c = sbMkCard(it); c.classList.add('res'); c.style.setProperty('--d', (i * 0.09).toFixed(2) + 's'); box.appendChild(c); });   // u82: de frente (sin volteo 3D)
   sbSetHint('');
+  { let t = el.querySelector('.sbTit'); if (!t) { t = document.createElement('div'); t.className = 'sbTit'; el.appendChild(t); } t.textContent = 'HAS CONSEGUIDO'; }
+  // u82: CONTINUAR no responde los primeros 0,8 s (el toque que abre el resumen —o uno de más— no lo cierra al instante)
+  SB.doneT = performance.now(); const cb = el.querySelector('.sbCont'); if (cb) { cb.classList.add('armando'); setTimeout(() => cb.classList.remove('armando'), SB_CONT_MS); }
 }
 function sbNextCarta() {
   const el = sbEl(), box = document.getElementById('sobreCartas');
@@ -672,7 +676,7 @@ function bindSobreUI() {
   el.dataset.ok = '1';
   const skip = el.querySelector('.sbSkip'), cont = el.querySelector('.sbCont');
   bindTap(skip, () => sobreSkip());
-  bindTap(cont, () => sobreCerrar());
+  bindTap(cont, () => { if (SB.fase === 'done' && performance.now() - (SB.doneT || 0) < SB_CONT_MS) return; sobreCerrar(); });   // u82
   const pack = document.getElementById('sobrePack');
   const canAvanzar = () => SB.fase === 'carta' || (el.classList.contains('carta') && SB.fase !== 'done' && SB.fase !== 'espera');
   const go = () => { if (SB.fase === 'espera') sbAbrirPack(); else if (canAvanzar()) sbNextCarta(); };
@@ -806,7 +810,7 @@ function loadAjustes() {
   a.swipeShot = false;   // u61: chut por deslizamiento eliminado
   a.especiales = a.especiales !== false;   // update 29: especiales activados por defecto   // update 24: chut por deslizamiento (apagado por defecto)
   // update 30: cabezazos y porteros mejorados activados; salto automático y cambio de jugador apagados
-  a.cabezazos = a.cabezazos !== false; a.porteros = a.porteros !== false; a.saltoAuto = !!a.saltoAuto; a.cambio = !!a.cambio;
+  a.cabezazos = a.cabezazos !== false; a.porteros = a.porteros !== false; a.saltoAuto = !!a.saltoAuto;   // u82: fuera 'cambio' (2 VS 2: tu compañero es un bot autónomo)
   a.cabCirculo = a.cabCirculo !== false;
   a.trampaApunta = a.trampaApunta !== false;
   a.discos2v2 = a.discos2v2 !== false;
@@ -836,11 +840,22 @@ function loadAjustes() {
   a.regateModo = 'joy';   // u80 (t172u): el JOYSTICK es el ÚNICO modo de regate (fuera REGATE: BOTÓN/patrón y su ajuste; lo guardado como 'boton' pasa a 'joy')
   a.swipeRegate = a.swipeRegate === true;   // update 51: regate con deslizamiento (NO por defecto, como el chut por deslizamiento)
   if (!a.ctrl || typeof a.ctrl !== 'object') a.ctrl = {};
+  // u82 (t174u): CONTROLES POR MODO (1 VS 1, 2 VS 2, PRÁCTICA), cada uno con posición, tamaño y opacidad por botón. Migración (una vez):
+  // quien tenía el diseño por defecto pasa al NUEVO por defecto; quien lo tenía personalizado lo conserva tal cual en los 3 modos
+  // ('legacy': lo que no tocó sigue donde estaba). Fuera el botón PÍDELA / CAMBIO y su ajuste.
+  if (!a.ctrlM || typeof a.ctrlM !== 'object') {
+    const old = a.ctrl || {}; delete old.pase;
+    const custom = Object.keys(old).some((k) => old[k] && (old[k].x != null || (old[k].s != null && Math.abs(old[k].s - 1) > 0.001) || old[k].hide)) || a.opacity < 0.999;
+    a.ctrlM = {}; for (const m of ['1v1', '2v2', 'practica']) a.ctrlM[m] = custom ? { c: JSON.parse(JSON.stringify(old)), o: a.opacity, legacy: true } : { c: {}, o: 1 };
+    a.migr82 = custom ? 'personalizado' : 'nuevoDefecto';
+  }
+  for (const m of ['1v1', '2v2', 'practica']) { const q = a.ctrlM[m]; if (!q || typeof q !== 'object' || !q.c || typeof q.c !== 'object') a.ctrlM[m] = { c: {}, o: 1 }; else { q.o = Math.max(0.3, Math.min(1, +q.o || 1)); delete q.c.pase; } }
+  delete a.cambio; a.ctrl = {};
   return a;
 }
 function saveAjustes() { try { localStorage.setItem(AJ_KEY, JSON.stringify(AJ)); } catch (_) {} }
 const AJ = loadAjustes();
-const editor = { view: 'con', savedCls: null, on: false, from: null, draft: null, opa: 1, sel: null, drag: null };
+const editor = { view: 'con', savedCls: null, on: false, from: null, draft: null, opa: 1, sel: null, drag: null, modo: '1v1', abierto: false };   // u82: draft = las 3 disposiciones (por modo)
 // estado del ajuste automático: pila de pasos aplicados (para poder deshacerlos si sobra rendimiento)
 const QS = { prStep: 0, shadowLevel: 0, lowSecs: 0, highSecs: 0, steps: 0, hist: [], upLocked: false, disabled: false };
 const _texSeen = new Set();
@@ -1622,13 +1637,14 @@ class Actor {
     else if (this.keeper && sp > 0.35) {
       // portero: si se mueve de lado (mirando al balón) hace pasitos de espera; si va de frente, corre
       const along = Math.abs(this.vel.x * this.face.x + this.vel.y * this.face.y) / sp;
-      if (along > 0.6 && sp > RUN_MIN) { want = 'Run'; ts = sp / (M.Run.speed * E); }
+      this._gkRun = this._gkRun ? along > 0.45 && sp > RUN_MIN * 0.8 : along > 0.72 && sp > RUN_MIN * 1.15;   // u82: histéresis (sin parpadeo Run <-> pasitos)
+      if (this._gkRun) { want = 'Run'; ts = sp / (M.Run.speed * E); }
       else { want = 'GK_Idle'; ts = 1 + Math.min(1.2, sp / 3); }
     }
     else if (sp > RUN_MIN) { want = 'Run'; ts = sp / (M.Run.speed * E); }
     else if (sp > 0.35) { want = 'Walk'; ts = sp / (M.Walk.speed * E); }
     else want = this.keeper ? 'GK_Idle' : 'Idle';
-    const fade = want === 'Kick' || want === 'Tackle' || want === 'Header' || want === 'GK_Jump' || (want && want.startsWith('GK_Dive')) ? 0.06 : 0.16;
+    const fade = this.keeper && (want === 'Run' || want === 'GK_Idle') ? 0.26 : want === 'Kick' || want === 'Tackle' || want === 'Header' || want === 'GK_Jump' || (want && want.startsWith('GK_Dive')) ? 0.06 : 0.16;
     this.play(want, fade);
     const a = this.actions[want];
     if (a) a.setEffectiveTimeScale(ts < 0 ? Math.max(ts, -3) : THREE.MathUtils.clamp(ts, 0.3, 3.2));   // update 35: negativo = hacia atrás (arrastre)
@@ -2213,11 +2229,13 @@ function aimEnd(e, cancelAll) {
   if (!cancelAll && !aim.cancel) {
     if (kind === 'chutar') chargeRelease(quick, e ? evT(e) : 0);   // u80: toque corto = tiro rápido; mantener = tiro por CARGA
     else if (kind === 'entrada') { if (quick) { if (!tryDash(user)) bufferAction('entrada'); } else if (tryDash(user, aim.dir)) LOG('entrada_dir', user, { dir: [+aim.dir.x.toFixed(2), +aim.dir.y.toFixed(2)] }); }   // update 37
+    else if (kind === 'especial') espUserAimRelease(quick);   // u82
     else { if (quick) tryDribble(user); else tryDribble(user, aim.dir); }
   } else if (aim.cancel) LOG('apuntado_cancelado', user, { kind });
   el.classList.remove('pulsado', 'apuntando');
   aim.id = null; aim.kind = null; aim.el = null; aim.active = false; aim.cancel = false; aim.dragged = false; aim.onGoal = false; aim.combo = false; aim.ch0 = 0; aim.charge = 0;
   if (chgArrow) chgArrow.visible = false;
+  if (espAimMesh) espAimMesh.visible = false;
   lastAimEndAt = performance.now();
   showAimJoy(false);
 }
@@ -2242,12 +2260,15 @@ function bindAim(el, kind) {
       return;
     }
     if (aim.id !== null) return;
-    if (kind === 'entrada') {   // update 37: ENTRADA con mini-joystick (sin balón). Con balón o fuera de juego: como antes (buffer)
+    if (kind === 'especial') {   // u82 (t174u): ESPECIAL con TÉCNICA = joystick de apuntado; los que no se apuntan (auras, buffs…) siguen como botón
+      if (S.mode !== 'play' || !user || S.paused) return;
+      if (!ESP_AIM[user.charKey] || !espCanUse(user)) { markAction('especial', e); el.classList.add('pulsado'); instIds.add(e.pointerId); try { el.setPointerCapture(e.pointerId); } catch (_) {} espUse(user); if (trampa && trampa.held) trampa.pid = e.pointerId; return; }
+    } else if (kind === 'entrada') {   // update 37: ENTRADA con mini-joystick (sin balón). Con balón o fuera de juego: como antes (buffer)
       if (S.mode !== 'play' || !user || S.paused || ball.owner === user) { markAction('entrada', e); el.classList.add('pulsado'); instIds.add(e.pointerId); if (!doAction('entrada')) bufferAction('entrada'); return; }
-    } else if (S.mode !== 'play' || !user || ball.owner !== user || user.kickPending) { bufferAction(kind); return; }   // aún sin balón: toque rápido en buffer
+    } else if (kind !== 'especial' && (S.mode !== 'play' || !user || ball.owner !== user || user.kickPending)) { bufferAction(kind); return; }   // aún sin balón: toque rápido en buffer
     const r = btnRect(el);
     Object.assign(aim, { ch0: evT(e), charge: 0, id: e.pointerId, kind, el, cx: r.left + r.width / 2, cy: r.top + r.height / 2, t0: performance.now(), dragged: false, shown: false, dx: 0, dy: 0, R: aimRadius(el, kind), power: 0, cancel: false, active: true, rawAng: undefined, onGoal: false });
-    const md = moveDir(); aim.dir.copy(md || (kind === 'entrada' ? user.face : kind !== 'regate' ? goalCenter(user.team).sub(user.pos).normalize() : user.face));
+    const md = moveDir(); aim.dir.copy(kind === 'especial' ? user.face : md || (kind === 'entrada' ? user.face : kind !== 'regate' ? goalCenter(user.team).sub(user.pos).normalize() : user.face));
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     el.classList.add('pulsado');
   };
@@ -2297,7 +2318,7 @@ for (const el of [btnChutar, btnRegate, btnAlto, btnEntrada, btnTurbo, btnEspeci
 bindAim(btnAlto, 'chutar');   // u61: el TIRO va en el botón del antiguo CHUT ALTO (mismo sitio)
 // update 38: el botón REGATE (mini-joystick de deslizar) ya no existe en el juego: se queda oculto y sin acción
 bindAim(btnEntrada, 'entrada');   // update 37: ENTRADA direccionable (arrastrar = dirección con flecha en el campo; toque = entrada automática de antes; al centro = cancelar)
-bindHold(btnEspecial, (e) => { markAction('especial', e); btnEspecial.classList.add('pulsado'); if (S.mode === 'play' && !S.paused) { espUse(user); if (trampa && trampa.held) trampa.pid = e && e.pointerId; } }, () => btnEspecial.classList.remove('pulsado'));   // update 29 (+31 balón trampa apuntado)
+bindAim(btnEspecial, 'especial');   // u82 (t174u): ESPECIAL = joystick de apuntado (los no apuntables, botón normal: ver bindAim)
 // update 38: TURBO es un botón simple: mantener = esprintar. Deslizar no hace nada (fuera el regate por deslizamiento de la update 32).
 function comboOn() { return false; }   // compat: el modo TURBO+REGATE ya no existe
 bindHold(btnTurbo, (e) => {
@@ -3271,7 +3292,7 @@ function moveActor(a, wish, speed, dt) {
   } else {
     if (a.hatLag > 0) { a.hatLag -= dt; speed *= 0.18; }   // update 43: vendido por el sombrerito (mira el balón por encima)
     const target = wish.clone().multiplyScalar(speed);
-    const acc = 1 - Math.exp(-(a === user ? 26 : 14) * a.sf.vel * dt);   // usuario: menos inercia (~40 ms) para que responda ya
+    const acc = 1 - Math.exp(-(a === user ? 26 : a.keeper ? (a._gkUrg ? GK82.accUrg : GK82.acc) : 14) * a.sf.vel * dt);   // usuario: menos inercia (~40 ms) para que responda ya · u82: portero con aceleración suave (y rápida si hay peligro)
     a.vel.lerp(target, acc);
     if (wish.lengthSq() > 0.01) a.face.copy(wish).normalize();
   }
@@ -3657,6 +3678,11 @@ function aiFieldRaw(a, opp, dt) {
 // update 44: PORTEROS MEJORES (Aritz: «haz que los porteros sean mejores»). Antes: reacción 0,15-0,30 s, ventana de estirada 0,5 s,
 // hueco para estirarse 1,0, alcance 1,1 / 1,75, estirada 7,5 m/s, lectura de rosca 1,15−1,6·tt, blocaje 1,5−v/30. Siguen escalando con sus stats.
 const GK44 = { r0: 0.06, r1: 0.08, diveWin: 0.6, diveGap: 0.8, reach: 1.2, reachDive: 1.85, diveV: 8.4, diveAct: 0.06, curveRead: 1.3, antic: 0.45, c0: 1.6, c1: 32 };   // diveAct: la estirada cuenta desde 0,06 s (antes 0,12: los tiros de cerca llegaban antes)
+const GK82 = { follow: 7, acc: 9, accUrg: 14, turn: 7, turnUrg: 16 };   // u82b: follow 7 / accUrg 14 -> mismas paradas que la v81 (N=1000: 77,5 % v81 / 76,4 % u82)   // u82: suavizado del portero (filtro del objetivo 1/s, aceleración, giro rad/s)
+function gkTurn(k, to, dt, urg) {   // gira la mirada hacia 'to' con velocidad angular limitada (antes: cambio instantáneo)
+  const a0 = Math.atan2(k.face.y, k.face.x), a1 = Math.atan2(to.y, to.x), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), mx = (urg ? GK82.turnUrg : GK82.turn) * dt;
+  const a = a0 + THREE.MathUtils.clamp(d, -mx, mx); k.face.set(Math.cos(a), Math.sin(a));
+}
 function aiKeeper(k, dt) {
   const s = k.team === 0 ? -1 : 1;           // portería propia: azul abajo (y-), rojo arriba (y+)
   const lineY = s * (HL - 0.9);
@@ -3727,8 +3753,14 @@ function aiKeeper(k, dt) {
   k.backpedal = lobOver;
   const hc = gkHighClaim(k, s);   // update 30: sale a por el centro / balón alto en su área
   if (hc) { tx = hc.x; ty = THREE.MathUtils.clamp(hc.y, s > 0 ? HL - 6 : -HL + 0.7, s > 0 ? HL - 0.7 : -HL + 6); k.backpedal = false; }
-  const wish = new THREE.Vector2(tx - k.pos.x, ty - k.pos.y);
-  const L = wish.length(); if (L > 0.2) wish.multiplyScalar(Math.min(1, L / 1.2) / L * (k.backpedal ? (k.lobT < 0.35 ? 0 : 0.4) : 1)); else wish.set(0, 0);   // vaselina: tarda en reaccionar y recula despacio
+  // u82 (t174u): PORTERO SUAVE. Fuera de peligro el objetivo se filtra (sin tirones al cambiar de idea); con tiro / balón suelto en su zona /
+  // balón alto / rival armando el chut va directo (no pierde paradas). Llegada progresiva sin el corte seco de 0,2 m.
+  const urgent = comingIn || near || !!hc || !!(h && h.kickPending) || k.diveT > 0;
+  if (k._stx === undefined || urgent || S.mode !== 'play') { k._stx = tx; k._sty = ty; }
+  else { const q = 1 - Math.exp(-GK82.follow * dt); k._stx += (tx - k._stx) * q; k._sty += (ty - k._sty) * q; }
+  k._gkUrg = urgent;
+  const wish = new THREE.Vector2(k._stx - k.pos.x, k._sty - k.pos.y);
+  const L = wish.length(); if (L > 0.04) wish.multiplyScalar(Math.min(1, L / 1.2) / L * (k.backpedal ? (k.lobT < 0.35 ? 0 : 0.4) : 1)); else wish.set(0, 0);   // vaselina: tarda en reaccionar y recula despacio
   const f = k.face.clone(); const r = moveKeeperFace(k, s); return { wish, face: r };
 }
 // update 34: dónde y cuándo cruza la línea del portero un balón con curva en C (misma integración que el balón; suelo aproximado)
@@ -3930,26 +3962,103 @@ function espCanUse(a) {
   if (a.stun > 0 || a.freezeT > 0 || a.slipT > 0 || a.chargeT > 0) return false;
   const e = ESPECIALES[a.charKey], foe = espFoe(a);
   if (e.need === 'balon') return ball.owner === a;
+  if (ESP_AIM[a.charKey]) return true;   // u82 (t174u): con TÉCNICA se lanza siempre (si apuntas mal, falla)
   if (e.need === 'suelto') return !ball.owner && Math.hypot(ball.pos.x - a.pos.x, ball.pos.y - a.pos.y) < 11 && ball.pos.z < 3.5;
   if (e.need === 'cerca') return !!foe && foe.pos.distanceTo(a.pos) < e.rango;
   return true;
 }
-function espUse(a, auto = false) {
+function espUse(a, auto = false, aimIn = null) {
   if (!espCanUse(a)) { if (a === user && espReady(a) && !auto) espNoSe(a); return false; }
-  const k = a.charKey, e = ESPECIALES[k], foe = espFoe(a);
+  const k = a.charKey, e = ESPECIALES[k], foe = espFoe(a), A = ESP_AIM[k];
   a.esp = 0; a.espUsedT = S.t;
-  const ok = (ESP_FN[k] || (() => true))(a, foe);
+  let ok, res = null;
+  if (A) { res = espAimed(a, k, espAimOf(a, aimIn)); ok = res.ok; }   // u82 (t174u): especial APUNTADO (sin autoapuntado; puede fallar)
+  else ok = (ESP_FN[k] || (() => true))(a, foe);
   (espSfx[k] || espSfx.listo)();
-  showBanner('¡' + e.name + '!', a.team === 0 ? 'bAzul esp' : 'bRojo esp', 1100);
+  // u82 (t174u): fuera el cartel grande en mitad de pantalla; solo la onda de color en el suelo
   espShock(a.pos.x, a.pos.y, e.col, 3.2, 0.5);
-  ESP.usos.push({ t: +S.t.toFixed(2), who: NAME(a), k });
-  LOG('especial', a, { k, ok });
+  ESP.usos.push({ t: +S.t.toFixed(2), who: NAME(a), k, aim: res ? res.info : null });
+  LOG('especial', a, { k, ok, ...(res ? res.info : {}) });
   return true;
+}
+// ---- u82 (t174u): ESPECIALES CON TÉCNICA ----
+// t: 'punto' = zona en el suelo donde apuntas (distancia = cuánto arrastras; toque = 'def' m delante) · 'linea' = proyectil recto
+// (medio ancho w m) · 'cono' = abanico (medio ángulo w rad) · 'tiro' = chut en esa dirección. Sin autoapuntado: si no está en la zona, falla.
+const ESP_AIM = {
+  conazo: { t: 'punto', R: 14, r: 1.9, def: 7 }, calcetrol: { t: 'punto', R: 11, r: 3.2, def: 6 }, pepi: { t: 'punto', R: 12, r: 2.3, def: 6 }, tiburon: { t: 'punto', R: 14, r: 3.4, def: 7 },
+  gecko: { t: 'linea', R: 11, w: 1.1 }, tubi: { t: 'linea', R: 9.5, w: 1.25 }, frogetto: { t: 'linea', R: 10, w: 1.25 }, zora: { t: 'linea', R: 6.5, w: 1.5 * ESC_N },
+  kaledy: { t: 'tiro', R: 16, w: 0.45 },
+  conejo: { t: 'cono', R: 12, w: 0.38 }, rubibot: { t: 'cono', R: 7.5, w: 0.45 }, mushom: { t: 'cono', R: 8, w: 0.42 },
+};
+const ESP_AIM_DESC = {
+  conazo: 'APUNTA: planta una barrera de conos donde apuntes y corta el paso al rival 3 s.', calcetrol: 'APUNTA: lanza una nube de olor a calcetín donde apuntes; quien la cruza va a cámara lenta.',
+  pepi: 'APUNTA: lanza un charco de vinagre donde apuntes; el rival que lo pisa resbala sin control.', tiburon: 'APUNTA: abre un remolino donde apuntes; arrastra al rival que pille, lo frena y le hace perder el balón.',
+  gecko: 'APUNTA: dispara la lengua en línea recta (11 m); si pilla un balón suelto, lo trae.', tubi: 'APUNTA: dispara el desatascador en línea recta; si da al rival se le pega 1,5 s y, si lleva el balón, se lo trae.',
+  frogetto: 'APUNTA: lanza el hechizo en línea recta; el rival alcanzado se convierte en sapito 2,5 s.', zora: 'APUNTA: se teletransporta 6,5 m como un rayo hacia donde apuntes (con el balón) y aturde a quien esté en el camino.',
+  kaledy: 'APUNTA (con el balón): TRALLAZO de hoja seca hacia donde apuntes: sale un 20 % más fuerte, cae de golpe y el portero reacciona tarde.',
+  conejo: 'APUNTA: señal pirata en abanico; al rival alcanzado se le invierten los controles 2 s.', rubibot: 'APUNTA: pulso EMP en abanico corto; el rival alcanzado se queda sin TURBO ni ESPECIAL 3 s y suelta el balón.',
+  mushom: 'APUNTA: estornudo de esporas en abanico; el rival alcanzado se marea 3 s y suelta el balón.',
+};
+for (const k in ESP_AIM_DESC) if (ESPECIALES[k]) { ESPECIALES[k].desc = ESP_AIM_DESC[k]; ESPECIALES[k].aim = true; }
+function espAimOf(a, aimIn) {   // {dir (unitario), dist}: lo que dio el joystick o, con un toque, hacia donde mira (sin autoapuntado)
+  const A = ESP_AIM[a.charKey], dir = new THREE.Vector2();
+  if (aimIn && aimIn.dir && aimIn.dir.lengthSq() > 1e-6) dir.copy(aimIn.dir); else dir.copy(a.face);
+  if (dir.lengthSq() < 1e-6) dir.set(0, a.team === 0 ? 1 : -1); dir.normalize();
+  let dist = A.t === 'punto' ? (aimIn && aimIn.dist != null ? aimIn.dist : A.def) : A.R;
+  dist = THREE.MathUtils.clamp(dist, A.t === 'punto' ? 2 : 0, A.R);
+  return { dir, dist };
+}
+function espAimPoint(a, ap) {   // punto en el suelo (dentro del campo)
+  const p = a.pos.clone().addScaledVector(ap.dir, ap.dist);
+  p.x = THREE.MathUtils.clamp(p.x, -SIDE_X + 2, SIDE_X - 2); p.y = THREE.MathUtils.clamp(p.y, -WY + 2, WY - 2); return p;
+}
+function espAimHit(a, k, ap) {   // rival de campo alcanzado por una línea / cono (el más cercano), o null
+  const A = ESP_AIM[k]; let best = null, bd = 1e9;
+  for (const f of foesOf(a)) {
+    if (!f || f.keeper) continue;
+    const dx = f.pos.x - a.pos.x, dy = f.pos.y - a.pos.y, along = dx * ap.dir.x + dy * ap.dir.y, lat = Math.abs(dx * ap.dir.y - dy * ap.dir.x), d = Math.hypot(dx, dy);
+    let hit = false;
+    if (A.t === 'linea') hit = along > -0.4 && along < A.R + 0.5 && lat < A.w;
+    else if (A.t === 'cono') hit = d < A.R + 0.4 && (d < 1.2 || Math.acos(THREE.MathUtils.clamp(along / Math.max(d, 1e-6), -1, 1)) < A.w + Math.atan(0.6 / Math.max(d, 0.6)));
+    if (hit && d < bd) { bd = d; best = f; }
+  }
+  return best;
+}
+function espMissFx(a, ap, L, col, cono) {   // u82: el especial sale y no da a nadie (proyectil u onda que se pierde)
+  const c = new THREE.Color(col).getHex();
+  if (cono) { for (let i = 0; i < 6; i++) { const an = Math.atan2(ap.dir.y, ap.dir.x) + (i / 5 - 0.5) * 2 * ESP_AIM[a.charKey].w; espPuffs(a.pos.x + Math.cos(an) * L * 0.8, a.pos.y + Math.sin(an) * L * 0.8, 1.2, c, 2, 0.8, 1.0, 0.5, 0.2); } return; }
+  const s = espSprite(espTex('soft'), c, 1.0, 1, true), p0 = g2t(a.pos.x, a.pos.y, 1.4), p1 = g2t(a.pos.x + ap.dir.x * L, a.pos.y + ap.dir.y * L, 1.0);
+  espFx(s, 0.32, (k, o) => { o.position.lerpVectors(p0, p1, k); o.position.y += Math.sin(Math.PI * k) * 0.8; o.material.opacity = 1 - k * 0.5; });
+  setTimeout(() => espPuffs(a.pos.x + ap.dir.x * L, a.pos.y + ap.dir.y * L, 0.6, c, 5, 1.0, 0.9, 0.5, 0.3), 300);
+}
+function espAimed(a, k, ap) {
+  const A = ESP_AIM[k], e = ESPECIALES[k], info = { dir: [+ap.dir.x.toFixed(3), +ap.dir.y.toFixed(3)], dist: +ap.dist.toFixed(2), t: A.t };
+  if (ball.owner !== a) a.face.copy(ap.dir);   // se gira hacia donde lanza (con el balón no: no lo arrastra)
+  if (A.t === 'punto') { const p = espAimPoint(a, ap); info.p = [+p.x.toFixed(2), +p.y.toFixed(2)]; return { ok: ESP_FN[k](a, espFoe(a), { p, dir: ap.dir }), info }; }
+  if (k === 'kaledy') { info.hit = null; return { ok: ESP_FN.kaledy(a, null, ap), info }; }
+  if (k === 'gecko') {   // la lengua solo atrapa un balón suelto que esté en su línea
+    const dx = ball.pos.x - a.pos.x, dy = ball.pos.y - a.pos.y, along = dx * ap.dir.x + dy * ap.dir.y, lat = Math.abs(dx * ap.dir.y - dy * ap.dir.x);
+    const hit = !ball.owner && ball.pos.z < 3.5 && along > 0 && along < A.R && lat < A.w;
+    info.hit = hit ? 'balon' : null;
+    if (hit) return { ok: ESP_FN.gecko(a), info };
+    espLenguaFalla(a, ap); return { ok: false, info };
+  }
+  const f = espAimHit(a, k, ap); info.hit = f ? NAME(f) : null;
+  if (k === 'zora') return { ok: ESP_FN.zora(a, f, ap.dir), info };
+  if (f) return { ok: ESP_FN[k](a, f), info };
+  espMissFx(a, ap, A.R, e.col, A.t === 'cono'); LOG('especial_falla', a, { k }); return { ok: false, info };
+}
+function espLenguaFalla(a, ap) {   // u82: la lengua se estira hasta su alcance y vuelve vacía
+  const tongue = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1, 10), new THREE.MeshBasicMaterial({ color: 0xff5f9e })); tongue.geometry.translate(0, 0.5, 0); tongue.geometry.rotateX(Math.PI / 2);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff3f86 })); const g = new THREE.Group(); g.add(tongue); g.add(tip);
+  const L = ESP_AIM.gecko.R, d = ap.dir.clone();
+  espFx(g, 0.42, (k, o) => { const r = Math.max(0.05, L * (k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6)); const m = g2t(a.pos.x + d.x * 0.35, a.pos.y + d.y * 0.35, 1.55 * ESCALA); o.position.copy(m); o.lookAt(g2t(a.pos.x + d.x * 20, a.pos.y + d.y * 20, 1.55 * ESCALA)); tongue.scale.set(1, 1, r); tip.position.set(0, 0, r); });
+  LOG('lengua_falla', a, {});
 }
 function espNoSe(a) {   // pulsado pero no aplicable ahora
   const e = ESPECIALES[a.charKey];
   const m = e.need === 'balon' ? 'NECESITAS EL BALÓN' : e.need === 'suelto' ? 'BALÓN SUELTO CERCA' : e.need === 'cerca' ? 'RIVAL DEMASIADO LEJOS' : '';
-  if (m) showBanner(m, '', 700);
+  if (m) espIcon(a, m, '#ffffff', 0.9, 0.75);   // u82 (t174u): aviso pequeño sobre la bestia (antes cartel en mitad de pantalla)
   sfx.miss();
 }
 // ---- obstáculos (conos, muro) y zonas (nube, charco) ----
@@ -3984,9 +4093,9 @@ const ESP_FN = {
     shoot(a, new THREE.Vector2(sReal * (GW - 1.2) - a.pos.x, gy - a.pos.y), TRUNK.TAP_EXT, a === user);
     return true;
   },
-  conazo(a, foe) {   // barrera de 3 conos en el camino del rival, 3 s
-    const h = foe.vel.lengthSq() > 1 ? foe.vel.clone().normalize() : a.pos.clone().sub(foe.pos).normalize();
-    const c = foe.pos.clone().addScaledVector(h, 1.9), side = new THREE.Vector2(-h.y, h.x);
+  conazo(a, foe, ap) {   // barrera de 3 conos en el camino del rival, 3 s (u82: donde apuntas, cruzada a la dirección de apuntado)
+    const h = ap ? ap.dir.clone() : foe.vel.lengthSq() > 1 ? foe.vel.clone().normalize() : a.pos.clone().sub(foe.pos).normalize();
+    const c = ap ? ap.p.clone() : foe.pos.clone().addScaledVector(h, 1.9), side = new THREE.Vector2(-h.y, h.x);
     const pts = [-1.6, 0, 1.6].map((o) => c.clone().addScaledVector(side, o));
     pts.forEach((p, i) => {
       const g = new THREE.Group();
@@ -3995,18 +4104,18 @@ const ESP_FN = {
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, 1.5), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); base.position.y = 0.12; g.add(base);
       const ol = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.25, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x14193a, side: THREE.BackSide })); ol.position.y = 1.1; g.add(ol);
       g.position.copy(g2tS(p.x, p.y)); g.scale.setScalar(0.01);
-      espAddObst({ kind: 'cono', x: p.x, y: p.y, r: 0.9, t: 3.0, life: 3.0, blocks: foe.team, mesh: g, delay: i * 0.07 });
+      espAddObst({ kind: 'cono', x: p.x, y: p.y, r: 0.9, t: 3.0, life: 3.0, blocks: 1 - a.team, mesh: g, delay: i * 0.07 });
     });
     // cinta entre conos
     const tape = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.04), new THREE.MeshBasicMaterial({ map: espTex('cono') }));
     tape.position.copy(g2tS(c.x, c.y, 1.3)); tape.rotation.y = Math.atan2(side.y, side.x) * 1; tape.rotation.y = -Math.atan2(side.y, side.x);
     espAddObst({ kind: 'cinta', x: c.x, y: c.y, r: 0, t: 3.0, life: 3.0, blocks: -1, mesh: tape });
     espPuffs(c.x, c.y, 0.2, 0xffffff, 8, 3, 1.4, 0.6);
-    foe.vel.multiplyScalar(0.2);
+    if (!ap && foe) foe.vel.multiplyScalar(0.2);
     return true;
   },
-  calcetrol(a, foe) {   // nube que ralentiza (entre los dos si está cerca; si no, donde está calcetrol)
-    const p = foe && foe.pos.distanceTo(a.pos) < 10 ? a.pos.clone().lerp(foe.pos, 0.6) : a.pos.clone();
+  calcetrol(a, foe, ap) {   // nube que ralentiza (u82: donde apuntas)
+    const p = ap ? ap.p.clone() : foe && foe.pos.distanceTo(a.pos) < 10 ? a.pos.clone().lerp(foe.pos, 0.6) : a.pos.clone();
     const g = new THREE.Group();
     for (let i = 0; i < 9; i++) { const s = espSprite(espTex('puff'), i % 2 ? 0xb6d84a : 0x8aa83a, 2.4 + Math.random() * 1.2, 0.75); const an = i / 9 * Math.PI * 2; s.position.set(Math.cos(an) * 1.7 * Math.random(), 0.6 + Math.random() * 1.6, Math.sin(an) * 1.7); s.userData.ph = Math.random() * 6; g.add(s); }
     const disc = new THREE.Mesh(new THREE.CircleGeometry(3.2, 40), new THREE.MeshBasicMaterial({ map: espTex('soft'), color: 0x9fc23a, transparent: true, opacity: 0.55, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06; g.add(disc);
@@ -4054,9 +4163,9 @@ const ESP_FN = {
     if (!ball.owner) { const d = new THREE.Vector2(ball.pos.x - a.pos.x, ball.pos.y - a.pos.y); const L = d.length(); if (L < R && L > 0.2) { d.normalize(); ball.vel.x += d.x * 12 * (1 - L / R * 0.5); ball.vel.y += d.y * 12 * (1 - L / R * 0.5); ball.vel.z = Math.max(ball.vel.z, 3); } }
     return true;
   },
-  pepi(a, foe) {   // charco de vinagre en el camino del rival
-    let p = a.pos.clone().addScaledVector(a.face, -2.2);
-    if (foe && foe.pos.distanceTo(a.pos) < 12) p = foe.pos.clone().addScaledVector(foe.vel.lengthSq() > 1 ? foe.vel.clone().normalize() : a.pos.clone().sub(foe.pos).normalize(), 2.2);
+  pepi(a, foe, ap) {   // charco de vinagre en el camino del rival (u82: donde apuntas)
+    let p = ap ? ap.p.clone() : a.pos.clone().addScaledVector(a.face, -2.2);
+    if (!ap && foe && foe.pos.distanceTo(a.pos) < 12) p = foe.pos.clone().addScaledVector(foe.vel.lengthSq() > 1 ? foe.vel.clone().normalize() : a.pos.clone().sub(foe.pos).normalize(), 2.2);
     p.x = THREE.MathUtils.clamp(p.x, -SIDE_X + 2, SIDE_X - 2); p.y = THREE.MathUtils.clamp(p.y, -WY + 2, WY - 2);
     const m = new THREE.Mesh(new THREE.CircleGeometry(2.4, 40), new THREE.MeshBasicMaterial({ map: espTex('charco'), transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.copy(g2tS(p.x, p.y, 0.05)); m.renderOrder = 3; m.scale.setScalar(0.01);
@@ -4083,18 +4192,18 @@ const ESP_FN = {
     if (ball.owner !== a) return false;
     a.magiaT = 3.0; let n = 0;
     for (const f of foesOf(a)) if (f.pos.distanceTo(a.pos) < 3.5) { f.mareoT = Math.max(f.mareoT || 0, 1.2); f.dashT = 0; f.kickPending = null; f.sprinting = false; n++; espIcon(f, '?', '#6CACE4', 1.0, 1.1); }
-    espIcon(a, '¡REGATE MÁGICO!', '#6CACE4', 1.3, 1.4); espShock(a.pos.x, a.pos.y, 0x6cace4, 3.5, 0.5, 0.1, 0.3); setTimeout(() => espShock(a.pos.x, a.pos.y, 0xffffff, 2.6, 0.4, 0.12, 0.22), 120);
+    espShock(a.pos.x, a.pos.y, 0x6cace4, 3.5, 0.5, 0.1, 0.3); setTimeout(() => espShock(a.pos.x, a.pos.y, 0xffffff, 2.6, 0.4, 0.12, 0.22), 120);
     LOG('regate_magico', a, { n }); return true;
   },
-  kaledy(a) {   // update 47 (t101u): TRALLAZO -> trallazo de hoja seca al palo contrario del portero (×1,2 de velocidad, cae de golpe) y el portero rival reacciona tarde
+  kaledy(a, foe, ap) {   // update 47 (t101u): TRALLAZO de hoja seca (×1,2 de velocidad, cae de golpe) y el portero rival reacciona tarde · u82: va donde APUNTAS (antes iba solo a la escuadra)
     if (ball.owner !== a) return false;
     const gk = espGkFoe(a), gy = goalCenter(a.team).y;
     const sd = gk && Math.abs(gk.pos.x) > 0.3 ? -Math.sign(gk.pos.x) : (Math.random() < 0.5 ? -1 : 1);
     a.trallazoShot = 1;
-    shoot(a, new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), TRUNK.TAP_EXT, a === user);
+    shoot(a, ap ? ap.dir.clone() : new THREE.Vector2(sd * (GW - 1.0) - a.pos.x, gy - a.pos.y), TRUNK.TAP_EXT, !ap && a === user);
     if (ball.owner === a && !a.kickPending) { a.trallazoShot = 0; return false; }   // no ha podido chutar (congelado, resbalando…)
     if (gk) gk.fetidaT = Math.max(gk.fetidaT || 0, 1.4);
-    espIcon(a, '¡TRALLAZO!', '#ff3b3b', 1.3, 1.5); espShock(a.pos.x, a.pos.y, 0xff3b3b, 3.2, 0.5, 0.1, 0.3);
+    espShock(a.pos.x, a.pos.y, 0xff3b3b, 3.2, 0.5, 0.1, 0.3);
     return true;
   },
   murcielago(a, foe) {
@@ -4141,10 +4250,10 @@ const ESP_FN = {
     espIcon(foe, 'CROAC', '#5dffb4', 2.5, 1.5);
     LOG('sapo', a, {}); return true;
   },
-  zora(a, foe) {   // RAYO: teletransporte 6,5 m (con balón) y aturde a quien esté en el camino
+  zora(a, foe, adir) {   // RAYO: teletransporte 6,5 m (con balón) y aturde a quien esté en el camino (u82: en la dirección apuntada)
     const md = a === user ? moveDir() : null;
-    let dir = md ? md.clone() : a.face.clone();
-    if (a !== user) { dir = goalCenter(a.team).sub(a.pos); if (foe && ball.owner !== a) dir = (ball.owner === foe ? foe.pos : new THREE.Vector2(ball.pos.x, ball.pos.y)).clone().sub(a.pos); }
+    let dir = adir ? adir.clone() : md ? md.clone() : a.face.clone();
+    if (a !== user && !adir) { dir = goalCenter(a.team).sub(a.pos); if (foe && ball.owner !== a) dir = (ball.owner === foe ? foe.pos : new THREE.Vector2(ball.pos.x, ball.pos.y)).clone().sub(a.pos); }
     if (dir.lengthSq() < 1e-6) dir.set(0, a.team === 0 ? 1 : -1);
     dir.normalize();
     const p0 = a.pos.clone(), p1 = a.pos.clone().addScaledVector(dir, 6.5);
@@ -4179,8 +4288,8 @@ const ESP_FN = {
     espIcon(foe, '@_@', '#c77dff', 3.0, 1.6);
     LOG('esporas', a, {}); return true;
   },
-  tiburon(a, foe) {   // REMOLINO a los pies del rival (o delante si está lejos)
-    let p = foe && foe.pos.distanceTo(a.pos) < 15 ? foe.pos.clone() : a.pos.clone().addScaledVector(a.face, 4);
+  tiburon(a, foe, ap) {   // REMOLINO a los pies del rival (o delante si está lejos) · u82: donde apuntas
+    let p = ap ? ap.p.clone() : foe && foe.pos.distanceTo(a.pos) < 15 ? foe.pos.clone() : a.pos.clone().addScaledVector(a.face, 4);
     p.x = THREE.MathUtils.clamp(p.x, -SIDE_X + 2, SIDE_X - 2); p.y = THREE.MathUtils.clamp(p.y, -WY + 2, WY - 2);
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
@@ -4301,7 +4410,22 @@ function espAI(a, opp, dt) {
     case 'kaledy': want = myBall && dG > 7 && dG < 26; break;   // update 47
     case 'dante': want = myBall && d < 4.5 && dG < 34; break;   // update 47: con el rival encima
   }
-  if (want && Math.random() < 0.7) espUse(a, true);
+  if (want && Math.random() < 0.7) espUse(a, true, ESP_AIM[k] ? espAiAim(a, k, opp) : null);
+}
+// u82 (t174u): la IA APUNTA como un jugador: al rival (con algo de anticipación) / al balón / a la portería, con error de ángulo y distancia
+function espAiAim(a, k, opp) {
+  const A = ESP_AIM[k]; let tx, ty;
+  const fo = opp && !opp.keeper ? opp : (foesOf(a)[0] || null);
+  if (k === 'gecko') { tx = ball.pos.x; ty = ball.pos.y; }
+  else if (k === 'kaledy') { const gk = espGkFoe(a), gy = goalCenter(a.team).y, sd = gk && Math.abs(gk.pos.x) > 0.3 ? -Math.sign(gk.pos.x) : (Math.random() < 0.5 ? -1 : 1); tx = sd * (GW - 1.0); ty = gy; }
+  else if (k === 'zora' && !(ball.owner && ball.owner.team !== a.team)) { const g = goalCenter(a.team); tx = g.x; ty = g.y; if (!ball.owner) { tx = ball.pos.x; ty = ball.pos.y; } }
+  else if (fo) { const lead = A.t === 'punto' ? 0.45 : 0.2; tx = fo.pos.x + fo.vel.x * lead; ty = fo.pos.y + fo.vel.y * lead; }
+  else { tx = a.pos.x + a.face.x * 5; ty = a.pos.y + a.face.y * 5; }
+  const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;   // ~N(0,1)
+  const errA = (k === 'kaledy' ? 0.05 : A.t === 'cono' ? 0.13 : 0.11) * g3(), dir = new THREE.Vector2(tx - a.pos.x, ty - a.pos.y);
+  const d0 = dir.length(); if (d0 < 1e-3) dir.copy(a.face); dir.normalize().rotateAround(new THREE.Vector2(), errA);
+  const dist = A.t === 'punto' ? THREE.MathUtils.clamp(d0 * (1 + 0.12 * g3()), 2, A.R) : A.R;
+  return { dir, dist };
 }
 // ---- update 37: ESPECIAL DE PORTERO (Butón / Turtobola: siempre los usa la IA del portero, también el tuyo) ----
 // BUTÓN · REFLEJOS (update 42; antes BOTÓN DE PAUSA, que congelaba al que entraba a tirar): tiro rival -> reacción inmediata y alcance ×1,3 1,2 s.
@@ -4339,8 +4463,7 @@ function gkEspFire(k, foe) {
     espPuffs(k.pos.x, k.pos.y, 0.6, 0x9ff0c8, 8, 2.2, 1.1, 0.6, 0.3);
   }
   (espSfx[k.charKey] || espSfx.listo)();
-  showBanner('¡' + e.name + '!', k.team === 0 ? 'bAzul esp' : 'bRojo esp', 1000);
-  espShock(k.pos.x, k.pos.y, e.col, 2.6, 0.45);
+  espShock(k.pos.x, k.pos.y, e.col, 2.6, 0.45);   // u82 (t174u): sin cartel en mitad de pantalla
   ESP.usos.push({ t: +S.t.toFixed(2), who: NAME(k), k: k.charKey, gk: true });
   LOG('especial_portero', k, { k: k.charKey });
   return true;
@@ -4619,6 +4742,7 @@ function startGame() {
   elA.textContent = '0'; elB.textContent = '0'; elReloj._t = null;
   applyPracticeHud();
   document.body.classList.toggle('m2v2', is2v2());   // update 30
+  try { applyControls(); } catch (_) {}   // u82: disposición de controles de ESTE modo (1 VS 1 / 2 VS 2 / PRÁCTICA)
   applyTeamDiscs();   // update 31
   applyBoots(user.model, bootEquip());
   for (const k of [gkA, gkB]) if (k && SKINS[k.charKey]) applySkin(k.model, k.charKey, k === gkA ? skinOf(k.charKey) : null);   // update 46: TU portero lleva su skin (Turtobola); el rival, el original
@@ -5512,7 +5636,7 @@ function update(dt) {
   // --- porteros ---
   for (const k of [gkA, gkB]) {
     const r = playing ? aiKeeper(k, dt) : null;
-    if (r && r.wish) { moveActor(k, r.wish, SPEED_GK * k.sf.ref * (k.fetidaT > 0 ? 0.6 : 1), dt); if (ball.owner !== k && k.diveT <= 0) k.face.copy(r.face); }
+    if (r && r.wish) { const f0x = k.face.x, f0y = k.face.y; moveActor(k, r.wish, SPEED_GK * k.sf.ref * (k.fetidaT > 0 ? 0.6 : 1), dt); if (ball.owner !== k && k.diveT <= 0) { k.face.set(f0x, f0y); gkTurn(k, r.face, dt, k._gkUrg); } }   // u82: giro suave
     else moveActor(k, new THREE.Vector2(), SPEED_GK, dt);
     stepGkJump(k, dt);   // update 30
     const s = k.team === 0 ? -1 : 1;
@@ -5575,14 +5699,14 @@ function update(dt) {
           const keep = THREE.MathUtils.clamp(0.1 + (o.sf.t.fis - a.sf.t.ent) * 0.015, 0, 0.4);
           if (o.stickT > 0) {   // update 30: VENTOSA -> el balón está pegado
             a.dashT = 0; a.dashEnded = false; a.dashHit = true; a.stun = DASH_MISS_STUN;
-            sfx.miss(); showBanner('¡PEGADO!', o.team === 0 ? 'bAzul' : 'bRojo', 700); LOG('ventosa_aguanta', o, { vs: NAME(a) });
+            sfx.miss(); espIcon(o, '¡PEGADO!', '#ffffff', 0.9, 0.7); LOG('ventosa_aguanta', o, { vs: NAME(a) });   // u82: aviso pequeño (sin cartel en mitad de pantalla)
           } else if (o.spikeT > 0) {   // update 37 (t83u): PINCHOS -> el que entra se pincha y rebota
             a.dashT = 0; a.dashEnded = false; a.dashHit = true; espPinch(o, a, true);
-            showBanner('¡PINCHO!', o.team === 0 ? 'bAzul' : 'bRojo', 700); LOG('pinchos_entrada', o, { vs: NAME(a) });
+            espIcon(o, '¡PINCHO!', '#ffffff', 0.9, 0.7); LOG('pinchos_entrada', o, { vs: NAME(a) });   // u82
           } else if (o.ghostT > 0 || o.flyT > 0 || o.regenT > 0 || o.magiaT > 0) {   // update 47: REGATE MÁGICO -> no le toca
               // update 29: SPRINT SOMBRA / VUELO NOCTURNO: la entrada no le toca; update 34: REGENERACIÓN (piel viscosa)
             a.dashT = 0; a.dashEnded = false; a.dashHit = true; a.stun = DASH_MISS_STUN;
-            sfx.miss(); showBanner(o.flyT > 0 ? '¡POR ENCIMA!' : o.regenT > 0 ? '¡RESBALA!' : o.magiaT > 0 ? '¡REGATE!' : '¡SOMBRA!', o.team === 0 ? 'bAzul' : 'bRojo', 700); LOG('especial_esquiva', o, { vs: NAME(a) });
+            sfx.miss(); espIcon(o, o.flyT > 0 ? '¡POR ENCIMA!' : o.regenT > 0 ? '¡RESBALA!' : o.magiaT > 0 ? '¡REGATE!' : '¡SOMBRA!', '#ffffff', 0.9, 0.7); LOG('especial_esquiva', o, { vs: NAME(a) });   // u82
           } else if (o.dribbleT <= 0 && !patImmune(o, a) && Math.random() < keep) {
             a.dashT = 0; a.dashEnded = false; a.dashHit = true; a.stun = DASH_MISS_STUN;
             showBanner('¡AGUANTA!', o.team === 0 ? 'bAzul' : 'bRojo', 700); LOG('aguanta_entrada', o, { vs: NAME(a), p: +keep.toFixed(2) });
@@ -5620,7 +5744,7 @@ function update(dt) {
   // --- apuntado (CHUTAR / REGATE mantenidos) ---
   if (aim.active && aim.kind === 'chutar') { aim.charge = chgNow(); aim.power = aim.charge; }   // u80: carga del TIRO (tiempo real)
   if (aim.active) {
-    if ((aim.kind === 'entrada' ? ball.owner === user : ball.owner !== user) || S.mode !== 'play') aimEnd(null, true);
+    if ((aim.kind === 'especial' ? !espReady(user) || (user.charKey === 'kaledy' && ball.owner !== user) : aim.kind === 'entrada' ? ball.owner === user : ball.owner !== user) || S.mode !== 'play') aimEnd(null, true);   // u82: el ESPECIAL apuntado no depende del balón (salvo el TRALLAZO)
     else if (!aim.shown && performance.now() - aim.t0 > AIM_SHOW_MS) { showAimJoy(true); aim.el.classList.add('apuntando'); }
   }
   if (PG.id !== null && (ball.owner !== user || S.mode !== 'play')) pgEnd(null, true);   // update 35: sin balón el patrón se cancela
@@ -5796,6 +5920,37 @@ function makeChgArrow() {
   chgArrow = new THREE.Mesh(g, m); chgArrow.renderOrder = 4; chgArrow.frustumCulled = false; chgArrow.visible = false; chgArrow.name = 'flechaCarga';
   scene.add(chgArrow); return chgArrow;
 }
+// u82 (t174u): INDICADOR del especial apuntado en el suelo (como la flecha del tiro: un plano con shader, 1 dibujo, y +0,05, sin z-fighting)
+let espAimMesh = null;
+const ESPAIM_FS = `uniform float uS; uniform float uK; uniform float uR; uniform float uW; uniform float uOp; uniform vec3 uC; varying vec2 vUv;
+void main() {
+  float l = (vUv.x - 0.5) * uS, f = (vUv.y - 0.5) * uS, a = 0.0, e = 0.0;
+  if (uK < 0.5 || uK > 2.5) { if (f > 0.0 && f < uR && abs(l) < uW) { a = 0.32; if (uW - abs(l) < 0.12 || uR - f < 0.16) e = 1.0; } }
+  else if (uK < 1.5) { float r = length(vec2(l, f)), an = atan(abs(l), f); if (r < uR && an < uW) { a = 0.3; if (uR - r < 0.16 || (uW - an) * r < 0.12) e = 1.0; } }
+  else { if (f > 0.0 && f < uR - uW && abs(l) < 0.09) a = 0.6; float r = length(vec2(l, f - uR)); if (r < uW) { a = max(a, 0.32); if (uW - r < 0.15) e = 1.0; } }
+  if (a <= 0.0) discard;
+  gl_FragColor = vec4(mix(uC, vec3(1.0), e * 0.45), (e > 0.0 ? 0.95 : a) * uOp);
+}`;
+function makeEspAim() {
+  const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({ vertexShader: CHG_VS, fragmentShader: ESPAIM_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uS: { value: 30 }, uK: { value: 0 }, uR: { value: 10 }, uW: { value: 1 }, uOp: { value: 1 }, uC: { value: new THREE.Color(1, 1, 1) } } });
+  espAimMesh = new THREE.Mesh(g, m); espAimMesh.renderOrder = 4; espAimMesh.frustumCulled = false; espAimMesh.visible = false; espAimMesh.name = 'apuntaEspecial'; scene.add(espAimMesh); return espAimMesh;
+}
+function espUserAim() {   // {dir, dist} según el joystick del ESPECIAL (toque = hacia donde mira, a 'def' m)
+  const A = ESP_AIM[user.charKey]; if (!aim.dragged) return null;
+  return { dir: aim.dir.clone(), dist: A.t === 'punto' ? 2 + (A.R - 2) * THREE.MathUtils.clamp(aim.power, 0, 1) : A.R };
+}
+function espUserAimRelease(quick) { if (!user) return false; if (!ESP_AIM[user.charKey]) return espUse(user); return espUse(user, false, quick ? null : espUserAim()); }
+function updEspAim() {
+  const A = user && ESP_AIM[user.charKey], on = !!A && aim.active && aim.kind === 'especial' && !aim.cancel && S.mode === 'play';
+  if (!on) { if (espAimMesh && espAimMesh.visible) espAimMesh.visible = false; if (window.__game.espAimSt) window.__game.espAimSt.vis = false; return; }
+  const m = espAimMesh || makeEspAim(), ap = espAimOf(user, espUserAim()), u = m.material.uniforms, K = { linea: 0, cono: 1, punto: 2, tiro: 3 }[A.t];
+  const rad = A.t === 'punto' ? A.r : A.w, S2 = 2 * (A.R + (A.t === 'punto' ? A.r : 0) + 1);
+  u.uS.value = S2; u.uK.value = K; u.uR.value = ap.dist; u.uW.value = rad; u.uC.value.set(ESPECIALES[user.charKey].col);
+  m.scale.set(S2, 1, S2); m.position.copy(g2tS(user.pos.x, user.pos.y, 0.05)); m.rotation.y = Math.atan2(-ap.dir.x, ap.dir.y); m.visible = true;
+  window.__game.espAimSt = { vis: true, k: user.charKey, t: A.t, dir: [+ap.dir.x.toFixed(3), +ap.dir.y.toFixed(3)], dist: +ap.dist.toFixed(2), drag: !!aim.dragged };
+}
 function updChgArrow(on, c, dir, assist) {
   if (!on || !user || !dir) { if (chgArrow) chgArrow.visible = false; return; }
   const m = chgArrow || makeChgArrow(); const d = _efDir.copy(dir); if (d.lengthSq() < 1e-6) d.set(0, 1); d.normalize();
@@ -5817,6 +5972,7 @@ function updChgArrow(on, c, dir, assist) {
   window.__game.chgArrowSt = { c: +c.toFixed(3), perf: chgPerfect(c), dir: [+d.x.toFixed(2), +d.y.toFixed(2)], curva: !!pl, th: pl ? +pl.th.toFixed(3) : 0, sgn: pl ? pl.sgn : 0, assist: !!assist, path };
 }
 function updateAimLine() {
+  updEspAim();   // u82
   updateEfTrail();   // update 44: la estela va aparte (no depende de la línea de apuntado)
   if (!aimLine) return;
   const on = aim.active && aim.shown && !aim.cancel && user && (aim.kind === 'entrada' ? ball.owner !== user : ball.owner === user) && S.mode === 'play';
@@ -5825,7 +5981,7 @@ function updateAimLine() {
   { const tiro = !!on && aim.kind === 'chutar', kb = !tiro && !!input.shootDown && !!user && ball.owner === user && S.mode === 'play';
     if (tiro && !aim.dragged) { const md = moveDir(); aim.dir.copy(md || goalCenter(user.team).sub(user.pos).normalize()); }
     updChgArrow(tiro || kb, tiro ? aim.charge || 0 : input.charge, tiro ? aim.dir : user && user.face, tiro ? !aim.dragged : true); }
-  aimLine.visible = !!on && aim.kind !== 'chutar';
+  aimLine.visible = !!on && aim.kind !== 'chutar' && aim.kind !== 'especial';   // u82: el especial tiene su indicador propio
   if (!aimLine.visible) return;
   if (!aim.dragged) {      // mantenido sin arrastrar: enseña la dirección del toque rápido
     const md = moveDir();
@@ -5878,6 +6034,7 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 frame.n = 0;
 window.__game.fps = 0;
 function frame(now) {
+  DIOSES_T.value = (now || 0) / 1000 % 600;   // u82b: llamas del OLIMPO
   glowTick(now / 1000);   // update 46: ojos de color animado (skin SOMBRA)
   requestAnimationFrame(frame);
   if (HORIZONTAL && (++frame.n % 30) === 0 && vpKey() !== lastVP) onViewportChange();   // tamaño cambiado sin evento
@@ -6321,6 +6478,7 @@ function lbBuild() {
   lbRender();
 }
 const NOVEDADES = [
+  { t: 'ESPECIALES CON TÉCNICA Y CONTROLES NUEVOS', d: 'El ESPECIAL de casi todas las bestias ahora se APUNTA como un joystick: arrastra el botón y verás en el césped dónde va (línea, abanico o zona), suelta para lanzarlo. ¡Ya no acierta solo: si apuntas mal, FALLA! Un toque sin arrastrar lo lanza hacia donde miras. Los de aura o escudo (Pantera, Carnero, Cacutu, Dante, Murciélago, Mofeta, Ladri) siguen siendo un botón. Además: porteros con movimientos más suaves, nueva colocación de botones por defecto, EDITAR CONTROLES por modo (1 VS 1, 2 VS 2 y PRÁCTICA, con tamaño y opacidad de cada botón, COPIAR A TODOS y panel compacto), en 2 VS 2 tu compañero juega solo (fuera CAMBIO/PÍDELA), sin cartel grande al usar habilidades y, al abrir un SOBRE, el resumen final se ve bien y espera a que toques CONTINUAR.' },
   { t: 'FLECHA CON EFECTO Y ESQUINAS NUEVAS', d: 'La FLECHA de carga del TIRO ahora se CURVA según el EFECTO de tu bestia: dibuja en el césped el camino real que va a hacer el balón (las bestias sin efecto, como Conazo, la siguen viendo recta). Además, las esquinas del estadio CHAMPIONS están rehechas: gradas en arco limpio, con las filas de asientos seguidas, sin huecos y con el túnel bien encajado.' },
   { t: 'TIRO CON CARGA', d: 'El TIRO ahora se CARGA: mantén el botón y una FLECHA en el césped sale de tu bestia y se va llenando (1 s hasta el máximo). Poca carga = vaselina, media = tiro directo, a tope = largo y alto. Suelta dentro del tramo DORADO de la flecha y sale un TIRO PERFECTO: sin desvío y más rápido. Si te pasas, se queda en el máximo. La dirección la sigue marcando el joystick del botón (o, sin arrastrarlo, tu joystick de mover / la portería); un toque corto es el tiro rápido de siempre. Además: el joystick de REGATE es ya el único modo, más grande y con más recorrido para clavar sombreritos, croquetas triples y cadenas de 3; EDITAR CONTROLES con pestañas CON BALÓN / SIN BALÓN (y en el partido solo ves los botones de ese momento); y todas las sillas del CHAMPIONS STADIUM son amarillas.', c: '#ffb020' },   // update 80
   { t: 'TODOS LOS REGATES EN JOYSTICK', d: 'El joystick de REGATE ya hace TODOS los regates del juego, igual que el botón: ↑ arrancada · → ← rueda · ↓ arrastre (cola de vaca) · ↗ ↖ bicicleta · ↓↑ sombrerito · ↑↓ sombrerito de tacón · →← croqueta (ida y vuelta). Encadena hasta 3 con trazos seguidos o volviendo al centro durante el regate. Sale al parar el pulgar o al soltar; el gesto reconocido se ilumina y el nombre del regate aparece junto al joystick. Tienes la lista en AJUSTES, junto a REGATE.', c: '#19c9b0' },
@@ -6520,14 +6678,16 @@ function lbMonedasPend() {
   b.classList.remove('late'); void b.offsetWidth; b.classList.add('late');
 }
 // update 39: selector de CAMPO (estadio, volcán, hielo, setas, aleatorio). Se guarda en los ajustes (localStorage) y vale para todos los modos.
-const CAMPO_OPS = ['estadio', 'volcan', 'hielo', 'setas', 'champions', 'aleatorio'];   // u70: + CHAMPIONS STADIUM (NUEVO)
-const CAMPO_NUEVO = { champions: 1 };
+const CAMPO_OPS = ['estadio', 'volcan', 'hielo', 'setas', 'champions', 'dioses', 'aleatorio'];   // u82b: + OLIMPO (estadio de los dioses)   // u70: + CHAMPIONS STADIUM (NUEVO)
+const CAMPO_NUEVO = { dioses: 1 };
+const EST_GLB_KEYS = ['champions', 'dioses'];   // u82b: estadios con glb propio (assets/<clave>.glb, mismo esquema Estelar_Norte/Sur + Pitch73)
+const esGlb = (k) => EST_GLB_KEYS.includes(k);
 function campoUI() {
   const c = AJ.campo || 'estadio', n = $id('lbCampoNom'), b = $id('lbCampo');
   if (n) n.textContent = CAMPO_NOM[c]; if (b) b.dataset.c = c;
   for (const t of document.querySelectorAll('.lbCampoOp')) { const on = t.dataset.c === c; t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
-function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); if (c === 'champions' && campoGLTF) { estelarCargar(); estPreSchedule(700); } return true; }   // u72: precarga el estadio al elegirlo
+function setCampo(c) { if (!CAMPO_OPS.includes(c)) return false; AJ.campo = c; saveAjustes(); campoUI(); if (esGlb(c) && campoGLTF) { estelarCargar(c); estPreSchedule(700); } return true; }   // u72: precarga el estadio al elegirlo
 function campoBuildUI() {
   const L = $id('lbCampoLista'); if (!L) return;
   L.innerHTML = CAMPO_OPS.map((c) => `<button class="lbCampoOp" data-c="${c}" aria-label="${CAMPO_NOM[c]}"><span class="lbCampoVista"><b class="dec"></b><i class="mini"></i>${c === 'aleatorio' ? '<em>?</em>' : ''}${CAMPO_NUEVO[c] ? '<i class="lbCinta lbCampoNuevo">NUEVO</i>' : ''}</span><span class="lbCampoN">${CAMPO_NOM[c]}</span></button>`).join('');
@@ -6653,7 +6813,7 @@ async function menuPlay(practice = false) {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (!window.__game.ready) { btn.textContent = 'CARGANDO…'; btn.disabled = true; }
   await campoReady;
-  if (AJ.campo === 'champions' && EST_PRE.done !== estPreKey() && !EST_PRE.err) { btn.textContent = 'CARGANDO…'; btn.disabled = true; await estPreFinish(); }   // u77: continúa la precarga del estadio donde estaba
+  if (esGlb(AJ.campo) && EST_PRE.done !== estPreKey() && !EST_PRE.err) { btn.textContent = 'CARGANDO…'; btn.disabled = true; await estPreFinish(); }   // u77: continúa la precarga del estadio donde estaba
   btn.textContent = 'JUGAR'; btn.disabled = false;
   if (S.practice) { const rk = matchKeys && matchKeys[0] === CHARS[sel].key ? matchKeys[1] : CHARS[rivalSel].key; setupMatch(CHARS[sel].key, rk); }
   else setupMatch(CHARS[sel].key, CHARS[rivalSel].key);
@@ -7307,7 +7467,10 @@ function campoElegido() { const c = AJ.campo; return c === 'aleatorio' ? CAMPOS[
 // focos, escaleras, túneles, barandillas; texturas originales recoloreadas con recolor.py; ~153k tris, meshopt, webp). v70 era low-poly.
 // Usa la base del ESTADIO (césped, líneas, vallas, publicidad, porterías nuevas) sin sus gradas, y carga las gradas nuevas aparte
 // (assets/champions.glb, perezoso): 'Estelar_Norte' (laterales + fondo norte) y 'Estelar_Sur' (detrás de nuestra portería).
-let estelarP = null, estelarObj = null;
+const EST_GLB = {};   // u82b: { clave: { p: Promise, obj } } — cada estadio se carga una vez
+let estelarObj = null;   // el del estadio elegido (precarga u77)
+const estObj = (k) => (EST_GLB[k] && EST_GLB[k].obj) || null;
+const DIOSES_T = { value: 0 };   // u82b: tiempo para las llamas de los braseros (1 uniform)
 const ESTELAR_SILLA = '#ffca00';   // u80: amarillo de los asientos (el de la textura original de Seats1)
 let _estEnv = null;
 // u72: luz del CHAMPIONS. ALTA/ULTRA: PBR completo con mapa de entorno (reflejos en asientos, barandillas y focos). MEDIA/BAJA (móvil por
@@ -7422,22 +7585,26 @@ function estelarPitchGrid(o) {
 }
 // malla fina solo cuando el césped usa la luz por vértice (ALTA/ULTRA); en MEDIA/BAJA, el quad original de siempre
 function estVLgeom() { const o = ESTELAR_VL.pitch; if (!o) return; o.geometry = ESTELAR_VL.on && ESTELAR_VL.grid && ESTELAR_VL.full && ESTELAR_VL.pm !== 'off' ? o.userData.gridGeom : o.userData.quadGeom; }
-function estelarCargar() {
-  if (estelarP) return estelarP;
-  estelarP = new Promise((res) => loader.load('assets/champions.glb?' + ASSET_V, (g) => {
-    const s = g.scene; s.name = 'Estelar';
+function estelarCargar(key = 'champions') {
+  if (!esGlb(key)) key = 'champions';
+  const E = EST_GLB[key] || (EST_GLB[key] = { p: null, obj: null });
+  if (E.p) return E.p;
+  E.p = new Promise((res) => loader.load('assets/' + key + '.glb?' + ASSET_V, (g) => {
+    const s = g.scene; s.name = 'Estelar'; s.userData.estKey = key;
+    if (key === 'dioses') { const nube = s.getObjectByName('Dioses_Nube_Cielo'); if (nube && nube.parent) nube.parent.remove(nube); }   // u82b: sin las nubes (se queda la cúpula)
     // u72: glb ORIGINAL de R-LAB con sus materiales PBR y texturas tal cual. Solo se añade luz: mapa de entorno (cielo claro) para que el
     // PBR no quede oscuro/plano, texturas nítidas (mipmaps + anisotropía) y el campo recibe las sombras de los jugadores.
     const aniso = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1), seen = new Set(), env = estelarEnv();
     s.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; o.userData.estelar = true;
       const m = o.material; o.receiveShadow = m.name === 'Field_Entrance' || m.name === 'Pitch73'; if (m.name === 'Pitch73') estelarPitchGrid(o);   // su césped (y túneles) recibe la sombra de los jugadores
       if (seen.has(m)) return; seen.add(m);
-      if (m.name === 'Seats2') m.color.set(ESTELAR_SILLA);   // u80 (t172u «las sillas todas amarillas»): las azules (Seats2, color liso) pasan al MISMO amarillo de la textura de Seats1 (#ffca00); mismo material y sombreado, coste 0
+      if (key === 'champions' && m.name === 'Seats2') m.color.set(ESTELAR_SILLA);   // u82b: solo en el CHAMPIONS   // u80 (t172u «las sillas todas amarillas»): las azules (Seats2, color liso) pasan al MISMO amarillo de la textura de Seats1 (#ffca00); mismo material y sombreado, coste 0
       for (const t of [m.map, m.emissiveMap, m.normalMap, m.roughnessMap, m.metalnessMap]) if (t) { t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
       m.userData.met0 = m.metalness; estelarMats.push(m);
       // u75 (rendimiento, mismo píxel): (1) si rugosidad y metal son la MISMA textura (ORM del glb) se lee una sola vez (antes 2 lecturas
       // anisótropas x16 idénticas por píxel); (2) el césped (plano horizontal, sin normal map) tiene la irradiancia del entorno CONSTANTE:
       // se calcula una vez en la GPU (estelarIrrUp) y el shader ya no hace esa consulta al cubemap en cada píxel.
+      const fuego = key === 'dioses' && m.name === 'Dioses_Fuego';
       const rmSh0 = !!(m.roughnessMap && m.roughnessMap === m.metalnessMap), pit0 = m.name === 'Pitch73' && !m.normalMap, rmSh = () => rmSh0 && ESTELAR_IRR.opt, pit = () => pit0 && ESTELAR_IRR.opt && ESTELAR_IRR.ok;
       // u76: dieléctrico liso (metal 0, sin mapas de normal/rugosidad/metal): su luz (sol, hemisferio, entorno) se calcula EXACTA en cada vértice y se interpola
       const vl0 = m.metalness === 0 && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && /^(Seats1|Seats2|Pitch73)$/.test(m.name), md = () => (m.name === 'Pitch73' ? ESTELAR_VL.pm : ESTELAR_VL.sm), vl = () => vl0 && ESTELAR_VL.on && md() !== 'off';
@@ -7445,16 +7612,21 @@ function estelarCargar() {
         if (rmSh()) f = f.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness;\n#ifdef USE_METALNESSMAP\n\tmetalnessFactor *= texelRoughness.b;\n#endif');
         if (vl()) { ESTELAR_VL.cur = md(); sh.vertexShader = estVLvert(sh.vertexShader); f = estVLfrag(f); }
         if (pit()) { sh.uniforms.uIrrUp = ESTELAR_IRR; f = 'uniform vec3 uIrrUp;\n' + f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += uIrrUp * envMapIntensity;')); }
-        sh.fragmentShader = f; };
-      m.customProgramCacheKey = () => 'estelar76' + (rmSh() ? 'rm' : '') + (pit() ? 'irr' : '') + (vl() ? 'vl' + ESTELAR_VL.lod + md() + (ESTELAR_VL.dbg ? 'd' + ESTELAR_VL.dbg : '') : ''); });
+        sh.fragmentShader = f;
+        if (fuego) {   // u82b: llamas de los braseros vivas: ondulan en el vértice y parpadean (1 uniform de tiempo, unas pocas operaciones por vértice)
+          sh.uniforms.uDT = DIOSES_T;
+          sh.vertexShader = 'uniform float uDT;\nvarying float vFl;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tfloat ph = position.x * 1.7 + position.z * 2.3;\n\ttransformed.x += sin(uDT * 7.0 + position.y * 2.6 + ph) * 0.07;\n\ttransformed.z += cos(uDT * 6.1 + position.y * 2.2 + ph) * 0.07;\n\ttransformed.y += sin(uDT * 9.0 + ph) * 0.05;\n\tvFl = 0.82 + 0.18 * sin(uDT * 11.0 + ph * 1.3);');
+          sh.fragmentShader = 'varying float vFl;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vFl;');
+        } };
+      m.customProgramCacheKey = () => 'estelar76' + (fuego ? 'fu' : '') + (rmSh() ? 'rm' : '') + (pit() ? 'irr' : '') + (vl() ? 'vl' + ESTELAR_VL.lod + md() + (ESTELAR_VL.dbg ? 'd' + ESTELAR_VL.dbg : '') : ''); });
     ESTELAR_VL.lod = env && env.mipmaps && env.mipmaps.length > 1 ? env.mipmaps.length - 1 : (env && env.image && env.image.length ? 5 : 5);   // = ENVMAP_MAX_LOD del fragment
     estelarIrrUp(env);   // u75: antes del primer render del CHAMPIONS (el programa del césped ya sale con la constante)
     estelarLuz(env);
     window.__game.estelarTris = 0; s.traverse((o) => { if (o.isMesh) window.__game.estelarTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
     { const sur = s.getObjectByName('Estelar_Sur'); if (sur && sur.parent) sur.parent.remove(sur); }   // u78: la grada SUR solo se veía con la cámara AL HOMBRO (quitada): fuera de la escena (no se precarga ni se recorre)
-    estelarObj = s; res(s);
-  }, undefined, (e) => { console.warn('champions.glb', e); estelarP = null; res(null); }));
-  return estelarP;
+    E.obj = s; if (window.__game) window.__game['estTris_' + key] = window.__game.estelarTris; res(s);
+  }, undefined, (e) => { console.warn(key + '.glb', e); E.p = null; res(null); }));
+  return E.p;
 }
 // ===== u77 (t165u «el estadio champions tarda en cargar al entrar a la partida»): PRECARGA EN EL MENÚ =====
 // Con CHAMPIONS elegido, mientras el menú está quieto (sin toques en los últimos 350 ms) se va dejando LISTO el estadio, un paso por
@@ -7466,13 +7638,14 @@ const EST_PRE = { on: false, busy: false, key: '', done: '', compiled: '', cp: n
 let _estIn = 0;
 for (const ev of ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'scroll']) addEventListener(ev, () => { _estIn = performance.now(); }, { capture: true, passive: true });
 const estPreKey = () => [AJ.quality, renderer.shadowMap.enabled ? 1 : 0, ESTELAR_VL.on ? 1 : 0, ESTELAR_VL.full ? 1 : 0, campoActual].join('|');
-const estPreWanted = () => AJ.campo === 'champions' && S.mode === 'menu' && !!campoGLTF;
+const estPreWanted = () => esGlb(AJ.campo) && S.mode === 'menu' && !!campoGLTF;
 function estPreSchedule(ms = 500) {
   if (window.__noEstPre) return;   // solo pruebas (comparar sin precarga)
   clearTimeout(EST_PRE.tm);
   EST_PRE.tm = setTimeout(() => { if (estPreWanted() && EST_PRE.done !== estPreKey()) EST_PRE.on = true; }, ms);
 }
 function estPreList() {
+  estelarObj = estObj(AJ.campo);
   if (EST_PRE.meshes && EST_PRE.obj === estelarObj) return EST_PRE.meshes;
   const l = []; estelarObj.traverse((o) => { if (o.isMesh) l.push(o); }); EST_PRE.obj = estelarObj; return (EST_PRE.meshes = l);
 }
@@ -7492,8 +7665,9 @@ function estPreNext() {   // un paso; devuelve 'work' (hay más), 'wait' (espera
   if (P.err || !estPreWanted()) return 'stop';
   const k = estPreKey(); if (P.key !== k) { P.key = k; P.compiled = ''; P.cp = null; P.di = 0; }
   if (P.done === k) return 'done';
-  if (campoActual !== 'champions') { campoAplicar(); return L('campo'); }
-  if (!estelarObj) { if (!P.lp) P.lp = estelarCargar().then((o) => { if (!o) P.err = true; }); return 'wait'; }
+  if (campoActual !== AJ.campo) { campoAplicar(); return L('campo'); }
+  estelarObj = estObj(AJ.campo);
+  if (!estelarObj) { if (!P.lp) P.lp = estelarCargar(AJ.campo).then((o) => { P.lp = null; if (!o) P.err = true; }); return 'wait'; }
   if (!g.estelarListo) return 'wait';
   const tex = []; for (const m of estelarMats) for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap]) if (t && t.isTexture && !P.texDone.has(t) && !tex.includes(t)) tex.push(t);
   if (tex.length) { const t = tex[0]; P.texDone.add(t); renderer.initTexture(t); return L('tex'); }
@@ -7531,7 +7705,7 @@ function buildCampo(key) {
     if (NET_FX.mesh) { scene.remove(NET_FX.mesh); NET_FX.mesh.geometry.dispose(); }
     Object.assign(NET_FX, { mesh: null, base: null, imps: [] }); NET_MESHES.length = 0;
   }
-  const CH = key === 'champions', T = CH ? null : (TEMAS[key] || null);   // u70: CHAMPIONS = base del estadio + gradas nuevas
+  const CH = esGlb(key), T = CH ? null : (TEMAS[key] || null);   // u82b: CHAMPIONS y OLIMPO   // u70: CHAMPIONS = base del estadio + gradas nuevas
   setGeo(key);   // u72: ancho/porterías de este campo ANTES de construir porterías y red
   const root = campoGLTF.scene.clone(true);
   root.scale.set(F_SCALE, 1, F_SCALE);   // update 54: campo visual al mismo F_SCALE que la física (+15 % sobre u53)
@@ -7594,13 +7768,14 @@ function buildCampo(key) {
     if (campoLife) wrap.children[0].add(campoLife.group);
   } catch (_) { campoLife = null; }
   scene.add(campoRoot);
-  scene.background = new THREE.Color(T ? T.bg : '#a8d8f5');
+  scene.background = new THREE.Color(T ? T.bg : key === 'dioses' ? '#f2c48a' : '#a8d8f5');   // u82b: OLIMPO -> fondo cálido de respaldo (detrás de la cúpula)
   if (camApron) camApron.material.color.set(T ? T.apron : 0xc4684e);
   campoActual = key; window.__game.campoActual = key;
   if (camClipPlane) applyCamClip(camCfg().layout === 'side');
   try { applyQuality('campo'); } catch (_) {}
-  if (CH) estelarCargar().then((s) => {
+  if (CH) estelarCargar(key).then((s) => {
     if (!s || campoRoot !== wrap) return;
+    if (s.parent && s.parent !== wrap) s.parent.remove(s);
     wrap.add(s); wrap.children[0].visible = false;   // u72: fuera TODA nuestra base (césped, líneas, pavimento, vallas, estadio viejo): campo y estadio del glb
     _clipC.root = null; window.__game.estelarListo = true;
     if (camClipPlane) applyCamClip(HORIZONTAL && camCfg().layout === 'side');
@@ -7648,7 +7823,7 @@ function teselarSuelo(mesh, paso = 3, lim = 72) {
 function campoAplicar() { const k = campoElegido(); if (k !== campoActual) buildCampo(k); }
 function setupField(campo) {
   campoGLTF = campo;
-  if (AJ.campo === 'champions' || AJ.campo === 'aleatorio') estelarCargar();   // u72: precarga (el glb tarda) para que el partido empiece con su campo
+  if (esGlb(AJ.campo)) estelarCargar(AJ.campo);   // u72: precarga (el glb tarda) para que el partido empiece con su campo
   buildCampo(campoElegido());
   estPreSchedule(900);   // u77: con CHAMPIONS elegido, el estadio se va dejando listo (texturas, shaders, geometría) mientras el menú está quieto
   // Recorte de la grada derecha: solo en cámaras de LADO (A/B/C). D/E/F ven el estadio entero.
@@ -7689,10 +7864,9 @@ const CTRL = {
   turbo: { el: btnTurbo, name: 'Turbo' },
   entrada: { el: btnEntrada, name: 'Entrada' },
   especial: { el: btnEspecial, name: 'Especial' },
-  pase: { el: document.getElementById('btnPase'), name: 'Pase (2 VS 2)' },   // update 30
   patron: { el: document.getElementById('btnPatron'), name: 'Regate (joystick)' },   // update 35; u80: solo joystick
 };
-const BTN_IDS = ['chutar', 'turbo', 'entrada', 'alto', 'especial', 'pase', 'patron'];   // u61: 'alto' = TIRO, 'chutar' = PASE   // update 38: sin 'regate'
+const BTN_IDS = ['chutar', 'turbo', 'entrada', 'alto', 'especial', 'patron'];   // u82: fuera 'pase' (PÍDELA / CAMBIO)   // u61: 'alto' = TIRO, 'chutar' = PASE   // update 38: sin 'regate'
 const S_MIN = 0.6, S_MAX = 1.6, CTRL_MARGIN = 6, TOP_RESERVE = 46;   // TOP_RESERVE: marcador
 const clampS = (v) => Math.max(S_MIN, Math.min(S_MAX, +v || 1));
 let _ins = null, _insKey = '';
@@ -7712,7 +7886,28 @@ function clampCenter(cx, cy, w, h, W, H, ins, box) {
   const cl = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
   return [cl(cx, x0, x1), cl(cy, y0, y1)];
 }
-function liveCtrl() { return editor.on ? editor.draft : AJ.ctrl; }
+// u82 (t174u): disposición por defecto nueva (capturas de Aritz, referencia 1024x461, centros en px). Se escala por la ALTURA y se ancla
+// a la esquina más cercana (derecha / izquierda + abajo) respetando las zonas seguras -> misma forma en 844x390, 667x375 y 932x430.
+// PASE oculto por defecto salvo en 2 VS 2 (allí hace falta para pasar al compañero bot): a la derecha, entre REGATE y TIRO.
+const CTRL_MODOS = ['1v1', '2v2', 'practica'], CTRL_MODO_TXT = { '1v1': '1 VS 1', '2v2': '2 VS 2', practica: 'PRÁCTICA' };
+const DEF82 = { joy: { x: 140, y: 350, s: 1.35 }, especial: { x: 735, y: 280, s: 1.15 }, turbo: { x: 728, y: 398, s: 1.1 }, entrada: { x: 868, y: 402, s: 1.25 },
+  alto: { x: 855, y: 402, s: 1.45 }, patron: { x: 860, y: 255, s: 1 }, chutar: { x: 965, y: 330, s: 1 } };
+function ctrlModo() { return S.practice ? 'practica' : (mateA && mateB ? '2v2' : '1v1'); }
+function modoCfg() { const m = editor.on ? editor.modo : ctrlModo(); const t = editor.on ? editor.draft : AJ.ctrlM; return t[m] || (t[m] = { c: {}, o: 1 }); }
+function defCtrl(id) {
+  const q = modoCfg(); if (q.legacy || !HORIZONTAL) return null;
+  const d = DEF82[id]; if (!d) return null;
+  const m = editor.on ? editor.modo : ctrlModo();
+  return id === 'chutar' ? Object.assign({ hide: m !== '2v2' }, d) : d;
+}
+function defCenter(d, W, H, ins) {   // centro por defecto (coords del #app)
+  const k = H / 461;
+  const cx = d.x > 512 ? W - ins.r - (1024 - d.x) * k : ins.l + d.x * k, cy = H - ins.b - (461 - d.y) * k;
+  return [cx, cy];
+}
+function ctrlHidden(id) { const c = liveCtrl()[id], d = defCtrl(id); return c && c.hide != null ? !!c.hide : !!(d && d.hide); }
+function ctrlScale(id) { const c = liveCtrl()[id], d = defCtrl(id); return c && c.s != null ? clampS(c.s) : d ? d.s : 1; }
+function liveCtrl() { return modoCfg().c; }
 function chutLbl() { return 'PASE'; }   // u61: el antiguo TIRO/PASE es solo PASE
 const ICO_CHUTAR = btnChutar.querySelector('.icono') ? btnChutar.querySelector('.icono').outerHTML : '';
 const ICO_TP = '<svg class="icono icoGrande icoTP" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.2" cy="15.8" r="5" fill="#fff" stroke="currentColor" stroke-width="1.6"/><path d="M7.2 11.6l2.3 1.7-.9 2.7H5.8l-.9-2.7z" fill="currentColor"/><path d="M13 9.6h5.2M14.2 6.6h4.6M13 12.6h3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M18.4 3.8l3.4 3.1-3.4 3.1z" fill="currentColor"/></svg>';
@@ -7742,7 +7937,7 @@ function edUnstick() {
   const hits = (id, x, y, ra) => BTN_IDS.some((o) => { if (o === id) return false; const b = box(o); return Math.hypot(b.x - x, b.y - y) < b.ra + ra - 6; });
   const cfg = liveCtrl();
   for (const id of ['entrada']) {
-    const c = cfg[id]; if (c && c.x != null) continue;
+    const c = cfg[id]; if ((c && c.x != null) || defCtrl(id)) continue;
     const el = CTRL[id].el, b0 = box(id), ra = b0.ra;
     if (!hits(id, b0.x, b0.y, ra)) continue;
     let nx = b0.x, ny = b0.y, okp = false;
@@ -7763,7 +7958,7 @@ function applyCtrlHide() {
   const cfg = liveCtrl();
   for (const id of BTN_IDS) {
     const el = CTRL[id] && CTRL[id].el; if (!el) continue;
-    const hidden = !!(cfg[id] && cfg[id].hide);
+    const hidden = ctrlHidden(id);
     el.classList.toggle('ctrlHide', hidden && !editor.on);
     el.classList.toggle('ctrlGhost', hidden && editor.on);
     if (editor.on && hidden) el.style.visibility = '';
@@ -7772,24 +7967,27 @@ function applyCtrlHide() {
   if (typeof edOcultosRender === 'function') edOcultosRender();
 }
 function applyControls() {
-  const cfg = liveCtrl(), opa = editor.on ? editor.opa : AJ.opacity;
+  const cfg = liveCtrl(), opa = modoCfg().o;
   applyCtrlHide();
   acciones.style.opacity = opa < 0.999 ? opa : '';
-  joyBase.style.opacity = opa < 0.999 ? opa : '';
-  joyScale = HORIZONTAL ? clampS(cfg.joy && cfg.joy.s) : 1;
+  const jo = opa * (cfg.joy && cfg.joy.o != null ? cfg.joy.o : 1);   // u82: opacidad por botón (el joystick, directa)
+  joyBase.style.opacity = jo < 0.999 ? jo : '';
+  for (const id of BTN_IDS) { const el = CTRL[id].el, o = cfg[id] && cfg[id].o != null ? Math.max(0.2, Math.min(1, cfg[id].o)) : 1; if (o < 0.999) el.style.setProperty('--bo', o); else el.style.removeProperty('--bo'); }
+  joyScale = HORIZONTAL ? ctrlScale('joy') : 1;
   joyBase.style.scale = joyScale !== 1 ? String(joyScale) : '';
   if (HORIZONTAL) {
     const ar = app.getBoundingClientRect(), cr = acciones.getBoundingClientRect();
     const W = ar.width, H = ar.height, ins = safeInsets();
     for (const id of BTN_IDS) {
-      const el = CTRL[id].el, c = cfg[id];
+      const el = CTRL[id].el, c = cfg[id], d = defCtrl(id);
       el.style.left = el.style.top = el.style.right = el.style.bottom = ''; el.style.scale = '';
-      if (!c || !W || !H) continue;
-      const sc = clampS(c.s);
+      if ((!c && !d) || !W || !H) continue;
+      const sc = ctrlScale(id);
       if (sc !== 1) el.style.scale = String(sc);
       const bw = el.offsetWidth, bh = el.offsetHeight;
       let cx, cy;
-      if (c.x == null) {   // tamaño cambiado pero posición por defecto: re-limitar igualmente
+      if ((!c || c.x == null) && d) [cx, cy] = defCenter(d, W, H, ins);   // u82: disposición por defecto nueva
+      else if (c.x == null) {   // tamaño cambiado pero posición por defecto: re-limitar igualmente
         const r = el.getBoundingClientRect(); cx = (r.left + r.right) / 2 - ar.left; cy = (r.top + r.bottom) / 2 - ar.top;
       } else { cx = c.x * W; cy = c.y * H; }
       [cx, cy] = clampCenter(cx, cy, bw * sc, bh * sc, W, H, ins);
@@ -7807,10 +8005,11 @@ function customJoyHome(def, zr) {
   const ar = app.getBoundingClientRect(), W = ar.width, H = ar.height;
   if (!W || !H) return def;
   const ox = zr.left - ar.left, oy = zr.top - ar.top;
-  const c = liveCtrl().joy;
+  const c = liveCtrl().joy, d = defCtrl('joy');
   const js = joyBase.offsetWidth * joyScale;
   let cx = def.x + ox, cy = def.y + oy;
   if (c && c.x != null) { cx = c.x * W; cy = c.y * H; }
+  else if (d) [cx, cy] = defCenter(d, W, H, safeInsets());   // u82
   [cx, cy] = clampCenter(cx, cy, js, js, W, H, safeInsets(), { x0: ox, x1: ox + zr.width, y0: oy, y1: oy + zr.height });
   return { x: cx - ox, y: cy - oy };
 }
@@ -7853,17 +8052,26 @@ function closeAjustes() {
 function edSelect(id) {
   editor.sel = id;
   for (const k in CTRL) CTRL[k].el.classList.toggle('ctrlSel', k === id);
-  if (!id) { edSel.textContent = 'Arrastra un control para moverlo'; edTam.disabled = true; edTamV.textContent = '–'; edOcultosRender && edOcultosRender(); return; }
-  const d = editor.draft[id] || (editor.draft[id] = { s: 1 });
+  { const bar = document.querySelector('.edBarra'); if (bar) bar.classList.toggle('edSelOn', !!id); }   // u82: la fila de tamaño/opacidad solo con un control elegido
+  if (!id) { edSel.textContent = 'Toca o arrastra un control'; edTam.disabled = true; edTamV.textContent = '–'; edSyncOpa(); edOcultosRender && edOcultosRender(); return; }
   edSel.textContent = CTRL[id].name;
-  edTam.disabled = false; edTam.value = Math.round(clampS(d.s) * 100); edTamV.textContent = edTam.value + '%';
+  edTam.disabled = false; edTam.value = Math.round(ctrlScale(id) * 100); edTamV.textContent = edTam.value + '%';
+  edSyncOpa();
   edOcultosRender && edOcultosRender();
 }
+function edC() { return modoCfg().c; }
+function edEnt(id) { const c = edC(); return c[id] || (c[id] = {}); }   // u82: entrada propia del botón (vacía = por defecto)
+function edModo(m) {   // u82: pestaña de MODO del editor
+  editor.modo = CTRL_MODOS.includes(m) ? m : '1v1'; AJ.edModo = editor.modo;
+  for (const b of document.querySelectorAll('#edModo button')) b.classList.toggle('sel', b.dataset.m === editor.modo);
+  edSelect(null); edSyncOpa(); applyControls();
+}
+function edAbrir(on) { editor.abierto = !!on; const bar = document.querySelector('.edBarra'); if (bar) bar.classList.toggle('edAbierto', editor.abierto); const b = document.getElementById('edMas'); if (b) b.textContent = editor.abierto ? '▲' : '⋯'; }
 // u80 (t172u «con balón solo los botones con balón y sin balón los de sin balón»): cada botón es de un CONTEXTO. En el editor la pestaña
 // CON BALÓN / SIN BALÓN enseña SOLO los suyos (los demás no se ven ni se pueden tocar); TURBO, ESPECIAL y el joystick de mover son de los
 // dos. En el partido igual: con balón TIRO, PASE y REGATE; sin balón ENTRADA y (2 VS 2) PÍDELA/CAMBIO (con balón ya pasa el PASE grande).
-const CTRL_CTX = { alto: 'con', chutar: 'con', patron: 'con', entrada: 'sin', pase: 'sin' };
-const ED_NOTA = { con: 'Con balón: TIRO, PASE y REGATE. TURBO, ESPECIAL y el joystick salen en las dos.', sin: 'Sin balón: ENTRADA y, en 2 VS 2, PÍDELA / CAMBIO. TURBO, ESPECIAL y el joystick salen en las dos.' };
+const CTRL_CTX = { alto: 'con', chutar: 'con', patron: 'con', entrada: 'sin' };
+const ED_NOTA = { con: 'Con balón: TIRO, PASE y REGATE. TURBO, ESPECIAL y el joystick salen en las dos.', sin: 'Sin balón: ENTRADA. TURBO, ESPECIAL y el joystick salen en las dos.' };
 function edView(v) {
   editor.view = v === 'sin' ? 'sin' : 'con';
   acciones.classList.toggle('con-balon', editor.view === 'con');
@@ -7873,20 +8081,25 @@ function edView(v) {
   const n = document.getElementById('edVistaNota'); if (n) n.textContent = ED_NOTA[editor.view];
   if (editor.sel && CTRL_CTX[editor.sel] && CTRL_CTX[editor.sel] !== editor.view) edSelect(null);
 }
-function edSyncOpa() { edOpa.value = Math.round(editor.opa * 100); edOpaV.textContent = edOpa.value + '%'; }
+function edSyncOpa() {   // u82: con un botón elegido, la OPACIDAD es la de ese botón; sin ninguno, la de todo el modo
+  const id = editor.sel, c = id && edC()[id], v = id ? (c && c.o != null ? c.o : 1) : modoCfg().o;
+  edOpa.value = Math.round(v * 100); edOpaV.textContent = edOpa.value + '%';
+  const l = document.getElementById('edOpaL'); if (l) l.textContent = id ? 'OPACIDAD' : 'OPACIDAD (TODOS)';
+}
 function openEditor() {
   ajustesEl.classList.remove('visible');
-  editor.on = true; editor.draft = JSON.parse(JSON.stringify(AJ.ctrl || {})); editor.opa = AJ.opacity; editor.drag = null;
+  editor.on = true; editor.draft = JSON.parse(JSON.stringify(AJ.ctrlM || {})); editor.drag = null;
+  editor.modo = S.mode === 'play' || S.paused ? ctrlModo() : (CTRL_MODOS.includes(AJ.edModo) ? AJ.edModo : '1v1');
   resetInputs();
   editor.savedCls = acciones.className;
   document.body.classList.add('editando'); editorEl.classList.add('visible');
-  edSelect(null); edView('con'); edSyncOpa(); applyControls();
+  edAbrir(false); edView('con'); edModo(editor.modo);
 }
 function closeEditor(save) {
   if (!editor.on) return;
   if (save) {
-    for (const k of Object.keys(editor.draft)) { const d = editor.draft[k]; if (d && d.x == null && clampS(d.s) === 1 && !d.hide) delete editor.draft[k]; }
-    AJ.ctrl = editor.draft; AJ.opacity = editor.opa; saveAjustes();
+    for (const m of CTRL_MODOS) { const q = editor.draft[m]; if (!q) continue; for (const k of Object.keys(q.c)) { const d = q.c[k]; if (!d || (d.x == null && d.s == null && d.hide == null && d.o == null)) delete q.c[k]; } }
+    AJ.ctrlM = editor.draft; saveAjustes();
   }
   edSelect(null);
   editor.on = false; editor.draft = null; editor.drag = null;
@@ -7898,7 +8111,7 @@ function closeEditor(save) {
 function ctrlIdOf(el) { for (const k in CTRL) if (CTRL[k].el === el) return k; return null; }
 function storeCenterFromDom(id) {
   const ar = app.getBoundingClientRect(), r = CTRL[id].el.getBoundingClientRect();
-  const d = editor.draft[id] || (editor.draft[id] = { s: 1 });
+  const d = edEnt(id);
   d.x = +(((r.left + r.right) / 2 - ar.left) / ar.width).toFixed(4);
   d.y = +(((r.top + r.bottom) / 2 - ar.top) / ar.height).toFixed(4);
 }
@@ -7921,12 +8134,14 @@ window.addEventListener('pointerdown', (e) => {
   if (!id) return;
   edSelect(id);
   const r = t.getBoundingClientRect();
-  editor.drag = { id, pid: e.pointerId, ox: e.clientX - (r.left + r.right) / 2, oy: e.clientY - (r.top + r.bottom) / 2 };
+  editor.drag = { id, pid: e.pointerId, ox: e.clientX - (r.left + r.right) / 2, oy: e.clientY - (r.top + r.bottom) / 2, x0: e.clientX, y0: e.clientY, moved: false };
 }, true);
 window.addEventListener('pointermove', (e) => {
   if (!editor.on || !editor.drag || e.pointerId !== editor.drag.pid) return;
   e.preventDefault(); e.stopPropagation();
-  const ar = app.getBoundingClientRect(), d = editor.draft[editor.drag.id];
+  const ar = app.getBoundingClientRect(), d = edEnt(editor.drag.id);
+  if (!editor.drag.moved && Math.hypot(e.clientX - editor.drag.x0, e.clientY - editor.drag.y0) < 6) return;   // u82: un toque solo ELIGE (no fija la posición por defecto)
+  editor.drag.moved = true;
   d.x = (e.clientX - editor.drag.ox - ar.left) / ar.width;
   d.y = (e.clientY - editor.drag.oy - ar.top) / ar.height;
   applyControls();
@@ -7937,47 +8152,56 @@ const edUp = (e) => {
     const b = editor.barPress; editor.barPress = null;
     if (e.type === 'pointerup' && !(e.target.closest && e.target.closest('.edBarra'))) { const r = b.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { e.stopPropagation(); b.click(); return; } }
   }
-  if (editor.drag && e.pointerId === editor.drag.pid) { storeCenterFromDom(editor.drag.id); editor.drag = null; }
+  if (editor.drag && e.pointerId === editor.drag.pid) { if (editor.drag.moved) storeCenterFromDom(editor.drag.id); editor.drag = null; }
   if (!(e.target.closest && e.target.closest('.edBarra'))) e.stopPropagation();
 };
 window.addEventListener('pointerup', edUp, true); window.addEventListener('pointercancel', edUp, true);
 edTam.addEventListener('input', () => {
   if (!editor.sel) return;
-  const d = editor.draft[editor.sel]; d.s = clampS(edTam.value / 100); edTamV.textContent = edTam.value + '%';
+  const d = edEnt(editor.sel); d.s = clampS(edTam.value / 100); edTamV.textContent = edTam.value + '%';
   applyControls();
 });
-edOpa.addEventListener('input', () => { editor.opa = Math.max(0.3, Math.min(1, edOpa.value / 100)); edSyncOpa(); applyControls(); });
+edOpa.addEventListener('input', () => {
+  const v = Math.max(0.3, Math.min(1, edOpa.value / 100));
+  if (editor.sel) edEnt(editor.sel).o = v; else modoCfg().o = v;
+  edSyncOpa(); applyControls();
+});
+for (const b of document.querySelectorAll('#edModo button')) b.addEventListener('click', () => edModo(b.dataset.m));
+{ const b = document.getElementById('edMas'); if (b) b.addEventListener('click', () => edAbrir(!editor.abierto)); }
+{ const b = document.getElementById('edCopiar'); if (b) b.addEventListener('click', () => {   // u82: copiar esta disposición a todos los modos
+  const src = JSON.stringify(modoCfg()); for (const m of CTRL_MODOS) if (m !== editor.modo) editor.draft[m] = JSON.parse(src);
+  b.textContent = '¡COPIADO!'; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'COPIAR A TODOS LOS MODOS'; }, 1400);
+}); }
 for (const b of document.querySelectorAll('#edVista button')) b.addEventListener('click', () => edView(b.dataset.v));
 document.getElementById('edGuardar').addEventListener('click', () => closeEditor(true));
 document.getElementById('edCancelar').addEventListener('click', () => closeEditor(false));
-document.getElementById('edReset').addEventListener('click', () => { editor.draft = {}; editor.opa = 1; edSelect(null); edSyncOpa(); applyControls(); });
+document.getElementById('edReset').addEventListener('click', () => { editor.draft[editor.modo] = { c: {}, o: 1 }; edSelect(null); edSyncOpa(); applyControls(); });   // u82: restablece SOLO este modo (al nuevo por defecto)
 const edOcultar = document.getElementById('edOcultar');
 function edOcultosRender() {
   const box = document.getElementById('edOcultos'); if (!box) return;
   if (!editor.on) { box.hidden = true; box.innerHTML = ''; return; }
   const cfg = liveCtrl();
-  const hid = BTN_IDS.filter((id) => cfg[id] && cfg[id].hide);
+  const hid = BTN_IDS.filter((id) => ctrlHidden(id));
   box.hidden = hid.length === 0;
   box.innerHTML = hid.length ? ('<span style="opacity:.8">OCULTOS:</span> ' + hid.map((id) => `<button class="edChip" data-show="${id}">${CTRL[id].name} <b>MOSTRAR</b></button>`).join('')) : '';
   if (edOcultar) {
     const id = editor.sel;
     const can = id && id !== 'joy' && BTN_IDS.includes(id);
     edOcultar.disabled = !can;
-    const hidden = can && cfg[id] && cfg[id].hide;
+    const hidden = can && ctrlHidden(id);
     edOcultar.textContent = hidden ? 'MOSTRAR BOTÓN' : 'OCULTAR BOTÓN';
   }
 }
 if (edOcultar) edOcultar.addEventListener('click', () => {
   const id = editor.sel; if (!id || id === 'joy' || !BTN_IDS.includes(id)) return;
-  const d = editor.draft[id] || (editor.draft[id] = { s: 1 });
-  d.hide = !d.hide;
-  if (!d.hide && d.x == null && (d.s == null || d.s === 1)) { /* keep */ }
+  const h = !ctrlHidden(id), d = edEnt(id);
+  d.hide = h; const df = defCtrl(id); if (!!(df && df.hide) === h) delete d.hide;
   applyControls(); edOcultosRender();
 });
 document.getElementById('edOcultos') && document.getElementById('edOcultos').addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-show]'); if (!b) return;
-  const id = b.dataset.show; if (!editor.draft[id]) return;
-  delete editor.draft[id].hide;
+  const id = b.dataset.show; const d = edEnt(id), df = defCtrl(id);
+  if (df && df.hide) d.hide = false; else delete d.hide;
   applyControls(); edSelect(id); edOcultosRender();
 });
 document.getElementById('ajEditar').addEventListener('click', openEditor);
@@ -8018,7 +8242,7 @@ btnAjAsist.addEventListener('click', () => setAimAssist(!AJ.aimAssist));
 setAimAssist(AJ.aimAssist);
 // update 30: cabezazos, salto automático, porteros mejorados y cambio de jugador (2 VS 2)
 const AJ30 = [['ajCabezazos', 'cabezazos', 'CABEZAZOS (SALTAR A BALONES ALTOS)'], ['ajSaltoAuto', 'saltoAuto', 'SALTO AUTOMÁTICO A BALONES ALTOS'],
-  ['ajPorteros', 'porteros', 'PORTEROS: SALTO Y ESTIRADA ALTA'], ['ajCabCirculo', 'cabCirculo', 'CABEZAZO SOLO DENTRO DEL CÍRCULO DE CAÍDA'], ['ajTrampa', 'trampaApunta', 'BALÓN TRAMPA: APUNTAS Y SIGUES CON TU BALÓN'], ['ajDiscos', 'discos2v2', '2 VS 2: CÍRCULOS AZUL (TU EQUIPO) / ROJO (RIVALES)'], ['ajCambio', 'cambio', '2 VS 2: PASE SIN BALÓN = CAMBIAR DE JUGADOR']];
+  ['ajPorteros', 'porteros', 'PORTEROS: SALTO Y ESTIRADA ALTA'], ['ajCabCirculo', 'cabCirculo', 'CABEZAZO SOLO DENTRO DEL CÍRCULO DE CAÍDA'], ['ajTrampa', 'trampaApunta', 'BALÓN TRAMPA: APUNTAS Y SIGUES CON TU BALÓN'], ['ajDiscos', 'discos2v2', '2 VS 2: CÍRCULOS AZUL (TU EQUIPO) / ROJO (RIVALES)']];
 function setAj30(id, k, txt, on) { AJ[k] = !!on; saveAjustes(); if (k === 'discos2v2' && typeof applyTeamDiscs === 'function' && user) applyTeamDiscs(); const b = document.getElementById(id); if (b) { b.textContent = txt + ': ' + (AJ[k] ? 'SÍ' : 'NO'); b.classList.toggle('on', AJ[k]); } }
 for (const [id, k, txt] of AJ30) { const b = document.getElementById(id); if (b) b.addEventListener('click', () => setAj30(id, k, txt, !AJ[k])); setAj30(id, k, txt, AJ[k]); }
 applyComboTR();   // update 38: TURBO simple, sin botón REGATE (antes lo llamaba el ajuste turboRegate)
@@ -8058,7 +8282,7 @@ Object.assign(window.__game, {
   SKINS, probModel, glowN: () => GLOW_MATS.size, skinsSt: () => SKINS_ST, skinsReload: () => { SKINS_ST = skinsLoad(); return refreshSkinsVisual(); }, skinComprar, skinEquipar, skinOf, refreshSkinsVisual, applySkin, tiendaSkinVer, renderProbador, prog: () => PROG, retratos: () => { for (const k of [...PORT_DIRTY]) portraitNow(k); return PORTRAITS; },   // (tests: pinta ya lo pendiente)
  
   giveBall: (who) => giveBall(who === 'gkA' ? gkA : who === 'gkB' ? gkB : who === 'rival' ? rival : who === 'mateA' ? mateA : who === 'mateB' ? mateB : user), AI,   // update 22 (pruebas IA)
-  predictFlight, TRUNK, trunkParams, trunkTir, trunkPre, trunkSpeed, trunkLobSpeed, CHG, chgPerfect, aim, getChgArrow: () => chgArrow, shotGroundPath, effectPlan,   // u80
+  predictFlight, TRUNK, trunkParams, trunkTir, trunkPre, trunkSpeed, trunkLobSpeed, CHG, chgPerfect, aim, getChgArrow: () => chgArrow, shotGroundPath, effectPlan, ESP_AIM, espAimHit, espAimOf, espAiAim, espUse, getEspAim: () => espAimMesh,   // u80
   get aim() { return aim; },
   get menuChars() { return menuChars; }, get PORTRAITS() { return PORTRAITS; },
   comp: { newTorneo, newLiga, compRecord, standings, simScore, simPens, roundRobin, compRng, compNextOpp, compUserAlive, openComp: (t, f) => openComp(t, f), compPlay: () => compPlay(), compAfterMatch: (a, b) => compAfterMatch(a, b), get COMP() { return COMP; }, KEY: COMP_KEY },
@@ -8069,7 +8293,7 @@ Object.assign(window.__game, {
   openSettings: (from) => openAjustes(from), closeSettings: () => closeAjustes(),
   openEditor: () => openEditor(), closeEditor: (save) => closeEditor(save),
   get editor() { return editor; }, edSelect: (id) => edSelect(id), edView: (v) => edView(v),
-  setCtrl: (id, v) => { const t = editor.on ? editor.draft : AJ.ctrl; t[id] = Object.assign(t[id] || { s: 1 }, v); applyControls(); },
+  setCtrl: (id, v) => { const t = liveCtrl(); t[id] = Object.assign(t[id] || {}, v); applyControls(); }, ctrlModo: () => ctrlModo(), edModo: (m) => edModo(m), DEF82, GK82, DIOSES_T, gkKeepers: () => [gkA, gkB], goalCenter,
   ctrlRect: (id) => { const r = CTRL[id].el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; },
 });
 Object.defineProperty(window.__game, 'menuSel', { get: () => sel });
@@ -8314,7 +8538,7 @@ function trampaStart(a) {
     const head = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.1, 3).rotateX(-Math.PI / 2).translate(0, 0, -0.55), m); head.scale.y = 0.05; head.name = 'punta';
     g.add(body, head); g.renderOrder = 4; scene.add(g); trampaArrow = g;
   }
-  trampaArrow.visible = true; showBanner('APUNTA EL BALÓN FALSO', 'bAzul', 900); LOG('trampa_apunta', a, {});
+  trampaArrow.visible = true; if (a === user) espIcon(a, 'APUNTA', '#ffffff', 0.9, 0.7); LOG('trampa_apunta', a, {});   // u82: sin cartel grande
 }
 function trampaFire(tgt) {
   if (!trampa) return; const a = trampa.a; trampa = null; if (trampaArrow) trampaArrow.visible = false;
@@ -8616,17 +8840,7 @@ function espVentosa(dt) {
   if (show) { const L = from.distanceTo(cupP); V.band.position.copy(from); V.band.lookAt(cupP); V.band.scale.set(1 + (V.hit ? 0.6 : 0), 1 + (V.hit ? 0.6 : 0), Math.max(0.05, L)); }
 }
 
-// ---------- CAMBIO DE JUGADOR (ajuste opcional) ----------
-function swapControl() {
-  if (!is2v2() || !mateA || S.mode !== 'play') return false;
-  const o = user; user = mateA; mateA = o;
-  const tri = o.marker; if (tri) { o.root.remove(tri); user.root.add(tri); user.marker = tri; o.marker = null; }
-  user.ring.material.color.setHex(0x3d8bff); mateA.ring.material.color.setHex(0x8fbcff); applyTeamDiscs();
-  for (const x of [user, mateA]) { x.aiS = null; x.jumpQ = null; x.headAssist = null; x.supP = null; }
-  releaseShoot(true); aimEnd(null, true);
-  espSetBtnLabel(); sfx.dribble(); LOG('cambio_jugador', user, {});
-  return true;
-}
+// u82 (t174u): fuera el CAMBIO DE JUGADOR y el PÍDELA: en 2 VS 2 llevas siempre a tu bestia y el compañero es un bot autónomo.
 // ---------- BOTÓN PASE ----------
 const btnPase = document.getElementById('btnPase'), cargaPase = document.getElementById('cargaPase');
 function userPass(lofted) {
@@ -8645,8 +8859,6 @@ function paseDown(e) {
   if (S.mode !== 'play' || S.paused || !user) return;
   if (!ball.owner && headersOn() && (S.uAir || user.jumping)) { userHeader('pase'); return; }   // balón aéreo: pase de cabeza
   if (ball.owner === user) { input.paseT0 = performance.now(); return; }
-  if (is2v2() && ball.owner === mateA) { input.askT = S.t + 1.6; espIcon(user, '¡PÁSALA!', '#7fd3ff', 1.2, 1.2); LOG('pide_balon', user, {}); return; }
-  if (is2v2() && AJ.cambio) swapControl();
 }
 function paseUp() {
   if (btnPase) btnPase.classList.remove('pulsado');
@@ -8676,15 +8888,7 @@ function u30UI() {
     const t = btnAlto && btnAlto.querySelector('.btnTxt'); if (t) t.textContent = air ? 'CABEZA' : 'TIRO';
   }
   { const ap = !user || !mateOf(user); if (btnChutar._ap !== ap) { btnChutar._ap = ap; btnChutar.classList.toggle('apagado', ap); } }   // u61: PASE sin compañero (1 VS 1) = apagado
-  if (btnPase && is2v2()) {
-    const has = ball.owner === user, mateHas = ball.owner === mateA;
-    const lbl = air ? 'PASE' : has ? (input.paseT0 && performance.now() - input.paseT0 >= PASE_HOLD_MS ? 'ELEVADO' : 'PASE') : mateHas ? 'PÍDELA' : AJ.cambio ? 'CAMBIO' : 'PASE';
-    const t = btnPase._txt || (btnPase._txt = btnPase.querySelector('.btnTxt')); if (t && t._l !== lbl) { t._l = lbl; t.textContent = lbl; }
-    btnPase.classList.toggle('apagado', !has && !mateHas && !air && !AJ.cambio);
-    btnPase.classList.toggle('sugerido', has && (S.mateAsk || 0) > S.t);
-    const f = input.paseT0 && has ? Math.min(1, (performance.now() - input.paseT0) / PASE_HOLD_MS) : 0;
-    if (cargaPase) { const v = Math.round(289 * (1 - f)); if (cargaPase._v !== v) { cargaPase._v = v; cargaPase.style.strokeDashoffset = v; } }
-  }
+  { const sg = is2v2() && ball.owner === user && (S.mateAsk || 0) > S.t; if (btnChutar._sg !== sg) { btnChutar._sg = sg; btnChutar.classList.toggle('sugerido', sg); } }   // u82: el compañero bot pide el balón -> el PASE late
   // quién lleva el balón (2 VS 2): aro amarillo bajo el poseedor
   if (!possRing) { possRing = ring(0xffd23f, 1.25 * ESCALA); possRing.position.y = 0.035; possRing.visible = false; scene.add(possRing); }
   const o = ball.owner, show = is2v2() && o && !o.keeper;
@@ -8775,7 +8979,7 @@ Object.assign(window.__game, {
   is2v2: () => is2v2(), fieldPlayers: () => fieldPlayers(), AI_STAT, mateOf: (a) => mateOf(a),
   pass: (lofted) => userPass(!!lofted), pressPase: () => paseDown(), releasePase: () => paseUp(),
   header: (intent) => userHeader(intent || 'tiro'), aerialPlan: (a) => aerialPlan(a || user, 1.2),
-  swap: () => swapControl(), passBall: (a, m, lofted) => passBall(a, m, lofted), startJump, doHeader,
+passBall: (a, m, lofted) => passBall(a, m, lofted), startJump, doHeader,
   gkJump: (k, bz, tt) => startGkJump(k, bz, tt), startDive: (k, bx, bz) => startDive(k, bx, bz),
   open2v2, close2v2, play2v2, M2, ai2Raw,
 });
@@ -8803,7 +9007,7 @@ Object.assign(window.__game, { tryDash, espPinch, CACTUS_T, ALL_CHARS, GK_CHARS,
 // primer toque (política de autoplay + arranque más rápido). Va por WebAudio (GainNode) para poder hacer fundidos también en iOS
 // (allí audio.volume es de solo lectura). Suena SOLO en el menú; al empezar el partido se funde y se pausa; vuelve al volver al menú.
 const MUS = { el: null, g: null, gesto: false, playing: false, vol: 0.32, src: '', tp: 0, err: null };
-function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=81' : 'assets/audio/menu_musica.mp3?v=81'; }
+function musSrc() { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/audio/menu_musica.ogg?v=82' : 'assets/audio/menu_musica.mp3?v=82'; }
 function musInit() {
   if (MUS.el) return;
   const el = MUS.el = new Audio(); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous'; MUS.src = el.src = musSrc();
@@ -8886,7 +9090,7 @@ Object.defineProperty(window.__game, 'vp', { get: () => lastVP });
     setTimeout(regaloBanner, 1100);   // update 47: después del fundido de la pantalla de carga
     requestAnimationFrame(frame);
     if (BOOT) { BOOT.set(0.96); requestAnimationFrame(() => requestAnimationFrame(() => BOOT.done())); }   // fundido cuando el menú ya está pintado
-    if (AJ.campo === 'champions') setTimeout(() => { try { estelarCargar(); } catch (_) {} }, 700);   // u77: el glb del estadio se pide ya (en paralelo al campo base), sin esperar a que este termine
+    if (esGlb(AJ.campo)) setTimeout(() => { try { estelarCargar(AJ.campo); } catch (_) {} }, 700);   // u77: el glb del estadio se pide ya (en paralelo al campo base), sin esperar a que este termine
     campoReady = load('assets/campo.glb?' + ASSET_V).then((campo) => { setupField(campo); window.__game.ready = true; });
     await campoReady;
   } catch (err) {

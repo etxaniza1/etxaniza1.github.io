@@ -3,8 +3,8 @@
 // SOLO ASPECTO: colores de campo.glb (suelo, líneas, vallas, porterías, red) + decorado exterior low-poly.
 // Nada jugable cambia: el campo, las vallas, las porterías y la red son los mismos del estadio (la física va por constantes en main.js).
 // Rendimiento móvil: todo el decorado se FUSIONA en 3 mallas (props con contorno toon, planos, brillos) + cielo + partículas.
-export const CAMPOS = ['estadio', 'volcan', 'hielo', 'setas', 'champions'];   // u70: CHAMPIONS STADIUM
-export const CAMPO_NOM = { estadio: 'ESTADIO', volcan: 'VOLCÁN', hielo: 'HIELO', setas: 'BOSQUE DE SETAS', champions: 'CHAMPIONS STADIUM', aleatorio: 'ALEATORIO' };
+export const CAMPOS = ['estadio', 'volcan', 'hielo', 'setas', 'champions', 'dioses'];   // u82b: + OLIMPO   // u70: CHAMPIONS STADIUM
+export const CAMPO_NOM = { estadio: 'ESTADIO', volcan: 'VOLCÁN', hielo: 'HIELO', setas: 'BOSQUE DE SETAS', champions: 'CHAMPIONS STADIUM', dioses: 'OLIMPO', aleatorio: 'ALEATORIO' };
 // gradas, rótulos, marcador, banquillos, árboles, cuenco de hormigón, barandillas: fuera (los sustituye el decorado del tema)
 const HIDE = /^(Grada_|Texto_|Publicidad_|Marcador|Banquillos_|PortaBalones_|Arboles|Bordillo|Muros|Porteria_Propia_Marco)/;
 const CROP = /^Banderines/;   // vallas + porterías + banderines (y restos de gradas que se recortan)
@@ -697,7 +697,7 @@ export function buildLife(T, key, o = {}) {
   const r = rng(0x573001 + (key.length * 17));
   const baja = !!o.baja;
   const wx = 22.25, wy = 29.35;
-  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : key === 'volcan' || key === 'champions' ? 0 : 240;   // u65: el VOLCÁN sin público   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
+  const nCrowd = (typeof location !== 'undefined' && /[?&]nocrowd=1/.test(location.search)) ? 0 : baja ? 0 : o.lite ? 0 : key === 'volcan' || key === 'champions' || key === 'dioses' ? 0 : 240;   // u65: el VOLCÁN sin público   // u57b: público solo en escritorio (Alta/Ultra): en móvil costaba FPS; Baja: sin público   // nocrowd=1: solo pruebas de rendimiento
   // u57b: figuras low-poly tipo Brawl (cabeza redonda + cuerpo + brazos), opacas, sin textura ni discard:
   // 3 InstancedMesh (cuerpos brazos arriba / abajo, cabezas). Sombreado horneado en color de vértice x color de instancia.
   const nUp = Math.ceil(nCrowd * 0.55), nDn = nCrowd - nUp;
@@ -797,7 +797,7 @@ export function buildLife(T, key, o = {}) {
   }
   boards.instanceMatrix.needsUpdate = true;
   boards.frustumCulled = false; boards.userData.deco = true;
-  if (key !== 'estadio' && key !== 'champions') flags.add(boards);
+  if (key !== 'estadio' && key !== 'champions' && key !== 'dioses') flags.add(boards);
   group.add(flags);
 
   // focos (conos aditivos baratos); fuera en Baja
