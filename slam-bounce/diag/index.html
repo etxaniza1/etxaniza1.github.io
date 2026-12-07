@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <title>Kevin · diagnóstico de rig</title>
+  <style>
+    :root { --bg:#0b0920; --card:#1b0f3dd9; --line:#120a2b; --txt:#f4efff; --muted:#c9b8ff; --acc:#ff9a3d; --acc2:#ff7a1f; --blue:#4ea3ff; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family:system-ui,sans-serif; overflow:hidden; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #hud { position:fixed; top:0; left:0; right:0; z-index:2; padding:max(8px,env(safe-area-inset-top)) 12px 0; pointer-events:none; text-shadow:0 1px 0 #120a2b; }
+    #hud h1 { margin:0; font-size:14px; letter-spacing:.04em; }
+    #hud p { margin:2px 0 0; font-size:11px; color:var(--muted); max-width:56ch; }
+    #err { color:#ff6b6b; font-size:12px; margin-top:4px; white-space:pre-wrap; pointer-events:none; }
+    #tags { position:fixed; top:auto; left:0; right:0; bottom:auto; z-index:2; pointer-events:none; font:700 12px/1 system-ui; }
+    .tag { position:absolute; background:#120a2bcc; color:#fff; padding:5px 8px; border-radius:8px; }
+    #ui { position:fixed; z-index:3; display:flex; flex-direction:column; gap:7px; }
+    .row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+    button { appearance:none; border:3px solid var(--line); border-radius:12px; background:var(--card); color:var(--txt);
+      font:650 12px/1.15 system-ui; padding:8px 10px; min-height:40px; box-shadow:0 3px 0 var(--line); cursor:pointer; }
+    button.on, button:active { background:linear-gradient(var(--acc),var(--acc2)); color:#1a0c00; transform:translateY(1px); box-shadow:0 2px 0 #7a3a00; }
+    button.blue.on { background:linear-gradient(#7eb6ff,#3a7dff); color:#041019; }
+    @media (orientation:portrait) {
+      #ui { left:0; right:0; bottom:0; padding:8px max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+        background:linear-gradient(transparent,#0b0920f0 22%); }
+      #grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; width:100%; }
+      #grid button { width:100%; }
+    }
+    @media (orientation:landscape) {
+      #ui { top:0; right:0; bottom:0; width:min(36vw,280px); overflow:auto;
+        padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 10px;
+        background:linear-gradient(to left,#0b0920f2 72%,#0b092000); }
+      #grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+      #grid button { width:100%; min-height:36px; font-size:11px; }
+    }
+    @media (orientation:landscape) and (max-height:400px) {
+      button { min-height:32px; padding:4px 7px; font-size:11px; border-width:2px; }
+    }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1>Diagnóstico del rig de Kevin</h1>
+    <p>Izquierda: Kevin original de Aritz. Derecha: maniquí Mixamo (el movimiento “oficial” de los huesos). Sin IK ni capas.</p>
+    <div id="err"></div>
+  </div>
+  <div id="tags">
+    <div class="tag" id="tagL">Kevin (Aritz)</div>
+    <div class="tag" id="tagR">Mixamo (referencia)</div>
+  </div>
+  <div id="ui">
+    <div class="row" id="modes"></div>
+    <div id="grid"></div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    
+    const errs=[];
+    const elErr=document.getElementById('err');
+    const showErr=m=>{ errs.push(m); elErr.textContent=errs.slice(-4).join('\n'); };
+    addEventListener('error', e=>showErr(e.message||String(e)));
+    addEventListener('unhandledrejection', e=>showErr(e.reason?.message||String(e.reason)));
+
+    const CLIPS=['Idle','Running','Dribble','Jump','Victory'];
+    const LOOP=new Set(['Idle','Running','Dribble']);
+
+    const renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setClearColor(0x0b0920,1);
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    document.body.prepend(renderer.domElement);
+
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color(0x0b0920);
+    scene.fog=new THREE.Fog(0x0b0920, 12, 24);
+    const camera=new THREE.PerspectiveCamera(42, innerWidth/innerHeight, 0.05, 80);
+    const orbit={az:0.15, el:0.22, dist:5.4, target:new THREE.Vector3(0,0.95,0)}; let baseDist=5.4;
+
+    scene.add(new THREE.HemisphereLight(0xb8a8ff, 0x3a2050, 1.55));
+    const key=new THREE.DirectionalLight(0xfff0dc, 2.3); key.position.set(-4,14,9); scene.add(key);
+    const fill=new THREE.DirectionalLight(0x7a8cff, 0.8); fill.position.set(8,6,-6); scene.add(fill);
+
+    const GRAD=(()=>{ const t=new THREE.DataTexture(new Uint8Array([105,105,105,255,185,185,185,255,255,255,255,255]),3,1);
+      t.minFilter=t.magFilter=THREE.NearestFilter; t.needsUpdate=true; return t; })();
+    const toon=(c,o={})=>new THREE.MeshToonMaterial({color:c, gradientMap:GRAD, ...o});
+    const floor=new THREE.Mesh(new THREE.CircleGeometry(8,64), toon(0xc45a28));
+    floor.rotation.x=-Math.PI/2; scene.add(floor);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(1.7,1.86,48), toon(0x2a1a6a));
+    ring.rotation.x=-Math.PI/2; ring.position.y=0.004; scene.add(ring);
+
+    function fitCam(){
+      const asp=innerWidth/Math.max(1,innerHeight);
+      camera.aspect=asp; camera.fov=asp<1?48:42; orbit.dist=Math.max(orbit.dist, asp<1?6.8:4.8); if(asp<1) orbit.target.y=0.9;
+      const shift=asp>=1? orbit.dist*0.16 : 0;
+      const el=THREE.MathUtils.clamp(orbit.el,0.06,1.2);
+      const x=Math.sin(orbit.az)*Math.cos(el)*orbit.dist;
+      const y=Math.sin(el)*orbit.dist;
+      const z=Math.cos(orbit.az)*Math.cos(el)*orbit.dist;
+      camera.position.set(orbit.target.x+x-shift, orbit.target.y+y, orbit.target.z+z);
+      camera.lookAt(orbit.target.x-shift*0.25, orbit.target.y, orbit.target.z);
+      camera.updateProjectionMatrix();
+    }
+    let ptr=null, lastPinch=0;
+    const onDown=e=>{
+      if(e.target!==renderer.domElement) return;
+      renderer.domElement.setPointerCapture(e.pointerId);
+      if(!ptr) ptr={id:e.pointerId,x:e.clientX,y:e.clientY};
+      else { lastPinch=Math.hypot(e.clientX-ptr.x,e.clientY-ptr.y)||1; ptr.pinching=true; ptr.id2=e.pointerId; ptr.x2=e.clientX; ptr.y2=e.clientY; }
+    };
+    const onMove=e=>{
+      if(!ptr) return;
+      if(ptr.pinching){
+        if(e.pointerId===ptr.id){ptr.x=e.clientX;ptr.y=e.clientY;}
+        if(e.pointerId===ptr.id2){ptr.x2=e.clientX;ptr.y2=e.clientY;}
+        const d=Math.hypot(ptr.x2-ptr.x,ptr.y2-ptr.y);
+        if(lastPinch) orbit.dist=THREE.MathUtils.clamp(orbit.dist*(lastPinch/Math.max(d,1)),2.4,12);
+        lastPinch=d; return;
+      }
+      if(e.pointerId!==ptr.id) return;
+      const dx=e.clientX-ptr.x, dy=e.clientY-ptr.y; ptr.x=e.clientX; ptr.y=e.clientY;
+      orbit.az-=dx*0.007; orbit.el=THREE.MathUtils.clamp(orbit.el+dy*0.006,0.06,1.2);
+    };
+    const onUp=e=>{ if(!ptr) return; if(ptr.pinching&&(e.pointerId===ptr.id||e.pointerId===ptr.id2)){ptr=null;lastPinch=0;return;} if(e.pointerId===ptr.id) ptr=null; };
+    renderer.domElement.addEventListener('pointerdown',onDown);
+    renderer.domElement.addEventListener('pointermove',onMove);
+    renderer.domElement.addEventListener('pointerup',onUp);
+    renderer.domElement.addEventListener('pointercancel',onUp);
+    renderer.domElement.addEventListener('wheel',e=>{ e.preventDefault(); orbit.dist=THREE.MathUtils.clamp(orbit.dist*(1+Math.sign(e.deltaY)*0.08),2.4,12); },{passive:false});
+
+    const OUTLINE=new THREE.MeshBasicMaterial({color:0x120a2b, side:THREE.BackSide, toneMapped:false});
+    function toonify(root, outline=true){
+      root.traverse(o=>{
+        if(!o.isMesh) return;
+        o.frustumCulled=false;
+        const src=o.material;
+        const mats=(Array.isArray(src)?src:[src]).map(m=>{
+          const n=new THREE.MeshToonMaterial({ map:m.map||null, color:m.map?0xffffff:(m.color?m.color.clone():new THREE.Color(0xffffff)), gradientMap:GRAD, side:m.side??THREE.FrontSide });
+          if(n.map) n.map.colorSpace=THREE.SRGBColorSpace;
+          return n;
+        });
+        o.material=Array.isArray(src)?mats:mats[0];
+        if(outline && o.isSkinnedMesh){
+          const ol=new THREE.SkinnedMesh(o.geometry, OUTLINE);
+          ol.bind(o.skeleton,o.bindMatrix); ol.bindMode=o.bindMode; ol.frustumCulled=false; ol.scale.setScalar(1.03);
+          o.parent.add(ol);
+        }
+      });
+    }
+    function heightOf(root){
+      root.updateMatrixWorld(true);
+      const b=new THREE.Box3().setFromObject(root);
+      return {h:Math.max(1e-4,b.max.y-b.min.y), minY:b.min.y, box:b};
+    }
+    function place(root, x, targetH){
+      const {h,minY}=heightOf(root);
+      root.scale.multiplyScalar(targetH/h);
+      root.updateMatrixWorld(true);
+      const b2=new THREE.Box3().setFromObject(root);
+      root.position.y -= b2.min.y;
+      root.position.x = x;
+      root.updateMatrixWorld(true);
+    }
+
+    const loader=new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    let mode='World', clip='Idle', showKevMan=false;
+    let kevin, kevMan, mixamo, mixKev, mixMix, gKev, gMix, clipsK={}, clipsM={};
+
+    function playAll(){
+      const kn=(mode==='World'?'World_':'Local_')+clip;
+      const mn='Mix_'+clip;
+      const loop=LOOP.has(clip);
+      const run=(mix, clips, name)=>{
+        if(!mix||!clips[name]) return;
+        mix.stopAllAction();
+        const a=mix.clipAction(clips[name]);
+        a.reset(); a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce, Infinity);
+        a.clampWhenFinished=!loop; a.fadeIn(0.08); a.play();
+      };
+      run(mixKev, clipsK, kn);
+      run(mixMix, clipsM, mn);
+      document.querySelectorAll('[data-clip]').forEach(b=>b.classList.toggle('on', b.dataset.clip===clip));
+      document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
+      document.querySelectorAll('[data-man]').forEach(b=>b.classList.toggle('on', showKevMan));
+    }
+
+    function buildUI(){
+      const modes=document.getElementById('modes');
+      const mk=(label, attrs, cls='')=>{
+        const b=document.createElement('button'); b.textContent=label; if(cls) b.className=cls;
+        for(const [k,v] of Object.entries(attrs)) b.dataset[k]=v;
+        return b;
+      };
+      const bW=mk('Delta mundial',{mode:'World'}); bW.classList.add('on');
+      const bL=mk('Copia local',{mode:'Local'},'blue');
+      const bS=mk('Huesos de Kevin',{man:'1'});
+      bW.addEventListener('pointerup',e=>{e.preventDefault(); mode='World'; playAll();});
+      bL.addEventListener('pointerup',e=>{e.preventDefault(); mode='Local'; playAll();});
+      bS.addEventListener('pointerup',e=>{
+        e.preventDefault(); showKevMan=!showKevMan;
+        if(kevin) kevin.visible=!showKevMan;
+        if(kevMan) kevMan.visible=showKevMan;
+        playAll();
+      });
+      modes.append(bW,bL,bS);
+      const grid=document.getElementById('grid');
+      for(const c of CLIPS){
+        const b=mk(c,{clip:c});
+        if(c==='Idle') b.classList.add('on');
+        b.addEventListener('pointerup',e=>{e.preventDefault(); clip=c; playAll();});
+        grid.appendChild(b);
+      }
+    }
+    buildUI();
+
+    function updateTags(){
+      const asp=innerWidth/Math.max(1,innerHeight);
+      const mid=innerHeight*(asp<1?0.42:0.48);
+      const left=asp>=1? innerWidth*0.22 : innerWidth*0.22;
+      const right=asp>=1? innerWidth*0.52 : innerWidth*0.62;
+      const tL=document.getElementById('tagL'), tR=document.getElementById('tagR');
+      tL.style.left=left+'px'; tL.style.top=mid+'px';
+      tR.style.left=right+'px'; tR.style.top=mid+'px';
+    }
+
+    try {
+      const [gk, gm, gkm] = await Promise.all([
+        loader.loadAsync('./kevin.glb'),
+        loader.loadAsync('./mixamo.glb'),
+        loader.loadAsync('./kevin_man.glb'),
+      ]);
+      // Kevin mesh
+      const manRoot=gkm.scene;
+      manRoot.traverse(o=>{
+        if(o.isMesh && (o.name||'').includes('tripo')) o.visible=false;
+        if(o.isMesh && (o.name||'').toLowerCase().includes('icosphere')) o.visible=false;
+      });
+      gKev=new THREE.Group(); kevin=gk.scene; toonify(kevin); gKev.add(kevin);
+      kevMan=manRoot; toonify(kevMan,false); kevMan.visible=false; gKev.add(kevMan);
+      scene.add(gKev);
+      gMix=new THREE.Group(); mixamo=gm.scene; toonify(mixamo,false); gMix.add(mixamo); scene.add(gMix);
+
+      const TARGET=1.8;
+      // feet to 0 in local, then scale the group
+      for (const ch of [kevin, kevMan]) {
+        ch.updateMatrixWorld(true);
+        const bb=new THREE.Box3().setFromObject(ch);
+        ch.position.y -= bb.min.y;
+      }
+      place(gKev, -0.95, TARGET);
+      place(gMix,  0.95, TARGET);
+
+      // mixers: mesh and man share? they're different roots with their own animations
+      mixKev=new THREE.AnimationMixer(gKev); // won't work across two skeletons in one mixer if clips are bound to node names...
+      // Better: two mixers for the two kevin assets, play both when toggling isn't enough — play the visible one.
+      // Clips are on their own gltfs. Use separate mixers.
+      window._mixers = {
+        kev: new THREE.AnimationMixer(kevin),
+        kevMan: new THREE.AnimationMixer(kevMan),
+        mix: new THREE.AnimationMixer(mixamo),
+      };
+      const mapClips=(anims, prefixStrip=null)=>{
+        const o={};
+        for(const c of anims) o[c.name]=c;
+        return o;
+      };
+      clipsK = mapClips(gk.animations);
+      const clipsKM = mapClips(gkm.animations);
+      clipsM = mapClips(gm.animations);
+      // rewrite playAll to use the three mixers
+      playAll = function(){
+        const kn=(mode==='World'?'World_':'Local_')+clip;
+        const mn='Mix_'+clip;
+        const loop=LOOP.has(clip);
+        const run=(mix, bag, name)=>{
+          if(!mix||!bag[name]) { console.warn('missing', name, bag&&Object.keys(bag)); return; }
+          mix.stopAllAction();
+          const a=mix.clipAction(bag[name]);
+          a.reset(); a.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce, Infinity);
+          a.clampWhenFinished=!loop; a.play();
+        };
+        run(window._mixers.kev, clipsK, kn);
+        run(window._mixers.kevMan, clipsKM, kn);
+        run(window._mixers.mix, clipsM, mn);
+        document.querySelectorAll('[data-clip]').forEach(b=>b.classList.toggle('on', b.dataset.clip===clip));
+        document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on', b.dataset.mode===mode));
+        document.querySelectorAll('[data-man]').forEach(b=>b.classList.toggle('on', showKevMan));
+      };
+      playAll();
+      window.__diag={play: (c,m)=>{ if(c) clip=c; if(m) mode=m; playAll(); }, clip:()=>clip, mode:()=>mode, errs, ready:true, clips:{k:Object.keys(clipsK), m:Object.keys(clipsM)}};
+    } catch(e){
+      showErr('Carga: '+(e.message||e));
+      window.__diag={ready:false, errs};
+    }
+
+    addEventListener('resize', ()=>{ renderer.setSize(innerWidth,innerHeight); updateTags(); });
+    updateTags();
+
+    let last=performance.now();
+    function loop(now){
+      const dt=Math.min(0.05,(now-last)/1000); last=now;
+      if(window._mixers){ for(const m of Object.values(window._mixers)) m.update(dt); }
+      // keep characters centered: cancel horizontal travel of the group by recentering on hips xz relative to start
+      fitCam(); renderer.render(scene,camera); requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
