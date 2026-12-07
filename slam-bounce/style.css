@@ -234,3 +234,23 @@ body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(s
 #drHelp p{margin:6px 0 2px;color:#ffd23d}
 #drHelp ul{margin:2px 0 4px 16px;padding:0;color:#e9e4ff}
 #drHelp b{color:#fff}
+
+/* ===== update 17: barra de tiro estilo cristal ===== */
+#meter{width:30px!important;height:132px!important;border:none!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important}
+#meter .track{position:absolute;left:7px;top:0;width:16px;height:100%;border-radius:10px;background:linear-gradient(180deg,#0e2468f2,#0a1745f2);border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 2px #0a1745,0 0 14px rgba(79,214,255,.55),inset 0 0 8px rgba(0,0,0,.6);overflow:visible;
+  background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 1px,transparent 1px 10%),linear-gradient(180deg,#0e2468f2,#0a1745f2)}
+#meter .fill{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:7px!important;background:linear-gradient(0deg,#1f7bff,#4fd6ff 70%,#bff3ff)!important;box-shadow:0 0 10px rgba(79,214,255,.8)!important;z-index:1}
+#meter .zone{position:absolute!important;left:-9px!important;right:-9px!important;bottom:80%;height:13%;border-radius:7px!important;background:linear-gradient(90deg,#3dff7a40,#3dff7a88,#3dff7a40)!important;border:2px solid #7dffa6!important;box-shadow:0 0 12px #3dff7acc!important;z-index:2;pointer-events:none}
+#meter .zone span{position:absolute;left:30px;top:50%;transform:translateY(-50%);font-size:9px;letter-spacing:.8px;color:#9dffbd;opacity:.9;white-space:nowrap;-webkit-text-stroke:2.5px #0a1745;paint-order:stroke fill}
+#meter .knob{position:absolute;left:3px;width:24px;height:24px;margin-bottom:-12px;bottom:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffc04d,#ff7a1f 65%,#d9541f);border:3px solid #fff;box-shadow:0 0 0 2px #0a1745,0 0 12px rgba(255,150,40,.9);z-index:3}
+#meter .cue{position:absolute;left:44px;top:-4px;font-size:15px;color:#7dffa6;opacity:0;transform:scale(.7);transition:opacity .08s,transform .08s;-webkit-text-stroke:4px #0a1745;paint-order:stroke fill;white-space:nowrap}
+#meter.good .fill{background:linear-gradient(0deg,#19d86a,#7dffa6 70%,#e5ffee)!important;box-shadow:0 0 16px #3dff7a!important}
+#meter.good .zone{background:linear-gradient(90deg,#3dff7a80,#3dff7acc,#3dff7a80)!important;box-shadow:0 0 22px #3dff7a!important;animation:zonepulse .25s infinite alternate}
+#meter.good .knob{box-shadow:0 0 0 2px #0a1745,0 0 18px #3dff7a;border-color:#caffd9}
+#meter.good .cue{opacity:1;transform:scale(1.1)}
+#meter.near .zone{box-shadow:0 0 16px #ffd23d!important;border-color:#ffd23d!important}
+#meter.over .fill{background:linear-gradient(0deg,#ff3d2e,#ff9a8a)!important;box-shadow:0 0 12px #ff5a4e!important}
+#meter.over .knob{border-color:#ffb3ab;box-shadow:0 0 0 2px #0a1745,0 0 14px #ff5a4e}
+#meter.over .track{animation:meshake .12s infinite alternate}
+@keyframes zonepulse{to{transform:scaleX(1.12)}}
+@keyframes meshake{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}

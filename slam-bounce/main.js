@@ -327,26 +327,34 @@ function buildArena() {
   // canastas: torre de soporte hinchable + brazo + tablero + aro + red
   for (const s of [-1, 1]) {
     const sx = s * (RIMX + 2.35);
-    put(new THREE.CylinderGeometry(0.85, 0.95, 1.1, 26), PAL.blue, [sx, 0.55, 0]);
-    put(new THREE.TorusGeometry(0.88, 0.22, 10, 26), PAL.gold, [sx, 1.1, 0], [Math.PI / 2, 0, 0]);
-    put(post(2.55, 0.5), PAL.white, [sx, 0.9, 0]);   // update 14: el poste no asoma por encima del tablero
-    put(new THREE.TorusGeometry(0.47, 0.15, 10, 24), PAL.blue, [sx, 3.0, 0], [Math.PI / 2, 0, 0]);
-    put(new THREE.CylinderGeometry(0.4, 0.5, 0.22, 20), PAL.gold, [sx, 3.5, 0]);   // tapa del poste
+    // update 17: soporte moderno a juego con el pabellon (base acolchada azul, poste blanco brillante, luces cian)
+    put(new THREE.CylinderGeometry(1.05, 1.15, 0.9, 32), PAL.blue, [sx, 0.45, 0]);
+    put(new THREE.TorusGeometry(1.08, 0.14, 10, 32), PAL.white, [sx, 0.92, 0], [Math.PI / 2, 0, 0]);
+    put(new THREE.TorusGeometry(1.16, 0.06, 8, 32), 0x4fd6ff, [sx, 0.32, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(post(3.1, 0.4), PAL.white, [sx, 0.9, 0]);
+    put(new THREE.TorusGeometry(0.42, 0.06, 8, 24), 0x4fd6ff, [sx, 1.7, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.TorusGeometry(0.42, 0.06, 8, 24), 0x4fd6ff, [sx, 2.4, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 22), PAL.blue, [sx, 3.95, 0]);
     const armL = Math.abs(sx) - BX - 0.1;
-    put(tubeX(armL, 0.17), PAL.blue, [s * (BX + 0.08 + armL / 2), 3.55, 0]);
-    put(tubeX(armL * 0.8, 0.11), PAL.blue, [s * (BX + 0.08 + armL * 0.45), 3.0, 0], [0, 0, s * 0.38]);
+    put(tubeX(armL, 0.2), PAL.white, [s * (BX + 0.08 + armL / 2), 3.5, 0]);
+    put(tubeX(armL * 0.96, 0.05), 0x4fd6ff, [s * (BX + 0.08 + armL / 2), 3.72, 0], [0, 0, 0], [1, 1, 1], false);
+    put(tubeX(armL * 0.8, 0.13), PAL.white, [s * (BX + 0.08 + armL * 0.45), 2.95, 0], [0, 0, s * 0.38]);
     const g = new THREE.Group(); g.position.set(s * RIMX, RIMY, 0); scene.add(g);
     // tablero
     const bw = 2 * BOARD_HZ, bh = BOARD_Y1 - BOARD_Y0, by = (BOARD_Y0 + BOARD_Y1) / 2 - RIMY;
-    const boardTex = canvasTex(256, 160, (c, w, h) => {
-      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
-      c.strokeStyle = '#ff6a1f'; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
+    const boardTex = canvasTex(512, 320, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      const gl = c.createLinearGradient(0, 0, w, h); gl.addColorStop(0, 'rgba(205,235,255,.62)'); gl.addColorStop(0.5, 'rgba(160,210,255,.45)'); gl.addColorStop(1, 'rgba(215,240,255,.62)'); c.fillStyle = gl; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.moveTo(w * 0.12, 0); c.lineTo(w * 0.3, 0); c.lineTo(w * 0.05, h * 0.5); c.lineTo(0, h * 0.4); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 22; c.strokeRect(11, 11, w - 22, h - 22);
+      c.strokeStyle = '#4fd6ff'; c.lineWidth = 5; c.strokeRect(26, 26, w - 52, h - 52);
       const sw = 0.59 / bw * w, shh = 0.45 / bh * h, sy = h * (1 - (RIMY + 0.05 - BOARD_Y0) / bh);
-      c.lineWidth = 8; c.strokeRect(w / 2 - sw / 2, sy - shh, sw, shh);
+      c.strokeStyle = '#ff7a1f'; c.lineWidth = 12; c.strokeRect(w / 2 - sw / 2, sy - shh, sw, shh);
     });
-    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.07), [toonMat(0xe8e6ff), toonMat(0xe8e6ff), toonMat(0xe8e6ff), toonMat(0xe8e6ff), toonMat(0xffffff, { map: boardTex }), toonMat(0xffffff, { map: boardTex })]);
+    const glassFace = new THREE.MeshBasicMaterial({ map: boardTex, transparent: true, depthWrite: false });
+    const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.07), [toonMat(0xf4f9ff), toonMat(0xf4f9ff), toonMat(0xf4f9ff), toonMat(0xf4f9ff), glassFace, glassFace]);
     board.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
-    board.position.set(s * (BX - RIMX + 0.035), by, 0); g.add(board); addOutline(board);
+    board.position.set(s * (BX - RIMX + 0.035), by, 0); g.add(board);
     const flash = new THREE.Mesh(new THREE.PlaneGeometry(bw * 1.1, bh * 1.15), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     flash.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2; flash.position.set(s * (BX - RIMX - 0.02), by, 0); g.add(flash);
     // aro (grupo que se dobla con los mates)
@@ -2405,7 +2413,7 @@ const COURT_SKY = canvasTex(4096, Math.round(2 * CD * 4096 / (2 * CW)), (g, w, h
 });
 COURT_SKY.generateMipmaps = true; COURT_SKY.minFilter = THREE.LinearMipmapLinearFilter;
 const SKY = new THREE.Group(); scene.add(SKY);
-const SKY_BUBBLES = [];
+const SKY_BUBBLES = [], SKY_GULLS = [];
 {
   const RXr = CW + 9, RZb = CD + 7, ZF2 = 22, HC = 15;
   const zA = -RZb, zB = ZF2, zM = (zA + zB) / 2, zL = zB - zA;
@@ -2486,12 +2494,49 @@ const SKY_BUBBLES = [];
   // burbujas flotando
   const bubTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 20, 64, 64, 60); gr.addColorStop(0, 'rgba(180,225,255,0)'); gr.addColorStop(0.82, 'rgba(190,230,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,.9)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(44, 40, 11, 6, -0.7, 0, Math.PI * 2); g.fill(); });
   for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubTex, transparent: true, depthWrite: false, opacity: 0.85 })); const sc = 0.35 + Math.random() * 0.9; sp.scale.set(sc, sc, 1); sp.userData = { x: rand(-RXr + 3, RXr - 3), y: rand(0.5, 12), z: rand(zA + 2, CD + 10), sp: rand(0.15, 0.45), ph: rand(0, 6), sx: rand(0.2, 0.8) }; sp.userData.noMirror = true; SKY.add(sp); SKY_BUBBLES.push(sp); }
+  // ---- update 17: mas profundidad en el exterior (sol, nubes en capas con parallax, gaviotas) ----
+  const drawCloud = (g, x, y, sc, r) => {
+    const gr2 = g.createLinearGradient(0, y - sc * 0.9, 0, y + sc * 0.45); gr2.addColorStop(0, 'rgba(255,255,255,1)'); gr2.addColorStop(0.62, 'rgba(250,253,255,1)'); gr2.addColorStop(1, 'rgba(172,208,250,1)');
+    g.fillStyle = gr2; g.beginPath(); const n = 7;
+    for (let i = 0; i < n; i++) { const t = i / (n - 1), cx = x + (t - 0.5) * sc * 2.4, rr = sc * (0.4 + 0.55 * Math.sin(Math.PI * t) * (0.75 + r() * 0.45)); g.moveTo(cx + rr, y - rr * 0.2); g.arc(cx, y - rr * 0.2, rr, 0, Math.PI * 2); }
+    g.rect(x - sc * 1.4, y - sc * 0.05, sc * 2.8, sc * 0.32); g.fill();
+  };
+  const cloudTexes = [0, 1, 2].map((k) => canvasTex(512, 256, (g, w, h) => { let sd = 31 + k * 17; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.clearRect(0, 0, w, h); drawCloud(g, w / 2, h * 0.58, 62 + k * 8, r); }));
+  const CLOUD_SPR = [];
+  for (let i = 0; i < 22; i++) {
+    const back = i < 12, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexes[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.96 }));
+    const sc = rand(34, 70); sp.scale.set(sc * 2, sc, 1);
+    if (back) sp.position.set(rand(-120, 120), rand(2, 34), -rand(48, 125)); else { const sx = i % 2 ? 1 : -1; sp.position.set(sx * rand(48, 125), rand(2, 34), rand(-60, 30)); }
+    sp.renderOrder = -9; sp.userData.noMirror = true; sp.userData.vx = rand(0.4, 1.2); sp.userData.back = back; SKY.add(sp); CLOUD_SPR.push(sp);
+  }
+  SKY.userData.clouds = CLOUD_SPR;
+  const sunTex = canvasTex(512, 512, (g, w, h) => { const c = w / 2; const gl = g.createRadialGradient(c, c, 0, c, c, c); gl.addColorStop(0, 'rgba(255,255,240,1)'); gl.addColorStop(0.12, 'rgba(255,245,190,.95)'); gl.addColorStop(0.35, 'rgba(255,225,140,.35)'); gl.addColorStop(1, 'rgba(255,225,140,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h);
+    g.translate(c, c); for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); const rg = g.createLinearGradient(0, 0, c, 0); rg.addColorStop(0, 'rgba(255,250,210,.35)'); rg.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, -5); g.lineTo(c, -1); g.lineTo(c, 1); g.lineTo(0, 5); g.fill(); } });
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.95 })); sun.scale.set(70, 70, 1); sun.position.set(-48, 40, -125); sun.renderOrder = -8; sun.userData.noMirror = true; SKY.add(sun); SKY.userData.sun = sun;
+  const gullTex = canvasTex(64, 32, (g) => { g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(4, 20); g.quadraticCurveTo(18, 2, 32, 18); g.quadraticCurveTo(46, 2, 60, 20); g.stroke(); });
+  for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gullTex, transparent: true, depthWrite: false, fog: false })); sp.scale.set(2.2, 1.1, 1); sp.userData = { x: rand(-80, 80), y: rand(6, 22), z: -rand(40, 80), v: rand(2, 4), ph: rand(0, 6), noMirror: true }; SKY.add(sp); SKY_GULLS.push(sp); }
+  // ---- interior: columnas, halos de los focos, galerias en los testeros y tiras LED ----
+  { const cg = [], cr = [];
+    for (let x = -RXr + 6; x <= RXr - 5; x += 9) { cg.push(new THREE.CylinderGeometry(0.34, 0.38, HC - 0.2, 20).translate(x, (HC - 0.2) / 2, zA + 4.6)); cr.push(new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 1.2, zA + 4.6), new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 6.5, zA + 4.6), new THREE.TorusGeometry(0.4, 0.05, 6, 20).rotateX(Math.PI / 2).translate(x, 11.5, zA + 4.6)); }
+    SKY.add(new THREE.Mesh(mergeGeometries(cg), new THREE.MeshBasicMaterial({ color: 0xe6f1ff }))); SKY.add(new THREE.Mesh(mergeGeometries(cr), new THREE.MeshBasicMaterial({ color: 0x4fd6ff }))); }
+  { const strip = [], slabE = [], railE = [];
+    strip.push([2 * RXr, 0.08, 0.1, 0, 1.78, zA + 0.32], [2 * RXr, 0.08, 0.1, 0, y1 + 0.02, zA + 0.32]);
+    for (const sx of [-1, 1]) {
+      strip.push([0.1, 0.08, zL, sx * (RXr - 0.32), 1.78, zM], [0.1, 0.08, zL, sx * (RXr - 0.32), y1 + 0.02, zM]);
+      slabE.push([gd, 0.3, zL - gd - 6, sx * (RXr - gd / 2 - 0.3), gy, zM + gd / 2 - 1.5]);
+      for (let z = zA + gd + 3; z <= zB - 6; z += 1.4) railE.push([0.06, 1.0, 0.06, sx * (RXr - gd - 0.28), gy + 0.65, z]);
+      railE.push([0.1, 0.08, zL - gd - 6, sx * (RXr - gd - 0.28), gy + 1.18, zM + gd / 2 - 1.5]);
+    }
+    boxes(strip, new THREE.MeshBasicMaterial({ color: 0x4fd6ff })); boxes(slabE, mats.slab); boxes(railE, mats.rail); }
+  for (const l of lamps) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xcfe6ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.set(5.5, 5.5, 1); sp.position.set(l[3], l[4] - 0.35, l[5]); sp.userData.noMirror = true; SKY.add(sp); }
   // reflejo en el suelo brillante: copia espejada de la sala bajo la pista (la pista y el suelo son semitransparentes)
   const mir = new THREE.Group(); mir.scale.y = -1;
   SKY.traverse((o) => { if ((o.isMesh) && !o.userData.noMirror) { const m = o.clone(); m.material = o.material.clone(); m.material.side = THREE.DoubleSide; if (m.material.isMeshBasicMaterial) { m.material.color.multiplyScalar(0.9); } mir.add(m); } });
   mir.userData.noMirror = true; SKY.add(mir); SKY.userData.mir = mir;
 }
 function updateSky(t) {
+  for (const c of SKY.userData.clouds || []) { const u = c.userData; c.position[u.back ? 'x' : 'z'] += u.vx * 0.016 * (u.back ? 1 : 0.6); if (u.back && c.position.x > 130) c.position.x = -130; if (!u.back && c.position.z > 40) c.position.z = -70; }
+  for (const gl of SKY_GULLS) { const u = gl.userData; gl.position.set(((u.x + t * u.v + 90) % 180) - 90, u.y + Math.sin(t * 2 + u.ph) * 0.8, u.z); gl.scale.y = 1.1 * (0.55 + 0.45 * Math.abs(Math.sin(t * 6 + u.ph))); }
   for (const b of SKY_BUBBLES) { const u = b.userData; u.y += 0; b.position.set(u.x + Math.sin(t * u.sx + u.ph) * 0.8, ((u.y + t * u.sp) % 12.5) + 0.3, u.z); }
 }
 function setSkyArena(on) {
@@ -2541,6 +2586,7 @@ function updateMeter(p) {   // medidor fino junto al jugador solo mientras tira:
   $('meterFill').style.height = (p.charge * 100) + '%';
   const ok = !p.over && p.charge >= p.sw0 && p.charge <= p.sw1;
   const zn = $('meterZone'); zn.style.bottom = (p.sw0 * 100) + '%'; zn.style.height = ((p.sw1 - p.sw0) * 100) + '%';
+  $('meterKnob').style.bottom = (clamp(p.charge, 0, 1) * 100) + '%'; m.classList.toggle('near', !p.over && p.charge >= p.sw0 - 0.1 && p.charge < p.sw0);
   m.classList.toggle('good', ok); m.classList.toggle('over', p.over || p.charge > p.sw1);
 }
 function updateButtons() {
