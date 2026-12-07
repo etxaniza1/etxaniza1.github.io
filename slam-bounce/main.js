@@ -327,18 +327,23 @@ function buildArena() {
   // canastas: torre de soporte hinchable + brazo + tablero + aro + red
   for (const s of [-1, 1]) {
     const sx = s * (RIMX + 2.35);
-    // update 17: soporte moderno a juego con el pabellon (base acolchada azul, poste blanco brillante, luces cian)
-    put(new THREE.CylinderGeometry(1.05, 1.15, 0.9, 32), PAL.blue, [sx, 0.45, 0]);
-    put(new THREE.TorusGeometry(1.08, 0.14, 10, 32), PAL.white, [sx, 0.92, 0], [Math.PI / 2, 0, 0]);
-    put(new THREE.TorusGeometry(1.16, 0.06, 8, 32), 0x4fd6ff, [sx, 0.32, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    put(post(3.1, 0.4), PAL.white, [sx, 0.9, 0]);
-    put(new THREE.TorusGeometry(0.42, 0.06, 8, 24), 0x4fd6ff, [sx, 1.7, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    put(new THREE.TorusGeometry(0.42, 0.06, 8, 24), 0x4fd6ff, [sx, 2.4, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    put(new THREE.CylinderGeometry(0.46, 0.46, 0.16, 22), PAL.blue, [sx, 3.95, 0]);
+    // update 18: soporte de canasta rediseñado: base acolchada de perfil curvo, poste cónico con collares, brazo en ménsula y tiras de luz
+    const lathe = pts => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 40);
+    put(lathe([[0.001, 0], [1.2, 0], [1.34, 0.12], [1.36, 0.42], [1.26, 0.7], [0.98, 0.92], [0.62, 1.04], [0.45, 1.1], [0.001, 1.1]]), PAL.blue, [sx, 0, 0]);
+    put(new THREE.TorusGeometry(1.33, 0.07, 8, 40), PAL.white, [sx, 0.5, 0], [Math.PI / 2, 0, 0]);
+    put(new THREE.TorusGeometry(1.2, 0.05, 8, 40), 0x4fd6ff, [sx, 0.12, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.CylinderGeometry(0.2, 0.34, 2.9, 20), PAL.white, [sx, 2.5, 0]);                          // poste cónico
+    put(new THREE.CylinderGeometry(0.37, 0.4, 0.22, 20), PAL.blue, [sx, 1.2, 0]);                          // collar inferior
+    put(new THREE.CylinderGeometry(0.3, 0.33, 0.14, 20), PAL.blue, [sx, 2.2, 0]);
+    put(new THREE.CylinderGeometry(0.28, 0.24, 0.5, 20), PAL.blue, [sx, 3.85, 0]);                         // cabeza del poste
+    put(new THREE.TorusGeometry(0.3, 0.035, 6, 24), 0x4fd6ff, [sx, 1.9, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.TorusGeometry(0.27, 0.035, 6, 24), 0x4fd6ff, [sx, 3.1, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
     const armL = Math.abs(sx) - BX - 0.1;
-    put(tubeX(armL, 0.2), PAL.white, [s * (BX + 0.08 + armL / 2), 3.5, 0]);
-    put(tubeX(armL * 0.96, 0.05), 0x4fd6ff, [s * (BX + 0.08 + armL / 2), 3.72, 0], [0, 0, 0], [1, 1, 1], false);
-    put(tubeX(armL * 0.8, 0.13), PAL.white, [s * (BX + 0.08 + armL * 0.45), 2.95, 0], [0, 0, s * 0.38]);
+    put(new THREE.CylinderGeometry(0.1, 0.17, armL, 14), PAL.white, [s * (BX + 0.08 + armL / 2), 3.85, 0], [0, 0, s * Math.PI / 2]);   // brazo superior cónico
+    put(tubeX(armL * 0.96, 0.04), 0x4fd6ff, [s * (BX + 0.08 + armL / 2), 4.0, 0], [0, 0, 0], [1, 1, 1], false);
+    put(tubeX(armL * 0.82, 0.1), PAL.white, [s * (BX + 0.08 + armL * 0.46), 3.2, 0], [0, 0, s * 0.34]);   // ménsula diagonal
+    put(new THREE.SphereGeometry(0.17, 12, 10), PAL.blue, [s * (BX + 0.12), 3.85, 0]);                     // rótula junto al tablero
+    put(new THREE.BoxGeometry(0.22, 0.72, 1.5), PAL.blue, [s * (BX + 0.04), 3.78, 0]);                     // herraje trasero del tablero
     const g = new THREE.Group(); g.position.set(s * RIMX, RIMY, 0); scene.add(g);
     // tablero
     const bw = 2 * BOARD_HZ, bh = BOARD_Y1 - BOARD_Y0, by = (BOARD_Y0 + BOARD_Y1) / 2 - RIMY;
@@ -1128,6 +1133,7 @@ function releaseShot(p, tip = false) {
     const lbl = tip ? '' : q >= 0.98 ? (lay ? '¡BANDEJA PERFECTA!' : '¡PERFECTO!') : lay ? '' : dtA < 0 ? 'PRONTO' : 'TARDE';
     if (lbl) toast(lbl, q >= 0.98 ? '#3dff7a' : '#ffd23d', p); else if (open) toast('¡LIBRE!', '#4fd6ff', p);
     if (q >= 0.98) { sfx.perfect(); addHeat(0.05); }
+    if (!tip && !lay) meterPop(q >= 0.98 ? 'perfect' : q >= 0.5 ? 'ok' : 'bad');
     $('meter').classList.add('hidden');
   }
   if (p.key === 'zora') { zapAround(ball.pos, 0.6, 3); sfx.zap(); } else { ring(ball.pos.clone(), p.c.fx, 0.1, 0.9, 0.35, false); sfx.signal(); }
@@ -1723,10 +1729,15 @@ function miiHands(p, dt, defending, lose, gait) {
     if (H.sqI) { H.sq.v += H.sqI * 30; H.sqI = 0; }
     const q = clamp(H.sq.step(0, dt), -0.3, 0.3); node.scale.set(1 - q * 0.6, 1 + q, 1 - q * 0.6);
     const fl = s === p.shotSide && st === 'air' && !hb && p.airAnim === 'shot' && p.relT >= 0 ? 1.1 : 0;   // muñeca caída tras el tiro
-    node.rotation.x = H.rot.step(fl + (lw > 0.5 && hb && ground ? 0.5 : 0), dt);
+    // update 18: las manos tienen dedos: la palma mira al balón cuando lo tocan (el resto del tiempo, relajadas y con la muñeca del tiro)
+    _hq.setFromEuler(_he.set(H.rot.step(fl + (lw > 0.5 && hb && ground ? 0.3 : 0), dt), 0, 0));
+    const wgt = (hb ? lw : 0) * (ground ? 0.92 : 0.75);
+    if (wgt > 0.04) { _hd.subVectors(ballL, H.pos); if (_hd.lengthSq() > 1e-4) { _hd.normalize(); _hq2.setFromUnitVectors(_HDN, _hd); _hq.slerp(_hq2, wgt); } }
+    node.quaternion.copy(_hq);
   }
 }
 const _hv = new THREE.Vector3(), _hz = new THREE.Vector3();
+const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler(), _hd = new THREE.Vector3(), _HDN = new THREE.Vector3(0, -1, 0);
 function miiAirHand(p, s, tg) {
   const M = p.mii, hy = M.hipY.x, st = p.state, hb = p.hasBall;
   if (st === 'hang') return LV(s * 0.2, 1.9, 0.3, tg);
@@ -1883,7 +1894,7 @@ function startCrouch(p, kind) {
   p.state = 'crouch'; p.kind = kind; p.crouchT = 0.05; p.chgT = 0; p.charge = 0; p.over = false; p.runV = towardRim(p); p.relEarly = false;
   { const z = shotZone(p); p.sw0 = z.a; p.sw1 = z.b; }
   p.vel.multiplyScalar(kind === 'block' ? 0.5 : 0.7);
-  if (p.human && p.hasBall) { const m = $('meter'); m.classList.remove('hidden', 'good', 'over'); $('meterFill').style.height = '0%'; }
+  if (p.human && p.hasBall) { const m = $('meter'); m.classList.remove('hidden', 'good', 'over'); $('mFill').setAttribute('stroke-dasharray', '0 200'); }
 }
 function chargeQ(p) { if (p.over) return 0.12; const c = p.charge, a = p.sw0 ?? 0.8, b = p.sw1 ?? 0.93;
    if (c >= a && c <= b) return 1; const d = c < a ? a - c : c - b; return clamp(1 - d / 0.3, 0, 1); }
@@ -2579,15 +2590,27 @@ function syncTags() {
 function updateTags() {
   for (const p of G.players) { if (!p.tag) continue; const s = toScreen(p.headTop(_v1).add(_v2.set(0, 0.25, 0))); p.tag.style.left = s.x + 'px'; p.tag.style.top = s.y + 'px'; p.tag.style.visibility = s.ok && _sp.z > -1 ? '' : 'hidden'; }
 }
-function updateMeter(p) {   // medidor fino junto al jugador solo mientras tira: carga del muelle + marca blanca de 'perfecto'
+const M_A0 = 135, M_SPAN = 270;   // arco de 270º (hueco abajo); pathLength=100
+function meterPip(f) { const a = (M_A0 + M_SPAN * clamp(f, 0, 1)) * Math.PI / 180; return [60 + 49 * Math.cos(a), 60 + 49 * Math.sin(a)]; }
+function updateMeter(p) {   // update 18: icono de balón con anillo de carga; el balón se comprime al cargar y la zona verde brilla
   const m = $('meter'); if (m.classList.contains('hidden')) return;
   const s = toScreen(_v1.copy(p.root.position).add(_v2.set(0, p.H * 0.6, 0)));
-  m.style.left = (s.x + Math.max(40, innerHeight * 0.075)) + 'px'; m.style.top = s.y + 'px';
-  $('meterFill').style.height = (p.charge * 100) + '%';
+  m.style.left = (s.x + Math.max(62, innerHeight * 0.1)) + 'px'; m.style.top = s.y + 'px';
+  const ch = clamp(p.charge, 0, 1);
   const ok = !p.over && p.charge >= p.sw0 && p.charge <= p.sw1;
-  const zn = $('meterZone'); zn.style.bottom = (p.sw0 * 100) + '%'; zn.style.height = ((p.sw1 - p.sw0) * 100) + '%';
-  $('meterKnob').style.bottom = (clamp(p.charge, 0, 1) * 100) + '%'; m.classList.toggle('near', !p.over && p.charge >= p.sw0 - 0.1 && p.charge < p.sw0);
+  $('mFill').setAttribute('stroke-dasharray', (ch * 100) + ' 200');
+  $('mZone').setAttribute('stroke-dasharray', ((p.sw1 - p.sw0) * 100) + ' 200'); $('mZone').setAttribute('stroke-dashoffset', -(p.sw0 * 100));
+  const pp = meterPip(ch); $('mPip').setAttribute('transform', 'translate(' + pp[0].toFixed(1) + ' ' + pp[1].toFixed(1) + ')');
+  const t = performance.now() / 1000, sq = 1 - ch * 0.16 + (ok ? Math.sin(t * 40) * 0.05 : 0);
+  m.style.setProperty('--bs', (sq).toFixed(3)); m.style.setProperty('--br', (ch * 220).toFixed(1) + 'deg');
+  m.classList.toggle('near', !p.over && p.charge >= p.sw0 - 0.1 && p.charge < p.sw0);
   m.classList.toggle('good', ok); m.classList.toggle('over', p.over || p.charge > p.sw1);
+}
+function meterPop(kind) {   // destello al soltar: perfecto (anillos + chispas), regular, o fallo
+  const m = $('meter'), old = $('mPop'); if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'mPop'; d.className = kind; d.style.left = m.style.left; d.style.top = m.style.top;
+  d.innerHTML = '<i></i><i></i>' + (kind === 'perfect' ? Array.from({ length: 10 }, (_, k) => '<b style="--a:' + (k * 36) + 'deg"></b>').join('') : '');
+  m.parentNode.appendChild(d); setTimeout(() => d.remove(), 700);
 }
 function updateButtons() {
   const h = G.human; if (!h) return;
@@ -2603,7 +2626,7 @@ function updateButtons() {
   const hint = $('hint');
   let txt = '';
   if (G.state === 'play' && G.hintStage < 3) {
-    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta en la marca blanca</b>' : (SET.drib === 'swipe' ? '<b>Desliza el dedo</b> por la parte derecha de la pantalla para regatear' : 'Palanca de <b>REGATE</b>') + ': un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · tres golpes: regates especiales · en carrera: eurostep y cruce matador';
+    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta con el aro en la zona verde</b>' : (SET.drib === 'swipe' ? '<b>Desliza el dedo</b> por la parte derecha de la pantalla para regatear' : 'Palanca de <b>REGATE</b>') + ': un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · tres golpes: regates especiales · en carrera: eurostep y cruce matador';
     else if (G.mode === 'prac' && !h.hasBall && ball.mode === 'free' && !ball.shotActive && G.pracResetT <= 0) txt = 'Recoge el balón o espera: <b>vuelve solo</b>';
     else if (!h.hasBall && ball.owner === o) txt = '<b>TAPÓN</b> en el aire · <b>ROBO</b> si está cerca';
   }
@@ -3058,7 +3081,7 @@ const prog = { zora: 0, conejo: 0, kevin: 0 };
 const updBoot = () => { const p = (prog.zora + prog.conejo + prog.kevin) / 3; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
 async function loadKevin() {   // Kevin Mii: un GLB de piezas sueltas (rig3/split.py + meshopt)
-  GLB.kevin = await loadG('assets/kevin/kevin_mii.glb', 'kevin'); prog.kevin = 1; updBoot();
+  GLB.kevin = await loadG(QP.has('oldkevin') ? 'assets/kevin/kevin_mii.glb' : 'assets/kevin/kevin_mii2.glb', 'kevin');   // update 18: Kevin con manos (modelo nuevo, 7 piezas sueltas) prog.kevin = 1; updBoot();
 }
 Promise.all([...['zora', 'conejo'].map((k) => loadG(`assets/${k}_anim.glb`, k).then((g) => { GLB[k] = g; prog[k] = 1; updBoot(); })), loadKevin()])
   .then(() => {
