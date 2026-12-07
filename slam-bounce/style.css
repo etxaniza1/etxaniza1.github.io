@@ -177,3 +177,25 @@ body.mode-v #score .nm{max-width:72px;font-size:12px}
 #dribZone #btnAct.dribStick{right:auto;bottom:auto;left:0;top:0;width:100%;height:100%;font-size:11px}
 body.mode-v #dribZone #btnAct.dribStick{right:auto;bottom:auto;width:100%;height:100%}
 @media (max-height:390px){#dribZone #btnAct.dribStick{right:auto;bottom:auto;width:100%;height:100%}}
+
+/* ===== ajustes (update 9) ===== */
+#muteBtn{right:max(60px,calc(env(safe-area-inset-right) + 56px))}
+#setBtn{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:40px;height:40px;border-radius:12px;background:#1b0f3dcc;border:3px solid #120a2b;font-size:22px;line-height:30px}
+#settings{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(12,10,36,.6)}
+#settings.hidden{display:none}
+#settings .panel{max-height:94vh;overflow:auto;gap:8px;padding:12px 22px}
+#settings .panel h2{font-size:32px}
+.srow{display:flex;flex-direction:column;align-items:center;gap:5px}
+.slab{font-size:14px;letter-spacing:1px;color:#9fe8ff;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+.sopts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.sopts button{font-size:14px;padding:6px 14px;border-radius:12px;background:#3a2a7a;border:3px solid #120a2b;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+.sopts button.sel{background:#2bd2ff;box-shadow:0 0 0 3px #fff inset}
+.srow small{font-size:11px;opacity:.7;max-width:300px;text-align:center}
+/* regate deslizando: la zona derecha entera recibe el dedo */
+body.swipe-drib #dribZone{left:44%;right:0;top:14%;bottom:0;width:auto;height:auto;z-index:4}
+body.swipe-drib #dribZone #btnAct.dribStick{border:none;background:transparent;box-shadow:none;border-radius:0;padding:0}
+body.swipe-drib #dribBase,body.swipe-drib #dribKnob,body.swipe-drib #lblAct{display:none}
+body.swipe-drib #btnJump{z-index:6}
+body.swipe-drib #pauseBtn{z-index:7}
+body.swipe-drib #dribZone.hasBall::after{content:'DESLIZA PARA REGATEAR';position:absolute;right:140px;bottom:12px;font-size:11px;letter-spacing:1px;opacity:.38;pointer-events:none;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
+body.mode-v.swipe-drib #dribZone{left:30%}

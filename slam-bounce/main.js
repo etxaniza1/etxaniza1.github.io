@@ -18,8 +18,8 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const dampT = (k, dt) => 1 - Math.exp(-k * dt);
 
 // ===================== MEDIDAS (metros) =====================
-const CW = 14.8, CD = 6.0;                  // media pista: largo (x) y fondo (z) · update 4: pista un 35 % más grande
-const RIMX = 12.7, RIMY = 3.05, RIM_R = 0.32, RIM_T = 0.028, BALL_R = 0.17;
+const CW = 17.0, CD = 6.9;                  // media pista: largo (x) y fondo (z) · update 4: +35 % · update 9: +15 % más (el aro conserva su distancia a la línea de fondo)
+const RIMX = CW - 2.1, RIMY = 3.05, RIM_R = 0.32, RIM_T = 0.028, BALL_R = 0.17;
 const BX = RIMX + 0.52;                    // cara del tablero
 const BOARD_Y0 = 2.88, BOARD_Y1 = 4.0, BOARD_HZ = 0.92;
 const THREE_R = 7.2, DUNK_R = 4.0, LAYUP_R = 5.6, KEY_L = 7.2, KEY_HW = 2.3, CIRC_R = 2.2;
@@ -150,33 +150,50 @@ const GLOW_TEX = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32
 const BLOB_TEX = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(10,4,30,.75)'); gr.addColorStop(0.6, 'rgba(10,4,30,.45)'); gr.addColorStop(1, 'rgba(10,4,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const RING_TEX = canvasTex(128, 128, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 9; g.shadowColor = '#fff'; g.shadowBlur = 10; g.beginPath(); g.arc(64, 64, 50, 0, Math.PI * 2); g.stroke(); });
 // ===================== PISTA (madera naranja + líneas) =====================
-const COURT_PPM = 2048 / (2 * CW);
-const COURT_TEX = canvasTex(2048, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
+const COURT_PPM = 2560 / (2 * CW);
+const COURT_TEX = canvasTex(2560, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
   const P = COURT_PPM, X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P;
-  g.fillStyle = '#ec8232'; g.fillRect(0, 0, w, h);
-  // tablas
+  const BAND = 0.55;   // franja exterior (fuera de las líneas)
+  g.fillStyle = '#ee8a36'; g.fillRect(0, 0, w, h);
+  // tablas: más contraste entre listones y brillo de barniz
   const rowH = 0.2 * P; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let y = 0; y < h; y += rowH) {
     let x = -rnd() * 2.5 * P;
     while (x < w) {
-      const len = (1.4 + rnd() * 2.2) * P, l = 52 + rnd() * 9, s = 82 + rnd() * 10;
-      g.fillStyle = `hsl(${22 + rnd() * 5},${s}%,${l}%)`; g.fillRect(x, y, len, rowH);
-      g.fillStyle = 'rgba(255,230,190,.10)'; g.fillRect(x, y + 1, len, rowH * 0.25);
+      const len = (1.4 + rnd() * 2.2) * P, l = 54 + rnd() * 10, s = 80 + rnd() * 12;
+      g.fillStyle = `hsl(${21 + rnd() * 6},${s}%,${l}%)`; g.fillRect(x, y, len, rowH);
+      g.fillStyle = 'rgba(255,235,200,.13)'; g.fillRect(x, y + 1, len, rowH * 0.28);
       for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(150,60,10,${0.05 + rnd() * 0.06})`; g.fillRect(x + rnd() * len * 0.6, y + rowH * (0.3 + rnd() * 0.5), len * (0.2 + rnd() * 0.4), 1.5); }
-      g.fillStyle = 'rgba(110,40,5,.45)'; g.fillRect(x, y, 2, rowH);
+      g.fillStyle = 'rgba(110,40,5,.5)'; g.fillRect(x, y, 2, rowH);
       x += len;
     }
-    g.fillStyle = 'rgba(110,40,5,.35)'; g.fillRect(0, y, w, 1.5);
+    g.fillStyle = 'rgba(110,40,5,.4)'; g.fillRect(0, y, w, 1.5);
   }
-  // pintura
-  g.fillStyle = 'rgba(205,60,25,.55)';
-  for (const s of [-1, 1]) { const x0 = X(s > 0 ? CW - KEY_L : -CW), x1 = X(s > 0 ? CW : -CW + KEY_L); g.fillRect(x0, Z(-KEY_HW), x1 - x0, Z(KEY_HW) - Z(-KEY_HW)); }
-  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.fillStyle = 'rgba(205,60,25,.45)'; g.fill();
+  // brillo de barniz: reflejo suave en el centro y oscurecido hacia los bordes
+  { const rg = g.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.62); rg.addColorStop(0, 'rgba(255,240,210,.20)'); rg.addColorStop(0.55, 'rgba(255,240,210,0)'); rg.addColorStop(1, 'rgba(60,20,0,.22)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); }
+  // franja exterior (fuera de juego): azul oscuro con rayas diagonales suaves
+  g.fillStyle = '#2a1f6e';
+  g.fillRect(0, 0, w, BAND * P); g.fillRect(0, h - BAND * P, w, BAND * P); g.fillRect(0, 0, BAND * P, h); g.fillRect(w - BAND * P, 0, BAND * P, h);
+  g.save(); g.beginPath(); g.rect(0, 0, w, h); g.rect(BAND * P, BAND * P, w - 2 * BAND * P, h - 2 * BAND * P); g.clip('evenodd');
+  g.strokeStyle = 'rgba(138,61,255,.35)'; g.lineWidth = 0.14 * P;
+  for (let i = -h; i < w + h; i += 0.5 * P) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); }
+  g.restore();
+  // pinturas: zonas de la bombilla en azul brillante y semicírculo del tiro libre en morado
+  for (const s of [-1, 1]) {
+    const x0 = X(s > 0 ? CW - KEY_L : -CW), x1 = X(s > 0 ? CW : -CW + KEY_L);
+    const kg = g.createLinearGradient(s > 0 ? x0 : x1, 0, s > 0 ? x1 : x0, 0); kg.addColorStop(0, 'rgba(60,110,255,.78)'); kg.addColorStop(1, 'rgba(40,70,220,.9)');
+    g.fillStyle = kg; g.fillRect(x0, Z(-KEY_HW), x1 - x0, Z(KEY_HW) - Z(-KEY_HW));
+    g.fillStyle = 'rgba(138,61,255,.55)'; g.beginPath(); g.arc(X(s * (CW - KEY_L)), Z(0), CIRC_R * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.fill();
+    // zona restringida bajo el aro (semicírculo)
+    g.fillStyle = 'rgba(255,210,61,.35)'; g.beginPath(); g.arc(X(s * RIMX), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.fill();
+  }
+  // círculo central
+  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.fillStyle = 'rgba(40,70,220,.62)'; g.fill();
   // líneas
-  g.strokeStyle = 'rgba(255,255,255,.96)'; g.lineWidth = 0.085 * P; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,255,255,.97)'; g.lineWidth = 0.1 * P; g.lineCap = 'round'; g.lineJoin = 'round';
   const line = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); };
-  g.strokeRect(X(-CW + 0.12), Z(-CD + 0.12), (2 * CW - 0.24) * P, (2 * CD - 0.24) * P);
-  line([[0, -CD + 0.12], [0, CD - 0.12]]);
+  g.strokeRect(X(-CW + BAND), Z(-CD + BAND), (2 * CW - 2 * BAND) * P, (2 * CD - 2 * BAND) * P);
+  line([[0, -CD + BAND], [0, CD - BAND]]);
   g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
   g.beginPath(); g.arc(X(0), Z(0), 0.75 * P, 0, Math.PI * 2); g.stroke();
   for (const s of [-1, 1]) {
@@ -184,17 +201,23 @@ const COURT_TEX = canvasTex(2048, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
     g.strokeRect(X(Math.min(ft, s * CW)), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P);
     g.beginPath(); g.arc(X(ft), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.arc(X(rx), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.stroke();
-    const zc = CD - 0.8, dx = Math.sqrt(THREE_R * THREE_R - zc * zc), a = Math.atan2(zc, dx);
-    line([[s * CW, -zc], [rx - s * dx, -zc]]); line([[s * CW, zc], [rx - s * dx, zc]]);
+    // marcas de la bombilla
+    for (const k of [2.2, 3.4, 4.6]) for (const zz of [-KEY_HW, KEY_HW]) line([[s * (CW - k), zz], [s * (CW - k), zz + (zz < 0 ? -0.28 : 0.28)]]);
+    const zc = CD - BAND - 0.9, dx = Math.sqrt(THREE_R * THREE_R - zc * zc), a = Math.atan2(zc, dx);
+    line([[s * (CW - BAND), -zc], [rx - s * dx, -zc]]); line([[s * (CW - BAND), zc], [rx - s * dx, zc]]);
     g.beginPath();
     if (s > 0) g.arc(X(rx), Z(0), THREE_R * P, Math.PI - a, Math.PI + a, false);
     else g.arc(X(rx), Z(0), THREE_R * P, -a, a, false);
     g.stroke();
+    // texto en la zona
+    g.save(); g.translate(X(s * (CW - KEY_L * 0.5)), Z(0)); g.rotate(s > 0 ? Math.PI / 2 : -Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${0.7 * P}px "Lilita One", Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 0.12 * P; g.strokeStyle = '#1a1052'; g.fillStyle = 'rgba(255,255,255,.88)';
+    g.strokeText('SLAM BOUNCE', 0, 0); g.fillText('SLAM BOUNCE', 0, 0); g.restore();
   }
   // logo central
   g.save(); g.translate(X(0), Z(0)); g.rotate(-0.08); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `${0.8 * P}px "Lilita One", Impact, sans-serif`; g.lineJoin = 'round';
-  g.lineWidth = 0.15 * P; g.strokeStyle = '#2a1460';
+  g.lineWidth = 0.15 * P; g.strokeStyle = '#1a1052';
   g.strokeText('SLAM', 0, -0.42 * P); g.fillStyle = '#ffd23d'; g.fillText('SLAM', 0, -0.42 * P);
   g.strokeText('BOUNCE', 0, 0.46 * P); g.fillStyle = '#4fd6ff'; g.fillText('BOUNCE', 0, 0.46 * P);
   g.restore();
@@ -212,7 +235,7 @@ courtMat.onBeforeCompile = (sh) => {
 	  transformed.z -= d; }`);
 };
 courtMat.customProgramCacheKey = () => 'sbCourt1';
-const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2 * CD, 110, 46), courtMat);
+const court = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2 * CD, 128, 52), courtMat);
 court.rotation.x = -Math.PI / 2; court.position.y = 0.02; scene.add(court);
 
 // ===================== CASTILLO HINCHABLE =====================
@@ -751,6 +774,12 @@ function getPlayer(key, team, human) {
 }
 const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _lp = new THREE.Vector3();
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+// ---- ajustes del jugador (se guardan en el móvil) ----
+const SET = { drib: 'stick', speed: 'normal' };   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
+const SPEED_K = { fast: 1, normal: 1.3, slow: 1.45 };   // multiplica la duración de los regates (y reparte la misma distancia)
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.drib === 'stick' || sv.drib === 'swipe') SET.drib = sv.drib; if (SPEED_K[sv.speed]) SET.speed = sv.speed; } catch (e) {}
+const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify(SET)); } catch (e) {} };
+const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
 const MOVES = {
   cross: { T: 0.34, clip: 'Cross', sw: true, name: 'CRUCE' },
@@ -1144,9 +1173,9 @@ function dribPlan(p, s, sc, out) {
   return out;
 }
 const MOVE_BALL = {   // [u suelta, u bote, u recogida, A(r,y,z), B, C, misma mano]; flights[] = varios botes en un combo
-  cross: { ur: 0.14, ub: 0.38, uc: 0.68, A: [0.48, 0.62, 0.3], B: [0.0, 0, 0.42], C: [-0.44, 0.66, 0.28] },
+  cross: { ur: 0.14, ub: 0.38, uc: 0.68, A: [0.54, 0.62, 0.3], B: [0.0, 0, 0.42], C: [-0.5, 0.66, 0.28] },
   btw: { ur: 0.22, ub: 0.46, uc: 0.74, A: [0.42, 0.6, 0.2], B: [0.0, 0, 0.02], C: [-0.42, 0.62, -0.04] },
-  behind: { ur: 0.26, ub: 0.5, uc: 0.8, A: [0.5, 0.72, -0.24], B: [0.0, 0, -0.52], C: [-0.48, 0.75, -0.06] },
+  behind: { ur: 0.26, ub: 0.5, uc: 0.8, A: [0.54, 0.72, -0.24], B: [0.0, 0, -0.52], C: [-0.52, 0.75, -0.06] },
   spin: { ur: 0.68, ub: 0.8, uc: 1.0, A: [0.42, 0.8, 0.04], B: [-0.15, 0, 0.5], C: [-0.4, 0.75, 0.32] },
   step: { ur: 0.12, ub: 0.36, uc: 0.64, A: [0.3, 0.75, 0.36], B: [-0.05, 0, 0.62], C: [-0.38, 0.75, 0.3] },
   hesi: { ur: 0.3, ub: 0.56, uc: 0.84, A: [0.4, 1.0, 0.38], B: [0.42, 0, 0.58], C: [0.4, 0.8, 0.4], same: true },
@@ -1334,6 +1363,7 @@ function miiPose(p, dt) {
   // inclinación por la aceleración (anticipación natural al arrancar / frenar)
   P.hp += clamp(M.acc.z * 0.007, -0.14, 0.14); P.hr += clamp(-M.acc.x * 0.006, -0.12, 0.12);
   P.tp += clamp(M.acc.z * 0.006, -0.12, 0.12); P.tr += clamp(-M.acc.x * 0.008, -0.14, 0.14);
+  if (m) { P.hr += clamp(-vL * 0.012, -0.12, 0.12); P.tr += clamp(-vL * 0.016, -0.14, 0.14); P.tp += clamp(vF * 0.005, 0, 0.05); }   // update 8: el cuerpo se inclina hacia donde viaja
   // --- regates (curvas de autor) ---
   if (m) miiMovePose(p, m, P), hy += P.dy || 0;
   // --- aire ---
@@ -1399,23 +1429,25 @@ function miiMovePose(p, m, P) {
   const u = clamp(m.t / m.T, 0, 1), s = m.s0; P.dy = 0;
   switch (m.type) {
     case 'cross':   // se hunde y lanza el peso al otro lado
-      P.dy = -trk(u, [[0, 0.02], [0.2, 0.13, eOut], [0.6, 0.1], [1, 0.03]]);
-      P.hx = trk(u, [[0, 0], [0.18, s * -0.06, eOut], [0.62, s * 0.1, eOutBack], [1, s * 0.04]]);   // x local: +izq; s=1 (dcha) -> primero a la derecha
-      P.hr = trk(u, [[0, 0], [0.18, s * 0.12], [0.6, -s * 0.18, eOutBack], [1, 0]]); P.tr += trk(u, [[0, 0], [0.2, s * 0.15], [0.62, -s * 0.22, eOutBack], [1, 0]]);
-      P.hp += 0.1 * bump(u, 0.05, 0.9); P.tw += trk(u, [[0, 0], [0.2, -s * 0.25], [0.6, s * 0.3, eOutBack], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.02], [0.18, 0.17, eOut], [0.34, 0.18], [0.6, 0.12, eOut], [1, 0.03]]);   // update 8: más hundido, pausa corta y explosión
+      P.hx = trk(u, [[0, 0], [0.18, s * -0.14, eOut], [0.32, s * -0.15], [0.6, s * 0.2, eOutBack], [1, s * 0.05]]);   // x local: +izq; s=1 (dcha) -> primero a la derecha
+      P.hr = trk(u, [[0, 0], [0.18, s * 0.18], [0.32, s * 0.2], [0.6, -s * 0.26, eOutBack], [1, 0]]); P.tr += trk(u, [[0, 0], [0.2, s * 0.2], [0.32, s * 0.22], [0.62, -s * 0.3, eOutBack], [1, 0]]);
+      P.hp += 0.14 * bump(u, 0.05, 0.9); P.tw += trk(u, [[0, 0], [0.2, -s * 0.32], [0.32, -s * 0.34], [0.6, s * 0.4, eOutBack], [1, 0]]);
       break;
     case 'btw':   // paso largo, muy bajo, el balón pasa bajo el pantalón entre las zapatillas
-      P.dy = -trk(u, [[0, 0.03], [0.25, 0.17, eOut], [0.72, 0.15], [1, 0.05]]);
-      P.hp += 0.14 * bump(u, 0.05, 0.95); P.tp += 0.08 * bump(u, 0.1, 0.9);
-      P.hr = trk(u, [[0, 0], [0.3, s * 0.1], [0.75, -s * 0.12], [1, 0]]); P.tw += trk(u, [[0, 0], [0.3, s * 0.35, eOut], [0.8, -s * 0.15], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.03], [0.25, 0.21, eOut], [0.72, 0.19], [1, 0.05]]);
+      P.hx = trk(u, [[0, 0], [0.3, s * -0.09, eOut], [0.72, s * 0.11, eOutBack], [1, 0]]);
+      P.hp += 0.17 * bump(u, 0.05, 0.95); P.tp += 0.1 * bump(u, 0.1, 0.9);
+      P.hr = trk(u, [[0, 0], [0.3, s * 0.14], [0.75, -s * 0.16], [1, 0]]); P.tw += trk(u, [[0, 0], [0.3, s * 0.42, eOut], [0.8, -s * 0.2], [1, 0]]);
       break;
     case 'behind':   // el tronco gira hacia la mano del balón y luego latigazo al otro lado
-      P.dy = -trk(u, [[0, 0.03], [0.25, 0.1], [0.7, 0.1], [1, 0.04]]);
-      P.tw += trk(u, [[0, 0], [0.22, s * 0.5, eOut], [0.58, -s * 0.45, eOutBack], [1, 0]]); P.hw += trk(u, [[0, 0], [0.25, s * 0.25], [0.6, -s * 0.25, eOutBack], [1, 0]]);
-      P.hp += 0.12 * bump(u, 0.05, 0.95); P.tr += trk(u, [[0, 0], [0.3, s * 0.12], [0.7, -s * 0.15], [1, 0]]);
+      P.dy = -trk(u, [[0, 0.03], [0.25, 0.14], [0.7, 0.13], [1, 0.04]]);
+      P.hx = trk(u, [[0, 0], [0.24, s * -0.1, eOut], [0.6, s * 0.14, eOutBack], [1, 0]]);
+      P.tw += trk(u, [[0, 0], [0.22, s * 0.62, eOut], [0.34, s * 0.64], [0.58, -s * 0.55, eOutBack], [1, 0]]); P.hw += trk(u, [[0, 0], [0.25, s * 0.3], [0.6, -s * 0.3, eOutBack], [1, 0]]);
+      P.hp += 0.15 * bump(u, 0.05, 0.95); P.tr += trk(u, [[0, 0], [0.3, s * 0.16], [0.7, -s * 0.2], [1, 0]]);
       break;
     case 'spin':   // agachado y compacto durante el giro, se abre al salir
-      P.dy = -trk(u, [[0, 0.04], [0.12, 0.13, eOut], [0.7, 0.11], [1, 0.05]]); P.hp += 0.04 * bump(u, 0.05, 0.95); P.tr += 0.05 * s * bump(u, 0.1, 0.7); P.hr *= 0.4; P.tr *= 0.5;
+      P.dy = -trk(u, [[0, 0.04], [0.12, 0.17, eOut], [0.7, 0.14], [1, 0.05]]); P.hp += 0.07 * bump(u, 0.05, 0.95); P.tr += 0.12 * s * bump(u, 0.1, 0.7); P.hr *= 0.4; P.tr *= 0.7;
       break;
     case 'step':   // salto hacia atrás: se echa atrás en el aire y frena bajo
       P.dy = trk(u, [[0, -0.04], [0.1, -0.12, eOut], [0.3, 0.06, eOut], [0.5, -0.14, eIn], [0.7, -0.1], [1, -0.05]]);
@@ -1509,7 +1541,7 @@ function miiHands(p, dt, defending, lose, gait) {
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
-    else if (hb && ground) LV(s * 0.42, hy + 0.36, 0.34, tg);   // mano libre protegiendo
+    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.08 * bump(m.t / m.T, 0.05, 0.95) : 0; LV(s * (0.42 + 0.1 * pr + mv), hy + 0.36 + 0.08 * pr, 0.34 + 0.2 * pr, tg); }   // mano libre protegiendo: se adelanta con el defensor cerca
     else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.4, hy + 0.18 + 0.10 * Math.abs(sw), 0.08 + 0.32 * run * sw, tg); freq = 2.6; }   // braceo opuesto al pie
     else LV(s * 0.4, hy + 0.12 + 0.015 * Math.sin(t * 2.1 + s), 0.06, tg);
   }
@@ -1600,13 +1632,13 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0);
+  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
       const u = m.t / m.T, s0 = m.s0;
       if (m.type === 'btw') { out.z += (s === -s0 ? 0.42 : -0.26) * bump(u, 0.0, 1.05); out.x *= 1.5; }   // pie contrario delante: el balón pasa entre las zapatillas
-      else if (m.type === 'cross' || m.type === 'behind') out.x *= 1.35;
+      else if (m.type === 'cross' || m.type === 'behind') out.x *= 1.6;
       else if (m.type === 'step') out.z += s === s0 ? -0.15 : 0.12;
     }
     if (st === 'steal') out.z += s === (p.camSideCached || 1) ? 0.35 : -0.2;
@@ -1791,7 +1823,7 @@ function startMove(p, type, it) {
   else if (jm > 0.3) { ex = jx / jm; ez = jz / jm; }
   else if (type === 'hesi' || type === 'inOut' || type === 'spin' || type === 'halfspin') { ex = fx; ez = fz; }
   else { ex = fx * 0.55 - rx * s0 * 0.85; ez = fz * 0.55 - rz * s0 * 0.85; const l = Math.hypot(ex, ez); ex /= l; ez /= l; }
-  p.move = { type, t: 0, T: M.T, s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false, spinS: it && it.spinS != null ? it.spinS : s0 };
+  p.move = { type, t: 0, T: M.T * moveK(), k: moveK(), s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false, spinS: it && it.spinS != null ? it.spinS : s0 };
   p.lastMoveT = G.t; p.blendT = 0.1;
   sfx.steal(); burst(_v1.set(p.pos.x, 0.25, p.pos.z), 0xffffff, 5, 2, 0.14, 0.25, 2);
   if (p.human) G.hintStage = Math.max(G.hintStage, 2);
@@ -1803,14 +1835,14 @@ function endMove(p, cancel) {
   p.move = null; p.extraYaw = 0; p.dribPh = 0; p.blendT = 0.1;
 }
 const MOVE_SPD = {
-  cross: (u) => (u < 0.2 ? 2.5 : u < 0.85 ? 9.8 : 7.5), btw: (u) => (u < 0.3 ? 1.5 : 8.8), behind: (u) => (u < 0.28 ? 3 : 9),
+  cross: (u) => (u < 0.3 ? 1.8 : u < 0.85 ? 10.4 : 7.5), btw: (u) => (u < 0.3 ? 1.5 : 9.2), behind: (u) => (u < 0.3 ? 2 : 9.4),
   spin: (u) => (u < 0.12 ? 3 : u < 0.75 ? 6.6 : 8.4), step: (u) => (u < 0.1 ? 0 : u < 0.55 ? 7.8 : 0.4), hesi: (u) => (u < 0.55 ? 1.0 : 10.2),
   inOut: (u) => (u < 0.55 ? 1.2 : 9.5), kcross: (u) => (u < 0.15 ? 3 : u < 0.8 ? 11 : 8), dcross: (u) => (u < 0.2 ? 2.2 : 9),
   bbcross: (u) => (u < 0.25 ? 2.5 : 9), btw2: (u) => (u < 0.2 ? 1.8 : 8.6), snatch: (u) => (u < 0.12 ? 0.4 : u < 0.6 ? 8.5 : 0.6),
   halfspin: (u) => (u < 0.2 ? 3 : 8.2), euro: (u) => (u < 0.15 ? 4 : 9.5),
 };
 function updateMove(p, dt, live) {
-  const m = p.move; m.t += dt; const u = clamp(m.t / m.T, 0, 1), sp = MOVE_SPD[m.type](u) * (live ? 1 : 0);
+  const m = p.move; m.t += dt; const u = clamp(m.t / m.T, 0, 1), sp = MOVE_SPD[m.type](u) * (live ? 1 : 0) / (m.k || 1);   // más lento = misma distancia
   p.vel.x += (m.ex * sp - p.vel.x) * dampT(28, dt); p.vel.z += (m.ez * sp - p.vel.z) * dampT(28, dt);
   const spn = m.spinS != null ? m.spinS : m.s0;
   if (m.type === 'spin') p.extraYaw = -Math.PI * 2 * spn * smooth(seg(u, 0.1, 0.7));
@@ -2199,7 +2231,7 @@ function updateButtons() {
   const hint = $('hint');
   let txt = '';
   if (G.state === 'play' && G.hintStage < 3) {
-    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta en la marca blanca</b>' : 'Palanca de <b>REGATE</b>: un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · en carrera: eurostep y cruce matador';
+    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta en la marca blanca</b>' : (SET.drib === 'swipe' ? '<b>Desliza el dedo</b> por la parte derecha de la pantalla para regatear' : 'Palanca de <b>REGATE</b>') + ': un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · en carrera: eurostep y cruce matador';
     else if (G.mode === 'prac' && !h.hasBall && ball.mode === 'free' && !ball.shotActive && G.pracResetT <= 0) txt = 'Recoge el balón o espera: <b>vuelve solo</b>';
     else if (!h.hasBall && ball.owner === o) txt = '<b>TAPÓN</b> en el aire · <b>ROBO</b> si está cerca';
   }
@@ -2284,12 +2316,12 @@ const drib = { id: null, x: 0, y: 0, sx: 0, sy: 0, fired: 0, last: null, lastT: 
     setKnob(dx, dy); drib.sx = dx / DRIB_R; drib.sy = dy / DRIB_R; drib.peak = Math.max(drib.peak, L);
     if (!(G.human && G.human.hasBall) || drib.fired > 8) return;
     // golpe: cruza el umbral hacia fuera; se puede encadenar al volver al centro y volver a salir
-    if (L > DRIB_R * 0.72 && drib.peak >= L && !drib.out) {
+    if (L > DRIB_R * (SET.drib === 'swipe' ? 0.55 : 0.72) && drib.peak >= L && !drib.out) {
       drib.out = true;
       const kind = (G.t - drib.lastT < 0.32 && drib.last) ? 'double' : 'flick';
       fireMove(pickStickMove(G.human, drib.sx, drib.sy, kind), drib.sx, drib.sy);
     }
-    if (L < DRIB_R * 0.32) drib.out = false;
+    if (L < DRIB_R * (SET.drib === 'swipe' ? 0.3 : 0.32)) drib.out = false;
   });
   const end = (e) => {
     if (e.pointerId !== drib.id) return;
@@ -2340,6 +2372,21 @@ document.querySelectorAll('.opt[data-o]').forEach((c) => c.addEventListener('cli
 document.querySelectorAll('.opt[data-m]').forEach((c) => c.addEventListener('click', () => { audioInit(); sfx.click(); G.mode = c.dataset.m; saveMenu(); setBodyMode(); menuStep('c'); }));
 $('backBtn').addEventListener('click', () => { sfx.click(); menuStep(G.menuStep === 'c' ? 'm' : 'o'); });
 $('muteBtn').addEventListener('click', () => { audioInit(); setMuted(!muted); });
+// ---- ajustes ----
+let setBack = null;
+function applySet() {
+  document.body.classList.toggle('swipe-drib', SET.drib === 'swipe');
+  document.querySelectorAll('#settings [data-drib]').forEach((b) => b.classList.toggle('sel', b.dataset.drib === SET.drib));
+  document.querySelectorAll('#settings [data-speed]').forEach((b) => b.classList.toggle('sel', b.dataset.speed === SET.speed));
+}
+function openSettings(from) { setBack = from; applySet(); show('settings'); }
+function closeSettings() { hide('settings'); if (setBack === 'pause') show('pauseMenu'); setBack = null; }
+document.querySelectorAll('#settings [data-drib]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.drib = b.dataset.drib; saveSet(); applySet(); }));
+document.querySelectorAll('#settings [data-speed]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.speed = b.dataset.speed; saveSet(); applySet(); }));
+$('setBtn').addEventListener('click', () => { audioInit(); sfx.click(); openSettings('menu'); });
+$('setPauseBtn').addEventListener('click', () => { sfx.click(); hide('pauseMenu'); openSettings('pause'); });
+$('setCloseBtn').addEventListener('click', () => { sfx.click(); closeSettings(); });
+applySet();
 function tryFullscreen() {
   if (!IS_TOUCH || QP.has('test')) return;
   const d = document.documentElement; try { (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d, { navigationUI: 'hide' })?.catch?.(() => {}); } catch (e) {}
@@ -2451,7 +2498,7 @@ function sim(dt) {
   }
   for (const f of flags) f.rotation.y = f.userData.ry + Math.sin(simT * 4 + f.userData.ph) * 0.35;
 }
-const CAM = { y: 6.9, z: 17.0, ly: 1.9, lz: 0, cx: 9.6, hfov: 66, vmin: 38 };
+const CAM = { y: 6.9, z: 17.0, ly: 1.9, lz: 0, cx: CW - 5.2, hfov: 66, vmin: 38 };
 // ---- cámara del modo VERTICAL: detrás del jugador, por encima del hombro, mirando al aro / a la jugada ----
 const VC = { dist: 6.1, h: 3.65, side: 0.65, ahead: 5.4, ly: 1.8, fovP: 62, fovL: 50, turn: 2.6, xMax: RIMX - 0.4, zMin: -CD - 0.8, zMax: CD + 5.1 };
 function driveK(h) { return h && h.hasBall && h.state === 'ground' && towardRim(h) > 4 && h.distRim() < 9 ? 1 : 0; }   // zoom ligero al penetrar
