@@ -2010,7 +2010,7 @@ let MATCH_TIME = 120, WIN_PTS = 11;
 const MODES = { '1v1': { n: '1 VS 1', pts: 11, time: 120, r: 'A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos' }, blitz: { n: 'RELÁMPAGO', pts: 5, time: 60, r: 'Partido rápido: a 5 puntos o 1 minuto' }, marathon: { n: 'MARATÓN', pts: 21, time: 240, r: 'Partido largo: a 21 puntos o 4 minutos' }, prac: { n: 'PRÁCTICA', pts: 11, time: 120, r: 'Tú solo en la pista · sin reloj · el balón vuelve solo' } };
 const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'blu', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
 try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (MODES[sv.m]) G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
-G.orient = 'h';   // update 32: solo modo horizontal
+G.orient = 'v';   // update 33: solo modo vertical (el horizontal se elimina)
 const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ o: G.orient, m: G.mode, k: G.pick })); } catch (e) {} };
 const input = { dirX: null, dirZ: 0, mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
 const cpuIt = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
@@ -2719,6 +2719,79 @@ function setSkyArena(on) {
   hemiLight.color.set(on ? 0xdcecff : 0xb8a8ff); hemiLight.groundColor.set(on ? 0x6f8fd8 : 0x3a2050); hemiLight.intensity = on ? 1.9 : 1.55; keyLight.color.set(on ? 0xffffff : 0xfff0dc);
 }
 setSkyArena(true);
+// ===================== CAMPO DE CÉSPED (update 33): pradera abierta con hierba alta, cielo azul y nubes grandes =====================
+const COURT_MEADOW = canvasTex(4096, Math.round(2 * CD * 4096 / (2 * CW)), (g, w, h) => {
+  const P = 4096 / (2 * CW), X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P, BAND = 0.55;
+  g.fillStyle = '#3f9b22'; g.fillRect(0, 0, w, h);
+  for (let x = 0, i = 0; x < w; x += 1.6 * P, i++) { g.fillStyle = i % 2 ? 'rgba(190,255,90,.20)' : 'rgba(0,70,0,.16)'; g.fillRect(x, 0, 1.6 * P, h); }   // franjas de cortacésped
+  let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26000; i++) { const x = r() * w, y = r() * h, l = (0.06 + r() * 0.16) * P, a = (r() - 0.5) * 0.7; g.strokeStyle = r() < 0.5 ? 'rgba(20,100,10,.45)' : 'rgba(170,240,70,.4)'; g.lineWidth = 0.012 * P + 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * l, y - Math.cos(a) * l); g.stroke(); }
+  for (const s of [-1, 1]) { g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(X(s > 0 ? CW - KEY_L : -CW), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P); }
+  g.strokeStyle = 'rgba(255,255,255,.96)'; g.lineWidth = 0.11 * P; g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); };
+  g.strokeRect(X(-CW + BAND), Z(-CD + BAND), (2 * CW - 2 * BAND) * P, (2 * CD - 2 * BAND) * P);
+  line([[0, -CD + BAND], [0, CD - BAND]]);
+  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
+  for (const s of [-1, 1]) {
+    const ft = s * (CW - KEY_L), rx = s * RIMX;
+    g.strokeRect(X(Math.min(ft, s * CW)), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P);
+    g.beginPath(); g.arc(X(ft), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(X(rx), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.stroke();
+    const zc = CD - BAND - 0.9, dx = Math.sqrt(THREE_R * THREE_R - zc * zc), a = Math.atan2(zc, dx);
+    line([[s * (CW - BAND), -zc], [rx - s * dx, -zc]]); line([[s * (CW - BAND), zc], [rx - s * dx, zc]]);
+    g.beginPath(); if (s > 0) g.arc(X(rx), Z(0), THREE_R * P, Math.PI - a, Math.PI + a, false); else g.arc(X(rx), Z(0), THREE_R * P, -a, a, false); g.stroke();
+  }
+});
+COURT_MEADOW.generateMipmaps = true; COURT_MEADOW.minFilter = THREE.LinearMipmapLinearFilter; COURT_MEADOW.anisotropy = 8;
+const MEADOW = new THREE.Group(); scene.add(MEADOW); MEADOW.visible = false;
+const MEADOW_T = { value: 0 };
+{
+  // cielo: azul intenso arriba, claro en el horizonte, cúmulos grandes de dibujos animados y colinas lejanas
+  const skyTex = canvasTex(4096, 1024, (g, w, h) => {
+    const hz = h * 0.62, gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, '#0b52d6'); gr.addColorStop(0.45, '#2a8cf2'); gr.addColorStop(0.85, '#8fd2ff'); gr.addColorStop(1, '#dff4ff'); g.fillStyle = gr; g.fillRect(0, 0, w, hz + 1);
+    const gg = g.createLinearGradient(0, hz, 0, h); gg.addColorStop(0, '#b9e8c0'); gg.addColorStop(0.06, '#5fb83a'); gg.addColorStop(1, '#2f8a1c'); g.fillStyle = gg; g.fillRect(0, hz, w, h - hz);
+    let sd = 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (const [hx, hw, hh, c] of [[0.04, 520, 46, '#8fd27a'], [0.2, 640, 60, '#79c764'], [0.38, 560, 40, '#8fd27a'], [0.55, 700, 66, '#79c764'], [0.74, 600, 48, '#8fd27a'], [0.92, 540, 58, '#79c764']]) { g.fillStyle = c; g.beginPath(); g.ellipse(hx * w, hz + 4, hw, hh, 0, Math.PI, 0); g.fill(); }
+    for (let i = 0; i < 90; i++) { const x = r() * w, hh = 14 + r() * 26; g.fillStyle = r() < 0.5 ? '#2f7d2a' : '#3f9a35'; g.beginPath(); g.ellipse(x, hz + 2, 9 + r() * 12, hh, 0, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x - 1.5, hz, 3, 6); }   // arboles lejanos
+    const cloud = (x, y, sc) => {
+      const gr2 = g.createLinearGradient(0, y - sc, 0, y + sc * 0.5); gr2.addColorStop(0, 'rgba(255,255,255,1)'); gr2.addColorStop(0.65, 'rgba(250,253,255,1)'); gr2.addColorStop(1, 'rgba(170,208,250,1)');
+      for (const ox of [0, w, -w]) { g.fillStyle = gr2; g.beginPath(); const n = 8; for (let i = 0; i < n; i++) { const t = i / (n - 1), cx = x + ox + (t - 0.5) * sc * 3, rr = sc * (0.38 + 0.6 * Math.sin(Math.PI * t) * (0.7 + r() * 0.5)); g.moveTo(cx + rr, y - rr * 0.2); g.arc(cx, y - rr * 0.2, rr, 0, Math.PI * 2); } g.rect(x + ox - sc * 1.6, y - sc * 0.05, sc * 3.2, sc * 0.34); g.fill(); }
+    };
+    for (let i = 0; i < 16; i++) cloud(r() * w, hz * (0.2 + r() * 0.62), 50 + r() * 70);
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, hz - 1, w, 2);
+  });
+  skyTex.wrapS = THREE.RepeatWrapping; skyTex.anisotropy = 8;
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(170, 170, 150, 72, 1, true), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -10; dome.position.y = 22; dome.userData.noMirror = true; MEADOW.add(dome);
+  // suelo de pradera
+  const gTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#4aa326'; g.fillRect(0, 0, w, h); let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { const x = r() * w, y = r() * h, l = 4 + r() * 12; g.strokeStyle = r() < 0.5 ? 'rgba(20,100,10,.5)' : 'rgba(180,245,80,.45)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 6, y - l); g.stroke(); } });
+  gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping; gTex.repeat.set(70, 70); gTex.anisotropy = 8;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(165, 48), new THREE.MeshBasicMaterial({ map: gTex })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04; ground.userData.noMirror = true; MEADOW.add(ground);
+  // hierba alta alrededor de la pista (con balanceo por el viento)
+  const bl = new THREE.BufferGeometry(); bl.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0, -0.05, 0, 0, 0.05, 0, 0, 0, 0.55, 0.05], 3)); bl.setAttribute('color', new THREE.Float32BufferAttribute([0.1, 0.4, 0.05, 0.1, 0.4, 0.05, 0.7, 1, 0.3, 0.1, 0.4, 0.05, 0.1, 0.4, 0.05, 0.6, 0.95, 0.25], 3));
+  bl.setIndex([0, 1, 2]);
+  const N = 9000, bm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+  bm.onBeforeCompile = (sh) => { sh.uniforms.uT = MEADOW_T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3( position );\n\tfloat ph = instanceMatrix[3].x * 0.6 + instanceMatrix[3].z * 0.9;\n\ttransformed.x += sin( uT * 1.8 + ph ) * position.y * 0.22;\n\ttransformed.z += cos( uT * 1.3 + ph * 1.3 ) * position.y * 0.12;'); };
+  const grass = new THREE.InstancedMesh(bl, bm, N); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3(); let n = 0;
+  while (n < N) {
+    const ang = Math.random() * Math.PI * 2, rad = 3 + Math.pow(Math.random(), 0.8) * 70, x = Math.cos(ang) * rad * 1.5, z = Math.sin(ang) * rad;
+    if (Math.abs(x) < CW + 1.3 && Math.abs(z) < CD + 1.3) continue;
+    const hgt = 0.35 + Math.random() * 0.75 + Math.min(1.2, rad * 0.012);
+    e.set(0, Math.random() * Math.PI, 0); q.setFromEuler(e); v3.set(x, -0.03, z); sc3.set(1 + Math.random(), hgt, 1); m4.compose(v3, q, sc3); grass.setMatrixAt(n++, m4);
+  }
+  grass.frustumCulled = false; grass.userData.noMirror = true; MEADOW.add(grass);
+  // nubes sueltas en capas
+  const cTex = [0, 1, 2].map((k) => canvasTex(512, 256, (g, w, h) => { let sd = 41 + k * 19; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.clearRect(0, 0, w, h); const sc = 62 + k * 8, y = h * 0.58, gr2 = g.createLinearGradient(0, y - sc * 0.9, 0, y + sc * 0.45); gr2.addColorStop(0, 'rgba(255,255,255,1)'); gr2.addColorStop(0.62, 'rgba(250,253,255,1)'); gr2.addColorStop(1, 'rgba(172,208,250,1)'); g.fillStyle = gr2; g.beginPath(); for (let i = 0; i < 7; i++) { const t = i / 6, cx = w / 2 + (t - 0.5) * sc * 2.4, rr = sc * (0.4 + 0.55 * Math.sin(Math.PI * t) * (0.75 + r() * 0.45)); g.moveTo(cx + rr, y - rr * 0.2); g.arc(cx, y - rr * 0.2, rr, 0, Math.PI * 2); } g.rect(w / 2 - sc * 1.4, y - sc * 0.05, sc * 2.8, sc * 0.32); g.fill(); }));
+  const CL = [];
+  for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.97 })); const sc = rand(40, 80); sp.scale.set(sc * 2, sc, 1); sp.position.set(rand(-130, 130), rand(20, 55), -rand(60, 130)); sp.renderOrder = -9; sp.userData.vx = rand(0.5, 1.3); sp.userData.noMirror = true; MEADOW.add(sp); CL.push(sp); }
+  MEADOW.userData.clouds = CL;
+}
+function updateMeadow(t) { MEADOW_T.value = t; for (const c of MEADOW.userData.clouds) { c.position.x += c.userData.vx * 0.016; if (c.position.x > 140) c.position.x = -140; } }
+function setMeadow(on) {
+  MEADOW.visible = on; if (on) { SKY.visible = false; arena.visible = false; venue.visible = false; CROWD.inst.visible = CROWD.heads.visible = false; CROWD.tiers.forEach((m) => (m.visible = false)); for (const b of beams) { b.piv.visible = false; b.pool.visible = false; }
+    courtMat.map = COURT_MEADOW; courtMat.transparent = false; courtMat.opacity = 1; court.renderOrder = 0; courtMat.needsUpdate = true;
+    scene.background.set(0x9fd8ff); scene.fog.color.set(0xcdeeff); scene.fog.near = 50; scene.fog.far = 175; hemiLight.color.set(0xeaf4ff); hemiLight.groundColor.set(0x7ab048); hemiLight.intensity = 1.9; keyLight.color.set(0xfffbe8); }
+}
+setMeadow(true);
 // ===================== UI =====================
 // update 10: destello de pantalla y líneas de velocidad
 const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 50% 55%,transparent 30%,var(--fc,#fff) 130%)'; document.body.appendChild(flashEl);
@@ -3254,7 +3327,7 @@ function frame(now) {
   if (G.state === 'loading') return;
   if (window.__sb.freeze) { updateCamera(0.016); updateTags(); renderer.render(scene, camera); return; }
   stepGame(rdt);
-  updateBeams(simT); if (SKY.visible) updateSky(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
+  updateBeams(simT); if (SKY.visible) updateSky(simT); if (MEADOW.visible) updateMeadow(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
   updateCamera(rdt);
   if (G.state !== 'menu') { updateTags(); updateButtons(); }
   renderer.render(scene, camera);
