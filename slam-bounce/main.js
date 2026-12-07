@@ -1199,14 +1199,6 @@ const bodyYaw = (p) => p.yaw + p.extraYaw;
 // ---------- construcción ----------
 function setupMii(p, rig) {
   const src = GLB[p.key].scene, S = KMII.S, mat = makeToonMat(src.getObjectByName('head_m').material);
-  if (mat.map) { mat.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); mat.map.minFilter = THREE.LinearMipmapLinearFilter; mat.map.generateMipmaps = true; mat.map.needsUpdate = true; }
-  { const pre = mat.onBeforeCompile; mat.onBeforeCompile = (sh) => { pre(sh);   // update 20: toque brillante (luz de borde cálida, brillo suave y sombras azuladas) para que piel, pelo y ropa se vean más trabajados
-    sh.fragmentShader = sh.fragmentShader.replace('outgoingLight = mix( outgoingLight, uFlashCol, uFlash );', `outgoingLight *= mix( vec3( 0.9, 0.93, 1.08 ), vec3( 1.0 ), lit );
-	outgoingLight *= 1.0 + 0.14 * smoothstep( 0.55, 0.9, nl );
-	vec3 hv = normalize( vec3( -0.45, 0.62, 0.64 ) + vec3( 0.0, 0.0, 1.0 ) );
-	outgoingLight += vec3( 1.0, 0.96, 0.88 ) * pow( max( dot( tn, hv ), 0.0 ), 34.0 ) * 0.22;
-	outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.1 );
-	outgoingLight = mix( outgoingLight, uFlashCol, uFlash );`); }; mat.customProgramCacheKey = () => 'sbToonMii1'; }
   const piece = (name, parent) => {   // nodo 'name' = pivote; hijo 'name_m' = malla (con la des-cuantización de meshopt)
     const n = src.getObjectByName(name), g = src.getObjectByName(name + '_m'); ensureSmoothN(g.geometry);
     const node = new THREE.Group(); node.name = name; parent.add(node);
@@ -1223,15 +1215,7 @@ function setupMii(p, rig) {
   R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
   R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
-  // update 20: brazos de piel (2 segmentos con codo calculado por IK) para que las manos no floten
-  const skin = (() => { try { const hm = src.getObjectByName('handL_m'), uv = hm.geometry.attributes.uv, img = hm.material.map.image, c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 256, 256);
-    const d = x.getImageData(0, 0, 256, 256).data, ch = [[], [], []]; for (let i = 0; i < uv.count; i += 3) { const px = Math.min(255, Math.max(0, Math.floor(uv.getX(i) * 256))), py = Math.min(255, Math.max(0, Math.floor(uv.getY(i) * 256))), o = (py * 256 + px) * 4; for (let k = 0; k < 3; k++) ch[k].push(d[o + k]); }
-    const md = (a) => a.sort((u, v) => u - v)[a.length >> 1]; return `rgb(${md(ch[0])},${md(ch[1])},${md(ch[2])})`; } catch (e) { return 'rgb(192,120,58)'; } })();
-  const armMat = makeToonMat({ color: new THREE.Color().setStyle(skin) });
-  const capG = new THREE.CapsuleGeometry(0.052, 0.3, 4, 12); ensureSmoothN(capG);
-  const seg = () => { const m = new THREE.Mesh(capG, armMat); m.frustumCulled = false; const ol = new THREE.Mesh(capG, OUTLINE_MAT); ol.frustumCulled = false; m.add(ol); rig.add(m); return m; };
-  const arms = { 1: { up: seg(), lo: seg() }, '-1': { up: seg(), lo: seg() } };
-  p.R = R; p.H = 1.75; p.kScale = S; R.arms = arms;
+  p.R = R; p.H = 1.75; p.kScale = S;
   p.mii = {
     hip0: hipsP.clone(), torsoOff: R.torso.position.clone(), headOff: R.head.position.clone(), shortsOff: R.shorts.position.clone(),
     handRest: { 1: R.handR.userData.rest.clone(), '-1': R.handL.userData.rest.clone() }, footRest: { 1: R.shoeR.userData.rest.clone(), '-1': R.shoeL.userData.rest.clone() },
@@ -1672,18 +1656,9 @@ function miiCelebrate(p, P) {   // dos variantes: puños arriba con saltitos, o 
 }
 // ---------- manos ----------
 const _sm = new THREE.Matrix4(), _sh1 = new THREE.Vector3(), _sh2 = new THREE.Vector3(), _sh3 = new THREE.Vector3(), _sh4 = new THREE.Vector3(), _shY = new THREE.Vector3(0, 1, 0);
-const ARM_L = 0.4, ARM_LEN = 0.404;   // longitud de cada segmento y alto base de la cápsula
 function miiShoulder(p, s, out) {   // hombro en el espacio del rig (sigue la inclinación y el giro del torso)
   const R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   return out.set(-s * 0.15, 0.4, 0).applyMatrix4(_sm);
-}
-function miiArm(p, s, wrist) {
-  const A = p.R.arms[s], sh = miiShoulder(p, s, _sh1), d = _sh2.subVectors(wrist, sh), dl = Math.max(d.length(), 1e-3), a = d.clone().divideScalar(dl);
-  const Lk = Math.max(ARM_L, dl / 1.96);   // si queda lejos, el brazo se estira un poco
-  const pole = _sh3.set(-s * 0.6, -0.3, -0.8); pole.addScaledVector(a, -pole.dot(a)).normalize();
-  const h = Math.sqrt(Math.max(Lk * Lk - (dl / 2) * (dl / 2), 0)), el = _sh4.copy(sh).addScaledVector(d, 0.5).addScaledVector(pole, h);
-  const place = (m, P, Q) => { m.position.addVectors(P, Q).multiplyScalar(0.5); const v = d.subVectors(Q, P), l = v.length(); m.quaternion.setFromUnitVectors(_shY, v.divideScalar(Math.max(l, 1e-4))); m.scale.set(1, l / ARM_LEN, 1); };
-  place(A.up, sh, el); place(A.lo, el, wrist);
 }
 function miiHands(p, dt, defending, lose, gait) {
   const M = p.mii, R = p.R, st = p.state, hb = p.hasBall, b = M.ball, m = st === 'ground' ? p.move : null, hy = M.hipY.x, t = M.t;
@@ -1703,7 +1678,7 @@ function miiHands(p, dt, defending, lose, gait) {
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
-    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.08 * bump(m.t / m.T, 0.05, 0.95) : 0, br = Math.sin(t * 2.4 + s) * 0.015; LV(s * (0.36 + 0.1 * pr + mv), hy + 0.3 + 0.1 * pr + br, 0.3 + 0.2 * pr, tg); }   // brazo libre doblado, protegiendo el balón   // mano libre protegiendo: se adelanta con el defensor cerca
+    else if (hb && ground) { const pr = M.pressure, mv = m ? 0.06 * bump(m.t / m.T, 0.05, 0.95) : 0, br = Math.sin(t * 2.2 + s) * 0.012; LV(s * (0.31 + 0.06 * pr + mv), hy - 0.12 + 0.07 * pr + br, 0.06 + 0.1 * pr, tg); }   // mano libre relajada, caída junto al costado (se adelanta un poco con el defensor cerca)   // mano libre protegiendo: se adelanta con el defensor cerca
     else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.3, hy - 0.08 + 0.2 * run * Math.max(0, sw) + 0.04 * Math.abs(sw), 0.06 + 0.4 * run * sw, tg); freq = 2.8; }   // braceo con codo flexionado   // braceo opuesto al pie
     else LV(s * 0.3, hy - 0.2 + 0.012 * Math.sin(t * 2.1 + s), 0.05 + 0.02 * Math.sin(t * 1.3 + s * 2), tg);
   }
@@ -1774,8 +1749,7 @@ function miiHands(p, dt, defending, lose, gait) {
     if (!H.q) H.q = _hq2.clone();
     H.q.slerp(_hq2, 1 - Math.exp(-dt * (wgt > 0.3 ? 30 : 12)));
     node.quaternion.copy(H.q);
-    miiShoulder(p, s, _hs); _hd.subVectors(H.pos, _hs); if (_hd.length() > 0.98) { _hd.setLength(0.98); H.pos.copy(_hs).add(_hd); node.position.copy(H.pos); }   // el brazo no se estira más de la cuenta: la mano nunca se separa del cuerpo
-    _hb.copy(_hf).multiplyScalar(-0.07).add(H.pos); miiArm(p, s, _hb);   // muñeca = un poco antes del centro de la mano
+   // muñeca = un poco antes del centro de la mano
   }
 }
 const _hv = new THREE.Vector3(), _hz = new THREE.Vector3();
