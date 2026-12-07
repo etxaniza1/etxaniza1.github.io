@@ -41,7 +41,7 @@ const camera = new THREE.PerspectiveCamera(36, 2, 0.1, 160);
 camera.position.set(0, 5.5, 13);
 
 // ===================== TOON (mismo sombreado que Beast Strikers) =====================
-const TOON = { shadow: 0.68, px: IS_TOUCH ? 2.6 : 2.2, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };
+const TOON = { shadow: 0.68, px: IS_TOUCH ? 3.2 : 2.4, near: 16, minK: 0.55, outline: { value: new THREE.Vector4(0.004, 0.008, 16, 0.55) } };
 function ensureSmoothN(g) {
   if (!g || g.attributes.oNormal || !g.attributes.normal) return g;
   const P = g.attributes.position, N = g.attributes.normal, n = P.count, map = new Map(), out = new Float32Array(n * 3);
@@ -87,7 +87,7 @@ function makeToonMat(src) {
   const m = new THREE.MeshBasicMaterial({ map: src.map || null, color: src.map ? 0xffffff : (src.color || 0xffffff), side: src.side, transparent: false });
   m.name = src.name; return toonPatch(m);
 }
-const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x120a2b, side: THREE.BackSide, toneMapped: false });
+const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x101116, side: THREE.BackSide, toneMapped: false });
 OUTLINE_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uOutline = TOON.outline;
   sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 oNormal;\nuniform vec4 uOutline;\nvoid main() {')
@@ -1197,24 +1197,13 @@ function yawToWorld(p, yaw, l, out) { const c = Math.cos(yaw), s = Math.sin(yaw)
 function worldToYaw(p, yaw, w, out) { const c = Math.cos(yaw), s = Math.sin(yaw), rp = p.root.position, dx = w.x - rp.x, dz = w.z - rp.z; return out.set(dx * c - dz * s, w.y - rp.y, dx * s + dz * c); }
 const bodyYaw = (p) => p.yaw + p.extraYaw;
 // ---------- construcción ----------
-// update 22: material "Brawl Stars": sombras en 2 tonos con tinte azulado, banda de luz, luz de borde, brillo puntual y color más saturado; contorno más grueso
-const OUTLINE_MII = OUTLINE_MAT.clone(); const MII_OUT = { value: new THREE.Vector4(0.0049, 0.0098, 16, 0.7) };
-OUTLINE_MII.onBeforeCompile = (sh) => { OUTLINE_MAT.onBeforeCompile(sh); sh.uniforms.uOutline = MII_OUT; }; OUTLINE_MII.customProgramCacheKey = () => 'sbOutlineMii';
+// update 23: los 3 personajes usan el toon base (2 tonos con corte nítido, luz fija relativa a cámara, sin tone mapping) y el contorno de pantalla de grosor constante
+const OUTLINE_MII = OUTLINE_MAT;
 function miiMat(key) {
   const g = GLB[key]; if (g.miiMat) return g.miiMat;
   const mat = makeToonMat(g.scene.getObjectByName('head_m').material);
   if (mat.map) { mat.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); mat.map.needsUpdate = true; }
-  const pre = mat.onBeforeCompile;
-  mat.onBeforeCompile = (sh) => { pre(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('outgoingLight = mix( outgoingLight, uFlashCol, uFlash );', `outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.3 );
-	outgoingLight *= mix( vec3( 0.82, 0.84, 1.12 ), vec3( 1.0 ), lit );
-	float lit2 = smoothstep( 0.6 - fw, 0.6 + fw, nl ); outgoingLight *= 1.0 + 0.16 * lit2;
-	float edge = 1.0 - max( tn.z, 0.0 ); float rimB = smoothstep( 0.62 - fw, 0.62 + fw, edge ) * smoothstep( -0.2, 0.25, nl );
-	outgoingLight = mix( outgoingLight, outgoingLight * 1.18 + vec3( 0.16, 0.22, 0.32 ), rimB * 0.6 );
-	vec3 hv = normalize( vec3( -0.45, 0.62, 0.64 ) + vec3( 0.0, 0.0, 1.0 ) ); float sp = smoothstep( 0.95 - fw, 0.965 + fw, dot( tn, hv ) );
-	outgoingLight += vec3( 1.0, 0.97, 0.9 ) * sp * 0.32;
-	outgoingLight = mix( outgoingLight, uFlashCol, uFlash );`); };
-  mat.customProgramCacheKey = () => 'sbToonMii2'; g.miiMat = mat; return mat;
+  g.miiMat = mat; return mat;
 }
 function setupMii(p, rig) {
   const src = GLB[p.key].scene, S = KMII.S, mat = miiMat(p.key);
