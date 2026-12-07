@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const VER = '6';
+const VER = '7';
 try { const ff = new FontFace('Lilita One', 'url(vendor/fonts/LilitaOne-Regular.ttf)'); await ff.load(); document.fonts.add(ff); } catch (e) {}
 const QP = new URLSearchParams(location.search);
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
@@ -759,6 +759,14 @@ const MOVES = {
   spin: { T: 0.56, clip: 'Spin', sw: true, name: 'GIRO' },
   step: { T: 0.46, clip: 'StepBack', sw: true, name: 'PASO ATRÁS' },
   hesi: { T: 0.52, clip: 'Hesi', sw: false, name: 'AMAGO' },
+  inOut: { T: 0.48, clip: 'Hesi', sw: false, name: 'DENTRO-FUERA' },
+  kcross: { T: 0.30, clip: 'Cross', sw: true, name: 'CRUCE MATADOR' },
+  dcross: { T: 0.62, clip: 'Cross', sw: false, name: 'DOBLE CRUCE' },
+  bbcross: { T: 0.66, clip: 'BehindBack', sw: true, name: 'ESPALDA Y CRUCE' },
+  btw2: { T: 0.68, clip: 'BtwLegs', sw: false, name: 'ENTRE PIERNAS x2' },
+  snatch: { T: 0.50, clip: 'StepBack', sw: true, name: 'SNATCH-BACK' },
+  halfspin: { T: 0.42, clip: 'Spin', sw: true, name: 'MEDIO GIRO' },
+  euro: { T: 0.52, clip: 'Cross', sw: false, name: 'EUROSTEP' },
 };
 // punto local (r = derecha, fw = delante, y = alto) relativo al jugador -> mundo
 function loc(p, r, fw, y, out) { const f = p.fwd(_f), sx = f.z, sz = -f.x; return out.set(p.root.position.x + sx * r + f.x * fw, y, p.root.position.z + sz * r + f.z * fw); }
@@ -777,6 +785,14 @@ function moveBallL(p, m, u) {   // balón de Zora/Conejo durante un regate (coor
     case 'behind': return pathL(u, [[0, s * hs, 0.3, top], [0.18, s * 0.42, -0.05, H * 0.36], [0.44, s * 0.05, -0.36, R], [0.8, -s * 0.44, 0.1, top], [1, -s * hs, 0.3, top]], _pl);
     case 'spin': return pathL(u, [[0, s * hs, 0.3, top], [0.12, s * 0.46, 0.1, H * 0.5], [0.42, s * 0.5, -0.05, H * 0.5], [0.62, -s * 0.5, 0.05, H * 0.48], [0.8, -s * 0.38, 0.45, R], [1, -s * hs, 0.3, top]], _pl);
     case 'step': return pathL(u, [[0, s * hs, 0.3, top], [0.3, s * 0.4, 0.36, top * 1.05], [0.56, 0, 0.6, R], [0.86, -s * hs, 0.32, top], [1, -s * hs, 0.3, top]], _pl);
+    case 'inOut': return pathL(u, [[0, s * hs, 0.3, top], [0.22, s * 0.62, 0.28, top * 0.85], [0.42, s * 0.7, 0.26, R], [0.72, s * hs, 0.3, top], [1, s * hs, 0.3, top]], _pl);
+    case 'kcross': return pathL(u, [[0, s * hs, 0.3, top], [0.12, s * 0.5, 0.4, top * 0.7], [0.36, 0, 0.62, R], [0.7, -s * 0.5, 0.3, top], [1, -s * hs, 0.3, top]], _pl);
+    case 'dcross': return pathL(u, [[0, s * hs, 0.3, top], [0.16, s * 0.2, 0.45, R], [0.36, -s * hs, 0.3, top], [0.55, -s * 0.2, 0.45, R], [0.78, s * hs, 0.3, top], [1, s * hs, 0.3, top]], _pl);
+    case 'bbcross': return pathL(u, [[0, s * hs, 0.3, top], [0.18, s * 0.4, -0.3, R], [0.4, -s * hs, 0.1, top], [0.6, -s * 0.2, 0.5, R], [0.85, s * hs, 0.3, top], [1, s * hs, 0.3, top]], _pl);
+    case 'btw2': return pathL(u, [[0, s * hs, 0.3, top], [0.2, 0, 0.05, R], [0.4, -s * hs, 0.2, top], [0.62, 0, 0.05, R], [0.85, s * hs, 0.2, top], [1, s * hs, 0.3, top]], _pl);
+    case 'snatch': return pathL(u, [[0, s * hs, 0.3, top], [0.2, s * 0.3, 0.05, top * 1.1], [0.4, 0.05, -0.15, R], [0.75, -s * hs, 0.2, top], [1, -s * hs, 0.3, top]], _pl);
+    case 'halfspin': return pathL(u, [[0, s * hs, 0.3, top], [0.25, s * 0.4, -0.05, H * 0.48], [0.55, 0, 0.15, R], [0.85, -s * hs, 0.32, top], [1, -s * hs, 0.3, top]], _pl);
+    case 'euro': return pathL(u, [[0, s * hs, 0.3, top], [0.3, s * 0.28, 0.5, top * 0.85], [0.55, s * 0.2, 0.7, R], [0.85, s * hs, 0.4, top], [1, s * hs, 0.35, top]], _pl);
     default: return pathL(u, [[0, s * hs, 0.3, top], [0.22, s * 0.36, 0.36, top * 1.25], [0.46, s * 0.36, 0.36, top * 1.25], [0.66, s * 0.42, 0.62, R], [0.86, s * hs, 0.3, top], [1, s * hs, 0.3, top]], _pl);
   }
 }
@@ -1093,6 +1109,7 @@ function setupMii(p, rig) {
     hip0: hipsP.clone(), torsoOff: R.torso.position.clone(), headOff: R.head.position.clone(), shortsOff: R.shorts.position.clone(),
     handRest: { 1: R.handR.userData.rest.clone(), '-1': R.handL.userData.rest.clone() }, footRest: { 1: R.shoeR.userData.rest.clone(), '-1': R.shoeL.userData.rest.clone() },
   };
+  p.mii.hip0.y += 0.18;   // hueco visible entre pantalón y zapatillas (las zapatillas se quedan en el suelo)
   p.B = { head: R.head, hand_R: R.handR, hand_L: R.handL };
   p.headTop = (out = new THREE.Vector3()) => { R.head.getWorldPosition(out); out.y += 0.56; return out; };
   miiReset(p);
@@ -1102,8 +1119,8 @@ function miiReset(p) {
   M.hipY = new Spr(6.5, 0.5, M.hip0.y); M.hipX = new Spr(5, 0.7); M.hipZ = new Spr(5, 0.7);
   M.hipP = new Spr(4.5, 0.55); M.hipR = new Spr(4.5, 0.55); M.hipW = new Spr(4.5, 0.6);
   M.torP = new Spr(4, 0.42); M.torR = new Spr(4, 0.42); M.torW = new Spr(4, 0.45);
-  M.headP = new Spr(3.2, 0.38); M.headW = new Spr(3.2, 0.42); M.headR = new Spr(3.2, 0.38);
-  M.headO = new SprV(4, 0.35); M.sq = new Spr(5, 0.32); M.sqS = new Spr(5, 0.35);
+  M.headP = new Spr(10, 1.05); M.headW = new Spr(9, 1.05); M.headR = new Spr(9, 1.05);
+  M.headO = new SprV(8, 1.05); M.sq = new Spr(5, 0.32); M.sqS = new Spr(5, 0.35);
   M.yawU = 0; M.yawPrev = null; M.torWU = 0; M.lastVel = new THREE.Vector3(); M.acc = new THREE.Vector3();
   M.hand = {}; for (const s of [1, -1]) M.hand[s] = { spr: new SprV(4.6, 0.5), pos: M.handRest[s].clone(), prev: M.handRest[s].clone(), lw: 0, sq: new Spr(6, 0.3), rot: new Spr(5, 0.5), init: false };
   M.foot = {}; for (const s of [1, -1]) M.foot[s] = { plant: new THREE.Vector3(), yaw: 0, swing: 0, from: new THREE.Vector3(), fromYaw: 0, dur: 0.14, lift: 0.08, pos: new THREE.Vector3(), pitch: 0, air: false, init: false, airS: new SprV(6, 0.55), patT: 0 };
@@ -1126,14 +1143,32 @@ function dribPlan(p, s, sc, out) {
   out.Tc = lerp(0.17, 0.12, run) * (sw ? 0.85 : 1);
   return out;
 }
-const MOVE_BALL = {   // [u suelta, u bote, u recogida, A(r,y,z), B, C, misma mano]
+const MOVE_BALL = {   // [u suelta, u bote, u recogida, A(r,y,z), B, C, misma mano]; flights[] = varios botes en un combo
   cross: { ur: 0.14, ub: 0.38, uc: 0.68, A: [0.48, 0.62, 0.3], B: [0.0, 0, 0.42], C: [-0.44, 0.66, 0.28] },
   btw: { ur: 0.22, ub: 0.46, uc: 0.74, A: [0.42, 0.6, 0.2], B: [0.0, 0, 0.02], C: [-0.42, 0.62, -0.04] },
   behind: { ur: 0.26, ub: 0.5, uc: 0.8, A: [0.5, 0.72, -0.24], B: [0.0, 0, -0.52], C: [-0.48, 0.75, -0.06] },
   spin: { ur: 0.68, ub: 0.8, uc: 1.0, A: [0.42, 0.8, 0.04], B: [-0.15, 0, 0.5], C: [-0.4, 0.75, 0.32] },
   step: { ur: 0.12, ub: 0.36, uc: 0.64, A: [0.3, 0.75, 0.36], B: [-0.05, 0, 0.62], C: [-0.38, 0.75, 0.3] },
   hesi: { ur: 0.3, ub: 0.56, uc: 0.84, A: [0.4, 1.0, 0.38], B: [0.42, 0, 0.58], C: [0.4, 0.8, 0.4], same: true },
+  inOut: { ur: 0.16, ub: 0.40, uc: 0.72, A: [0.62, 0.7, 0.32], B: [0.74, 0, 0.28], C: [0.40, 0.74, 0.32], same: true },
+  kcross: { ur: 0.10, ub: 0.32, uc: 0.58, A: [0.58, 0.48, 0.36], B: [0.0, 0, 0.58], C: [-0.54, 0.56, 0.28] },
+  snatch: { ur: 0.12, ub: 0.34, uc: 0.60, A: [0.36, 0.82, 0.08], B: [0.08, 0, -0.18], C: [-0.44, 0.74, 0.16] },
+  halfspin: { ur: 0.32, ub: 0.52, uc: 0.80, A: [0.40, 0.74, 0.04], B: [0.04, 0, 0.18], C: [-0.40, 0.72, 0.30] },
+  euro: { ur: 0.22, ub: 0.50, uc: 0.80, A: [0.28, 0.70, 0.42], B: [0.14, 0, 0.72], C: [0.26, 0.74, 0.46], same: true },
+  dcross: { flights: [
+    { ur: 0.10, ub: 0.26, uc: 0.44, A: [0.48, 0.60, 0.30], B: [0.0, 0, 0.42], C: [-0.44, 0.64, 0.28] },
+    { ur: 0.50, ub: 0.66, uc: 0.86, A: [0.48, 0.60, 0.30], B: [0.0, 0, 0.42], C: [-0.44, 0.64, 0.28] },
+  ] },
+  bbcross: { flights: [
+    { ur: 0.12, ub: 0.32, uc: 0.50, A: [0.50, 0.72, -0.24], B: [0.0, 0, -0.50], C: [-0.46, 0.72, -0.04] },
+    { ur: 0.56, ub: 0.72, uc: 0.90, A: [0.50, 0.58, 0.32], B: [0.0, 0, 0.50], C: [-0.48, 0.64, 0.28] },
+  ] },
+  btw2: { flights: [
+    { ur: 0.10, ub: 0.28, uc: 0.46, A: [0.42, 0.60, 0.18], B: [0.0, 0, 0.02], C: [-0.42, 0.62, -0.02] },
+    { ur: 0.52, ub: 0.70, uc: 0.88, A: [0.42, 0.60, 0.18], B: [0.0, 0, 0.02], C: [-0.42, 0.62, -0.02] },
+  ] },
 };
+function moveFlights(type) { const K = MOVE_BALL[type] || MOVE_BALL.cross; return K.flights || [K]; }
 const _plan = { A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3() };
 function handOff(s, out) { return out.set(s * 0.045, BALL_R + KMII.HAND_R * 0.72, -0.025); }   // mano encima-fuera del balón
 function startFlight(p, b, A, VA, B, t1, t2, C, sRel, sCat, live) {
@@ -1165,24 +1200,29 @@ function miiBall(p, dt) {
   }
   // regate: plan propio
   if (ground && m) {
-    const K = MOVE_BALL[m.type], T = m.T, u = clamp(m.t / T, 0, 1), s0 = m.s0, s1 = K.same ? s0 : -s0;
+    const Fs = moveFlights(m.type), T = m.T, u = clamp(m.t / T, 0, 1);
     if (b.moveRef !== m) {   // empieza (o cancela el anterior): desde donde esté el balón, sin teletransporte
-      b.moveRef = m; b.mphase = 'carry'; b.P0 = b.loc.clone(); b.V0 = b.vel.clone().clampLength(0, 7); b.wasFly = b.mode === 'flight'; b.mode = 'move'; b.s = s0; b.t0 = m.t;
+      b.moveRef = m; b.mphase = 'carry'; b.P0 = b.loc.clone(); b.V0 = b.vel.clone().clampLength(0, 7); b.wasFly = b.mode === 'flight'; b.mode = 'move'; b.s = m.s0; b.t0 = m.t; b.fi = 0;
     }
+    const F = Fs[b.fi || 0] || Fs[0], sC = b.s || m.s0, s1 = F.same ? sC : -sC;
     if (b.mphase === 'carry') {
-      LV(s0 * K.A[0], K.A[1], K.A[2], _plan.A); LV(s0 * K.B[0], BALL_R, K.B[2], _plan.B);
-      const t1 = (K.ub - K.ur) * T, g = KMII.GD, v0 = (_plan.A.y - BALL_R - 0.5 * g * t1 * t1) / t1;
+      LV(sC * F.A[0], F.A[1], F.A[2], _plan.A); LV(sC * F.B[0], BALL_R, F.B[2], _plan.B);
+      const t1 = (F.ub - F.ur) * T, g = KMII.GD, v0 = (_plan.A.y - BALL_R - 0.5 * g * t1 * t1) / t1;
       _q4.subVectors(_plan.B, _plan.A).divideScalar(t1); _q4.y = -v0;
-      const Tc = Math.max(0.05, K.ur * T - b.t0);
+      const Tc = Math.max(0.05, F.ur * T - b.t0);
       herm(b.P0, b.V0, _plan.A, _q4, Tc, m.t - b.t0, b.loc); b.loc.y = Math.max(b.loc.y, BALL_R);
-      if (u >= K.ur) {
-        LV(s0 * K.C[0], K.C[1], K.C[2], _plan.C);   // C ya está en coordenadas r×s0 (negativo = otro lado)
-        startFlight(p, b, _plan.A, _q4, _plan.B, t1, (K.uc - K.ub) * T, _plan.C, s0, s1, false); b.mode = 'move'; b.mphase = 'fly';
+      if (u >= F.ur) {
+        LV(sC * F.C[0], F.C[1], F.C[2], _plan.C);
+        startFlight(p, b, _plan.A, _q4, _plan.B, t1, (F.uc - F.ub) * T, _plan.C, sC, s1, false); b.mode = 'move'; b.mphase = 'fly';
       } else { b.vel.subVectors(b.loc, b.locPrev).divideScalar(Math.max(dt, 1e-3)); b.locPrev.copy(b.loc); return outBall(p, b); }
     }
     if (b.mphase === 'fly') {
       b.t += dt; ballFlightPos(p, b, ball.pos); toLocal(ball.pos, b.loc);
-      if (b.t >= b.t1 + b.t2) { b.mphase = 'done'; catchBall(p, b, s1); }
+      if (b.t >= b.t1 + b.t2) {
+        catchBall(p, b, s1);
+        if ((b.fi || 0) + 1 < Fs.length) { b.fi = (b.fi || 0) + 1; b.mphase = 'carry'; b.mode = 'move'; b.P0 = b.loc.clone(); b.V0 = b.vel.clone().clampLength(0, 7); b.t0 = m.t; }
+        else b.mphase = 'done';
+      }
       b.vel.subVectors(b.loc, b.locPrev).divideScalar(Math.max(dt, 1e-3)); b.locPrev.copy(b.loc);
       if (b.mphase === 'fly') return;
     }
@@ -1272,7 +1312,7 @@ function miiPose(p, dt) {
   const defending = !hb && ground && ball.owner && ball.owner !== p && G.state === 'play';
   const lose = p.lose && G.state === 'end';
   // aterrizaje: impulso de compresión
-  if (M.wasAir && !p.air) { const imp = clamp(-M.lastVy, 0, 14); M.hipY.v -= imp * 0.32; M.sq.v -= imp * 0.11; M.land = 1; M.headO.v.y -= imp * 0.25; }
+  if (M.wasAir && !p.air) { const imp = clamp(-M.lastVy, 0, 14); M.hipY.v -= imp * 0.32; M.sq.v -= imp * 0.11; M.land = 1; M.headO.v.y -= imp * 0.10; }
   M.wasAir = p.air; M.lastVy = p.vel.y; M.land = Math.max(0, M.land - dt / 0.35);
   const P = _pt; P.hx = 0; P.hz = 0; P.hp = 0; P.hr = 0; P.hw = 0; P.tp = 0; P.tr = 0; P.tw = 0; P.lp = 0; P.lw = 0; P.sq = 0;
   const h0 = M.hip0.y; let hy = h0;
@@ -1285,9 +1325,9 @@ function miiPose(p, dt) {
       if (p.over) { P.hr = Math.sin(M.t * 60) * 0.04; }
     } else if (st === 'steal') { hy -= 0.1; P.hp = 0.35; P.tp = 0.2; }
     else if (st === 'stun') { hy -= 0.06; P.hp = -0.15 + Math.sin(M.t * 18) * 0.1; P.tr = Math.sin(M.t * 13) * 0.25; P.lp = 0.2; }
-    else if (hb) { hy -= 0.11 + 0.04 * M.pressure - 0.03 * run; P.hp = 0.12 + 0.1 * run; P.tp = 0.08 + 0.06 * run; }
-    else if (defending) { hy -= 0.13; P.hp = 0.2; P.tp = 0.05; P.lp = -0.1; }
-    else { hy -= 0.025 + 0.03 * run; P.hp = 0.05 + 0.18 * run; P.tp = 0.03 + 0.1 * run; }
+    else if (hb) { hy -= 0.05 + 0.03 * M.pressure; P.hp = 0.08 + 0.08 * run; P.tp = 0.05 + 0.05 * run; }
+    else if (defending) { hy -= 0.07; P.hp = 0.14; P.tp = 0.04; P.lp = -0.08; }
+    else { hy -= 0.02 + 0.02 * run; P.hp = 0.04 + 0.12 * run; P.tp = 0.02 + 0.08 * run; }
   }
   // respiración / rebote de puntillas
   if (ground && spd < 1) hy += Math.sin(M.t * (defending ? 9 : hb ? 0 : 4.2)) * (defending ? 0.012 : 0.008);
@@ -1303,9 +1343,8 @@ function miiPose(p, dt) {
   // carrera: rebote, balanceo y torsión sincronizados con la zancada
   const gait = M.gOn ? M.gph : 0;
   if (M.gOn && ground) {
-    const amp = lerp(0.02, 0.045, run);
-    hy += amp * Math.cos(4 * Math.PI * (gait - 0.06)); P.hw += 0.16 * run * Math.sin(2 * Math.PI * gait); P.tw -= 0.24 * run * Math.sin(2 * Math.PI * gait);
-    P.hr += 0.05 * run * Math.sin(2 * Math.PI * gait + 1.2);
+    const amp = lerp(0.012, 0.028, run);
+    hy += amp * Math.cos(4 * Math.PI * (gait - 0.06)); P.tw -= 0.10 * run * Math.sin(2 * Math.PI * gait);   // sin balanceo de cadera (el pato venía de P.hw/P.hr)
   }
   P.hp = clamp(P.hp, -0.45, 0.3); P.tp = clamp(P.tp, -0.4, 0.22);
   M.hipNow = hy;
@@ -1330,22 +1369,25 @@ function miiPose(p, dt) {
   const ts = clamp(sq, -0.25, 0.25), ss = clamp(sqS, -0.2, 0.2);
   R.torso.scale.set(1 - ts * 0.5, 1 + ts, 1 - ts * 0.5); R.shorts.scale.set(1 - ss * 0.5, 1 + ss, 1 - ss * 0.5);
   R.torso.position.copy(M.torsoOff); R.shorts.position.copy(M.shortsOff);
-  // cabeza: mira (aro con balón, balón sin él) + retardo con exceso
+  // cabeza: va firme con el tronco. Sin rebote rítmico (antes: muelles subamortiguados + offset con hipY.v + squash).
+  // Solo un seguimiento breve y bien amortiguado en saltos, mates y aterrizajes.
   let lookW = 0, lookP = P.lp;
   if (ground && !p.celebrate && !lose) {
-    if (hb) p.rimPos(_q1); else if (ball.owner && ball.owner !== p) _q1.copy(ball.owner.pos).setY(1.2); else _q1.copy(ball.pos);
-    lookW = clamp(wrapA(Math.atan2(_q1.x - p.pos.x, _q1.z - p.pos.z) - yaw), -0.8, 0.8);
-    if (hb && !m) lookP -= 0.08;
+    if (hb) p.rimPos(_q1); else if (ball.owner && ball.owner !== p) _q1.copy(ball.owner.pos).setY(1.2);
+    else _q1.copy(p.root.position).addScaledVector(p.fwd(_q3), 2).setY(1.15);   // no sigue el bote del balón
+    lookW = clamp(wrapA(Math.atan2(_q1.x - p.pos.x, _q1.z - p.pos.z) - yaw), -0.6, 0.6);
   }
   lookW += P.lw;
-  const hpS = M.headP.step(lookP - (tp + hp) * 0.55, dt), hwS = M.headW.step(lookW * 0.7, dt), hrS = M.headR.step(-(tr + hr) * 0.5, dt);
-  M.headWlag = (M.headWlag || 0) + (lagT * 0.9 - (M.headWlag || 0)) * dampT(5, dt);
-  R.head.rotation.set(hpS, hwS + M.headWlag * 0.9, hrS, 'YXZ');
-  _q2.set(clamp(-M.acc.x * 0.0018, -0.04, 0.04), clamp(-M.hipY.v * 0.02, -0.05, 0.05), clamp(-M.acc.z * 0.0018, -0.04, 0.04));
+  const big = p.air || M.land > 0 || st === 'dunk' || st === 'hang';
+  const follow = big ? 0.22 : 0;
+  const hpS = M.headP.step(lookP - (tp + hp) * follow, dt), hwS = M.headW.step(lookW * 0.5, dt), hrS = M.headR.step(-(tr + hr) * follow, dt);
+  M.headWlag = (M.headWlag || 0) + (lagT * (big ? 0.4 : 0.08) - (M.headWlag || 0)) * dampT(big ? 9 : 16, dt);
+  R.head.rotation.set(hpS, hwS + M.headWlag * 0.45, hrS, 'YXZ');
+  _q2.set(0, M.land > 0 ? -0.025 * M.land : 0, 0);
   const hO = M.headO.step(_q2, dt);
   R.head.position.copy(M.headOff).add(hO);
-  const hsq = clamp(sq * 0.45, -0.12, 0.12), inv = 1 / (1 + ts), invx = 1 / (1 - ts * 0.5);
-  R.head.scale.set((1 - hsq * 0.5) * invx, (1 + hsq) * inv, (1 - hsq * 0.5) * invx);
+  const inv = 1 / (1 + ts), invx = 1 / (1 - ts * 0.5);
+  R.head.scale.set(invx, inv, invx);   // cancela el squash del tronco; la cabeza no pulsa
   p.body.updateMatrixWorld(true);
   // --- balón y manos ---
   miiBall(p, dt);
@@ -1379,6 +1421,44 @@ function miiMovePose(p, m, P) {
       P.dy = trk(u, [[0, -0.04], [0.1, -0.12, eOut], [0.3, 0.06, eOut], [0.5, -0.14, eIn], [0.7, -0.1], [1, -0.05]]);
       P.hp += trk(u, [[0, 0.1], [0.12, 0.25], [0.35, -0.22, eOut], [0.6, 0.12, eOutBack], [1, 0.05]]);
       P.tp += trk(u, [[0, 0], [0.35, -0.15], [0.6, 0.1], [1, 0]]);
+      break;
+    case 'inOut':
+      P.dy = -trk(u, [[0, 0.02], [0.22, 0.06], [0.5, 0.04], [0.72, 0.12, eIn], [1, 0.04]]);
+      P.hx = trk(u, [[0, 0], [0.28, s * -0.10, eOut], [0.55, s * -0.02, eOutBack], [1, 0]]);
+      P.hr = trk(u, [[0, 0], [0.28, s * 0.16], [0.7, 0], [1, 0]]); P.tw += trk(u, [[0, 0], [0.3, -s * 0.28], [0.7, s * 0.08], [1, 0]]);
+      break;
+    case 'kcross':
+      P.dy = -trk(u, [[0, 0.03], [0.18, 0.16, eOut], [0.55, 0.12], [1, 0.04]]);
+      P.hx = trk(u, [[0, 0], [0.16, s * -0.08, eOut], [0.55, s * 0.14, eOutBack], [1, s * 0.05]]);
+      P.hr = trk(u, [[0, 0], [0.16, s * 0.14], [0.55, -s * 0.22, eOutBack], [1, 0]]); P.tw += trk(u, [[0, 0], [0.18, -s * 0.3], [0.55, s * 0.35, eOutBack], [1, 0]]);
+      P.hp += 0.12 * bump(u, 0.0, 0.9);
+      break;
+    case 'dcross':
+      P.dy = -trk(u, [[0, 0.02], [0.2, 0.12], [0.45, 0.08], [0.7, 0.12], [1, 0.03]]);
+      P.hx = trk(u, [[0, 0], [0.22, s * -0.07], [0.45, s * 0.08], [0.72, s * -0.08], [1, 0]]);
+      P.tw += trk(u, [[0, 0], [0.22, -s * 0.25], [0.48, s * 0.28], [0.75, -s * 0.22], [1, 0]]);
+      P.hp += 0.08 * bump(u, 0.05, 0.95);
+      break;
+    case 'bbcross':
+      P.dy = -trk(u, [[0, 0.03], [0.25, 0.10], [0.55, 0.08], [0.8, 0.12], [1, 0.04]]);
+      P.tw += trk(u, [[0, 0], [0.22, s * 0.5, eOut], [0.5, -s * 0.2], [0.78, s * 0.3, eOutBack], [1, 0]]);
+      P.hw += trk(u, [[0, 0], [0.22, s * 0.22], [0.5, -s * 0.1], [0.8, -s * 0.08], [1, 0]]);
+      break;
+    case 'btw2':
+      P.dy = -trk(u, [[0, 0.03], [0.22, 0.16, eOut], [0.48, 0.12], [0.72, 0.16], [1, 0.05]]);
+      P.hp += 0.12 * bump(u, 0.05, 0.95); P.tw += trk(u, [[0, 0], [0.25, s * 0.3], [0.5, -s * 0.15], [0.75, s * 0.28], [1, 0]]);
+      break;
+    case 'snatch':
+      P.dy = trk(u, [[0, -0.03], [0.12, -0.10, eOut], [0.28, 0.04], [0.5, -0.14, eIn], [1, -0.04]]);
+      P.hp += trk(u, [[0, 0.1], [0.14, 0.22], [0.4, -0.18, eOut], [0.7, 0.1], [1, 0.04]]);
+      P.tw += trk(u, [[0, 0], [0.3, s * 0.2], [0.65, -s * 0.25, eOutBack], [1, 0]]);
+      break;
+    case 'halfspin':
+      P.dy = -trk(u, [[0, 0.03], [0.15, 0.11, eOut], [0.7, 0.08], [1, 0.04]]); P.hp += 0.06 * bump(u, 0.05, 0.9);
+      break;
+    case 'euro':
+      P.dy = -trk(u, [[0, 0.02], [0.2, 0.08], [0.45, 0.02], [0.7, 0.08], [1, 0.03]]);
+      P.hp += trk(u, [[0, 0.08], [0.35, 0.05], [0.6, 0.16], [1, 0.06]]); P.tw += trk(u, [[0, 0], [0.3, s * 0.2], [0.7, -s * 0.18], [1, 0]]);
       break;
     default:   // amago: se levanta vendiendo el tiro (mirada arriba) y explota hacia delante muy bajo
       P.dy = trk(u, [[0, -0.05], [0.12, -0.1, eOut], [0.4, 0.04, eOutBack], [0.56, -0.15, eIn], [0.8, -0.1], [1, -0.05]]);
@@ -1414,7 +1494,7 @@ function miiCelebrate(p, P) {   // dos variantes: puños arriba con saltitos, o 
 function miiHands(p, dt, defending, lose, gait) {
   const M = p.mii, R = p.R, st = p.state, hb = p.hasBall, b = M.ball, m = st === 'ground' ? p.move : null, hy = M.hipY.x, t = M.t;
   const run = clamp(M.spd / 7, 0, 1), ground = st === 'ground' && !p.celebrate;
-  const T = { 1: _q1, '-1': _q2 }, L = { 1: 0, '-1': 0 }, LT = { 1: _q3, '-1': _q4 }; let freq = 4.6, zeta = 0.5;
+  const T = { 1: _q1, '-1': _q2 }, L = { 1: 0, '-1': 0 }, LT = { 1: _q3, '-1': _q4 }; let freq = 2.2, zeta = 0.85;
   const ballL = b.loc;
   // 1) objetivos libres
   for (const s of [1, -1]) {
@@ -1425,12 +1505,12 @@ function miiHands(p, dt, defending, lose, gait) {
       if (v) LV(s * 0.42, hy + 1.25 + 0.1 * Math.sin(ph + s), 0.08, tg);   // brazos al cielo
       else LV(s * 0.4, hy + 0.85 + 0.42 * Math.max(0, Math.sin(ph + (s > 0 ? 0 : Math.PI))), 0.12, tg);   // puños alternos
     } else if (st === 'crouch' && !hb) LV(s * 0.42, hy + 0.05, -0.3, tg);   // brazos atrás: anticipación del salto
-    else if (st === 'steal') { const rs = p.camSideCached || 1; if (s === rs) { LV(s * 0.15, 0.62, 0.85, tg); freq = 7; } else LV(s * 0.45, hy + 0.3, -0.2, tg); }
+    else if (st === 'steal') { const rs = p.camSideCached || 1; if (s === rs) { LV(s * 0.15, 0.62, 0.85, tg); freq = 3.2; } else LV(s * 0.45, hy + 0.3, -0.2, tg); }
     else if (st === 'stun') LV(s * (0.5 + 0.1 * Math.sin(t * 17 + s)), hy + 0.7 + 0.25 * Math.sin(t * 14 + s * 2), 0.1, tg);
     else if (p.air) miiAirHand(p, s, tg);
     else if (defending) { const sl = clamp(M.lastVel.x / 6, -1, 1); LV(s * 0.62, hy + 0.42 + 0.06 * Math.sin(t * 7 + s) + 0.12 * Math.max(0, -sl * s), 0.28, tg); }   // brazos abiertos, la mano del lado al que se desliza más alta
     else if (hb && ground) LV(s * 0.42, hy + 0.36, 0.34, tg);   // mano libre protegiendo
-    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.4, hy + 0.2 + 0.16 * Math.abs(sw), 0.08 + 0.46 * run * sw, tg); freq = 5.5; }   // braceo opuesto al pie
+    else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); LV(s * 0.4, hy + 0.18 + 0.10 * Math.abs(sw), 0.08 + 0.32 * run * sw, tg); freq = 2.6; }   // braceo opuesto al pie
     else LV(s * 0.4, hy + 0.12 + 0.015 * Math.sin(t * 2.1 + s), 0.06, tg);
   }
   // alcance: la mano libre no se aleja más de un 'brazo' del hombro (no hay brazos, pero se lee como si los hubiera)
@@ -1440,22 +1520,30 @@ function miiHands(p, dt, defending, lose, gait) {
   if (hb) {
     if (b.mode === 'contact') { L[b.s] = 1; off(b.s, LT[b.s]).add(ballL); }
     else if (b.mode === 'move' && b.mphase === 'carry') {
-      const k = b.wasFly ? smooth(clamp((p.move.t - b.t0) / Math.max(0.05, (MOVE_BALL[p.move.type].ur * p.move.T - b.t0) * 0.6), 0, 1)) : 1;
+      const k = b.wasFly ? smooth(clamp((p.move.t - b.t0) / Math.max(0.05, ((moveFlights(p.move.type)[b.fi || 0] || moveFlights(p.move.type)[0]).ur * p.move.T - b.t0) * 0.6), 0, 1)) : 1;
       L[b.s] = k; off(b.s, LT[b.s]).add(ballL);
     } else if (b.mode === 'flight' || (b.mode === 'move' && b.mphase === 'fly')) {
       // la mano que suelta acompaña hacia abajo y sube a buscarlo; la que recibe llega justo al punto de recogida
       const Tf = b.t1 + b.t2, sR = b.sRel, sC = b.s;
       off(sC, _q5).add(b.C); _q6.copy(b.C).sub(b.B).divideScalar(b.t2); _q6.y = (b.vb - KMII.GD * b.t2) * 0.9;
       if (sR === sC) {
-        off(sR, _q7).add(b.A); const lo = LT[sR].copy(_q7); lo.y -= 0.12; lo.z += 0.03;
-        if (b.t < Tf * 0.38) herm(_q7, _hv.copy(b.VA).multiplyScalar(0.5), lo, _hz, Tf * 0.38, b.t, LT[sR]);
-        else herm(lo.clone(), _hz, _q5, _q6, Tf * 0.62, b.t - Tf * 0.38, LT[sR]);
+        // acompaña con calma: no persigue el balón hasta el suelo (eso se veía más rápido que el bote)
+        off(sR, LT[sR]);
+        if (b.t < b.t1) {
+          const k = clamp(b.t / b.t1, 0, 1);
+          LT[sR].copy(b.A).lerp(b.A, 1); LT[sR].y = lerp(b.A.y, b.A.y - 0.10, eOut(k)); LT[sR].z = lerp(b.A.z, b.A.z + 0.02, k); LT[sR].x = b.A.x + sR * 0.045;
+        } else {
+          const k = clamp((b.t - b.t1) / b.t2, 0, 1);
+          off(sC, LT[sR]).add(b.C);
+          if (k < 0.7) { LT[sR].y = lerp(b.A.y - 0.10, b.C.y + KMII.HAND_R * 0.72, eOut(k / 0.7)); }
+          else LT[sR].copy(off(sC, _q7).add(ballL));
+        }
         L[sR] = 1;
       } else {
-        T[sC].copy(_q5); T[sC].y += 0.05;   // la receptora se adelanta al punto
-        L[sC] = smooth(clamp((b.t - Tf * 0.5) / (Tf * 0.5), 0, 1)); LT[sC].copy(off(sC, _q7).add(ballL));
-        if (b.t >= Tf * 0.5) { const k = (b.t - Tf * 0.5) / (Tf * 0.5); LT[sC].lerpVectors(T[sC], _q7.copy(LT[sC]), smooth(k)); }
-        freq = 7;
+        T[sC].copy(_q5); T[sC].y += 0.04;
+        L[sC] = smooth(clamp((b.t - Tf * 0.45) / (Tf * 0.55), 0, 1));
+        if (L[sC] < 1) LT[sC].copy(T[sC]); else LT[sC].copy(off(sC, _q7).add(ballL));
+        freq = 3.2;
       }
     } else if (b.mode === 'hold') {
       const k = smooth(clamp(b.t / Math.max(0.06, b.Tg), 0, 1));
@@ -1512,7 +1600,7 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.2 + (p.hasBall && st === 'ground' ? 0.08 : 0) + (defending ? 0.14 : 0) + 0.1 * crouch + (st === 'steal' ? 0.08 : 0);
+  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0);
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
@@ -1527,7 +1615,7 @@ function miiFeet(p, dt, gait) {
   };
   // fase de la zancada
   const runGait = !air && st === 'ground' && !m && spd > 1.3;
-  if (runGait) { const stride = clamp(0.6 + spd * 0.12, 0.7, 1.5); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
+  if (runGait) { const stride = clamp(0.95 + spd * 0.18, 1.05, 2.3); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
   else M.gOn = false;
   const duty = lerp(0.5, 0.62, clamp(spd / 7, 0, 1)), cad = M.cad || 1;
   for (const s of [1, -1]) {
@@ -1552,7 +1640,7 @@ function miiFeet(p, dt, gait) {
           if (F.swing <= 0) { F.swing = 1e-4; F.from.copy(F.plant); F.fromYaw = F.yaw; F.mode = 'gait'; }
           const k = ph / duty, rem = (1 - k) * duty / cad + 0.5 * (1 - duty) / cad;
           _q3.copy(_q2).addScaledVector(p.vel, rem); _q3.y = rp.y;
-          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.sin(Math.PI * k) * lerp(0.1, 0.2, clamp(spd / 7, 0, 1)) * (k < 0.5 ? 1 : 1.0);
+          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.sin(Math.PI * k) * lerp(0.12, 0.22, clamp(spd / 7, 0, 1));
           fyaw = F.fromYaw + wrapA(yaw - F.fromYaw) * eIO(k); pitch = k < 0.35 ? 0.7 * Math.sin(Math.PI * k / 0.35) : -0.35 * Math.sin(Math.PI * (k - 0.35) / 0.65);
           F.lastK = k;
         } else if (F.swing > 0) { F.swing = 0; F.plant.copy(F.pos); F.yaw = fyaw = yaw; }
@@ -1586,7 +1674,7 @@ function miiFeet(p, dt, gait) {
     _q4.copy(F.pos); _q4.y += fy; p.body.worldToLocal(_q4);
     if (!air) _q4.y = Math.max(_q4.y, 0);
     node.position.copy(_q4);
-    node.rotation.set(F.pitchS = lerp(F.pitchS || 0, pitch, dampT(20, dt)), wrapA(fyaw - yaw) + (s > 0 ? -0.12 : 0.12), 0, 'YXZ');
+    node.rotation.set(F.pitchS = lerp(F.pitchS || 0, pitch, dampT(20, dt)), wrapA(fyaw - yaw), 0, 'YXZ');   // pies rectos, sin openedura de pato
   }
 }
 // ===================== PARTIDO =====================
@@ -1594,7 +1682,7 @@ const MATCH_TIME = 120, WIN_PTS = 11;
 const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'zora', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
 try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (sv.m === '1v1' || sv.m === 'prac') G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
 const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ o: G.orient, m: G.mode, k: G.pick })); } catch (e) {} };
-const input = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
+const input = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
 const cpuIt = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
 // ---- salto-muelle: mantener = comprimir (agacharse + hundir la cama), soltar = salir disparado ----
 const CHG_T = 0.6, SW0 = 0.8, SW1 = 0.93;   // carga completa en 0,6 s; zona dulce 80-93 %
@@ -1692,17 +1780,18 @@ function slam(p) {
 // ---- REGATES (todos): cruce, entre piernas, por la espalda, giro, paso atrás, amago · se encadenan cancelando ----
 function startMove(p, type, it) {
   if (!p.hasBall || p.state !== 'ground' || !MOVES[type]) return false;
-  if (p.move && p.move.t < 0.08) return false;
+  if (p.move && p.move.t < 0.06) return false;
   if (p.move) endMove(p, true);
   const M = MOVES[type], s0 = p.dribSide, f = p.fwd(_v1);
   const dx = p.dir * RIMX - p.pos.x, dz = -p.pos.z, dl = Math.hypot(dx, dz) || 1, fx = dx / dl, fz = dz / dl, rx = fz, rz = -fx;
   const jx = it ? it.mx : 0, jz = it ? it.mz : 0, jm = Math.hypot(jx, jz);
   let ex, ez;
-  if (type === 'step') { ex = -f.x; ez = -f.z; }
+  if (type === 'step' || type === 'snatch') { ex = -f.x; ez = -f.z; }
+  else if (type === 'euro') { ex = fx; ez = fz; }
   else if (jm > 0.3) { ex = jx / jm; ez = jz / jm; }
-  else if (type === 'hesi' || type === 'spin') { ex = fx; ez = fz; }
+  else if (type === 'hesi' || type === 'inOut' || type === 'spin' || type === 'halfspin') { ex = fx; ez = fz; }
   else { ex = fx * 0.55 - rx * s0 * 0.85; ez = fz * 0.55 - rz * s0 * 0.85; const l = Math.hypot(ex, ez); ex /= l; ez /= l; }
-  p.move = { type, t: 0, T: M.T, s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false };
+  p.move = { type, t: 0, T: M.T, s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false, spinS: it && it.spinS != null ? it.spinS : s0 };
   p.lastMoveT = G.t; p.blendT = 0.1;
   sfx.steal(); burst(_v1.set(p.pos.x, 0.25, p.pos.z), 0xffffff, 5, 2, 0.14, 0.25, 2);
   if (p.human) G.hintStage = Math.max(G.hintStage, 2);
@@ -1716,11 +1805,16 @@ function endMove(p, cancel) {
 const MOVE_SPD = {
   cross: (u) => (u < 0.2 ? 2.5 : u < 0.85 ? 9.8 : 7.5), btw: (u) => (u < 0.3 ? 1.5 : 8.8), behind: (u) => (u < 0.28 ? 3 : 9),
   spin: (u) => (u < 0.12 ? 3 : u < 0.75 ? 6.6 : 8.4), step: (u) => (u < 0.1 ? 0 : u < 0.55 ? 7.8 : 0.4), hesi: (u) => (u < 0.55 ? 1.0 : 10.2),
+  inOut: (u) => (u < 0.55 ? 1.2 : 9.5), kcross: (u) => (u < 0.15 ? 3 : u < 0.8 ? 11 : 8), dcross: (u) => (u < 0.2 ? 2.2 : 9),
+  bbcross: (u) => (u < 0.25 ? 2.5 : 9), btw2: (u) => (u < 0.2 ? 1.8 : 8.6), snatch: (u) => (u < 0.12 ? 0.4 : u < 0.6 ? 8.5 : 0.6),
+  halfspin: (u) => (u < 0.2 ? 3 : 8.2), euro: (u) => (u < 0.15 ? 4 : 9.5),
 };
 function updateMove(p, dt, live) {
   const m = p.move; m.t += dt; const u = clamp(m.t / m.T, 0, 1), sp = MOVE_SPD[m.type](u) * (live ? 1 : 0);
   p.vel.x += (m.ex * sp - p.vel.x) * dampT(28, dt); p.vel.z += (m.ez * sp - p.vel.z) * dampT(28, dt);
-  if (m.type === 'spin') p.extraYaw = -Math.PI * 2 * m.s0 * smooth(seg(u, 0.1, 0.7));
+  const spn = m.spinS != null ? m.spinS : m.s0;
+  if (m.type === 'spin') p.extraYaw = -Math.PI * 2 * spn * smooth(seg(u, 0.1, 0.7));
+  if (m.type === 'halfspin') p.extraYaw = -Math.PI * spn * smooth(seg(u, 0.08, 0.75));
   if (!m.checked && u >= 0.42) { m.checked = true; ankleCheck(p, m); }
   if (u >= 1) endMove(p, false);
 }
@@ -1729,7 +1823,7 @@ function ankleCheck(p, m) {   // el defensor lee mal el regate: tobillos rotos (
   const dx = o.pos.x - p.pos.x, dz = o.pos.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 2.6 || d < 1e-3) return;
   const rx = p.dir * RIMX - p.pos.x, rz = -p.pos.z, rl = Math.hypot(rx, rz) || 1; if ((dx * rx + dz * rz) / (d * rl) < 0.15) return;   // tiene que estar delante
   const ov = Math.hypot(o.vel.x, o.vel.z), commit = ov > 1.5 ? clamp(-(o.vel.x * m.ex + o.vel.z * m.ez) / ov, 0, 1) : 0;
-  let c = { cross: 0.3, btw: 0.26, behind: 0.26, spin: 0.32, step: 0.28, hesi: 0.22 }[m.type] + commit * 0.25 + (o.state === 'steal' ? 0.45 : 0) + (m.chain ? 0.16 : 0) + (d < 1.6 ? 0.08 : 0);
+  let c = { cross: 0.3, btw: 0.26, behind: 0.26, spin: 0.32, step: 0.28, hesi: 0.22, inOut: 0.24, kcross: 0.34, dcross: 0.36, bbcross: 0.34, btw2: 0.32, snatch: 0.3, halfspin: 0.3, euro: 0.28 }[m.type] + commit * 0.25 + (o.state === 'steal' ? 0.45 : 0) + (m.chain ? 0.16 : 0) + (d < 1.6 ? 0.08 : 0);
   if (m.type === 'hesi' && ov > 3) c += 0.2;
   if (o.human) c *= 0.45;
   if (QP.has('ankle')) c = 1;
@@ -1889,7 +1983,7 @@ function aiThink(p, it, dt) {
     const blocked = o.state === 'ground' && ahead > 0 && ahead < 1.9 && lat < 1.0;
     // regates: si el defensor tapa, encadena 1-2 movimientos (cruce, giro, entre piernas…)
     const mv = p.move, wantMove = blocked && (!mv ? Math.random() < dt * 2.4 : mv.t / mv.T > 0.55 && !mv.chain && Math.random() < dt * 5);
-    if (wantMove) { it.actPress = true; it.move = ['cross', 'cross', 'btw', 'behind', 'spin', 'step', 'hesi'][Math.floor(Math.random() * 7)]; return; }
+    if (wantMove) { it.actPress = true; it.move = ['cross', 'cross', 'btw', 'behind', 'spin', 'step', 'hesi', 'inOut', 'kcross', 'dcross', 'bbcross', 'btw2', 'snatch', 'halfspin', 'euro'][Math.floor(Math.random() * 15)]; return; }
     if (mv) return;
     const dR = p.distRim(), oDist = Math.hypot(rx, rz);
     if (P.k === 'drive' && canDunk(p) && dR < DUNK_R * 0.95 && !(o.air && oDist < 1.6) && Math.random() < dt * 7) { it.jumpPress = true; it.jumpHeld = true; A.chgAt = CHG_T * clamp((dR / DUNK_R - 0.72) / 0.4 + 0.2, 0.45, 1); A.plan = null; A.hold = 0; return; }
@@ -2100,12 +2194,12 @@ function updateButtons() {
   if ($('lblJump').textContent !== lj) $('lblJump').textContent = lj;
   if ($('lblAct').textContent !== la) $('lblAct').textContent = la;
   bj.classList.toggle('dunk', lj === 'MATE'); ba.classList.toggle('move', la === 'REGATE');
-  ba.classList.toggle('off', h.cdAct > 0);
+  ba.classList.toggle('off', h.cdAct > 0); const dz = $('dribZone'); if (dz) dz.classList.toggle('hasBall', !!h.hasBall);
   // ayudas del primer partido
   const hint = $('hint');
   let txt = '';
   if (G.state === 'play' && G.hintStage < 3) {
-    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta en la marca blanca</b>' : 'Desliza en <b>REGATE</b>: ↔ cruce · ↓ entre piernas · ↑ giro · ↗ espalda · ↘ paso atrás · toque: amago';
+    if (h.hasBall && h.state === 'ground') txt = lj === 'MATE' ? '¡Cerca del aro! Mantén <b>MATE</b>: más carga, más alto' : (G.t % 9) < 4.5 ? 'Mantén <b>TIRO</b> para cargar el muelle y <b>suelta en la marca blanca</b>' : 'Palanca de <b>REGATE</b>: un toque amago · un golpe ↔ cruce / ↓ entre piernas / ↑ espalda / ↗ giro / ↘ paso atrás · dos golpes: combos · en carrera: eurostep y cruce matador';
     else if (G.mode === 'prac' && !h.hasBall && ball.mode === 'free' && !ball.shotActive && G.pracResetT <= 0) txt = 'Recoge el balón o espera: <b>vuelve solo</b>';
     else if (!h.hasBall && ball.owner === o) txt = '<b>TAPÓN</b> en el aire · <b>ROBO</b> si está cerca';
   }
@@ -2143,28 +2237,65 @@ function bindBtn(el, down, up) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 bindBtn($('btnJump'), () => { input.jumpPress = true; input.jumpHeld = true; }, () => { input.jumpHeld = false; });
-// REGATE: toque = amago; deslizar elige el regate (8 direcciones). Sin balón: robo / tapón al instante
-const swp = { id: null, x: 0, y: 0, fired: false };
-function swipeMove(dx, dy) {
-  const a = Math.atan2(-dy, dx) * 180 / Math.PI, aa = Math.abs(a);
-  if (aa <= 30 || aa >= 150) return 'cross';
-  if (a > 60 && a < 120) return 'spin';
-  if (a < -60 && a > -120) return 'btw';
-  return a > 0 ? 'behind' : 'step';
+// Palanca de REGATE (estilo 2K): un golpe elige el regate; dos golpes encadenan combos; toque = amago.
+// Sin balón: toque = robo / tapón (igual que antes).
+const DRIB_R = 46;
+function stickWorld(sx, sy) {
+  if (G.orient === 'v') { const fx = Math.sin(G.vYaw || 0), fz = Math.cos(G.vYaw || 0); return { x: -fz * sx - fx * sy, z: fx * sx - fz * sy }; }
+  return { x: sx, z: sy };
 }
+function stickPlayerSide(sx, sy) {
+  const h = G.human, w = stickWorld(sx, sy); if (!h) return sx >= 0 ? 1 : -1;
+  const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw); return (w.x * fz + w.z * -fx) >= 0 ? 1 : -1;
+}
+function pickStickMove(p, sx, sy, kind) {
+  const sec = ((Math.round(Math.atan2(-sy, sx) / (Math.PI / 4))) + 8) % 8;   // 0 der, 2 arriba, 4 izq, 6 abajo
+  const side = stickPlayerSide(sx, sy);
+  const driving = p && Math.hypot(p.vel.x, p.vel.z) > 3.2 && towardRim(p) > 2;
+  if (kind === 'tap') return 'hesi';
+  const horiz = sec === 0 || sec === 4, up = sec === 2, down = sec === 6, dUp = sec === 1 || sec === 3, dDn = sec === 5 || sec === 7;
+  if (kind === 'double') {
+    if (horiz) return 'dcross'; if (down) return 'btw2'; if (up) return 'bbcross'; if (dDn) return 'snatch'; if (dUp) return 'halfspin';
+  }
+  if (driving && up) return 'euro';
+  if (driving && horiz) return 'kcross';
+  if (horiz) return (p && side === p.dribSide) ? 'inOut' : 'cross';
+  if (down) return 'btw'; if (up) return 'behind'; if (dDn) return 'step'; if (dUp) return 'spin';
+  return 'cross';
+}
+const drib = { id: null, x: 0, y: 0, sx: 0, sy: 0, fired: 0, last: null, lastT: -9, peak: 0 };
 {
-  const el = $('btnAct');
+  const el = $('btnAct'), knob = $('dribKnob'), base = $('dribBase');
+  const setKnob = (dx, dy) => { if (knob) knob.style.transform = `translate(${dx}px,${dy}px)`; };
+  const fireMove = (type, sx, sy) => {
+    const p = G.human; if (!p || !p.hasBall) return;
+    input.move = type; input.actPress = true; input.spinS = stickPlayerSide(sx, sy); drib.last = type; drib.lastT = G.t; drib.fired++;
+  };
   el.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); audioInit(); if (swp.id !== null) return;
-    swp.id = e.pointerId; swp.x = e.clientX; swp.y = e.clientY; swp.fired = false; try { el.setPointerCapture(e.pointerId); } catch (_) {} el.classList.add('down');
-    if (!(G.human && G.human.hasBall)) { input.actPress = true; input.move = null; swp.fired = true; }
+    e.preventDefault(); audioInit(); if (drib.id !== null) return;
+    drib.id = e.pointerId; drib.x = e.clientX; drib.y = e.clientY; drib.sx = 0; drib.sy = 0; drib.fired = 0; drib.peak = 0;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {} el.classList.add('down'); if (base) base.classList.add('on');
+    if (!(G.human && G.human.hasBall)) { input.actPress = true; input.move = null; drib.fired = 1; }
   });
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== swp.id || swp.fired) return;
-    const dx = e.clientX - swp.x, dy = e.clientY - swp.y;
-    if (Math.hypot(dx, dy) > 22) { input.move = swipeMove(dx, dy); input.actPress = true; swp.fired = true; }
+    if (e.pointerId !== drib.id) return;
+    let dx = e.clientX - drib.x, dy = e.clientY - drib.y, L = Math.hypot(dx, dy);
+    if (L > DRIB_R) { dx *= DRIB_R / L; dy *= DRIB_R / L; L = DRIB_R; }
+    setKnob(dx, dy); drib.sx = dx / DRIB_R; drib.sy = dy / DRIB_R; drib.peak = Math.max(drib.peak, L);
+    if (!(G.human && G.human.hasBall) || drib.fired > 8) return;
+    // golpe: cruza el umbral hacia fuera; se puede encadenar al volver al centro y volver a salir
+    if (L > DRIB_R * 0.72 && drib.peak >= L && !drib.out) {
+      drib.out = true;
+      const kind = (G.t - drib.lastT < 0.32 && drib.last) ? 'double' : 'flick';
+      fireMove(pickStickMove(G.human, drib.sx, drib.sy, kind), drib.sx, drib.sy);
+    }
+    if (L < DRIB_R * 0.32) drib.out = false;
   });
-  const end = (e) => { if (e.pointerId !== swp.id) return; if (!swp.fired) { input.move = 'hesi'; input.actPress = true; } swp.id = null; el.classList.remove('down'); };
+  const end = (e) => {
+    if (e.pointerId !== drib.id) return;
+    if (!drib.fired && G.human && G.human.hasBall) fireMove(pickStickMove(G.human, drib.sx, drib.sy, 'tap'), drib.sx || 1, drib.sy || 0);
+    drib.id = null; drib.out = false; setKnob(0, 0); el.classList.remove('down'); if (base) base.classList.remove('on');
+  };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 const keys = new Set();
@@ -2172,7 +2303,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return; keys.add(e.code); audioInit();
   if (e.code === 'Space' || e.code === 'KeyJ') { input.jumpPress = true; input.jumpHeld = true; }
   if (e.code === 'KeyK' || e.code === 'ShiftLeft') { input.actPress = true; input.move = 'hesi'; }
-  const MK = { Digit1: 'cross', KeyL: 'cross', Digit2: 'btw', Digit3: 'behind', Digit4: 'spin', Digit5: 'step', Digit6: 'hesi' };
+  const MK = { Digit1: 'cross', KeyL: 'cross', Digit2: 'btw', Digit3: 'behind', Digit4: 'spin', Digit5: 'step', Digit6: 'hesi', Digit7: 'inOut', Digit8: 'dcross', Digit9: 'bbcross', Digit0: 'btw2', KeyU: 'snatch', KeyI: 'halfspin', KeyO: 'euro', KeyP: 'kcross' };
   if (MK[e.code]) { input.actPress = true; input.move = MK[e.code]; }
   if (e.code === 'Escape' && G.state === 'play') pauseGame(true);
 });
@@ -2495,4 +2626,4 @@ Promise.all([...['zora', 'conejo'].map((k) => loadG(`assets/${k}_anim.glb`, k).t
   .catch((e) => { $('bootTxt').textContent = 'No se pudo cargar. Recarga la página.'; console.error(e); });
 requestAnimationFrame(frame);
 // gancho para pruebas automáticas
-window.__sb = { THREE_V: THREE.Vector3, fxStep(dt) { updateBeams(simT); updateConfetti(dt, simT); updateParts(dt); updateBolts(dt); updateRings(dt); }, input, CAM, camera, updateCamera, G, ball, input, startMatch, goMenu, sim, stepGame, perf, renderer, hoops, ready: false, menuStep, getPlayer, POOL, VC, get info() { return renderer.info.render; }, DUNK_R, THREE_R, RIMX, canDunk, releaseShot, giveBall, startMove, CHARS, MOVES, joy, frameRender() { renderer.render(scene, camera); } };
+window.__sb = { THREE_V: THREE.Vector3, fxStep(dt) { updateBeams(simT); updateConfetti(dt, simT); updateParts(dt); updateBolts(dt); updateRings(dt); }, input, CAM, camera, updateCamera, G, ball, input, startMatch, goMenu, sim, stepGame, perf, renderer, hoops, ready: false, menuStep, getPlayer, POOL, VC, get info() { return renderer.info.render; }, DUNK_R, THREE_R, RIMX, canDunk, releaseShot, giveBall, startMove, CHARS, MOVES, joy, pickStickMove, frameRender() { renderer.render(scene, camera); } };

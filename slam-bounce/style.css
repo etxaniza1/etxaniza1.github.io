@@ -51,6 +51,25 @@ button{font-family:inherit;color:#fff;border:0;background:none;cursor:pointer;to
 #meter.over .fill{background:#ff5a4e}
 #btnAct.move{background:radial-gradient(circle at 40% 30%,#b9f3ff,#2bd2ff 55%,#1a8fd6);box-shadow:0 4px 0 #0f3a8a,inset 0 0 0 3px #ffffff40}
 #btnAct.move::after{content:'↔ ↕';position:absolute;bottom:9px;left:0;right:0;font-size:10px;opacity:.75;letter-spacing:1px}
+#dribZone{position:absolute;right:calc(max(16px,env(safe-area-inset-right)) + 112px);bottom:22px;width:96px;height:96px;pointer-events:auto;z-index:5}
+#btnAct.dribStick{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(43,210,255,.22));border:3px solid rgba(255,255,255,.4);box-shadow:0 4px 0 #0f3a8a;font-size:11px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px}
+#btnAct.dribStick.down{transform:scale(.96)}
+#dribBase{position:absolute;inset:6px;border-radius:50%;border:2px solid rgba(255,255,255,.28);pointer-events:none}
+#dribKnob{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#9fe8ff);box-shadow:0 3px 0 #1a6a9a,0 0 0 3px #120a2b;pointer-events:none;transition:transform .05s linear}
+#btnAct.dribStick #lblAct{position:relative;z-index:1;font-size:11px;letter-spacing:.4px;pointer-events:none}
+#dribZone.hasBall #btnAct.dribStick{background:radial-gradient(circle,rgba(185,243,255,.14),rgba(43,210,255,.28))}
+#btnAct.dribStick.off{filter:grayscale(.7) brightness(.7)}
+#btnAct.move::after{display:none}
+@media (max-height:390px){
+  #dribZone{width:84px;height:84px;right:calc(max(16px,env(safe-area-inset-right)) + 102px);bottom:16px}
+  #dribKnob{width:36px;height:36px;margin:-18px 0 0 -18px}
+  #btnAct.dribStick{font-size:10px;padding-bottom:6px}
+}
+@media (orientation:portrait){
+  #dribZone{right:calc(max(18px,env(safe-area-inset-right)) + 108px);bottom:calc(56px + env(safe-area-inset-bottom));width:92px;height:92px}
+}
+body.mode-v #dribZone{right:calc(max(18px,env(safe-area-inset-right)) + 108px);bottom:calc(58px + env(safe-area-inset-bottom));width:92px;height:92px}
+
 #tags{position:absolute;inset:0}
 .tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;padding:1px 7px;border-radius:8px;border:2px solid #120a2b;white-space:nowrap;-webkit-text-stroke:2px #120a2b;paint-order:stroke fill}
 .tag.me{background:#2a8cff}.tag.cpu{background:#ff5a4e}
@@ -153,3 +172,8 @@ body.mode-v #score .nm{max-width:72px;font-size:12px}
   #menu .logo span{font-size:32px}#menu .logo .l2{font-size:36px}
   #menu:has(#stepC:not(.hidden)) .logo{display:none}   /* update 6: sin el logo en la elección de jugador -> personajes más grandes */
 }
+
+/* palanca de regate: gana a las reglas viejas de #btnAct */
+#dribZone #btnAct.dribStick{right:auto;bottom:auto;left:0;top:0;width:100%;height:100%;font-size:11px}
+body.mode-v #dribZone #btnAct.dribStick{right:auto;bottom:auto;width:100%;height:100%}
+@media (max-height:390px){#dribZone #btnAct.dribStick{right:auto;bottom:auto;width:100%;height:100%}}
