@@ -292,3 +292,11 @@ body.customizing #stepC #cards,body.customizing #stepC #playBtn,body.customizing
 .card b{font-size:clamp(11px,3.2vw,18px)}
 .card small{font-size:clamp(7px,1.9vw,11px)}
 @media (orientation:portrait){.card{width:min(30vw,150px)!important}}
+
+/* update 32: menu de modos */
+#stepM .opts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px!important;width:min(92vw,560px);margin:auto!important}
+#stepM .opt{width:auto!important;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:10px;padding:9px 12px}
+#stepM .opt small{width:100%;text-align:center}
+#stepM .opt.dis{opacity:.55;filter:saturate(.4)}
+#stepM .opt:last-child{grid-column:1 / -1;justify-self:center;width:min(60%,260px)!important}
+@media (orientation:landscape) and (max-height:480px){#stepM .opts{grid-template-columns:repeat(3,minmax(0,1fr));width:min(94vw,700px);gap:8px 10px!important}#stepM .opt:last-child{grid-column:auto;width:auto!important}#stepM .opt b{font-size:17px}}
