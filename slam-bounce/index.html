@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -65,18 +65,15 @@
 <div id="menu" class="hidden">
   <div class="logo"><span class="l1">SLAM</span><span class="l2">BOUNCE</span></div>
   <div id="crumb" class="hidden"></div>
-  <div class="step" id="stepO">
-    <div class="pick">¿CÓMO QUIERES JUGAR?</div>
-    <div class="opts">
-      <button class="opt" data-o="h"><i class="ph land"></i><b>HORIZONTAL</b><small>Vista lateral de toda la pista</small></button>
-      <button class="opt" data-o="v"><i class="ph port"></i><b>VERTICAL</b><small>Cámara detrás de tu jugador</small></button>
-    </div>
-  </div>
-  <div class="step hidden" id="stepM">
+  <div class="step hidden" id="stepO"></div>
+  <div class="step" id="stepM">
     <div class="pick">ELIGE MODO</div>
     <div class="opts">
-      <button class="opt" data-m="1v1"><i class="ic vs">VS</i><b>1 VS 1</b><small>Contra la CPU · a 11 o 2 minutos</small></button>
-      <button class="opt" data-m="prac"><i class="ic pr">●</i><b>PRÁCTICA</b><small>Tú solo · sin reloj · tiros y mates libres</small></button>
+      <button class="opt" data-m="1v1"><i class="ic vs">VS</i><b>1 VS 1</b><small>Clásico · a 11 o 2 minutos</small></button>
+      <button class="opt" data-m="blitz"><i class="ic vs">⚡</i><b>RELÁMPAGO</b><small>Rápido · a 5 o 1 minuto</small></button>
+      <button class="opt" data-m="marathon"><i class="ic vs">★</i><b>MARATÓN</b><small>Largo · a 21 o 4 minutos</small></button>
+      <button class="opt" data-m="prac"><i class="ic pr">●</i><b>PRÁCTICA</b><small>Tú solo · tiros y mates libres</small></button>
+      <button class="opt dis" disabled><i class="ic vs">2v2</i><b>2 VS 2</b><small>Próximamente</small></button>
     </div>
   </div>
   <div class="step hidden" id="stepC">
@@ -148,6 +145,6 @@
 
 <div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=32"></script>
+<script type="module" src="main.js?v=33"></script>
 </body>
 </html>

@@ -743,15 +743,15 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 const GLB = {};
 const CHARS = {
   blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#7ff3f3' } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
+    def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#000000' } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
   aqua: { key: 'aqua', name: 'AQUA', short: 'AQUA', css: '#4de6ff', fx: 0x4de6ff, speed: 7.7, jump: 1.0, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#5fe6fb', body: '#4fdcf6', arms: '#5fe6fb', legs: '#5fe6fb', eyes: '#0b3a66' } },
+    def: { head: '#5fe6fb', body: '#4fdcf6', arms: '#5fe6fb', legs: '#5fe6fb', eyes: '#000000' } },
   gota: { key: 'gota', name: 'GOTA', short: 'GOTA', css: '#35b6ff', fx: 0x35b6ff, speed: 7.3, jump: 1.05, shot: 1.2, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#1fa7f2', body: '#1fa7f2', arms: '#4cc2ff', legs: '#4cc2ff', eyes: '#0a2c4a' } },
+    def: { head: '#1fa7f2', body: '#1fa7f2', arms: '#4cc2ff', legs: '#4cc2ff', eyes: '#000000' } },
   miau: { key: 'miau', name: 'MIAU', short: 'MIAU', css: '#ff8a78', fx: 0xff8a78, speed: 7.8, jump: 1.0, shot: 1.0, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#f47866', body: '#f47866', arms: '#ff9a88', legs: '#ff9a88', eyes: '#3a1414' } },
+    def: { head: '#f47866', body: '#f47866', arms: '#ff9a88', legs: '#ff9a88', eyes: '#000000' } },
   lima: { key: 'lima', name: 'LIMA', short: 'LIMA', css: '#8dff4a', fx: 0x8dff5a, speed: 7.5, jump: 1.08, shot: 1.1, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#72dd34', body: '#72dd34', arms: '#9cf05a', legs: '#9cf05a', eyes: '#123d14' } },
+    def: { head: '#72dd34', body: '#72dd34', arms: '#9cf05a', legs: '#9cf05a', eyes: '#000000' } },
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
 const G_UP = 26, G_HANG = 8.5, G_DOWN = 30, HANG_V = 2.9, JUMP_V = 11.0;
@@ -1240,20 +1240,19 @@ function newMiiMat(key) {
   const m = new THREE.MeshMatcapMaterial({ map: base.map || null, matcap: getMatcap(), color: 0xffffff });
   if (m.map) { m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); m.map.needsUpdate = true; }
   m.toneMapped = false;
-  if (glass) { m.transparent = true; m.opacity = 0.82; m.defines = { SB_GLASS: '' }; }
+  if (glass) { m.transparent = true; m.opacity = 0.93; m.defines = { SB_GLASS: '' }; }
   m.userData.uEye = { value: new THREE.Color(0x000000) }; m.userData.uBlink = { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uEye = m.userData.uEye; sh.uniforms.uBlink = m.userData.uBlink;
     sh.fragmentShader = 'uniform vec3 uEye; uniform float uBlink;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `vec4 tp = texture2D( map, vMapUv ); float eM = tp.g * ( 1.0 - uBlink ); float hM = tp.b * ( 1.0 - uBlink );
-	diffuseColor.rgb = mix( diffuse * tp.r, uEye, eM ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), hM * 0.95 );
-	diffuseColor.a = mix( diffuseColor.a, 1.0, max( eM, hM ) );`)
+	diffuseColor.rgb = mix( diffuse * tp.r, uEye, eM ); 	diffuseColor.a = mix( diffuseColor.a, 1.0, max( eM, hM ) );`)
       .replace('vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;', `float mL = dot( matcapColor.rgb, vec3( 0.333 ) );
 	float fr = 1.0 - abs( normal.z );
 	vec3 outgoingLight = diffuseColor.rgb * ( 0.3 + 1.2 * matcapColor.rgb ) + vec3( 1.0 ) * pow( mL, 7.0 ) * 0.6 + vec3( 0.55, 0.88, 1.0 ) * pow( fr, 3.0 ) * 0.3;
 	#ifdef SB_GLASS
-	outgoingLight = outgoingLight * 0.85 + vec3( 0.75, 0.95, 1.0 ) * pow( fr, 2.2 ) * 0.55 + vec3( 1.0 ) * pow( mL, 10.0 ) * 0.7;
-	diffuseColor.a = clamp( diffuseColor.a + pow( fr, 2.0 ) * 0.28, 0.0, 1.0 );
+	outgoingLight = diffuseColor.rgb * ( 0.12 + 1.9 * matcapColor.rgb * matcapColor.rgb ) + diffuseColor.rgb * vec3( 0.7, 0.9, 1.0 ) * pow( fr, 2.0 ) * 0.7 + vec3( 1.0 ) * pow( mL, 6.0 ) * 1.1;
+	diffuseColor.a = clamp( diffuseColor.a + pow( fr, 2.0 ) * 0.2, 0.0, 1.0 );
 	#endif`);
   };
   m.customProgramCacheKey = () => 'sbMetal2' + (glass ? 'g' : ''); return m;
@@ -1854,10 +1853,12 @@ function miiHands(p, dt, defending, lose, gait) {
   for (const s of [1, -1]) {
     const H = M.hand[s], node = s > 0 ? R.handR : R.handL;
     if (!H.init) { H.spr.x.copy(T[s]); H.pos.copy(T[s]); H.prev.copy(T[s]); H.init = true; }
-    const lw = H.lw = lerp(H.lw, L[s], L[s] > H.lw ? 1 : dampT(18, dt));
+    const lw = H.lw = lerp(H.lw, L[s], L[s] > H.lw ? dampT(34, dt) : dampT(18, dt));   // update 32: se acerca al balón sin saltos
     H.spr.step(T[s], dt, freq, zeta);
     H.pos.copy(H.spr.x); if (lw > 0.001) H.pos.lerp(LT[s], lw);
     if (lw > 0.5) { H.spr.v.subVectors(H.pos, H.prev).divideScalar(dt).multiplyScalar(0.7).clampLength(0, 8); H.spr.x.copy(H.pos); }   // al soltar sigue con su inercia
+    if (H.hp) { _hd2.subVectors(H.pos, H.hp); const mx = 11 * dt; if (_hd2.length() > mx) H.pos.copy(H.hp).addScaledVector(_hd2.normalize(), mx); } else H.hp = new THREE.Vector3();   // update 32: limite de velocidad: la mano nunca se teletransporta
+    H.hp.copy(H.pos);
     H.prev.copy(H.pos);
     node.position.copy(H.pos);
     if (H.sqI) { H.sq.v += H.sqI * 30; H.sqI = 0; }
@@ -1884,7 +1885,7 @@ function miiHands(p, dt, defending, lose, gait) {
    // muñeca = un poco antes del centro de la mano
   }
 }
-const _hv = new THREE.Vector3(), _hz = new THREE.Vector3();
+const _hv = new THREE.Vector3(), _hz = new THREE.Vector3(), _hd2 = new THREE.Vector3();
 const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _hd = new THREE.Vector3(), _hs = new THREE.Vector3(), _hn = new THREE.Vector3(), _hb = new THREE.Vector3(), _hf = new THREE.Vector3(), _hy = new THREE.Vector3(), _hx = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hX = new THREE.Vector3(1, 0, 0);
 function miiAirHand(p, s, tg) {
   const M = p.mii, hy = M.hipY.x, st = p.state, hb = p.hasBall;
@@ -2005,9 +2006,11 @@ function miiFeet(p, dt, gait) {
   }
 }
 // ===================== PARTIDO =====================
-const MATCH_TIME = 120, WIN_PTS = 11;
+let MATCH_TIME = 120, WIN_PTS = 11;
+const MODES = { '1v1': { n: '1 VS 1', pts: 11, time: 120, r: 'A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos' }, blitz: { n: 'RELÁMPAGO', pts: 5, time: 60, r: 'Partido rápido: a 5 puntos o 1 minuto' }, marathon: { n: 'MARATÓN', pts: 21, time: 240, r: 'Partido largo: a 21 puntos o 4 minutos' }, prac: { n: 'PRÁCTICA', pts: 11, time: 120, r: 'Tú solo en la pista · sin reloj · el balón vuelve solo' } };
 const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'blu', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
-try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (sv.m === '1v1' || sv.m === 'prac') G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
+try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (MODES[sv.m]) G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
+G.orient = 'h';   // update 32: solo modo horizontal
 const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ o: G.orient, m: G.mode, k: G.pick })); } catch (e) {} };
 const input = { dirX: null, dirZ: 0, mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
 const cpuIt = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
@@ -2470,7 +2473,7 @@ function setBodyMode() {
   checkRotate();
 }
 function startMatch(key) {
-  G.pick = key; saveMenu();
+  G.pick = key; saveMenu(); MATCH_TIME = MODES[G.mode].time; WIN_PTS = MODES[G.mode].pts;
   const others = Object.keys(CHARS).filter((k) => k !== key); G.matchN = (G.matchN || 0) + 1;
   const other = QP.get('cpu') && CHARS[QP.get('cpu')] && QP.get('cpu') !== key ? QP.get('cpu') : others[G.matchN % others.length];
   for (const p of G.players) { scene.remove(p.root, p.blob, p.ringM); }
@@ -2522,19 +2525,18 @@ function goMenu() {
   freeBall(); ball.pos.set(0, 0.6, 1.4); ball.vel.set(0, 0, 0); ball.scoredLock = true;
   G.menuShow = { t: 0.6, i: 0 }; giveBall(G.menuChars.find((p) => p.key === G.pick) || G.menuChars[0]);   // update 15: Kevin se luce en el menu con el balon
   selectChar(G.pick);
-  menuStep(first ? 'o' : 'c');
+  menuStep(first ? 'm' : 'c');
   syncTags();
 }
-const ORIENT_TXT = { h: 'HORIZONTAL', v: 'VERTICAL' }, MODE_TXT = { '1v1': '1 VS 1', prac: 'PRÁCTICA' };
+
 function menuStep(st) {
   G.menuStep = st;
   for (const [k, id] of [['o', 'stepO'], ['m', 'stepM'], ['c', 'stepC']]) $(id).classList.toggle('hidden', k !== st);
-  $('backBtn').classList.toggle('hidden', st === 'o');
-  $('crumb').textContent = st === 'o' ? '' : st === 'm' ? ORIENT_TXT[G.orient] : `${ORIENT_TXT[G.orient]} · ${MODE_TXT[G.mode]}`;
-  $('crumb').classList.toggle('hidden', st === 'o');
-  document.querySelectorAll('.opt[data-o]').forEach((c) => c.classList.toggle('sel', c.dataset.o === G.orient));
+  $('backBtn').classList.toggle('hidden', st !== 'c');
+  $('crumb').textContent = st === 'c' ? MODES[G.mode].n : '';
+  $('crumb').classList.toggle('hidden', st !== 'c');
   document.querySelectorAll('.opt[data-m]').forEach((c) => c.classList.toggle('sel', c.dataset.m === G.mode));
-  $('rules').textContent = G.mode === 'prac' ? 'Tú solo en la pista · sin reloj · el balón vuelve solo' : 'A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos';
+  $('rules').textContent = MODES[G.mode].r;
   $('playBtn').textContent = G.mode === 'prac' ? '¡A ENTRENAR!' : '¡A JUGAR!';
 }
 function selectChar(k) {
@@ -2930,9 +2932,8 @@ $('againBtn').addEventListener('click', () => { sfx.click(); startMatch(G.pick);
 $('menuBtn').addEventListener('click', () => { sfx.click(); goMenu(); });
 document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => { audioInit(); sfx.click(); selectChar(c.dataset.k); }));
 $('playBtn').addEventListener('click', () => { audioInit(); sfx.click(); tryFullscreen(); startMatch(G.pick); });
-document.querySelectorAll('.opt[data-o]').forEach((c) => c.addEventListener('click', () => { audioInit(); sfx.click(); G.orient = c.dataset.o; saveMenu(); setBodyMode(); menuStep('m'); }));
 document.querySelectorAll('.opt[data-m]').forEach((c) => c.addEventListener('click', () => { audioInit(); sfx.click(); G.mode = c.dataset.m; saveMenu(); setBodyMode(); menuStep('c'); }));
-$('backBtn').addEventListener('click', () => { sfx.click(); menuStep(G.menuStep === 'c' ? 'm' : 'o'); });
+$('backBtn').addEventListener('click', () => { sfx.click(); menuStep('m'); });
 $('muteBtn').addEventListener('click', () => { audioInit(); setMuted(!muted); });
 // ---- ajustes ----
 let setBack = null;
