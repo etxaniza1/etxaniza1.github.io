@@ -212,3 +212,16 @@ body.mode-v.swipe-drib #dribZone{left:30%}
 @keyframes heatpulse{to{box-shadow:0 0 22px #ffb03d}}
 @keyframes heatflow{to{background-position:40px 0}}
 body.prac #heat{top:calc(max(6px,env(safe-area-inset-top)) + 44px)}
+
+/* ===== update 14: barra de tiro con zona dinamica + boton ROBAR visible ===== */
+#meter{width:16px!important;height:112px!important;border-radius:9px!important;border:3px solid #120a2b!important;background:#0b0720f0!important;overflow:visible;box-shadow:0 0 0 2px #ffffff40!important}
+#meter .zone{position:absolute;left:-5px;right:-5px;bottom:80%;height:13%;border-radius:5px;background:#3dff7a55;border:2px solid #3dff7a;box-shadow:0 0 8px #3dff7a99}
+#meter .fill{border-radius:5px!important;background:linear-gradient(0deg,#ffb03d,#ffe14a)!important;z-index:1}
+#meter.good .fill{background:linear-gradient(0deg,#3dff7a,#b6ffc9)!important;box-shadow:0 0 12px #3dff7a!important}
+#meter.good .zone{background:#3dff7aaa;box-shadow:0 0 16px #3dff7a}
+#meter.over .fill{background:linear-gradient(0deg,#ff5a4e,#ff9a8a)!important}
+body.swipe-drib #dribZone:not(.hasBall) #lblAct{display:flex!important;position:fixed;right:calc(max(16px,env(safe-area-inset-right)) + 112px);bottom:22px;width:84px;height:84px;border-radius:50%;align-items:center;justify-content:center;font-size:14px;background:radial-gradient(circle at 40% 30%,#8fd0ff,#2b8cff 60%,#1d5fd6);border:4px solid #120a2b;box-shadow:0 5px 0 #0f3a8a;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill;z-index:5}
+body.swipe-drib #dribZone.near:not(.hasBall) #lblAct{background:radial-gradient(circle at 40% 30%,#ffe9a0,#ffb03d 60%,#e8741f);box-shadow:0 5px 0 #8a4a0a,0 0 16px #ffb03d;animation:pulse .35s infinite alternate}
+@media (max-height:390px){body.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(16px,env(safe-area-inset-right)) + 102px);bottom:16px;width:70px;height:70px;font-size:12px}}
+@media (orientation:portrait){body.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(safe-area-inset-right)) + 108px);bottom:calc(58px + env(safe-area-inset-bottom));width:92px;height:92px}}
+body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(safe-area-inset-right)) + 108px);bottom:calc(58px + env(safe-area-inset-bottom));width:92px;height:92px}
