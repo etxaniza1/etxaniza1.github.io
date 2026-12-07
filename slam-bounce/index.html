@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -29,7 +29,7 @@
   <div id="score">
     <div class="side L"><span class="nm" id="nmL">BLU</span><span class="pts" id="ptsL">0</span></div>
     <div class="mid"><span id="clock">2:00</span><span id="goal">A 11</span></div>
-    <div class="side R"><span class="pts" id="ptsR">0</span><span class="nm" id="nmR">AQUA</span></div>
+    <div class="side R"><span class="pts" id="ptsR">0</span><span class="nm" id="nmR">GOTA</span></div>
   </div>
   <div id="heat"><i id="heatFill"></i><span id="heatLbl">CALOR</span></div>
   <div id="prac"><span class="pl">PRÁCTICA</span><span class="pn" id="pracNum">0/0</span><span class="pp" id="pracPct">–</span><span class="ps" id="pracStreak">RACHA 0 · MEJOR 0</span></div>
@@ -75,16 +75,15 @@
       <button class="opt" data-m="prac"><i class="ic pr">●</i><b>PRÁCTICA</b><small>Tú solo · tiros y mates libres</small></button>
       <button class="opt dis" disabled><i class="ic vs">2v2</i><b>2 VS 2</b><small>Próximamente</small></button>
     </div>
-    <div id="arenaRow"><span>CAMPO</span><button class="opt" data-arena="meadow"><b>PRADERA</b></button><button class="opt" data-arena="sky"><b>PABELLÓN</b></button></div>
+    <div id="arenaRow"><span>CAMPO</span><button class="opt" data-arena="meadow"><b>PRADERA</b></button><button class="opt" data-arena="sky"><b>PABELLÓN</b></button><button class="opt" data-arena="stadium"><b>NBA CHAMPIONS</b></button></div>
   </div>
   <div class="step hidden" id="stepC">
     <div class="pick">ELIGE TU JUGADOR</div>
     <div id="cards">
       <button class="card" data-k="blu"><b>BLU</b><small>Robot · equilibrado · tiro con muñeca</small></button>
-      <button class="card" data-k="aqua"><b>AQUA</b><small>Humano de cristal · el más rápido</small></button>
       <button class="card" data-k="gota"><b>GOTA</b><small>Burbuja de agua · salta alto</small></button>
-      <button class="card" data-k="miau"><b>MIAU</b><small>Gato de cristal · ágil</small></button>
       <button class="card" data-k="lima"><b>LIMA</b><small>Burbuja lima · tiro fino</small></button>
+      <button class="card" data-k="flame"><b>FLAME</b><small>Chico de fuego · articulado</small></button>
     </div>
     <button id="customBtn" class="hbtn">🎨 PERSONALIZAR</button>
     <button id="playBtn" class="big">¡A JUGAR!</button>
@@ -146,6 +145,6 @@
 
 <div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=40"></script>
+<script type="module" src="main.js?v=41"></script>
 </body>
 </html>

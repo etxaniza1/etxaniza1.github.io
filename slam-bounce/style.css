@@ -302,6 +302,6 @@ body.customizing #stepC #cards,body.customizing #stepC #playBtn,body.customizing
 @media (orientation:landscape) and (max-height:480px){#stepM .opts{grid-template-columns:repeat(3,minmax(0,1fr));width:min(94vw,700px);gap:8px 10px!important}#stepM .opt:last-child{grid-column:auto;width:auto!important}#stepM .opt b{font-size:17px}}
 
 /* update 34: selector de campo */
-#arenaRow{display:flex;gap:10px;align-items:center;justify-content:center;margin:0 0 max(14px,env(safe-area-inset-bottom));font-size:14px;color:#fff;-webkit-text-stroke:2px #06578f;paint-order:stroke fill}
-#arenaRow .opt{width:auto!important;flex-direction:row;padding:6px 14px!important;gap:0}
-#arenaRow .opt b{font-size:15px;-webkit-text-stroke:2px #06578f}
+#arenaRow{display:flex;gap:6px;align-items:center;justify-content:center;margin:0 0 max(14px,env(safe-area-inset-bottom));font-size:12px;color:#fff;-webkit-text-stroke:2px #06578f;paint-order:stroke fill}
+#arenaRow .opt{width:auto!important;flex-direction:row;padding:6px 9px!important;gap:0}
+#arenaRow .opt b{font-size:13px;-webkit-text-stroke:2px #06578f}

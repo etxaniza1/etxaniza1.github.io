@@ -754,14 +754,12 @@ const GLB = {};
 const CHARS = {
   blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: -0.01,
     def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#000000' } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
-  aqua: { key: 'aqua', name: 'AQUA', short: 'AQUA', css: '#4de6ff', fx: 0x4de6ff, speed: 7.7, jump: 1.0, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#5fe6fb', body: '#4fdcf6', arms: '#5fe6fb', legs: '#5fe6fb', eyes: '#000000' } },
   gota: { key: 'gota', name: 'GOTA', short: 'GOTA', css: '#35b6ff', fx: 0x35b6ff, speed: 7.3, jump: 1.05, shot: 1.2, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
     def: { head: '#1fa7f2', body: '#1fa7f2', arms: '#4cc2ff', legs: '#4cc2ff', eyes: '#000000' } },
-  miau: { key: 'miau', name: 'MIAU', short: 'MIAU', css: '#ff8a78', fx: 0xff8a78, speed: 7.8, jump: 1.0, shot: 1.0, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#f47866', body: '#f47866', arms: '#ff9a88', legs: '#ff9a88', eyes: '#000000' } },
   lima: { key: 'lima', name: 'LIMA', short: 'LIMA', css: '#8dff4a', fx: 0x8dff5a, speed: 7.5, jump: 1.08, shot: 1.1, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
     def: { head: '#72dd34', body: '#72dd34', arms: '#9cf05a', legs: '#9cf05a', eyes: '#000000' } },
+  flame: { key: 'flame', name: 'FLAME', short: 'FLAME', css: '#ff5a2a', fx: 0xff7a3a, speed: 7.6, jump: 1.04, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01, orig: true, bones: true, elbowT: 0.45, kneeT: 0.4,
+    def: { head: '#ffffff', body: '#ffffff', arms: '#ffffff', legs: '#ffffff', eyes: '#000000' } },   // update 40: Flame Boy, textura original, brazos y piernas articulados (codo y rodilla)
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
 const G_UP = 26, G_HANG = 8.5, G_DOWN = 30, HANG_V = 2.9, JUMP_V = 11.0;
@@ -1242,7 +1240,8 @@ const lookOf = (key) => ({ ...CHARS[key].def, ...(CUSTOM[key] || {}) });
 const COL_K = 4.595;   // la textura de detalle está normalizada a gris 0.5: el color elegido sale multiplicado por 1/0.22
 function applyLook(p) {
   if (!p.mats) return; const L = p.useCustom ? lookOf(p.key) : CHARS[p.key].def;
-  for (const g of ['head', 'body', 'arms', 'legs']) p.mats[g].color.set(L[g]).multiplyScalar(COL_K);
+  const orig = !!CHARS[p.key].orig;
+  for (const g of ['head', 'body', 'arms', 'legs']) { p.mats[g].color.set(L[g]); if (!orig) p.mats[g].color.multiplyScalar(COL_K); }
   p.mats.head.userData.uEye.value.set(L.eyes);
 }
 function newMiiMat(key) {
@@ -1252,10 +1251,11 @@ function newMiiMat(key) {
   m.toneMapped = false;
   if (glass) { m.transparent = true; m.opacity = 0.93; m.defines = { SB_GLASS: '' }; }
   m.userData.uEye = { value: new THREE.Color(0x000000) }; m.userData.uBlink = { value: 0 };
+  const origTex = !!CHARS[key].orig;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uEye = m.userData.uEye; sh.uniforms.uBlink = m.userData.uBlink;
     sh.fragmentShader = 'uniform vec3 uEye; uniform float uBlink;\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', `vec4 tp = texture2D( map, vMapUv ); float eM = tp.g * ( 1.0 - uBlink ); float hM = tp.b * ( 1.0 - uBlink );
+      .replace(origTex ? '#include <__none__>' : '#include <map_fragment>', `vec4 tp = texture2D( map, vMapUv ); float eM = tp.g * ( 1.0 - uBlink ); float hM = tp.b * ( 1.0 - uBlink );
 	diffuseColor.rgb = mix( diffuse * tp.r, uEye, eM ); 	diffuseColor.a = mix( diffuseColor.a, 1.0, max( eM, hM ) );`)
       .replace('vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;', `float mL = dot( matcapColor.rgb, vec3( 0.333 ) );
 	float fr = 1.0 - abs( normal.z );
@@ -1265,7 +1265,7 @@ function newMiiMat(key) {
 	diffuseColor.a = clamp( diffuseColor.a + pow( fr, 2.0 ) * 0.2, 0.0, 1.0 );
 	#endif`);
   };
-  m.customProgramCacheKey = () => 'sbMetal2' + (glass ? 'g' : ''); return m;
+  m.customProgramCacheKey = () => 'sbMetal2' + (glass ? 'g' : '') + (origTex ? 'o' : ''); return m;
 }
 function miiMat(key) {
   const gl = GLB[key]; if (gl.miiMat) return gl.miiMat;
@@ -1278,11 +1278,18 @@ function miiMat(key) {
   m.customProgramCacheKey = () => 'sbMetal1'; gl.miiMat = m; return m;
 }
 // update 28: miembros con 2 huesos (codo/rodilla) — la malla original del brazo/pierna con piel; eje del miembro = +Z, extremo proximal en z=0
-function makeLimb(geo0, S, qAlign, mat, rig) {
+function endCentroid(geo, dir, frac, atMin) {   // centroide del extremo (frac del largo) de una malla, en la dirección dir
+  const p = geo.attributes.position, n = p.count, d = new Float32Array(n); let mn = 1e9, mx = -1e9;
+  for (let i = 0; i < n; i++) { const v = p.getX(i) * dir.x + p.getY(i) * dir.y + p.getZ(i) * dir.z; d[i] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  const lim = atMin ? mn + frac * (mx - mn) : mx - frac * (mx - mn), c = new THREE.Vector3(); let k = 0;
+  for (let i = 0; i < n; i++) if (atMin ? d[i] <= lim : d[i] >= lim) { c.x += p.getX(i); c.y += p.getY(i); c.z += p.getZ(i); k++; }
+  return c.divideScalar(Math.max(1, k));
+}
+function makeLimb(geo0, S, qAlign, mat, rig, cut = 0.5) {
   const geo = geo0.clone(); geo.applyQuaternion(qAlign); geo.scale(S, S, S); geo.computeBoundingBox();
-  const bb = geo.boundingBox; geo.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z); const L = bb.max.z - bb.min.z;
+  const bb = geo.boundingBox, tc = endCentroid(geo, new THREE.Vector3(0, 0, 1), 0.06, true); geo.translate(-tc.x, -tc.y, -bb.min.z); const L = bb.max.z - bb.min.z;
   const pos = geo.attributes.position, n = pos.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) { const t = clamp(pos.getZ(i) / L, 0, 1), w = clamp((t - 0.36) / 0.28, 0, 1), k = w * w * (3 - 2 * w); si[i * 4 + 1] = 1; sw[i * 4] = 1 - k; sw[i * 4 + 1] = k; }
+  for (let i = 0; i < n; i++) { const t = clamp(pos.getZ(i) / L, 0, 1), w = clamp((t - (cut - 0.14)) / 0.28, 0, 1), k = w * w * (3 - 2 * w); si[i * 4 + 1] = 1; sw[i * 4] = 1 - k; sw[i * 4 + 1] = k; }
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   const b0 = new THREE.Bone(), b1 = new THREE.Bone(); b1.position.set(0, 0, L / 2); b0.add(b1);
   const mesh = new THREE.SkinnedMesh(geo, mat); mesh.frustumCulled = false; mesh.add(b0); rig.add(mesh); rig.updateMatrixWorld(true);
@@ -1313,7 +1320,12 @@ function setupMii(p, rig) {
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) {
     const n = src.getObjectByName(k), g = src.getObjectByName(k + '_m'), ax = n.userData && n.userData.axis;
     const qa = k.startsWith('hand') ? new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...ax).normalize(), new THREE.Vector3(0, 0, 1)) : new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1));
-    p.limbs[k] = makeLimb(g.geometry, S, qa, p.mats[n.userData.group], rig);
+    p.limbs[k] = makeLimb(g.geometry, S, qa, p.mats[n.userData.group], rig, k.startsWith('hand') ? (p.c.elbowT || 0.5) : (p.c.kneeT || 0.5));
+    if (p.c.bones) {   // articulación real: raíz del miembro = extremo superior de la malla (hombro / cadera), medido en el espacio del torso
+      const dir = k.startsWith('hand') ? new THREE.Vector3(...ax).normalize() : new THREE.Vector3(0, -1, 0), top = endCentroid(g.geometry, dir, 0.07, true), bot = endCentroid(g.geometry, dir, 0.05, false);
+      p.limbInfo = p.limbInfo || {};
+      p.limbInfo[k] = { A: R[k].userData.rest.clone().addScaledVector(top, S).sub(pv('torso')), Ltop: -top.dot(dir) * S, tOff: new THREE.Vector3(top.x * S, bot.y * S, top.z * S) };
+    }
   }
   p.R = R; p.H = 1.75; p.kScale = S;
   p.mii = {
@@ -1784,19 +1796,20 @@ function limbIK(Lb, A, T, pole, minS = 1) {   // 2 huesos de igual longitud: ra�
   _lq1.setFromUnitVectors(_lz, _le1); Lb.b1.quaternion.copy(_lq0.clone().invert().multiply(_lq1));
 }
 function miiLimbs(p, dt) {
-  const R = p.R, M = p.mii, bones = false, S = KMII.S;   // update 37: piernas rigidas que pivotan desde la cadera; brazos siempre unidos al hombro
+  const R = p.R, M = p.mii, bones = !!p.c.bones, S = KMII.S;   // update 40: solo FLAME tiene codos y rodillas (huesos); el resto, piezas del GLB
   R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   for (const k of ['shoeL', 'shoeR']) {   // piernas: caderas bajo el torso → pie
     const s = k === 'shoeR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
+    if (bones) { const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm); _lt.copy(node.position).add(I.tOff); node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(0, 0, 1), 0.85); continue; }
     _la.set(-s * 0.1, 0.1, 0).applyMatrix4(_sm); _lt.copy(node.position);
-    if (bones) { node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(0, 0, 1)); }
+    if (false) { }
     else { Lb.mesh.visible = false; node.userData.mesh.visible = true; _ld.subVectors(_la, _lt); if (_ld.lengthSq() > 1e-6) { _ld.normalize(); node.quaternion.setFromUnitVectors(_shY, _ld); } }   // pierna rígida que pivota desde la cadera
   }
   for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
-    Lb.mesh.visible = false; node.userData.mesh.visible = true; continue;   // update 39: vuelve el brazo original del GLB (pieza suelta, sin huesos)
-    _la.set(-s * 0.19, 0.52, 0).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L / 2);
-    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45), 0.7);
+    if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }   // el brazo original del GLB (pieza suelta) para el resto de personajes
+    const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L - I.Ltop);
+    node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45), 0.8);
   }
 }
 function miiHands(p, dt, defending, lose, gait) {
@@ -2528,7 +2541,7 @@ function endMatch() {
 function goMenu() {
   const first = G.state === 'loading';
   G.state = 'menu'; hide('hud'); hide('endMenu'); hide('pauseMenu'); hide('count'); show('menu'); setBodyMode();
-  G.menuChars = ['blu', 'aqua', 'gota', 'miau', 'lima'].map((k, i) => getPlayer(k, i, false));
+  G.menuChars = ['blu', 'gota', 'lima', 'flame'].map((k, i) => getPlayer(k, i, false));
   for (const p of G.players) if (!G.menuChars.includes(p)) scene.remove(p.root, p.blob, p.ringM);
   G.players = G.menuChars; G.players.forEach((p) => scene.add(p.root, p.blob, p.ringM));
   G.menuChars.forEach((p, i) => { const x = (i - 2) * 0.9; p.reset(x, 0.45); p.slotX = x; p.ringM.material.color.set(0xffd23d); });
@@ -2818,13 +2831,124 @@ function setMeadow(on) {
     courtMat.map = COURT_MEADOW; courtMat.transparent = false; courtMat.opacity = 1; court.renderOrder = 0; courtMat.needsUpdate = true;
     scene.background.set(0x9fd8ff); scene.fog.color.set(0xcdeeff); scene.fog.near = 50; scene.fog.far = 175; hemiLight.color.set(0xeaf4ff); hemiLight.groundColor.set(0x7ab048); hemiLight.intensity = 1.9; keyLight.color.set(0xfffbe8); }
 }
+
+// ===================== ESTADIO NBA CHAMPIONS (update 40): parquet, gradas de dos niveles, público, pantallas LED, focos y videomarcador =====================
+const COURT_STAD = canvasTex(4096, Math.round(2 * CD * 4096 / (2 * CW)), (g, w, h) => {
+  const P = 4096 / (2 * CW), X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P, BAND = 0.55;
+  g.fillStyle = '#c98b4a'; g.fillRect(0, 0, w, h);
+  let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const pw = 0.12 * P;   // tablas de parquet
+  for (let y = 0, j = 0; y < h; y += pw, j++) { for (let x = -((j * 1.3 * P) % (2.6 * P)); x < w; x += 2.6 * P) { const t = r(); g.fillStyle = `rgba(${t < 0.5 ? '255,214,150' : '90,45,10'},${0.05 + r() * 0.1})`; g.fillRect(x, y, 2.6 * P, pw); g.fillStyle = 'rgba(70,35,10,.28)'; g.fillRect(x, y, 2.6 * P, 1.5); g.fillRect(x, y, 1.5, pw); } }
+  for (let i = 0; i < 9000; i++) { g.strokeStyle = `rgba(90,45,10,${0.05 + r() * 0.07})`; g.lineWidth = 1; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (0.4 + r() * 1.4) * P, y + (r() - 0.5) * 4); g.stroke(); }
+  const grd = g.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.6); grd.addColorStop(0, 'rgba(255,240,200,.22)'); grd.addColorStop(1, 'rgba(60,25,0,.18)'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  for (const s of [-1, 1]) { g.fillStyle = s > 0 ? '#c8202e' : '#1c46b4'; g.fillRect(X(s > 0 ? CW - KEY_L : -CW), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P); g.fillStyle = s > 0 ? '#1c46b4' : '#c8202e'; g.fillRect(X(s > 0 ? CW - 1.2 : -CW + 0.0), Z(-CD + BAND), 1.2 * P, (2 * CD - 2 * BAND) * P); }   // zonas pintadas + fondos
+  g.fillStyle = '#10265e'; g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.97)'; g.lineWidth = 0.11 * P; g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); };
+  g.strokeRect(X(-CW + BAND), Z(-CD + BAND), (2 * CW - 2 * BAND) * P, (2 * CD - 2 * BAND) * P);
+  line([[0, -CD + BAND], [0, CD - BAND]]);
+  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.font = `900 ${1.1 * P}px Arial Black, Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.save(); g.translate(X(0), Z(0)); g.rotate(Math.PI / 2); g.fillText('CHAMPIONS', 0, 0); g.restore();
+  for (const s of [-1, 1]) {
+    const ft = s * (CW - KEY_L), rx = s * RIMX;
+    g.strokeRect(X(Math.min(ft, s * CW)), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P);
+    g.beginPath(); g.arc(X(ft), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(X(rx), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.stroke();
+    const zc = CD - BAND - 0.9, dx = Math.sqrt(THREE_R * THREE_R - zc * zc), a = Math.atan2(zc, dx);
+    line([[s * (CW - BAND), -zc], [rx - s * dx, -zc]]); line([[s * (CW - BAND), zc], [rx - s * dx, zc]]);
+    g.beginPath(); if (s > 0) g.arc(X(rx), Z(0), THREE_R * P, Math.PI - a, Math.PI + a, false); else g.arc(X(rx), Z(0), THREE_R * P, -a, a, false); g.stroke();
+  }
+});
+COURT_STAD.generateMipmaps = true; COURT_STAD.minFilter = THREE.LinearMipmapLinearFilter; COURT_STAD.anisotropy = 8;
+const STAD = new THREE.Group(); scene.add(STAD); STAD.visible = false; STAD.userData.built = false;
+function buildStadium() {
+  if (STAD.userData.built) return; STAD.userData.built = true;
+  let sd = 77; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const AX = CW + 3.2, AZ = CD + 3.4;
+  const concrete = new THREE.MeshLambertMaterial({ color: 0x3a4462 }), concrete2 = new THREE.MeshLambertMaterial({ color: 0x2a3150 }), dark = new THREE.MeshLambertMaterial({ color: 0x0b0e1c });
+  const box = (m, w, h, d, x, y, z, par = STAD) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); par.add(o); return o; };
+  // suelo exterior oscuro + zócalo
+  box(dark, 160, 0.2, 120, 0, -0.12, 0);
+  // pantallas LED perimetrales con texto desplazable
+  const ledTex = canvasTex(2048, 64, (g, w, h) => { g.fillStyle = '#0a1230'; g.fillRect(0, 0, w, h); const T = ['CHAMPIONS', 'SLAM BOUNCE', 'FINALS', 'DUNK!', 'MVP']; const cl = ['#ffd23d', '#38d8ff', '#ff4d5e', '#8dff4a', '#ff6ec7']; g.font = '900 46px Arial Black, Impact, sans-serif'; g.textBaseline = 'middle'; for (let i = 0, x = 20; x < w; i++) { g.fillStyle = cl[i % 5]; g.fillText(T[i % 5], x, h / 2 + 2); x += g.measureText(T[i % 5]).width + 90; } });
+  ledTex.wrapS = THREE.RepeatWrapping; ledTex.colorSpace = THREE.SRGBColorSpace; const ledMat = new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false }); STAD.userData.led = ledTex;
+  const LZ = CD + 1.15, LX = CW + 1.15, lh = 0.95;
+  for (const sg of [-1, 1]) { const a = box(ledMat, 2 * LX, lh, 0.16, 0, lh / 2, sg * LZ); const b = box(ledMat, 0.16, lh, 2 * LZ, sg * LX, lh / 2, 0); if (sg < 0) a.rotation.y = Math.PI; }
+  ledTex.repeat.set(2, 1);
+  // gradas: nivel bajo (14 filas) + pasillo + nivel alto (12 filas)
+  const seatGeo = new THREE.BoxGeometry(0.52, 0.34, 0.5), backGeo = new THREE.BoxGeometry(0.52, 0.42, 0.1), pplB = new THREE.BoxGeometry(0.4, 0.5, 0.26), pplH = new THREE.SphereGeometry(0.16, 8, 6);
+  const seats = [], ppl = [];
+  const tiers = [{ n: 14, base: 0.0, rise: 0.55, step: 0.95, off: 0 }, { n: 12, base: 9.6, rise: 0.62, step: 0.95, off: 16.5 }];
+  const sideDefs = [[0, 1], [0, -1], [1, 1], [1, -1]];   // [eje (0: lados largos z, 1: fondos x), signo]
+  for (const T of tiers) {
+    for (let i = 0; i < T.n; i++) {
+      const d = T.off + i * T.step, y = T.base + (i + 1) * T.rise;
+      for (const [ax, sg] of sideDefs) {
+        const len = ax === 0 ? 2 * (AX + d + T.step) : 2 * (AZ + d), pos = (ax === 0 ? AZ : AX) + d + T.step / 2;
+        const m = i % 2 ? concrete : concrete2, hh = y;
+        if (ax === 0) box(m, len, hh, T.step, 0, hh / 2, sg * pos); else box(m, T.step, hh, len, sg * pos, hh / 2, 0);
+        const half = len / 2 - 0.5, sp = 0.62;
+        for (let u = -half; u <= half; u += sp) {
+          const lx = ax === 0 ? u : sg * (pos + 0.18), lz = ax === 0 ? sg * (pos + 0.18) : u, ry = ax === 0 ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? -Math.PI / 2 : Math.PI / 2);
+          seats.push([lx, y + 0.17, lz, ry]);
+          if (rnd() < 0.82) ppl.push([lx, y + 0.4, lz, ry, rnd()]);
+        }
+      }
+    }
+    // frente / barandilla del nivel
+    const d = T.off + T.n * T.step, y = T.base + T.n * T.rise;
+    box(concrete, 2 * (AX + d + 0.6), 2.2, 0.5, 0, y + 1.1, AZ + d + 0.3); box(concrete, 2 * (AX + d + 0.6), 2.2, 0.5, 0, y + 1.1, -(AZ + d + 0.3));
+    box(concrete, 0.5, 2.2, 2 * (AZ + d + 0.6), AX + d + 0.3, y + 1.1, 0); box(concrete, 0.5, 2.2, 2 * (AZ + d + 0.6), -(AX + d + 0.3), y + 1.1, 0);
+  }
+  // asientos (instanciados, colores de equipo) + respaldo
+  const seatCols = [0x1c46b4, 0x1c46b4, 0xc8202e, 0x1c46b4, 0x2a3a78], seatM = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const IS = new THREE.InstancedMesh(seatGeo, seatM, seats.length), IB = new THREE.InstancedMesh(backGeo, seatM, seats.length), tmp = new THREE.Object3D(), col = new THREE.Color();
+  seats.forEach((p, i) => { tmp.position.set(p[0], p[1], p[2]); tmp.rotation.set(0, p[3], 0); tmp.updateMatrix(); IS.setMatrixAt(i, tmp.matrix); col.setHex(seatCols[(i * 7 + Math.floor(i / 11)) % 5]); IS.setColorAt(i, col);
+    const ox = Math.sin(p[3]) * -0.22, oz = Math.cos(p[3]) * -0.22; tmp.position.set(p[0] + ox, p[1] + 0.3, p[2] + oz); tmp.updateMatrix(); IB.setMatrixAt(i, tmp.matrix); IB.setColorAt(i, col); });
+  STAD.add(IS, IB);
+  // público: cuerpo + cabeza, dos mitades que botan en contrafase
+  const shirts = [0xffffff, 0xff4d5e, 0x2f7dff, 0xffd23d, 0x22252e, 0x8dff4a, 0xff7a1f], skins = [0xf2c7a0, 0xd9a273, 0x9a6a45, 0x6b4328, 0xffdcb8];
+  STAD.userData.crowd = [];
+  for (let h = 0; h < 2; h++) {
+    const list = ppl.filter((_, i) => i % 2 === h), G2 = new THREE.Group(), IBd = new THREE.InstancedMesh(pplB, seatM, list.length), IH = new THREE.InstancedMesh(pplH, seatM, list.length);
+    list.forEach((p, i) => { tmp.position.set(p[0], p[1], p[2]); tmp.rotation.set(0, p[3], 0); tmp.updateMatrix(); IBd.setMatrixAt(i, tmp.matrix); col.setHex(shirts[Math.floor(p[4] * 7) % 7]); IBd.setColorAt(i, col);
+      tmp.position.set(p[0], p[1] + 0.42, p[2]); tmp.updateMatrix(); IH.setMatrixAt(i, tmp.matrix); col.setHex(skins[Math.floor(p[4] * 50) % 5]); IH.setColorAt(i, col); });
+    G2.add(IBd, IH); G2.userData.ph = h * Math.PI; STAD.add(G2); STAD.userData.crowd.push(G2);
+  }
+  // fachada trasera, techo, cerchas y focos
+  const topY = 28.5, RX = AX + 16.5 + 14 * 0.95 + 12 * 0.95 + 4, RZ = AZ + 16.5 + 14 * 0.95 + 12 * 0.95 + 4;
+  box(dark, 2 * RX, 40, 1, 0, 14, RZ); box(dark, 2 * RX, 40, 1, 0, 14, -RZ); box(dark, 1, 40, 2 * RZ, RX, 14, 0); box(dark, 1, 40, 2 * RZ, -RX, 14, 0);
+  box(dark, 2 * RX, 1, 2 * RZ, 0, 34, 0);
+  const truss = new THREE.MeshLambertMaterial({ color: 0x1b2036 });
+  for (let i = -3; i <= 3; i++) { box(truss, 0.5, 0.7, 2 * RZ, i * 9, 31.5, 0); box(truss, 2 * RX, 0.7, 0.5, 0, 31, i * 7); }
+  // focos con halo
+  const halo = new THREE.MeshBasicMaterial({ color: 0xfff2cf, toneMapped: false }), cone = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.06, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  for (let i = -4; i <= 4; i++) for (const sz of [-1, 1]) { const x = i * 7, z = sz * 13; const l = box(halo, 1.4, 0.4, 1.4, x, 30.6, z); const c = new THREE.Mesh(new THREE.ConeGeometry(5.5, 30, 18, 1, true), cone); c.position.set(x, 15.6, z); c.rotation.x = sz * -0.2; STAD.add(c); }
+  // videomarcador central
+  const jt = canvasTex(1024, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0f2a78'); gr.addColorStop(1, '#050a22'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd23d'; g.textAlign = 'center'; g.font = '900 120px Arial Black, Impact, sans-serif'; g.fillText('CHAMPIONS', w / 2, h * 0.42); g.fillStyle = '#ffffff'; g.font = '800 58px Arial, sans-serif'; g.fillText('SLAM BOUNCE · FINALS', w / 2, h * 0.64); g.strokeStyle = '#38d8ff'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28); });
+  jt.colorSpace = THREE.SRGBColorSpace; const jm = new THREE.MeshBasicMaterial({ map: jt, toneMapped: false }), JB = new THREE.Group(); JB.position.set(0, 21, 0);
+  box(truss, 15, 7.2, 15, 0, 0, 0, JB); for (const [rx, rz, w, d] of [[0, 7.6, 14, 0.1], [0, -7.6, 14, 0.1], [7.6, 0, 0.1, 14], [-7.6, 0, 0.1, 14]]) { const q = box(jm, w, 6, d, rx, 0, rz, JB); if (rz < 0) q.rotation.y = Math.PI; if (rx > 0) q.rotation.y = Math.PI / 2; if (rx < 0) q.rotation.y = -Math.PI / 2; }
+  STAD.add(JB);
+  // cables de sujeción
+  for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) box(truss, 0.12, 11, 0.12, x, 28.5, z);
+  // luces de ambiente del recinto
+  const pl = new THREE.PointLight(0xfff0d8, 80, 60, 1.5); pl.position.set(0, 20, 0); STAD.add(pl);
+}
+function updateStadium(t) { if (!STAD.visible) return; const c = STAD.userData.crowd; if (c) for (const g of c) g.position.y = Math.max(0, Math.sin(t * 5 + g.userData.ph)) * 0.09; if (STAD.userData.led) STAD.userData.led.offset.x = (t * 0.03) % 1; }
+function setStadium(on) {
+  if (on) buildStadium(); STAD.visible = on; if (!on) return;
+  MEADOW.visible = false; courtMat.map = COURT_STAD; courtMat.transparent = false; courtMat.opacity = 1; court.renderOrder = 0; courtMat.needsUpdate = true;
+  scene.background.set(0x050813); scene.fog.color.set(0x0a0f24); scene.fog.near = 60; scene.fog.far = 150; hemiLight.color.set(0xcfd8ff); hemiLight.groundColor.set(0x20284a); hemiLight.intensity = 1.5; keyLight.color.set(0xfff4dc);
+}
 function setArena(k) {   // update 34: campo elegible (pradera nueva o pabellon de cristal anterior)
-  G.arenaSel = k === 'sky' ? 'sky' : 'meadow'; try { localStorage.setItem('sb_arena', G.arenaSel); } catch (e) {}
-  setSkyArena(true); if (G.arenaSel === 'meadow') setMeadow(true); else MEADOW.visible = false;
+  G.arenaSel = k === 'sky' || k === 'stadium' ? k : 'meadow'; try { localStorage.setItem('sb_arena', G.arenaSel); } catch (e) {}
+  setSkyArena(true); STAD.visible = false; if (G.arenaSel === 'meadow') setMeadow(true); else MEADOW.visible = false;
+  if (G.arenaSel === 'stadium') setStadium(true);
   document.querySelectorAll('[data-arena]').forEach((b) => b.classList.toggle('sel', b.dataset.arena === G.arenaSel));
 }
 document.querySelectorAll('[data-arena]').forEach((b) => b.addEventListener('click', () => { try { sfx.click(); } catch (e) {} setArena(b.dataset.arena); }));
-{ let a = 'meadow'; try { a = localStorage.getItem('sb_arena') === 'sky' ? 'sky' : 'meadow'; } catch (e) {} setArena(a); }
+{ let a = 'meadow'; try { const q = localStorage.getItem('sb_arena'); a = q === 'sky' || q === 'stadium' ? q : 'meadow'; } catch (e) {} setArena(a); }
 // ===================== UI =====================
 // update 10: destello de pantalla y líneas de velocidad
 const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 50% 55%,transparent 30%,var(--fc,#fff) 130%)'; document.body.appendChild(flashEl);
@@ -3062,6 +3186,7 @@ function customApply() { for (const p of G.menuChars || []) if (p.key === G.pick
 function customBuild() {
   const key = G.pick, L = lookOf(key); $('cTitle').textContent = 'PERSONALIZAR · ' + CHARS[key].name; const box = $('cRows'); box.innerHTML = '';
   for (const [part, label] of PARTS) {
+    if (part === 'eyes' && CHARS[key].orig) continue;
     const row = document.createElement('div'); row.className = 'crow'; row.innerHTML = `<span class="clab">${label}</span>`;
     const sw = document.createElement('div'); sw.className = 'csw';
     const mark = () => sw.querySelectorAll('i').forEach((i) => i.classList.toggle('on', i.dataset.c.toLowerCase() === lookOf(key)[part].toLowerCase()));
@@ -3406,7 +3531,7 @@ function frame(now) {
   if (G.state === 'loading') return;
   if (window.__sb.freeze) { updateCamera(0.016); updateTags(); renderFrame(); return; }
   stepGame(rdt);
-  updateBeams(simT); if (SKY.visible) updateSky(simT); if (MEADOW.visible) updateMeadow(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
+  updateBeams(simT); if (SKY.visible) updateSky(simT); if (MEADOW.visible) updateMeadow(simT); updateStadium(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
   updateCamera(rdt);
   if (G.state !== 'menu') { updateTags(); updateButtons(); }
   renderFrame();
@@ -3417,11 +3542,11 @@ function frame(now) {
 }
 // ===================== CARGA =====================
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const prog = { blu: 0, aqua: 0, gota: 0, miau: 0, lima: 0 };
-const updBoot = () => { const p = (prog.aqua + prog.blu + prog.gota + prog.miau + prog.lima) / 5; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
+const prog = { blu: 0, gota: 0, lima: 0, flame: 0 };
+const updBoot = () => { const p = (prog.blu + prog.gota + prog.lima + prog.flame) / 4; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
 async function loadMii(k, url) { GLB[k] = await loadG(url, k); prog[k] = 1; updBoot(); }   // update 19: personajes Mii de piezas sueltas
-Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=31'), loadMii('aqua', 'assets/robot/aqua.glb?v=31'), loadMii('gota', 'assets/robot/gota.glb?v=31'), loadMii('miau', 'assets/robot/miau.glb?v=31'), loadMii('lima', 'assets/robot/lima.glb?v=31')])
+Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=31'), loadMii('gota', 'assets/robot/gota.glb?v=31'), loadMii('lima', 'assets/robot/lima.glb?v=31'), loadMii('flame', 'assets/robot/flame.glb?v=40')])
   .then(() => {
     $('bootTxt').textContent = '¡Saltando a la pista!';
     onResize();
