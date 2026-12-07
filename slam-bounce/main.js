@@ -833,9 +833,9 @@ function getPlayer(key, team, human) {
 const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _lp = new THREE.Vector3();
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 // ---- ajustes del jugador (se guardan en el móvil) ----
-const SET = { drib: 'stick', speed: 'slow' };   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
+const SET = { drib: 'swipe', speed: 'slow' };   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
 const SPEED_K = { fast: 1, normal: 1.3, slow: 1.6 };   // multiplica la duración de los regates (y reparte la misma distancia)
-try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.drib === 'stick' || sv.drib === 'swipe') SET.drib = sv.drib; if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
 const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 10 })); } catch (e) {} };
 const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
@@ -1831,7 +1831,7 @@ const MATCH_TIME = 120, WIN_PTS = 11;
 const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'zora', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
 try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (sv.m === '1v1' || sv.m === 'prac') G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
 const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ o: G.orient, m: G.mode, k: G.pick })); } catch (e) {} };
-const input = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
+const input = { dirX: null, dirZ: 0, mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
 const cpuIt = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
 // ---- salto-muelle: mantener = comprimir (agacharse + hundir la cama), soltar = salir disparado ----
 // ---- update 11: CALOR y MODO FUEGO ----
@@ -1970,6 +1970,7 @@ function startMove(p, type, it) {
   if (type === 'step' || type === 'snatch') { ex = -f.x; ez = -f.z; }
   else if (type === 'euro') { ex = fx; ez = fz; }   // (los nuevos: ver abajo)
   else if (jm > 0.3) { ex = jx / jm; ez = jz / jm; }
+  else if (it && it.dirX != null && type !== 'hesi') { ex = it.dirX; ez = it.dirZ; }   // update 13: el cuerpo se desplaza hacia donde deslizas el dedo
   else if (type === 'hesi' || type === 'inOut' || type === 'spin' || type === 'halfspin' || type === 'hesicross' || type === 'rspin' || type === 'shamgod') { ex = fx; ez = fz; }
   else { ex = fx * 0.55 - rx * s0 * 0.85; ez = fz * 0.55 - rz * s0 * 0.85; const l = Math.hypot(ex, ez); ex /= l; ez /= l; }
   p.move = { type, t: 0, T: M.T * moveK(), k: moveK(), s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false, spinS: it && it.spinS != null ? it.spinS : s0 };
@@ -2473,6 +2474,7 @@ const drib = { id: null, x: 0, y: 0, sx: 0, sy: 0, fired: 0, last: null, lastT: 
   const setKnob = (dx, dy) => { if (knob) knob.style.transform = `translate(${dx}px,${dy}px)`; };
   const fireMove = (type, sx, sy) => {
     const p = G.human; if (!p || !p.hasBall) return;
+    const wd = stickWorld(sx, sy), wl = Math.hypot(wd.x, wd.z); input.dirX = wl > 0.3 ? wd.x / wl : null; input.dirZ = wl > 0.3 ? wd.z / wl : 0;
     input.move = type; input.actPress = true; input.spinS = stickPlayerSide(sx, sy); drib.last = type; drib.lastT = G.t; drib.fired++;
   };
   el.addEventListener('pointerdown', (e) => {
@@ -2640,7 +2642,7 @@ function sim(dt) {
     separate(G.players[0], G.players[1]);
     for (const p of G.players) blockCheck(p);
   }
-  input.jumpPress = false; input.actPress = false; input.move = null; cpuIt.move = null;
+  input.jumpPress = false; input.actPress = false; input.move = null; input.dirX = null; cpuIt.move = null;
   ball.mesh.scale.setScalar(G.orient === 'v' && G.state !== 'menu' ? 1.22 : 1);   // el balon se ve mejor con la camara mas lejos
   // balón
   if (ball.mode === 'held' && ball.owner) {
