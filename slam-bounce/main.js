@@ -1761,13 +1761,14 @@ function miiEyes(p, dt) {   // update 31: los ojos van en la textura; el parpade
 }
 const _la = new THREE.Vector3(), _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lk = new THREE.Vector3(), _le0 = new THREE.Vector3(), _le1 = new THREE.Vector3(), _lpole = new THREE.Vector3(), _lq0 = new THREE.Quaternion(), _lq1 = new THREE.Quaternion(), _lz = new THREE.Vector3(0, 0, 1), _lK = new THREE.Vector3();
 function limbIK(Lb, A, T, pole) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
-  const half = Lb.L / 2; _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
-  _ld.divideScalar(D); if (D > Lb.L * 0.999) { D = Lb.L * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }   // fuera de alcance: la raíz se despega (la punta manda)
-  D = Math.max(D, Lb.L * 0.18);
-  const al = Math.acos(clamp(D / Lb.L, 0, 1));
+  _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
+  _ld.divideScalar(D); let stz = 1; if (D > Lb.L * 0.97) stz = Math.min(1.7, D / (Lb.L * 0.97));   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
+  const Le = Lb.L * stz; if (D > Le * 0.999) { D = Le * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }
+  D = Math.max(D, Le * 0.18); Lb.b0.scale.set(1, 1, stz);
+  const al = Math.acos(clamp(D / Le, 0, 1)), half2 = Le / 2;
   _lk.copy(pole).addScaledVector(_ld, -pole.dot(_ld)); if (_lk.lengthSq() < 1e-6) _lk.set(0, 0, 1); _lk.normalize();
   _le0.copy(_ld).multiplyScalar(Math.cos(al)).addScaledVector(_lk, Math.sin(al));
-  _lK.copy(A).addScaledVector(_le0, half); _le1.subVectors(T, _lK); if (_le1.lengthSq() < 1e-8) _le1.copy(_le0); _le1.normalize();
+  _lK.copy(A).addScaledVector(_le0, half2); _le1.subVectors(T, _lK); if (_le1.lengthSq() < 1e-8) _le1.copy(_le0); _le1.normalize();
   Lb.b0.position.copy(A); _lq0.setFromUnitVectors(_lz, _le0); Lb.b0.quaternion.copy(_lq0);
   _lq1.setFromUnitVectors(_lz, _le1); Lb.b1.quaternion.copy(_lq0.clone().invert().multiply(_lq1));
 }
@@ -1785,7 +1786,7 @@ function miiLimbs(p, dt) {
     if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }
     node.userData.mesh.visible = false; Lb.mesh.visible = true;
     _la.set(-s * 0.19, 0.52, 0).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L / 2);
-    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.9, -0.35, -0.5));
+    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45));
   }
 }
 function miiHands(p, dt, defending, lose, gait) {
