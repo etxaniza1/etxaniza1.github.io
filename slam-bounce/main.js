@@ -862,7 +862,7 @@ const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 // ---- ajustes del jugador (se guardan en el móvil) ----
 const SET = { drib: 'swipe', speed: 'slow', bones: true };   // bones: codos y rodillas (prueba)   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
 const SPEED_K = { fast: 1, normal: 1.3, slow: 1.6 };   // multiplica la duración de los regates (y reparte la misma distancia)
-try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if ((sv.v === 10 || sv.v === 11) && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.v === 11 ? sv.bones !== false : true;   /* v11: ajuste guardado; antes siempre activo */ } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if ((sv.v === 10 || sv.v === 11) && SPEED_K[sv.speed]) SET.speed = sv.speed;  } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
 const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 11 })); } catch (e) {} };
 const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
@@ -1766,9 +1766,9 @@ function miiEyes(p, dt) {   // update 31: los ojos van en la textura; el parpade
   p.mats.head.userData.uBlink.value = (M.blink || p.lose) ? 1 : 0;
 }
 const _la = new THREE.Vector3(), _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lk = new THREE.Vector3(), _le0 = new THREE.Vector3(), _le1 = new THREE.Vector3(), _lpole = new THREE.Vector3(), _lq0 = new THREE.Quaternion(), _lq1 = new THREE.Quaternion(), _lz = new THREE.Vector3(0, 0, 1), _lK = new THREE.Vector3();
-function limbIK(Lb, A, T, pole) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
+function limbIK(Lb, A, T, pole, minS = 1) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
   _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
-  _ld.divideScalar(D); let stz = 1; if (D > Lb.L * 0.97) stz = Math.min(1.7, D / (Lb.L * 0.97));   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
+  _ld.divideScalar(D); const stz = clamp(D / (Lb.L * 0.97), minS, 1.7);   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
   const Le = Lb.L * stz; if (D > Le * 0.999) { D = Le * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }
   D = Math.max(D, Le * 0.18); Lb.b0.scale.set(1, 1, stz);
   const al = Math.acos(clamp(D / Le, 0, 1)), half2 = Le / 2;
@@ -1779,7 +1779,7 @@ function limbIK(Lb, A, T, pole) {   // 2 huesos de igual longitud: raíz en A, p
   _lq1.setFromUnitVectors(_lz, _le1); Lb.b1.quaternion.copy(_lq0.clone().invert().multiply(_lq1));
 }
 function miiLimbs(p, dt) {
-  const R = p.R, M = p.mii, bones = SET.bones, S = KMII.S;
+  const R = p.R, M = p.mii, bones = false, S = KMII.S;   // update 37: piernas rigidas que pivotan desde la cadera; brazos siempre unidos al hombro
   R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   for (const k of ['shoeL', 'shoeR']) {   // piernas: caderas bajo el torso → pie
     const s = k === 'shoeR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
@@ -1789,10 +1789,9 @@ function miiLimbs(p, dt) {
   }
   for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
-    if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }
     node.userData.mesh.visible = false; Lb.mesh.visible = true;
     _la.set(-s * 0.19, 0.52, 0).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L / 2);
-    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45));
+    limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45), 0.7);
   }
 }
 function miiHands(p, dt, defending, lose, gait) {
@@ -3043,14 +3042,12 @@ function applySet() {
   document.body.classList.toggle('swipe-drib', SET.drib === 'swipe');
   document.querySelectorAll('#settings [data-drib]').forEach((b) => b.classList.toggle('sel', b.dataset.drib === SET.drib));
   document.querySelectorAll('#settings [data-speed]').forEach((b) => b.classList.toggle('sel', b.dataset.speed === SET.speed));
-  document.querySelectorAll('#settings [data-bones]').forEach((b) => b.classList.toggle('sel', (b.dataset.bones === 'on') === SET.bones));
 }
 function openSettings(from) { setBack = from; applySet(); show('settings'); }
 function closeSettings() { hide('settings'); if (setBack === 'pause') show('pauseMenu'); setBack = null; }
 $('helpBtn').addEventListener('click', () => { audioInit(); sfx.click(); $('drHelp').classList.toggle('hidden'); $('helpBtn').classList.toggle('sel'); });
 document.querySelectorAll('#settings [data-drib]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.drib = b.dataset.drib; saveSet(); applySet(); }));
 document.querySelectorAll('#settings [data-speed]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.speed = b.dataset.speed; saveSet(); applySet(); }));
-document.querySelectorAll('#settings [data-bones]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.bones = b.dataset.bones === 'on'; saveSet(); applySet(); }));
 // ---- personalizar: color de cabeza, cuerpo, brazos, piernas y ojos (se guarda en el móvil) ----
 const PARTS = [['head', 'CABEZA'], ['body', 'CUERPO'], ['arms', 'BRAZOS'], ['legs', 'PIERNAS'], ['eyes', 'OJOS']];
 const SWATCH = ['#ffffff', '#22252e', '#ff4d5e', '#ff7a1f', '#ffd23d', '#8dff4a', '#2fcf6e', '#5fe6fb', '#2f7dff', '#ff6ec7'];
