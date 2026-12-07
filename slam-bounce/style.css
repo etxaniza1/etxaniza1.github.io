@@ -252,3 +252,19 @@ body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(s
 @keyframes mShake{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
 @keyframes mRing{from{transform:scale(.8);opacity:1}to{transform:scale(2.1);opacity:0}}
 @keyframes mSpark{to{transform:rotate(var(--a)) translateY(-62px) scale(.3);opacity:0}}
+
+/* ===== update 24: estilo FRUTIGER AERO — cristal aqua, orbes brillantes, blanco y verde lima ===== */
+:root{--fa-deep:#06578f;--fa-aqua:#1fc4ee;--fa-lime:#8dff4a}
+#score .side,#score .mid{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 52%),linear-gradient(#1fc4ee,#0a86cf)!important;border-color:#ffffffd0!important;box-shadow:0 0 0 2px #06578f,inset 0 1px 6px #ffffffaa}
+#score .L{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 52%),linear-gradient(#35e0ff,#0a86cf)!important}
+#score .R{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 52%),linear-gradient(#a9ff5a,#2fb52f)!important}
+#score .nm,#score .pts,.card b,.opt b{-webkit-text-stroke-color:#06578f!important}
+#btnJump,#btnAct:not(.dribStick){border:3px solid #ffffffe6!important;position:absolute;overflow:hidden}
+#btnJump{background:radial-gradient(circle at 50% 30%,#eaffc4,#8dff4a 38%,#2fb52f 80%)!important;box-shadow:0 5px 0 #0c6a2a,0 0 22px #8dff4a99,inset 0 -8px 14px rgba(0,90,30,.45)!important}
+#btnJump.dunk{background:radial-gradient(circle at 50% 30%,#fffbd0,#ffe14a 40%,#f09a00 85%)!important;box-shadow:0 5px 0 #8a5a00,0 0 24px #ffe14a!important}
+#btnAct.move:not(.dribStick),#btnAct:not(.dribStick){background:radial-gradient(circle at 50% 30%,#e8fdff,#35e0ff 40%,#0a86cf 85%)!important;box-shadow:0 4px 0 #06578f,0 0 18px #35e0ff99,inset 0 -6px 12px rgba(0,60,120,.45)!important}
+#btnJump::before,#btnAct:not(.dribStick)::before{content:'';position:absolute;left:12%;right:12%;top:5%;height:42%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.05));pointer-events:none}
+.card,.opt{background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.05) 50%),rgba(14,140,210,.62)!important;border:3px solid #ffffffd9!important;box-shadow:0 4px 0 #06578f,0 0 14px rgba(53,224,255,.55),inset 0 1px 8px #ffffffaa;backdrop-filter:blur(4px)}
+.card small,.opt small{color:#e6fbff!important}
+.card.sel,.opt.sel{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.05) 50%),linear-gradient(#b6ff6a,#2fb52f)!important}
+#heat .track,#heat{border-color:#ffffffcc!important}
