@@ -854,9 +854,9 @@ function getPlayer(key, team, human) {
 const _bp = new THREE.Vector3(), _bt = new THREE.Vector3(), _f = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _lp = new THREE.Vector3();
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 // ---- ajustes del jugador (se guardan en el móvil) ----
-const SET = { drib: 'swipe', speed: 'slow', bones: false };   // bones: codos y rodillas (prueba)   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
+const SET = { drib: 'swipe', speed: 'slow', bones: true };   // bones: codos y rodillas (prueba)   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
 const SPEED_K = { fast: 1, normal: 1.3, slow: 1.6 };   // multiplica la duración de los regates (y reparte la misma distancia)
-try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.bones === true; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.bones !== false; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
 const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 10 })); } catch (e) {} };
 const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
@@ -2766,23 +2766,41 @@ const MEADOW_T = { value: 0 };
   const gTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#4aa326'; g.fillRect(0, 0, w, h); let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { const x = r() * w, y = r() * h, l = 4 + r() * 12; g.strokeStyle = r() < 0.5 ? 'rgba(20,100,10,.5)' : 'rgba(180,245,80,.45)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 6, y - l); g.stroke(); } });
   gTex.wrapS = gTex.wrapT = THREE.RepeatWrapping; gTex.repeat.set(70, 70); gTex.anisotropy = 8;
   const ground = new THREE.Mesh(new THREE.CircleGeometry(165, 48), new THREE.MeshBasicMaterial({ map: gTex })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04; ground.userData.noMirror = true; MEADOW.add(ground);
-  // hierba alta alrededor de la pista (con balanceo por el viento)
-  const bl = new THREE.BufferGeometry(); bl.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0, -0.05, 0, 0, 0.05, 0, 0, 0, 0.55, 0.05], 3)); bl.setAttribute('color', new THREE.Float32BufferAttribute([0.1, 0.4, 0.05, 0.1, 0.4, 0.05, 0.7, 1, 0.3, 0.1, 0.4, 0.05, 0.1, 0.4, 0.05, 0.6, 0.95, 0.25], 3));
-  bl.setIndex([0, 1, 2]);
-  const N = 9000, bm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
-  bm.onBeforeCompile = (sh) => { sh.uniforms.uT = MEADOW_T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3( position );\n\tfloat ph = instanceMatrix[3].x * 0.6 + instanceMatrix[3].z * 0.9;\n\ttransformed.x += sin( uT * 1.8 + ph ) * position.y * 0.22;\n\ttransformed.z += cos( uT * 1.3 + ph * 1.3 ) * position.y * 0.12;'); };
-  const grass = new THREE.InstancedMesh(bl, bm, N); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3(); let n = 0;
-  while (n < N) {
-    const ang = Math.random() * Math.PI * 2, rad = 3 + Math.pow(Math.random(), 0.8) * 70, x = Math.cos(ang) * rad * 1.5, z = Math.sin(ang) * rad;
-    if (Math.abs(x) < CW + 1.3 && Math.abs(z) < CD + 1.3) continue;
-    const hgt = 0.35 + Math.random() * 0.75 + Math.min(1.2, rad * 0.012);
-    e.set(0, Math.random() * Math.PI, 0); q.setFromEuler(e); v3.set(x, -0.03, z); sc3.set(1 + Math.random(), hgt, 1); m4.compose(v3, q, sc3); grass.setMatrixAt(n++, m4);
-  }
-  grass.frustumCulled = false; grass.userData.noMirror = true; MEADOW.add(grass);
+  // update 34: hierba 3D densa: cada brizna es curva, con degradado base oscura -> punta clara, variación de tono y balanceo por el viento
+  const bl = new THREE.BufferGeometry();
+  { const pos = [], col = [], rows = [[0, 0.055, [0.04, 0.2, 0.03]], [0.35, 0.05, [0.12, 0.45, 0.05]], [0.7, 0.032, [0.3, 0.75, 0.1]], [1, 0, [0.78, 1, 0.32]]];
+    for (const [y, w, c] of rows) { const bend = y * y * 0.28; if (w > 0) { pos.push(-w, y, bend, w, y, bend); col.push(...c, ...c); } else { pos.push(0, y, bend); col.push(...c); } }
+    bl.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bl.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bl.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]); }
+  const bm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+  bm.onBeforeCompile = (sh) => { sh.uniforms.uT = MEADOW_T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3( position );\n\tfloat ph = instanceMatrix[3].x * 0.6 + instanceMatrix[3].z * 0.9;\n\ttransformed.x += ( sin( uT * 1.8 + ph ) * 0.2 + sin( uT * 3.1 + ph * 2.0 ) * 0.05 ) * position.y * position.y;\n\ttransformed.z += cos( uT * 1.3 + ph * 1.3 ) * 0.1 * position.y * position.y;'); };
+  const mkGrass = (N, place) => {
+    const g = new THREE.InstancedMesh(bl, bm, N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3(), c = new THREE.Color(); let n = 0, tries = 0;
+    while (n < N && tries++ < N * 40) { const r = place(); if (!r) continue; e.set(0, Math.random() * Math.PI * 2, 0); q.setFromEuler(e); v3.set(r.x, -0.03, r.z); sc3.set(r.w, r.h, r.w); m4.compose(v3, q, sc3); g.setMatrixAt(n, m4); const t = 0.78 + Math.random() * 0.4; c.setRGB(t * (0.92 + Math.random() * 0.16), t, t * (0.85 + Math.random() * 0.15)); g.setColorAt(n, c); n++; }
+    g.count = n; g.frustumCulled = false; g.userData.noMirror = true; MEADOW.add(g); return g;
+  };
+  // alta: alrededor de la pista, cada vez más densa y alta hacia fuera
+  mkGrass(21000, () => { const ang = Math.random() * 6.283, rad = 0.4 + Math.pow(Math.random(), 1.35) * 62, x = Math.cos(ang) * rad * 1.45, z = Math.sin(ang) * rad; if (Math.abs(x) < CW + 1.2 && Math.abs(z) < CD + 1.2) return null; const d = Math.max(Math.abs(x) - CW, Math.abs(z) - CD); return { x, z, w: 1.2 + Math.random() * 1.6, h: 0.55 + Math.random() * 0.7 + Math.min(1.5, d * 0.05) }; });
+  // corta: césped segado sobre la pista (se ve en 3D de cerca)
+  mkGrass(9000, () => { const x = (Math.random() * 2 - 1) * (CW + 1.2), z = (Math.random() * 2 - 1) * (CD + 1.2); return { x, z, w: 0.45 + Math.random() * 0.35, h: 0.08 + Math.random() * 0.09 }; });
+  // flores pequeñas en el borde
+  { const fg = new THREE.IcosahedronGeometry(0.07, 0), fm = new THREE.MeshBasicMaterial({ color: 0xffffff }), fl = new THREE.InstancedMesh(fg, fm, 900), m4 = new THREE.Matrix4(), c = new THREE.Color(); let n = 0;
+    while (n < 900) { const x = (Math.random() * 2 - 1) * 44, z = (Math.random() * 2 - 1) * 30; if (Math.abs(x) < CW + 1.6 && Math.abs(z) < CD + 1.6) continue; m4.makeTranslation(x, 0.25 + Math.random() * 0.45, z); fl.setMatrixAt(n, m4); c.set([0xffffff, 0xfff2a0, 0xffb0d8, 0xffffff][n % 4]); fl.setColorAt(n, c); n++; }
+    fl.frustumCulled = false; fl.userData.noMirror = true; MEADOW.add(fl); }
+  // árboles lejanos en 3D (copa y tronco con sombreado)
+  { const cg = new THREE.IcosahedronGeometry(1, 1), tg = new THREE.CylinderGeometry(0.12, 0.2, 1, 6), lm = new THREE.MeshLambertMaterial({ color: 0xffffff }), tm = new THREE.MeshLambertMaterial({ color: 0x7a4a24 });
+    const T = 46, crowns = new THREE.InstancedMesh(cg, lm, T), trunks = new THREE.InstancedMesh(tg, tm, T), m4 = new THREE.Matrix4(), c = new THREE.Color(), v = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (let i = 0; i < T; i++) { const a = (i / T) * 6.283 + Math.random() * 0.1, r = 62 + Math.random() * 40, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r, h = 6 + Math.random() * 6;
+      v.set(x, h * 0.5, z); sc.set(1, h, 1); m4.compose(v, q, sc); trunks.setMatrixAt(i, m4); v.set(x, h + 1.2, z); const k = 3.2 + Math.random() * 2.4; sc.set(k, k * 1.15, k); m4.compose(v, q, sc); crowns.setMatrixAt(i, m4); c.setHSL(0.27 + Math.random() * 0.07, 0.6, 0.32 + Math.random() * 0.12); crowns.setColorAt(i, c); }
+    crowns.frustumCulled = trunks.frustumCulled = false; crowns.userData.noMirror = trunks.userData.noMirror = true; MEADOW.add(crowns, trunks); }
   // nubes sueltas en capas
-  const cTex = [0, 1, 2].map((k) => canvasTex(512, 256, (g, w, h) => { let sd = 41 + k * 19; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.clearRect(0, 0, w, h); const sc = 62 + k * 8, y = h * 0.58, gr2 = g.createLinearGradient(0, y - sc * 0.9, 0, y + sc * 0.45); gr2.addColorStop(0, 'rgba(255,255,255,1)'); gr2.addColorStop(0.62, 'rgba(250,253,255,1)'); gr2.addColorStop(1, 'rgba(172,208,250,1)'); g.fillStyle = gr2; g.beginPath(); for (let i = 0; i < 7; i++) { const t = i / 6, cx = w / 2 + (t - 0.5) * sc * 2.4, rr = sc * (0.4 + 0.55 * Math.sin(Math.PI * t) * (0.75 + r() * 0.45)); g.moveTo(cx + rr, y - rr * 0.2); g.arc(cx, y - rr * 0.2, rr, 0, Math.PI * 2); } g.rect(w / 2 - sc * 1.4, y - sc * 0.05, sc * 2.8, sc * 0.32); g.fill(); }));
+  const cTex = [0, 1, 2, 3].map((k) => canvasTex(1024, 512, (g, w, h) => {   // cúmulo volumétrico: muchos bultos con luz arriba y sombra azulada abajo
+    let sd = 41 + k * 19; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.clearRect(0, 0, w, h);
+    const puffs = []; for (let i = 0; i < 26; i++) { const t = r(), x = w * (0.16 + 0.68 * t), rr = h * (0.1 + 0.2 * Math.sin(Math.PI * t) * (0.5 + r() * 0.7)), y = h * 0.66 - rr * (0.3 + r() * 0.9) * Math.sin(Math.PI * t) * 1.4; puffs.push([x, y, rr]); }
+    puffs.sort((a, b) => b[1] - a[1]);
+    for (const [x, y, rr] of puffs) { const gr = g.createRadialGradient(x - rr * 0.25, y - rr * 0.35, rr * 0.1, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(244,250,255,1)'); gr.addColorStop(0.9, 'rgba(170,205,245,.95)'); gr.addColorStop(1, 'rgba(150,190,240,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, 6.283); g.fill(); }
+    const fl = g.createLinearGradient(0, h * 0.62, 0, h * 0.74); fl.addColorStop(0, 'rgba(160,200,245,0)'); fl.addColorStop(1, 'rgba(160,200,245,0)'); }));
   const CL = [];
-  for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cTex[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.97 })); const sc = rand(40, 80); sp.scale.set(sc * 2, sc, 1); sp.position.set(rand(-130, 130), rand(20, 55), -rand(60, 130)); sp.renderOrder = -9; sp.userData.vx = rand(0.5, 1.3); sp.userData.noMirror = true; MEADOW.add(sp); CL.push(sp); }
+  for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cTex[i % 4], transparent: true, depthWrite: false, fog: false, opacity: 0.97 })); const sc = rand(40, 80); sp.scale.set(sc * 2, sc, 1); sp.position.set(rand(-130, 130), rand(20, 55), -rand(60, 130)); sp.renderOrder = -9; sp.userData.vx = rand(0.5, 1.3); sp.userData.noMirror = true; MEADOW.add(sp); CL.push(sp); }
   MEADOW.userData.clouds = CL;
 }
 function updateMeadow(t) { MEADOW_T.value = t; for (const c of MEADOW.userData.clouds) { c.position.x += c.userData.vx * 0.016; if (c.position.x > 140) c.position.x = -140; } }
@@ -2791,7 +2809,13 @@ function setMeadow(on) {
     courtMat.map = COURT_MEADOW; courtMat.transparent = false; courtMat.opacity = 1; court.renderOrder = 0; courtMat.needsUpdate = true;
     scene.background.set(0x9fd8ff); scene.fog.color.set(0xcdeeff); scene.fog.near = 50; scene.fog.far = 175; hemiLight.color.set(0xeaf4ff); hemiLight.groundColor.set(0x7ab048); hemiLight.intensity = 1.9; keyLight.color.set(0xfffbe8); }
 }
-setMeadow(true);
+function setArena(k) {   // update 34: campo elegible (pradera nueva o pabellon de cristal anterior)
+  G.arenaSel = k === 'sky' ? 'sky' : 'meadow'; try { localStorage.setItem('sb_arena', G.arenaSel); } catch (e) {}
+  setSkyArena(true); if (G.arenaSel === 'meadow') setMeadow(true); else MEADOW.visible = false;
+  document.querySelectorAll('[data-arena]').forEach((b) => b.classList.toggle('sel', b.dataset.arena === G.arenaSel));
+}
+document.querySelectorAll('[data-arena]').forEach((b) => b.addEventListener('click', () => { try { sfx.click(); } catch (e) {} setArena(b.dataset.arena); }));
+{ let a = 'meadow'; try { a = localStorage.getItem('sb_arena') === 'sky' ? 'sky' : 'meadow'; } catch (e) {} setArena(a); }
 // ===================== UI =====================
 // update 10: destello de pantalla y líneas de velocidad
 const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 50% 55%,transparent 30%,var(--fc,#fff) 130%)'; document.body.appendChild(flashEl);
