@@ -1197,23 +1197,43 @@ function yawToWorld(p, yaw, l, out) { const c = Math.cos(yaw), s = Math.sin(yaw)
 function worldToYaw(p, yaw, w, out) { const c = Math.cos(yaw), s = Math.sin(yaw), rp = p.root.position, dx = w.x - rp.x, dz = w.z - rp.z; return out.set(dx * c - dz * s, w.y - rp.y, dx * s + dz * c); }
 const bodyYaw = (p) => p.yaw + p.extraYaw;
 // ---------- construcción ----------
+// update 22: material "Brawl Stars": sombras en 2 tonos con tinte azulado, banda de luz, luz de borde, brillo puntual y color más saturado; contorno más grueso
+const OUTLINE_MII = OUTLINE_MAT.clone(); const MII_OUT = { value: new THREE.Vector4(0.0049, 0.0098, 16, 0.7) };
+OUTLINE_MII.onBeforeCompile = (sh) => { OUTLINE_MAT.onBeforeCompile(sh); sh.uniforms.uOutline = MII_OUT; }; OUTLINE_MII.customProgramCacheKey = () => 'sbOutlineMii';
+function miiMat(key) {
+  const g = GLB[key]; if (g.miiMat) return g.miiMat;
+  const mat = makeToonMat(g.scene.getObjectByName('head_m').material);
+  if (mat.map) { mat.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); mat.map.needsUpdate = true; }
+  const pre = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => { pre(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('outgoingLight = mix( outgoingLight, uFlashCol, uFlash );', `outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, 1.3 );
+	outgoingLight *= mix( vec3( 0.82, 0.84, 1.12 ), vec3( 1.0 ), lit );
+	float lit2 = smoothstep( 0.6 - fw, 0.6 + fw, nl ); outgoingLight *= 1.0 + 0.16 * lit2;
+	float edge = 1.0 - max( tn.z, 0.0 ); float rimB = smoothstep( 0.62 - fw, 0.62 + fw, edge ) * smoothstep( -0.2, 0.25, nl );
+	outgoingLight = mix( outgoingLight, outgoingLight * 1.18 + vec3( 0.16, 0.22, 0.32 ), rimB * 0.6 );
+	vec3 hv = normalize( vec3( -0.45, 0.62, 0.64 ) + vec3( 0.0, 0.0, 1.0 ) ); float sp = smoothstep( 0.95 - fw, 0.965 + fw, dot( tn, hv ) );
+	outgoingLight += vec3( 1.0, 0.97, 0.9 ) * sp * 0.32;
+	outgoingLight = mix( outgoingLight, uFlashCol, uFlash );`); };
+  mat.customProgramCacheKey = () => 'sbToonMii2'; g.miiMat = mat; return mat;
+}
 function setupMii(p, rig) {
-  const src = GLB[p.key].scene, S = KMII.S, mat = makeToonMat(src.getObjectByName('head_m').material);
-  const piece = (name, parent) => {   // nodo 'name' = pivote; hijo 'name_m' = malla (con la des-cuantización de meshopt)
-    const n = src.getObjectByName(name), g = src.getObjectByName(name + '_m'); ensureSmoothN(g.geometry);
+  const src = GLB[p.key].scene, S = KMII.S, mat = miiMat(p.key);
+  const srcK = GLB.kevin.scene, matK = miiMat('kevin');   // camiseta y pantalón: los de Kevin para los tres (misma ropa, solo cambia cabeza, manos y pelo)
+  const piece = (name, parent, sc = src, mt = mat) => {   // nodo 'name' = pivote; hijo 'name_m' = malla (con la des-cuantización de meshopt)
+    const n = sc.getObjectByName(name), g = sc.getObjectByName(name + '_m'); ensureSmoothN(g.geometry);
     const node = new THREE.Group(); node.name = name; parent.add(node);
-    const m = new THREE.Mesh(g.geometry, mat); m.position.copy(g.position).multiplyScalar(S); m.scale.copy(g.scale).multiplyScalar(S); m.frustumCulled = false; node.add(m);
-    const ol = new THREE.Mesh(g.geometry, OUTLINE_MAT); ol.frustumCulled = false; m.add(ol);
+    const m = new THREE.Mesh(g.geometry, mt); m.position.copy(g.position).multiplyScalar(S); m.scale.copy(g.scale).multiplyScalar(S); m.frustumCulled = false; node.add(m);
+    const ol = new THREE.Mesh(g.geometry, OUTLINE_MII); ol.frustumCulled = false; m.add(ol);
     node.userData.rest = n.position.clone().multiplyScalar(S); node.userData.mesh = m;
     return node;
   };
   const R = {};
-  const pv = (nm) => src.getObjectByName(nm).position.clone().multiplyScalar(S);
-  const hipsP = pv('shorts').lerp(pv('torso'), 0.5);
+  const pv = (nm, sc = src) => sc.getObjectByName(nm).position.clone().multiplyScalar(S);
+  const hipsP = pv('shorts', srcK).lerp(pv('torso', srcK), 0.5);
   R.hips = new THREE.Group(); R.hips.name = 'hips'; rig.add(R.hips);
-  R.shorts = piece('shorts', R.hips); R.shorts.position.copy(pv('shorts')).sub(hipsP);
-  R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
-  R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
+  R.shorts = piece('shorts', R.hips, srcK, matK); R.shorts.position.copy(pv('shorts', srcK)).sub(hipsP);
+  R.torso = piece('torso', R.hips, srcK, matK); R.torso.position.copy(pv('torso', srcK)).sub(hipsP);
+  R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso', srcK));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
   p.R = R; p.H = 1.75; p.kScale = S;
   p.mii = {
