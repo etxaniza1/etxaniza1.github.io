@@ -199,3 +199,6 @@ body.swipe-drib #btnJump{z-index:6}
 body.swipe-drib #pauseBtn{z-index:7}
 body.swipe-drib #dribZone.hasBall::after{content:'DESLIZA PARA REGATEAR';position:absolute;right:140px;bottom:12px;font-size:11px;letter-spacing:1px;opacity:.38;pointer-events:none;-webkit-text-stroke:3px #120a2b;paint-order:stroke fill}
 body.mode-v.swipe-drib #dribZone{left:30%}
+
+/* update 10: viñeta cinematográfica */
+#vig{position:fixed;inset:0;pointer-events:none;z-index:9;background:radial-gradient(ellipse at 50% 55%,transparent 58%,rgba(8,4,30,.5) 125%)}
