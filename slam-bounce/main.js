@@ -18,7 +18,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 const dampT = (k, dt) => 1 - Math.exp(-k * dt);
 
 // ===================== MEDIDAS (metros) =====================
-const CW = 17.0, CD = 6.9;                  // media pista: largo (x) y fondo (z) · update 4: +35 % · update 9: +15 % más (el aro conserva su distancia a la línea de fondo)
+const CW = 20.0, CD = 8.0;                  // media pista: largo (x) y fondo (z) · update 4: +35 % · update 9: +15 % más (el aro conserva su distancia a la línea de fondo)
 const RIMX = CW - 2.1, RIMY = 3.05, RIM_R = 0.32, RIM_T = 0.028, BALL_R = 0.17;
 const BX = RIMX + 0.52;                    // cara del tablero
 const BOARD_Y0 = 2.88, BOARD_Y1 = 4.0, BOARD_HZ = 0.92;
@@ -135,7 +135,7 @@ function addOutline(mesh) {   // contorno para una malla estática (balón, aro�
 // toon del decorado: 3 tonos + luces de la nave
 const GRAD = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 105, 105, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const toonMat = (color, o = {}) => new THREE.MeshToonMaterial({ color, gradientMap: GRAD, ...o });
-scene.add(new THREE.HemisphereLight(0xb8a8ff, 0x3a2050, 1.55));
+const hemiLight = new THREE.HemisphereLight(0xb8a8ff, 0x3a2050, 1.55); scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.3); keyLight.position.set(-4, 14, 9); scene.add(keyLight);
 const fillLight = new THREE.DirectionalLight(0x7a8cff, 0.8); fillLight.position.set(8, 6, -6); scene.add(fillLight);
 
@@ -323,6 +323,7 @@ function buildArena() {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower(sx * XW, sz < 0 ? ZB : ZF, 1.05, 5.4, arena);
   for (const sx of [-1, 1]) tower(sx * XW * 0.5, ZB, 0.72, 4.2, arena, PAL.blue, PAL.yellow);
   tower(0, ZB, 0.6, 3.6, arena, PAL.orange, PAL.yellow);
+  flushBuckets(arena);   // update 15: lo hinchable (paredes, torres) queda aparte de los soportes de canasta
   // canastas: torre de soporte hinchable + brazo + tablero + aro + red
   for (const s of [-1, 1]) {
     const sx = s * (RIMX + 2.35);
@@ -372,7 +373,7 @@ function buildArena() {
     rimGlow.scale.set(1.5, 1.5, 1); rimGlow.position.set(-s * (BX - RIMX), -0.02, 0); rimG.add(rimGlow);
     hoops.push({ s, g, rimG, net, flash, ledMat, rimGlow, bend: 0, bendV: 0, netK: 0, netV: 0, flashT: 0 });
   }
-  flushBuckets(arena);
+  const hoopSup = new THREE.Group(); scene.add(hoopSup); flushBuckets(hoopSup);
 }
 buildArena();
 // update 10: neón alrededor de la pista (pulsa con el juego)
@@ -387,7 +388,7 @@ function updateNeon(t, boost) {
 }
 
 // ===================== GRADAS CON PÚBLICO (update 10) =====================
-const CROWD = { n: 0, T: 0, inst: null, heads: null, data: [], ex: 0 };
+const CROWD = { tiers: [], n: 0, T: 0, inst: null, heads: null, data: [], ex: 0 };
 {
   const rows = 6, per = 52, colsP = [0xff7a1f, 0x2f7dff, 0x8a3dff, 0xffd23d, 0xff4a2a, 0xf4f1ff, 0xff4fd8, 0x4fd6ff];
   const tierMat = new THREE.MeshBasicMaterial({ color: 0x1a1240, fog: true }), stripeMat = new THREE.MeshBasicMaterial({ color: 0x3b2a8a, fog: true });
@@ -399,8 +400,8 @@ const CROWD = { n: 0, T: 0, inst: null, heads: null, data: [], ex: 0 };
   let k = 0; const c = new THREE.Color();
   for (let r = 0; r < rows; r++) {
     const z = -12.2 - r * 1.9, y = 0.25 + r * 0.95, w = 2 * (CW + 9);
-    const tier = new THREE.Mesh(new THREE.BoxGeometry(w, y + 0.6, 1.9), tierMat); tier.position.set(0, (y - 0.6) / 2 - 0.28, z); scene.add(tier);
-    const st = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.05), stripeMat); st.position.set(0, y + 0.02, z + 0.95); scene.add(st);
+    const tier = new THREE.Mesh(new THREE.BoxGeometry(w, y + 0.6, 1.9), tierMat); tier.position.set(0, (y - 0.6) / 2 - 0.28, z); scene.add(tier); CROWD.tiers.push(tier);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.05), stripeMat); st.position.set(0, y + 0.02, z + 0.95); scene.add(st); CROWD.tiers.push(st);
     for (let i = 0; i < per; i++, k++) {
       const x = -(CW + 8.4) + (i + (r % 2) * 0.5) * (2 * (CW + 8.4) / per) + rand(-0.12, 0.12), zz = z + rand(-0.15, 0.15);
       c.setHex(colsP[Math.floor(Math.random() * colsP.length)]).offsetHSL(0, 0, rand(-0.08, 0.06)); CROWD.inst.setColorAt(k, c);
@@ -2342,6 +2343,7 @@ function goMenu() {
   G.menuChars[0].reset(-1.55, 0.35); G.menuChars[1].reset(0, 0.6); G.menuChars[2].reset(1.55, 0.35); G.menuChars.forEach((p) => p.ringM.material.color.set(0xffd23d));
   G.menuChars[0].menuYaw = 0.4; G.menuChars[1].menuYaw = 0; G.menuChars[2].menuYaw = -0.4; G.menuChars.forEach((p) => (p.yaw = p.menuYaw));
   freeBall(); ball.pos.set(0, 0.6, 1.4); ball.vel.set(0, 0, 0); ball.scoredLock = true;
+  G.menuShow = { t: 0.6, i: 0 }; giveBall(G.menuChars[1]);   // update 15: Kevin se luce en el menu con el balon
   selectChar(G.pick);
   menuStep(first ? 'o' : 'c');
   syncTags();
@@ -2361,8 +2363,102 @@ function menuStep(st) {
 function selectChar(k) {
   G.pick = k; saveMenu();
   document.querySelectorAll('.card').forEach((c) => c.classList.toggle('sel', c.dataset.k === k));
-  if (G.menuChars) for (const p of G.menuChars) { p.celebrate = p.key === k; p.selT = 0; }
+  if (G.menuChars) for (const p of G.menuChars) { p.celebrate = p.key === k && p.key !== 'kevin'; p.selT = 0; }
+  if (G.menuShow) G.menuShow.t = 0.3;
 }
+
+// ===================== ESTADIO SKY (update 15): pabellón cerrado con ventanales al cielo y nubes =====================
+const COURT_SKY = canvasTex(2560, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
+  const P = COURT_PPM, X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P, BAND = 0.55;
+  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3f8bff'); bg.addColorStop(0.5, '#2f74f0'); bg.addColorStop(1, '#2560d6'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 0.34 * P) { g.fillStyle = Math.floor(x / (0.34 * P)) % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,20,90,.05)'; g.fillRect(x, 0, 0.34 * P, h); }
+  g.fillStyle = 'rgba(0,25,110,.16)'; for (let x = 0; x < w; x += 0.34 * P) g.fillRect(x, 0, 1.5, h);
+  const rg = g.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.6); rg.addColorStop(0, 'rgba(210,235,255,.28)'); rg.addColorStop(1, 'rgba(210,235,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1b46b8'; g.fillRect(0, 0, w, BAND * P); g.fillRect(0, h - BAND * P, w, BAND * P); g.fillRect(0, 0, BAND * P, h); g.fillRect(w - BAND * P, 0, BAND * P, h);
+  for (const s of [-1, 1]) {
+    const x0 = X(s > 0 ? CW - KEY_L : -CW), x1 = X(s > 0 ? CW : -CW + KEY_L);
+    g.fillStyle = 'rgba(14,38,150,.82)'; g.fillRect(x0, Z(-KEY_HW), x1 - x0, Z(KEY_HW) - Z(-KEY_HW));
+    g.fillStyle = 'rgba(79,214,255,.45)'; g.beginPath(); g.arc(X(s * (CW - KEY_L)), Z(0), CIRC_R * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.fill();
+    g.fillStyle = 'rgba(255,170,60,.45)'; g.beginPath(); g.arc(X(s * RIMX), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.fill();
+  }
+  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.fillStyle = 'rgba(14,38,150,.75)'; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.97)'; g.lineWidth = 0.1 * P; g.lineCap = 'round'; g.lineJoin = 'round';
+  const line = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); };
+  g.strokeRect(X(-CW + BAND), Z(-CD + BAND), (2 * CW - 2 * BAND) * P, (2 * CD - 2 * BAND) * P);
+  line([[0, -CD + BAND], [0, CD - BAND]]);
+  g.beginPath(); g.arc(X(0), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(X(0), Z(0), 0.75 * P, 0, Math.PI * 2); g.stroke();
+  for (const s of [-1, 1]) {
+    const ft = s * (CW - KEY_L), rx = s * RIMX;
+    g.strokeRect(X(Math.min(ft, s * CW)), Z(-KEY_HW), KEY_L * P, 2 * KEY_HW * P);
+    g.beginPath(); g.arc(X(ft), Z(0), CIRC_R * P, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(X(rx), Z(0), 1.4 * P, s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, s > 0 ? Math.PI * 1.5 : Math.PI * 0.5); g.stroke();
+    for (const k of [2.2, 3.4, 4.6]) for (const zz of [-KEY_HW, KEY_HW]) line([[s * (CW - k), zz], [s * (CW - k), zz + (zz < 0 ? -0.28 : 0.28)]]);
+    const zc = CD - BAND - 0.9, dx = Math.sqrt(THREE_R * THREE_R - zc * zc), a = Math.atan2(zc, dx);
+    line([[s * (CW - BAND), -zc], [rx - s * dx, -zc]]); line([[s * (CW - BAND), zc], [rx - s * dx, zc]]);
+    g.beginPath(); if (s > 0) g.arc(X(rx), Z(0), THREE_R * P, Math.PI - a, Math.PI + a, false); else g.arc(X(rx), Z(0), THREE_R * P, -a, a, false); g.stroke();
+    g.save(); g.translate(X(s * (CW - KEY_L * 0.5)), Z(0)); g.rotate(s > 0 ? Math.PI / 2 : -Math.PI / 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${0.7 * P}px "Lilita One", Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 0.12 * P; g.strokeStyle = '#0d2a8a'; g.fillStyle = 'rgba(255,255,255,.9)';
+    g.strokeText('SLAM BOUNCE', 0, 0); g.fillText('SLAM BOUNCE', 0, 0); g.restore();
+  }
+  g.save(); g.translate(X(0), Z(0)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${0.8 * P}px "Lilita One", Impact, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 0.15 * P; g.strokeStyle = '#0d2a8a';
+  g.strokeText('SLAM', 0, -0.42 * P); g.fillStyle = '#ffffff'; g.fillText('SLAM', 0, -0.42 * P); g.strokeText('BOUNCE', 0, 0.46 * P); g.fillStyle = '#ffd23d'; g.fillText('BOUNCE', 0, 0.46 * P); g.restore();
+});
+COURT_SKY.generateMipmaps = true; COURT_SKY.minFilter = THREE.LinearMipmapLinearFilter;
+const SKY = new THREE.Group(); scene.add(SKY);
+{
+  const RXr = CW + 9, RZb = CD + 7, ZF2 = 22, HC = 14.5;
+  // cielo: degradado + mar de nubes por debajo del horizonte (estamos en las alturas)
+  const skyTex = canvasTex(1024, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1a63e0'); gr.addColorStop(0.3, '#3d93ff'); gr.addColorStop(0.46, '#8ec8ff'); gr.addColorStop(0.5, '#e4f3ff'); gr.addColorStop(0.55, '#8fbcf5'); gr.addColorStop(1, '#3f78d8');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const puff = (x, y, rad, a, col) => { for (const ox of [0, w, -w]) { const q = g.createRadialGradient(x + ox, y, 0, x + ox, y, rad); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x + ox - rad, y - rad, rad * 2, rad * 2); } };
+    for (let i = 0; i < 150; i++) { const y = h * (0.54 + Math.pow(r(), 1.3) * 0.44), k = 1 + (y / h - 0.5) * 3; puff(r() * w, y + 10 * k, 30 * k + r() * 50 * k, 0.5, '90,140,225'); }   // sombras azuladas
+    for (let i = 0; i < 220; i++) { const y = h * (0.53 + Math.pow(r(), 1.3) * 0.44), k = 1 + (y / h - 0.5) * 3; puff(r() * w, y, 24 * k + r() * 55 * k, 0.75 + r() * 0.25, '255,255,255'); }
+    for (let i = 0; i < 40; i++) puff(r() * w, h * (0.12 + r() * 0.32), 40 + r() * 90, 0.35 + r() * 0.3, '255,255,255');
+  });
+  skyTex.wrapS = THREE.RepeatWrapping;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 40, 24), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -10; dome.position.y = 6; SKY.add(dome);
+  // suelo del pabellón
+  const floorTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2c68e0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); });
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(30, 30);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, RZb + ZF2), new THREE.MeshBasicMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.03, (ZF2 - RZb) / 2); SKY.add(floor);
+  const frameM = new THREE.MeshBasicMaterial({ color: 0xeaf3ff }), steelM = new THREE.MeshBasicMaterial({ color: 0x1b3f9e }), padM = new THREE.MeshBasicMaterial({ color: 0x1f56d8 }), padLM = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const boxes = (list, m) => { const geos = list.map(([sx, sy, sz, x, y, z]) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z)); const mm = new THREE.Mesh(mergeGeometries(geos), m); SKY.add(mm); };
+  const fr = [], pads = [], padL = [], steel = [];
+  const zA = -RZb, zB = ZF2;
+  // ventanales: trasera (z=-RZb) y laterales (x=±RXr)
+  for (let x = -RXr; x <= RXr + 0.01; x += 4) fr.push([0.2, 9.6, 0.2, x, 6.4, zA]);
+  for (const sx of [-1, 1]) for (let z = zA; z <= zB + 0.01; z += 4) fr.push([0.2, 9.6, 0.2, sx * RXr, 6.4, z]);
+  for (const y of [3.6, 6.4, 9.2, 11.2]) { fr.push([2 * RXr, 0.18, 0.2, 0, y, zA]); for (const sx of [-1, 1]) fr.push([0.2, 0.18, zB - zA, sx * RXr, y, (zA + zB) / 2]); }
+  // zócalo acolchado y banda alta
+  pads.push([2 * RXr, 1.6, 0.4, 0, 0.8, zA]); padL.push([2 * RXr, 0.12, 0.45, 0, 1.64, zA]);
+  pads.push([2 * RXr, 3.4, 0.4, 0, 12.85, zA]);
+  for (const sx of [-1, 1]) { pads.push([0.4, 1.6, zB - zA, sx * RXr, 0.8, (zA + zB) / 2]); padL.push([0.45, 0.12, zB - zA, sx * RXr, 1.64, (zA + zB) / 2]); pads.push([0.4, 3.4, zB - zA, sx * RXr, 12.85, (zA + zB) / 2]); }
+  // techo: placa azul + cerchas + tubos de luz
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, zB - zA), new THREE.MeshBasicMaterial({ color: 0x1c46b4, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HC, (zA + zB) / 2); SKY.add(ceil);
+  for (let x = -RXr + 3; x <= RXr; x += 6) steel.push([0.38, 0.6, zB - zA, x, HC - 0.4, (zA + zB) / 2]);
+  for (let z = zA + 2; z <= zB; z += 7) steel.push([2 * RXr, 0.42, 0.34, 0, HC - 0.7, z]);
+  const lights = [];
+  for (let x = -RXr + 6; x <= RXr; x += 6) for (let z = zA + 5; z <= zB - 2; z += 7) lights.push([0.5, 0.1, 5, x, HC - 0.76, z]);
+  boxes(fr, frameM); boxes(pads, padM); boxes(padL, padLM); boxes(steel, steelM); boxes(lights, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  // reflejos de los tubos de luz sobre el parquet (barniz brillante)
+  const refl = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2 * CD), new THREE.MeshBasicMaterial({ map: canvasTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const x = (i + 0.5) * w / 7, gr = g.createLinearGradient(x - 14, 0, x + 14, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - 14, 8, 28, h - 16); } }), transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
+  refl.rotation.x = -Math.PI / 2; refl.position.y = 0.03; SKY.add(refl);
+  // cartel grande en la pared del fondo y en los testeros
+  const banTex = canvasTex(1024, 256, (g, w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '190px "Lilita One", Impact, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#0b2a8f'; g.strokeText('SLAM BOUNCE', w / 2, h / 2 + 6); g.shadowColor = '#7fd6ff'; g.shadowBlur = 24; g.fillStyle = '#ffffff'; g.fillText('SLAM BOUNCE', w / 2, h / 2 + 6); });
+  const banG = new THREE.PlaneGeometry(16, 4), banM = new THREE.MeshBasicMaterial({ map: banTex, transparent: true });
+  const b0 = new THREE.Mesh(banG, banM); b0.position.set(0, 12.85, zA + 0.25); SKY.add(b0);
+  for (const sx of [-1, 1]) { const b = new THREE.Mesh(banG, banM); b.position.set(sx * (RXr - 0.25), 12.85, 0); b.rotation.y = -sx * Math.PI / 2; SKY.add(b); }
+}
+function setSkyArena(on) {
+  SKY.visible = on; arena.visible = !on; venue.visible = !on; CROWD.inst.visible = CROWD.heads.visible = !on; CROWD.tiers.forEach((m) => (m.visible = !on));
+  for (const b of beams) { b.piv.visible = !on; b.pool.visible = !on; }
+  courtMat.map = on ? COURT_SKY : COURT_TEX; courtMat.needsUpdate = true;
+  scene.background.set(on ? 0x8fc6ff : 0x0b0920); scene.fog.color.set(on ? 0xa6d3ff : 0x0b0920); scene.fog.near = on ? 70 : 34; scene.fog.far = on ? 190 : 80;
+  hemiLight.color.set(on ? 0xdcecff : 0xb8a8ff); hemiLight.groundColor.set(on ? 0x6f8fd8 : 0x3a2050); hemiLight.intensity = on ? 1.9 : 1.55; keyLight.color.set(on ? 0xffffff : 0xfff0dc);
+}
+setSkyArena(true);
 // ===================== UI =====================
 // update 10: destello de pantalla y líneas de velocidad
 const flashEl = document.createElement('div'); flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:12;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 50% 55%,transparent 30%,var(--fc,#fff) 130%)'; document.body.appendChild(flashEl);
@@ -2576,6 +2672,7 @@ function applySet() {
 }
 function openSettings(from) { setBack = from; applySet(); show('settings'); }
 function closeSettings() { hide('settings'); if (setBack === 'pause') show('pauseMenu'); setBack = null; }
+$('helpBtn').addEventListener('click', () => { audioInit(); sfx.click(); $('drHelp').classList.toggle('hidden'); $('helpBtn').classList.toggle('sel'); });
 document.querySelectorAll('#settings [data-drib]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.drib = b.dataset.drib; saveSet(); applySet(); }));
 document.querySelectorAll('#settings [data-speed]').forEach((b) => b.addEventListener('click', () => { audioInit(); sfx.click(); SET.speed = b.dataset.speed; saveSet(); applySet(); }));
 $('setBtn').addEventListener('click', () => { audioInit(); sfx.click(); openSettings('menu'); });
@@ -2648,6 +2745,19 @@ function updatePlayerVisual(p, dt, i) {
 }
 const _tmpB = new THREE.Vector3();
 let simT = 0;
+const MENU_SEQ = ['cross', 'btw', 'behind', 'spin', 'kcross', 'hesicross', 'dcross', 'shamgod', 'rspin', 'btw2', 'inOut', 'bbcross'];
+function menuShow(k, dt) {   // update 15: Kevin encadena regates en el menu (mas seguido si esta elegido)
+  const S = G.menuShow;
+  if (!k.hasBall) { giveBall(k); k.state = 'ground'; }
+  S.t -= dt;
+  if (S.t <= 0 && !k.move && k.state === 'ground') {
+    const sel = G.pick === 'kevin', type = MENU_SEQ[S.i % MENU_SEQ.length]; S.i++;
+    startMove(k, type, { mx: 0, mz: 0, spinS: S.i % 2 ? 1 : -1 });
+    S.t = (sel ? 0.25 : 1.6) + (sel ? 0.15 : 1.0) * Math.random();
+  }
+  control(k, idleIt, dt);
+  k.pos.x += (0 - k.pos.x) * Math.min(1, dt * 14); k.pos.z += (0.6 - k.pos.z) * Math.min(1, dt * 14); k.vel.set(0, 0, 0);
+}
 function sim(dt) {
   if (dt <= 0) return;
   simT += dt;
@@ -2661,6 +2771,7 @@ function sim(dt) {
     separate(G.players[0], G.players[1]);
     for (const p of G.players) blockCheck(p);
   }
+  if (G.state === 'menu' && G.menuChars && G.menuShow) menuShow(G.menuChars[1], dt);
   input.jumpPress = false; input.actPress = false; input.move = null; input.dirX = null; cpuIt.move = null;
   ball.mesh.scale.setScalar(G.orient === 'v' && G.state !== 'menu' ? 1.22 : 1);   // el balon se ve mejor con la camara mas lejos
   // balón
