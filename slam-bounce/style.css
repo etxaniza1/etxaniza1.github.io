@@ -268,3 +268,20 @@ body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(s
 .card small,.opt small{color:#e6fbff!important}
 .card.sel,.opt.sel{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.05) 50%),linear-gradient(#b6ff6a,#2fb52f)!important}
 #heat .track,#heat{border-color:#ffffffcc!important}
+
+/* ===== update 29: personalizar personaje ===== */
+#custom{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;justify-content:center;pointer-events:none}
+#custom.hidden{display:none}
+.cpanel{pointer-events:auto;width:min(560px,100%);max-height:42vh;overflow:auto;padding:8px 10px max(12px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.05) 40%),rgba(10,120,200,.82);border:3px solid #ffffffd9;border-bottom:0;box-shadow:0 -4px 22px rgba(0,60,120,.45);backdrop-filter:blur(6px)}
+.cpanel h3{margin:0 0 6px;font-weight:normal;font-size:18px;text-align:center;color:#fff;-webkit-text-stroke:3px #06578f;paint-order:stroke fill}
+.crow{display:flex;align-items:center;gap:8px;margin:5px 0}
+.clab{flex:0 0 62px;font-size:12px;color:#fff;-webkit-text-stroke:2.5px #06578f;paint-order:stroke fill;letter-spacing:.5px}
+.csw{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
+.csw i{width:21px;height:21px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 0 #06578f,inset 0 6px 8px rgba(255,255,255,.55);cursor:pointer}
+.csw i.on{transform:scale(1.22);border-color:#ffe14a;box-shadow:0 0 0 2px #06578f,0 0 10px #ffe14a}
+.csw input[type=color]{width:28px;height:24px;padding:0;border:2px solid #fff;border-radius:8px;background:none}
+.cbtns{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:8px}
+.cbtns .big{font-size:18px;padding:5px 26px}
+body.customizing #stepC #cards,body.customizing #stepC #playBtn,body.customizing #stepC #customBtn,body.customizing #stepC .rules{visibility:hidden}
+#customBtn{margin:4px auto}
+@media (orientation:landscape){#custom{left:auto;top:0;width:min(52%,520px);align-items:flex-start}.cpanel{max-height:100%;height:auto;border-radius:22px 0 0 22px;border-bottom:3px solid #ffffffd9;border-right:0;overflow:auto}}
