@@ -2445,7 +2445,7 @@ function stickWorld(sx, sy) {
 }
 function stickPlayerSide(sx, sy) {
   const h = G.human, w = stickWorld(sx, sy); if (!h) return sx >= 0 ? 1 : -1;
-  const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw); return (w.x * fz + w.z * -fx) >= 0 ? 1 : -1;
+  const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw); return (w.x * -fz + w.z * fx) >= 0 ? 1 : -1;   // +1 = derecha del personaje (update 12: antes estaba invertido)
 }
 function pickStickMove(p, sx, sy, kind) {
   const sec = ((Math.round(Math.atan2(-sy, sx) / (Math.PI / 4))) + 8) % 8;   // 0 der, 2 arriba, 4 izq, 6 abajo
