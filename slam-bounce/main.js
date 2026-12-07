@@ -1104,7 +1104,10 @@ function releaseShot(p, tip = false) {
   if (Math.sign(o.pos.x - p.pos.x) !== p.dir && dO > 0.8) contest *= 0.4;   // el defensor por detrás molesta menos
   const dist = Math.hypot(p.takeoff.x - rim.x, p.takeoff.z);
   const pts = dist > THREE_R ? 3 : 2;
-  const sigma = (p.human ? 0.03 : 0.045) + 0.014 * dist + (1 - q) * (lay ? 0.3 : 0.5) + contest * (lay ? 0.22 : 0.3);
+  // update 11: tras un regate (o amago) el defensor queda atras: tiro mas limpio; en modo fuego, aun mas
+  const open = !tip && !lay && (G.t - p.lastMoveT < 1.0 || G.t - (p.pumpedT || -9) < 1.0) && p.lastMoveType !== undefined;
+  if (open) contest *= p.lastMoveType === 'step' || p.lastMoveType === 'snatch' ? 0.3 : 0.55;
+  const sigma = ((p.human ? 0.03 : 0.045) + 0.014 * dist + (1 - q) * (lay ? 0.3 : 0.5) + contest * (lay ? 0.22 : 0.3)) * (open ? 0.88 : 1) * (p.human && G.fireT > 0 ? 0.8 : 1);
   const dirX = rim.x - from.x, dirZ = rim.z - from.z, dl = Math.hypot(dirX, dirZ) || 1;
   const ea = gauss() * sigma, el = gauss() * sigma * 0.55;
   const tgt = new THREE.Vector3(rim.x + dirX / dl * ea - dirZ / dl * el, RIMY + 0.03, rim.z + dirZ / dl * ea + dirX / dl * el);
@@ -1114,7 +1117,7 @@ function releaseShot(p, tip = false) {
   p.kind = 'jump'; p.relT = 0;
   if (p.human) {
     const lbl = tip ? '' : q >= 0.98 ? '¡PERFECTO!' : lay ? '' : dtA < 0 ? 'PRONTO' : 'TARDE';
-    if (lbl) toast(lbl, q >= 0.98 ? '#3dff7a' : '#ffd23d', p);
+    if (lbl) toast(lbl, q >= 0.98 ? '#3dff7a' : '#ffd23d', p); else if (open) toast('¡LIBRE!', '#4fd6ff', p);
     if (q >= 0.98) sfx.perfect();
     $('meter').classList.add('hidden');
   }
@@ -1282,6 +1285,7 @@ function mvFlight(Ay, t1) {   // update 10: en los regates el balón cae con una
 }
 function moveFlights(type) { const K = MOVE_BALL[type] || MOVE_BALL.cross; return K.flights || [K]; }
 const _plan = { A: new THREE.Vector3(), B: new THREE.Vector3(), C: new THREE.Vector3() };
+const vlat = () => (G.orient === 'v' ? 1.25 : 1);   // update 11: vista desde atrás, el balón se abre más hacia los lados para que se lea
 function handOff(s, out) { return out.set(s * 0.045, BALL_R + KMII.HAND_R * 0.72, -0.025); }   // mano encima-fuera del balón
 function startFlight(p, b, A, VA, B, t1, t2, C, sRel, sCat, live, gv) {
   b.mode = 'flight'; b.t = 0; b.A = (b.A || new THREE.Vector3()).copy(A); b.VA = (b.VA || new THREE.Vector3()).copy(VA); b.B = (b.B || new THREE.Vector3()).copy(B); b.C = (b.C || new THREE.Vector3()).copy(C);
@@ -1304,7 +1308,7 @@ function ballFlightPos(p, b, out) {   // posición mundo del balón en vuelo (ba
 function miiBall(p, dt) {
   const M = p.mii, b = M.ball, st = p.state, hb = p.hasBall, m = p.move;
   if (!hb) { b.mode = 'none'; return; }
-  const ground = st === 'ground' && !p.celebrate;
+  const ground = st === 'ground' && !p.celebrate && !(p.pump > 0);
   const toLocal = (w, out) => p.body.worldToLocal(out.copy(w));
   if (b.mode === 'none') {   // recién recibido: el balón viene del aire
     toLocal(ball.pos, b.loc); b.vel.copy(ball.vel).applyAxisAngle(_up, -bodyYaw(p)); b.locPrev.copy(b.loc);
@@ -1319,13 +1323,13 @@ function miiBall(p, dt) {
     }
     const F = Fs[b.fi || 0] || Fs[0], sC = b.s || m.s0, s1 = F.same ? sC : -sC;
     if (b.mphase === 'carry') {
-      LV(sC * F.A[0], F.A[1], F.A[2], _plan.A); LV(sC * F.B[0], BALL_R, F.B[2], _plan.B);
+      LV(sC * F.A[0] * vlat(), F.A[1], F.A[2], _plan.A); LV(sC * F.B[0] * vlat(), BALL_R, F.B[2], _plan.B);
       const t1 = (F.ub - F.ur) * T, fp = mvFlight(_plan.A.y, t1), v0 = fp.v0;
       _q4.subVectors(_plan.B, _plan.A).divideScalar(t1); _q4.y = -v0;
       const Tc = Math.max(0.05, F.ur * T - b.t0);
       herm(b.P0, b.V0, _plan.A, _q4, Tc, m.t - b.t0, b.loc); b.loc.y = Math.max(b.loc.y, BALL_R);
       if (u >= F.ur) {
-        LV(sC * F.C[0], F.C[1], F.C[2], _plan.C);
+        LV(sC * F.C[0] * vlat(), F.C[1], F.C[2], _plan.C);
         startFlight(p, b, _plan.A, _q4, _plan.B, t1, (F.uc - F.ub) * T, _plan.C, sC, s1, false, fp.g); b.mode = 'move'; b.mphase = 'fly';
       } else { b.vel.subVectors(b.loc, b.locPrev).divideScalar(Math.max(dt, 1e-3)); b.locPrev.copy(b.loc); return outBall(p, b); }
     }
@@ -1383,6 +1387,7 @@ function miiHoldTarget(p, out) {
   if (p.celebrate && st === 'ground') return LV(s * 0.46, hy + 0.32, -0.02, out);   // bajo el brazo, al costado (nunca delante de la cara)
   if (st === 'crouch') { const k = p.kind === 'block' ? 0.5 : p.charge; return LV(s * 0.04, hy + 0.3 - 0.04 * k, 0.32 - 0.03 * k, out); }   // bolsillo del tiro
   if (st === 'stun') return LV(s * 0.1, hy + 0.36, 0.3, out);
+  if (st === 'ground' && p.pump > 0) { const k = Math.sin(Math.PI * clamp(1 - p.pump / 0.38, 0, 1)); return LV(s * lerp(0.04, 0.09, k), lerp(hy + 0.34, 1.62, k), lerp(0.32, 0.22, k), out); }
   if (st === 'dunk' && p.dunk) {
     const u = p.dunk.u, D = p.dunk;
     if (D.style === '360') {   // pecho durante el giro, luego arriba con las dos y al aro
@@ -1451,6 +1456,7 @@ function miiPose(p, dt) {
   if (m) { P.hr += clamp(-vL * 0.012, -0.12, 0.12); P.tr += clamp(-vL * 0.016, -0.14, 0.14); P.tp += clamp(vF * 0.005, 0, 0.05); }   // update 8: el cuerpo se inclina hacia donde viaja
   // --- regates (curvas de autor) ---
   if (m) miiMovePose(p, m, P), hy += P.dy || 0;
+  if (p.pump > 0 && st === 'ground') { const k = Math.sin(Math.PI * clamp(1 - p.pump / 0.38, 0, 1)); hy += 0.07 * k; P.hp -= 0.2 * k; P.tp -= 0.12 * k; P.lp -= 0.2 * k; }
   // --- aire ---
   if (p.air) miiAirPose(p, P), hy += P.dy || 0;
   if (p.celebrate && ground) hy += miiCelebrate(p, P);
@@ -1608,6 +1614,7 @@ function miiMovePose(p, m, P) {
       P.tp += trk(u, [[0, 0], [0.4, -0.18, eOut], [0.6, 0.2, eIn], [1, 0.05]]); P.lp += trk(u, [[0, 0], [0.38, -0.3], [0.55, 0.05], [1, 0]]);
       P.tw += trk(u, [[0, 0], [0.38, -s * 0.15], [0.56, s * 0.1], [1, 0]]);
   }
+  if (G.orient === 'v') { P.hx *= 1.5; P.hr *= 1.25; P.tr *= 1.25; P.tw *= 1.2; P.dy *= 1.12; }   // update 11: vertical (vista desde atras): gestos mas grandes
 }
 function miiAirPose(p, P) {
   const st = p.state; P.dy = 0;
@@ -1827,6 +1834,25 @@ const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ 
 const input = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null, spinS: null };
 const cpuIt = { mx: 0, mz: 0, jumpHeld: false, jumpPress: false, actPress: false, move: null };
 // ---- salto-muelle: mantener = comprimir (agacharse + hundir la cama), soltar = salir disparado ----
+// ---- update 11: CALOR y MODO FUEGO ----
+G.heat = 0; G.fireT = 0;
+function updHeat() {
+  const f = $('heatFill'), h = $('heat'); if (!f || !h) return;
+  f.style.width = (G.fireT > 0 ? clamp(G.fireT / 10, 0, 1) : G.heat) * 100 + '%'; h.classList.toggle('fire', G.fireT > 0);
+  $('heatLbl').textContent = G.fireT > 0 ? 'MODO FUEGO' : 'CALOR';
+}
+function addHeat(a) {
+  if (!G.human || G.state === 'menu' || G.state === 'end') return;
+  if (G.fireT > 0) { G.fireT = Math.min(12, G.fireT + a * 2.5); updHeat(); return; }
+  G.heat = Math.min(1, G.heat + a);
+  if (G.heat >= 1) { G.fireT = 8; popup('¡MODO FUEGO!', 'más rápido · tiros más fáciles', '#ff7a1f'); flashScreen('#ff7a1f', 0.55); speedLines(0.5, 0.7); crowdCheer(1.2); sfx.three(); shake(0.3); }
+  updHeat();
+}
+function heatStep(dt) {
+  if (G.fireT > 0) { G.fireT -= dt; if (G.fireT <= 0) { G.fireT = 0; G.heat = 0; } }
+  else if (G.heat > 0 && G.state === 'play') G.heat = Math.max(0, G.heat - dt * 0.012);
+  updHeat();
+}
 const CHG_T = 0.6, SW0 = 0.8, SW1 = 0.93;   // carga completa en 0,6 s; zona dulce 80-93 %
 const dunkReach = (ch) => DUNK_R * (0.72 + 0.4 * ch);
 function canDunk(p, ch = 1) { return p.hasBall && ch >= 0.3 && p.distRim() < dunkReach(ch) && Math.abs(p.pos.z) < 3.6 && p.dir * (p.dir * RIMX - p.pos.x) > -0.6; }
@@ -1838,7 +1864,19 @@ function startCrouch(p, kind) {
   p.vel.multiplyScalar(kind === 'block' ? 0.5 : 0.7);
   if (p.human && p.hasBall) { const m = $('meter'); m.classList.remove('hidden', 'good', 'over'); $('meterFill').style.height = '0%'; }
 }
-function chargeQ(p) { if (p.over) return 0.12; const c = p.charge; if (c >= SW0 && c <= SW1) return 1; const d = c < SW0 ? SW0 - c : c - SW1; return clamp(1 - d / 0.3, 0, 1); }
+function chargeQ(p) { if (p.over) return 0.12; const c = p.charge; if (p.human && G.fireT > 0 && c >= SW0 - 0.12 && c <= SW1 + 0.06) return 1;   // en llamas la zona perfecta es mas ancha
+   if (c >= SW0 && c <= SW1) return 1; const d = c < SW0 ? SW0 - c : c - SW1; return clamp(1 - d / 0.3, 0, 1); }
+function pumpFake(p) {   // update 11: toque rapido en TIRO = amago de tiro; el defensor cercano puede picar
+  p.state = 'ground'; p.kind = 'jump'; p.pump = 0.38; p.pumpedT = G.t; p.lastMoveType = p.lastMoveType || 'pump'; p.cdAct = 0.2; p.charge = 0; p.chgT = 0; p.vel.multiplyScalar(0.6);
+  if (p.human) $('meter').classList.add('hidden');
+  sfx.steal(); ring(_v1.set(p.pos.x, 0.06, p.pos.z), 0xffffff, 0.2, 1.3, 0.3);
+  const o = p.opp(); if (!o || o === GHOST || o.state !== 'ground' || o.hasBall) return;
+  const dx = o.pos.x - p.pos.x, dz = o.pos.z - p.pos.z, d = Math.hypot(dx, dz), rx = p.dir * RIMX - p.pos.x, rz = -p.pos.z, rl = Math.hypot(rx, rz) || 1;
+  if (d < 2.8 && d > 1e-3 && (dx * rx + dz * rz) / (d * rl) > 0.1 && Math.random() < (o.human ? 0.45 : 0.82)) {
+    o.state = 'stun'; o.ankle = false; o.stunT = o.stunT0 = 0.6; o.vel.multiplyScalar(0.2);
+    toast('¡PICÓ!', '#4fd6ff', o, true); burst(_v1.set(o.pos.x, 1.2, o.pos.z), 0x4fd6ff, 14, 3.5, 0.2, 0.4, 4); shake(0.12); if (p.human) addHeat(0.12);
+  }
+}
 function takeoff(p) {
   let k = p.kind; const ch = k === 'block' ? 0.7 : p.charge;
   p.chgQ = k === 'block' ? 0.6 : chargeQ(p);
@@ -1935,7 +1973,8 @@ function startMove(p, type, it) {
   else if (type === 'hesi' || type === 'inOut' || type === 'spin' || type === 'halfspin' || type === 'hesicross' || type === 'rspin' || type === 'shamgod') { ex = fx; ez = fz; }
   else { ex = fx * 0.55 - rx * s0 * 0.85; ez = fz * 0.55 - rz * s0 * 0.85; const l = Math.hypot(ex, ez); ex /= l; ez /= l; }
   p.move = { type, t: 0, T: M.T * moveK(), k: moveK(), s0, ex, ez, yaw: p.yaw, chain: G.t - p.lastMoveT < 0.8, checked: false, spinS: it && it.spinS != null ? it.spinS : s0 };
-  p.lastMoveT = G.t; p.blendT = 0.1;
+  if (p.human) addHeat(0.06 + (p.move.chain ? 0.04 : 0));
+  p.lastMoveT = G.t; p.lastMoveType = type; p.blendT = 0.1;
   sfx.steal(); burst(_v1.set(p.pos.x, 0.25, p.pos.z), 0xffffff, 5, 2, 0.14, 0.25, 2);
   if (p.human) G.hintStage = Math.max(G.hintStage, 2);
   return true;
@@ -1976,6 +2015,7 @@ function ankleCheck(p, m) {   // el defensor lee mal el regate: tobillos rotos (
   if (Math.random() < Math.min(0.85, c)) ankleBreak(o, p);
 }
 function ankleBreak(o, p) {
+  if (p.human) addHeat(0.3);
   o.state = 'stun'; o.ankle = true; o.stunT = o.stunT0 = 1.25; o.vel.multiplyScalar(0.15); o.fallSide = Math.random() < 0.5 ? 1 : -1; o.stealDone = true;
   toast('¡TOBILLOS ROTOS!', '#ffd23d', o, true); FX.slow = 0.25; shake(0.22); vibrate(35); sfx.perfect(); sfx.block();
   burst(_v1.set(o.pos.x, 0.3, o.pos.z), 0xffd23d, 16, 3.5, 0.2, 0.45, 5); ring(_v1.set(o.pos.x, 0.06, o.pos.z), 0xffd23d, 0.3, 1.8, 0.4); ring(_v1.set(o.pos.x, 0.07, o.pos.z), 0xffffff, 0.2, 3.2, 0.55); burst(_v1.set(o.pos.x, 1.4, o.pos.z), 0xfff2a0, 22, 5, 0.26, 0.6, 3); flashScreen('#ffd23d', 0.5); speedLines(0.35, 0.5); crowdCheer(0.9);
@@ -2000,7 +2040,7 @@ function updateSteal(p, dt) {
     const d = Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z);
     if (ball.owner === o && o.state === 'ground' && d < 1.45 && Math.random() < (o.move ? 0.12 : p.human ? 0.6 : 0.42)) {
       giveBall(p); o.state = 'stun'; o.stunT = 0.45; o.vel.multiplyScalar(0.2);
-      toast('¡ROBO!', '#4fd6ff', p); sfx.steal(); burst(_v1.copy(ball.pos), 0x4fd6ff, 14, 3, 0.2, 0.4, 3); G.stats.steals[p.team]++;
+      if (p.human) addHeat(0.2); toast('¡ROBO!', '#4fd6ff', p); sfx.steal(); burst(_v1.copy(ball.pos), 0x4fd6ff, 14, 3, 0.2, 0.4, 3); G.stats.steals[p.team]++;
       if (p.key === 'zora') zapAround(_v1.copy(ball.pos), 0.5, 2);
     } else p.recover = 0.45;
   }
@@ -2020,18 +2060,19 @@ function blockCheck(p) {   // manos de un jugador en el aire contra el balón de
   if (!swat) return;
   freeBall(); ball.shotActive = false; ball.noCatch = o; ball.noCatchT = 0.7; ball.lastTouch = p; ball.trail = 0;
   ball.vel.set(p.dir * rand(3.5, 6), rand(1.5, 4), rand(-2, 2));
-  toast('¡TAPÓN!', '#ff5a4e', p, true); sfx.block(); shake(0.3); vibrate(40); flashScreen('#ff5a4e', 0.35); crowdCheer(0.6); G.stats.blocks[p.team]++;
+  if (p.human) addHeat(0.2); toast('¡TAPÓN!', '#ff5a4e', p, true); sfx.block(); shake(0.3); vibrate(40); flashScreen('#ff5a4e', 0.35); crowdCheer(0.6); G.stats.blocks[p.team]++;
   burst(_v1.copy(ball.pos), 0xffffff, 18, 5, 0.25, 0.5, 6);
   if (p.key === 'zora') { zapAround(_v1.copy(ball.pos), 0.9, 4); sfx.zap(); } else ring(ball.pos.clone(), p.c.fx, 0.1, 1.4, 0.4, false);
   if (G.human === o) $('meter').classList.add('hidden');
 }
 // ---- control común (jugador humano y CPU usan la misma entrada) ----
 function control(p, it, dt) {
+  if (p.pump > 0) p.pump = Math.max(0, p.pump - dt);
   p.cdAct = Math.max(0, p.cdAct - dt); p.landT = Math.max(0, p.landT - dt); p.blendT = Math.max(0, (p.blendT || 0) - dt); if (p.relT >= 0) p.relT += dt; p.recover = Math.max(0, p.recover - dt); p.catchCd = Math.max(0, p.catchCd - dt);
   const live = G.state === 'play';
   switch (p.state) {
     case 'ground': {
-      const sp = p.c.speed * (p.hasBall ? 0.93 : 1) * (p.recover > 0 ? 0.55 : 1) * (live ? 1 : 0);
+      const sp = p.c.speed * (p.hasBall ? 0.93 : 1) * (p.recover > 0 ? 0.55 : 1) * (live ? 1 : 0) * (p.human && G.fireT > 0 ? 1.12 : 1) * (p.pump > 0 ? 0.55 : 1);
       if (p.move && !p.hasBall) endMove(p, true);
       if (p.move) updateMove(p, dt, live);
       else { const tx = it.mx * sp, tz = it.mz * sp; p.vel.x += (tx - p.vel.x) * dampT(16, dt); p.vel.z += (tz - p.vel.z) * dampT(16, dt); }
@@ -2051,7 +2092,7 @@ function control(p, it, dt) {
       if (p.kind === 'block') { p.crouchT -= dt; if (p.crouchT <= 0) takeoff(p); break; }
       const pc = p.charge; p.chgT += dt; p.charge = Math.min(1, p.chgT / CHG_T);
       if (p.human && p.hasBall && pc < SW0 && p.charge >= SW0) sfx.tick();
-      if (!it.jumpHeld && p.chgT >= 0.06) takeoff(p);
+      if (!it.jumpHeld && p.chgT >= 0.06) { if (p.kind === 'shot' && p.hasBall && p.chgT < 0.24 && live && p.distRim() > 2.6 && !wantLayup(p, p.runV)) pumpFake(p); else takeoff(p); }
       else if (p.chgT > CHG_T + 0.32) { p.over = true; takeoff(p); }
       break;
     }
@@ -2162,6 +2203,7 @@ function aiThink(p, it, dt) {
 // ---- marcador / flujo ----
 function scoreFx(s, p, pts) {
   const h = hoopOf(s); h.netV -= 6; h.flashT = 0.35;
+  if (p.human) addHeat(ball.dunked || pts === 3 ? 0.26 : 0.18); else if (G.human && G.fireT <= 0) { G.heat = Math.max(0, G.heat - 0.25); updHeat(); }
   const swish = !ball.dunked && !ball.rimHits;
   if (ball.dunked) { popup('¡MATE!', `+2 · ${p.c.short}`, '#ffd23d'); }
   else if (pts === 3) { popup('¡TRIPLE!', `+3 · ${p.c.short}`, '#4fd6ff'); sfx.three(); }
@@ -2235,7 +2277,7 @@ function startMatch(key) {
   const others = Object.keys(CHARS).filter((k) => k !== key); G.matchN = (G.matchN || 0) + 1;
   const other = QP.get('cpu') && CHARS[QP.get('cpu')] && QP.get('cpu') !== key ? QP.get('cpu') : others[G.matchN % others.length];
   for (const p of G.players) { scene.remove(p.root, p.blob, p.ringM); }
-  G.vYaw = Math.PI / 2; G.vSnap = true; G.camPos = null; G.camLook = null; G.zoom = 0; G.camUp = 0;
+  G.vYaw = Math.PI / 2; G.vSnap = true; G.camPos = null; G.camLook = null; G.zoom = 0; G.camUp = 0; G.heat = 0; G.fireT = 0; updHeat();
   hide('pauseMenu'); hide('count');
   if (G.mode === 'prac') {
     G.players = [getPlayer(key, 0, true)]; G.human = G.players[0]; G.cpu = null;
@@ -2576,6 +2618,8 @@ function updatePlayerVisual(p, dt, i) {
   const hk = 1 / (1 + p.pos.y * 0.45);
   p.blob.position.set(p.pos.x, 0.035 - clamp(p.dipA, 0, 0.3) * 0.6, p.pos.z); p.blob.scale.setScalar(hk); p.blob.material.opacity = 0.35 + 0.65 * hk;
   p.ringM.position.set(p.pos.x, 0.04 - clamp(p.dipA, 0, 0.3) * 0.6, p.pos.z); p.ringM.visible = G.state !== 'menu' || p.celebrate; p.ringM.material.opacity = 0.5 + 0.4 * hk;
+  // update 11: llamas en modo fuego
+  if (p.human && G.fireT > 0 && G.state !== 'menu' && Math.random() < dt * 42) spawn(p.pos.x + rand(-0.25, 0.25), p.pos.y + rand(0.1, 1.4), p.pos.z + rand(-0.25, 0.25), rand(-0.3, 0.3), rand(1.0, 2.4), rand(-0.3, 0.3), Math.random() < 0.5 ? 0xff7a1f : 0xffd23d, 0.28, 0.5, -3);
   // update 10: polvo al correr rápido
   if (grounded && G.state !== 'menu') { const sp = Math.hypot(p.vel.x, p.vel.z); if (sp > 4.4 && Math.random() < dt * 16) spawn(p.pos.x + rand(-0.2, 0.2), 0.06, p.pos.z + rand(-0.2, 0.2), -p.vel.x * 0.06 + rand(-0.3, 0.3), rand(0.3, 0.9), -p.vel.z * 0.06 + rand(-0.3, 0.3), 0xf3e6d0, 0.17, 0.34, 1.5); }
   // chispas eléctricas de Zora
@@ -2597,6 +2641,7 @@ function sim(dt) {
     for (const p of G.players) blockCheck(p);
   }
   input.jumpPress = false; input.actPress = false; input.move = null; cpuIt.move = null;
+  ball.mesh.scale.setScalar(G.orient === 'v' && G.state !== 'menu' ? 1.22 : 1);   // el balon se ve mejor con la camara mas lejos
   // balón
   if (ball.mode === 'held' && ball.owner) {
     ball.vel.set(0, 0, 0);   // la posición se fija después de animar a los jugadores (pegado a la mano / hueso del clip)
@@ -2634,7 +2679,7 @@ function sim(dt) {
 }
 const CAM = { y: 6.9, z: 17.0, ly: 1.9, lz: 0, cx: CW - 5.2, hfov: 66, vmin: 38 };
 // ---- cámara del modo VERTICAL: detrás del jugador, por encima del hombro, mirando al aro / a la jugada ----
-const VC = { dist: 6.1, h: 3.65, side: 0.65, ahead: 5.4, ly: 1.8, fovP: 62, fovL: 50, turn: 2.6, xMax: RIMX - 0.4, zMin: -CD - 0.8, zMax: CD + 5.1 };
+const VC = { dist: 8.8, h: 5.4, side: 0.3, ahead: 3.0, ly: 1.3, fovP: 60, fovL: 50, turn: 2.6, xMax: RIMX - 0.4, zMin: -CD - 0.8, zMax: CD + 5.1 };
 function driveK(h) { return h && h.hasBall && h.state === 'ground' && towardRim(h) > 4 && h.distRim() < 9 ? 1 : 0; }   // zoom ligero al penetrar
 const _vt = new THREE.Vector3();
 function vTarget(h) {   // punto al que mira la cámara según la jugada
@@ -2667,7 +2712,7 @@ function vCamera(rdt, pos, look) {
   const dk = h.state === 'dunk' || h.state === 'hang';
   G.zoom = lerp(G.zoom || 0, dk ? 1 : 0, dampT(dk ? 5 : 2.5, rdt));
   G.drv = lerp(G.drv || 0, driveK(h), dampT(2.2, rdt));
-  const ay = h.pos.y * 0.55, dist = VC.dist + G.camUp * 0.69 + G.zoom * 1.62 - G.drv * 0.8;
+  const ay = h.pos.y * 0.55, dist = VC.dist + G.camUp * 0.69 + G.zoom * 1.62 - G.drv * 1.1;
   pos.set(h.pos.x - fx * dist + rx * VC.side, VC.h + ay + G.camUp * 0.56 + G.zoom * 1.01, h.pos.z - fz * dist + rz * VC.side);
   look.set(h.pos.x + fx * VC.ahead + rx * VC.side * 0.4, VC.ly + ay * 0.8 + G.camUp * 0.45, h.pos.z + fz * VC.ahead + rz * VC.side * 0.4);
   if (G.zoom > 0.01) look.lerp(h.rimPos(_v3), G.zoom * 0.45);
@@ -2764,7 +2809,7 @@ function stepGame(rdt) {
       else { placeForPossession(G.conceder); G.state = 'play'; G.camSnap = false; }
     }
   }
-  sim(dt);
+  sim(dt); heatStep(dt);
   if (G.mode === 'prac') return;
   const cl = $('clock'), secs = Math.ceil(G.clock), txt = G.golden ? 'ORO' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   if (cl.textContent !== txt) cl.textContent = txt; cl.classList.toggle('low', !G.golden && G.clock < 10 && G.state === 'play');
@@ -2807,4 +2852,4 @@ Promise.all([...['zora', 'conejo'].map((k) => loadG(`assets/${k}_anim.glb`, k).t
   .catch((e) => { $('bootTxt').textContent = 'No se pudo cargar. Recarga la página.'; console.error(e); });
 requestAnimationFrame(frame);
 // gancho para pruebas automáticas
-window.__sb = { THREE_V: THREE.Vector3, fxStep(dt) { updateCrowd(dt, simT); updateNeon(simT, 0); updateBeams(simT); updateConfetti(dt, simT); updateParts(dt); updateBolts(dt); updateRings(dt); }, input, CAM, camera, updateCamera, G, ball, input, startMatch, goMenu, sim, stepGame, perf, renderer, hoops, ready: false, menuStep, getPlayer, POOL, VC, get info() { return renderer.info.render; }, DUNK_R, THREE_R, RIMX, canDunk, releaseShot, giveBall, startMove, CHARS, MOVES, joy, pickStickMove, scoreFx, slam, ankleBreak, flashScreen, speedLines, crowdCheer, frameRender() { renderer.render(scene, camera); } };
+window.__sb = { THREE_V: THREE.Vector3, fxStep(dt) { updateCrowd(dt, simT); updateNeon(simT, 0); updateBeams(simT); updateConfetti(dt, simT); updateParts(dt); updateBolts(dt); updateRings(dt); }, input, CAM, camera, updateCamera, G, ball, input, startMatch, goMenu, sim, stepGame, perf, renderer, hoops, ready: false, menuStep, getPlayer, POOL, VC, get info() { return renderer.info.render; }, DUNK_R, THREE_R, RIMX, canDunk, releaseShot, giveBall, startMove, CHARS, MOVES, joy, pickStickMove, addHeat, pumpFake, scoreFx, slam, ankleBreak, flashScreen, speedLines, crowdCheer, frameRender() { renderer.render(scene, camera); } };
