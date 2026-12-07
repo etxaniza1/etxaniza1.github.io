@@ -743,9 +743,15 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 const GLB = {};
 const CHARS = {
   blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#7ff3f3' }, eye: { x: 0.055, y: 0.137, hw: 0.021, hh: 0.033 } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
+    def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#7ff3f3' } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
   aqua: { key: 'aqua', name: 'AQUA', short: 'AQUA', css: '#4de6ff', fx: 0x4de6ff, speed: 7.7, jump: 1.0, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#5fe6fb', body: '#4fdcf6', arms: '#5fe6fb', legs: '#5fe6fb', eyes: '#0b3a66' }, eye: { x: 0.052, y: 0.137, hw: 0.029, hh: 0.04 } },
+    def: { head: '#5fe6fb', body: '#4fdcf6', arms: '#5fe6fb', legs: '#5fe6fb', eyes: '#0b3a66' } },
+  gota: { key: 'gota', name: 'GOTA', short: 'GOTA', css: '#35b6ff', fx: 0x35b6ff, speed: 7.3, jump: 1.05, shot: 1.2, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
+    def: { head: '#1fa7f2', body: '#1fa7f2', arms: '#4cc2ff', legs: '#4cc2ff', eyes: '#0a2c4a' } },
+  miau: { key: 'miau', name: 'MIAU', short: 'MIAU', css: '#ff8a78', fx: 0xff8a78, speed: 7.8, jump: 1.0, shot: 1.0, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
+    def: { head: '#f47866', body: '#f47866', arms: '#ff9a88', legs: '#ff9a88', eyes: '#3a1414' } },
+  lima: { key: 'lima', name: 'LIMA', short: 'LIMA', css: '#8dff4a', fx: 0x8dff5a, speed: 7.5, jump: 1.08, shot: 1.1, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
+    def: { head: '#72dd34', body: '#72dd34', arms: '#9cf05a', legs: '#9cf05a', eyes: '#123d14' } },
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
 const G_UP = 26, G_HANG = 8.5, G_DOWN = 30, HANG_V = 2.9, JUMP_V = 11.0;
@@ -1227,16 +1233,30 @@ const COL_K = 4.595;   // la textura de detalle está normalizada a gris 0.5: el
 function applyLook(p) {
   if (!p.mats) return; const L = p.useCustom ? lookOf(p.key) : CHARS[p.key].def;
   for (const g of ['head', 'body', 'arms', 'legs']) p.mats[g].color.set(L[g]).multiplyScalar(COL_K);
-  p.eyeMat.color.set(L.eyes);
+  p.mats.head.userData.uEye.value.set(L.eyes);
 }
 function newMiiMat(key) {
-  const gl = GLB[key]; const base = gl.scene.getObjectByName('head_m').material;
+  const gl = GLB[key], glass = !!CHARS[key].glass; const base = gl.scene.getObjectByName('head_m').material;
   const m = new THREE.MeshMatcapMaterial({ map: base.map || null, matcap: getMatcap(), color: 0xffffff });
   if (m.map) { m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); m.map.needsUpdate = true; }
   m.toneMapped = false;
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;', `float mL = dot( matcapColor.rgb, vec3( 0.333 ) );
-	vec3 outgoingLight = diffuseColor.rgb * ( 0.3 + 1.2 * matcapColor.rgb ) + vec3( 1.0 ) * pow( mL, 7.0 ) * 0.6 + vec3( 0.55, 0.88, 1.0 ) * pow( 1.0 - abs( normal.z ), 3.0 ) * 0.3;`); };
-  m.customProgramCacheKey = () => 'sbMetal1'; return m;
+  if (glass) { m.transparent = true; m.opacity = 0.82; m.defines = { SB_GLASS: '' }; }
+  m.userData.uEye = { value: new THREE.Color(0x000000) }; m.userData.uBlink = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uEye = m.userData.uEye; sh.uniforms.uBlink = m.userData.uBlink;
+    sh.fragmentShader = 'uniform vec3 uEye; uniform float uBlink;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `vec4 tp = texture2D( map, vMapUv ); float eM = tp.g * ( 1.0 - uBlink ); float hM = tp.b * ( 1.0 - uBlink );
+	diffuseColor.rgb = mix( diffuse * tp.r, uEye, eM ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), hM * 0.95 );
+	diffuseColor.a = mix( diffuseColor.a, 1.0, max( eM, hM ) );`)
+      .replace('vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;', `float mL = dot( matcapColor.rgb, vec3( 0.333 ) );
+	float fr = 1.0 - abs( normal.z );
+	vec3 outgoingLight = diffuseColor.rgb * ( 0.3 + 1.2 * matcapColor.rgb ) + vec3( 1.0 ) * pow( mL, 7.0 ) * 0.6 + vec3( 0.55, 0.88, 1.0 ) * pow( fr, 3.0 ) * 0.3;
+	#ifdef SB_GLASS
+	outgoingLight = outgoingLight * 0.85 + vec3( 0.75, 0.95, 1.0 ) * pow( fr, 2.2 ) * 0.55 + vec3( 1.0 ) * pow( mL, 10.0 ) * 0.7;
+	diffuseColor.a = clamp( diffuseColor.a + pow( fr, 2.0 ) * 0.28, 0.0, 1.0 );
+	#endif`);
+  };
+  m.customProgramCacheKey = () => 'sbMetal2' + (glass ? 'g' : ''); return m;
 }
 function miiMat(key) {
   const gl = GLB[key]; if (gl.miiMat) return gl.miiMat;
@@ -1278,17 +1298,6 @@ function setupMii(p, rig) {
   R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
   R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
-  // ojos: dos óvalos animados sobre la cabeza (parpadeo, mirada, gestos)
-  p.eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); p.eyeMat.toneMapped = false;
-  const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); hiMat.toneMapped = false;
-  const E = p.c.eye, RH = 0.143, eg = new THREE.SphereGeometry(1, 18, 14); p.eyes = [];
-  for (const sx of [-1, 1]) {
-    const ex = sx * E.x, ez = Math.sqrt(Math.max(0.0004, RH * RH - ex * ex - (E.y - RH) * (E.y - RH))) + 0.002;
-    const grp = new THREE.Group(); grp.position.set(ex * S, E.y * S, ez * S); grp.rotation.y = Math.asin(ex / RH) * 0.9; grp.rotation.x = -0.05; R.head.add(grp);
-    const body = new THREE.Mesh(eg, p.eyeMat); body.scale.set(E.hw * S, E.hh * S, 0.01 * S); body.frustumCulled = false; grp.add(body);
-    const hi = new THREE.Mesh(eg, hiMat); hi.scale.setScalar(E.hw * 0.34 * S); hi.position.set(-E.hw * 0.3 * S, E.hh * 0.38 * S, 0.011 * S); hi.frustumCulled = false; grp.add(hi);
-    p.eyes.push({ grp, body, hi, sx });
-  }
   applyLook(p);
   for (const k of ['handL', 'handR']) R[k].userData.axisV = new THREE.Vector3(...src.getObjectByName(k).userData.axis).normalize();
   p.limbs = {};
@@ -1744,25 +1753,12 @@ function miiShoulder(p, s, out) {   // hombro en el espacio del rig (sigue la in
   const R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   return out.set(-s * 0.15, 0.4, 0).applyMatrix4(_sm);
 }
-const _ey = new THREE.Vector3();
-function miiEyes(p, dt) {   // parpadeo, mirada hacia el balón/rival y gestos (esfuerzo, mate, aturdido, derrota)
-  const M = p.mii, st = p.state; if (!p.eyes) return;
+function miiEyes(p, dt) {   // update 31: los ojos van en la textura; el parpadeo apaga la mascara de ojos ~0,15 s
+  const M = p.mii; if (!p.mats) return;
   M.blinkT = (M.blinkT ?? 1.5) - dt;
   if (M.blinkT <= 0 && !M.blink) M.blink = 0.001;
-  if (M.blink) { M.blink += dt; if (M.blink > 0.17) { M.blink = 0; M.blinkT = 1.6 + Math.random() * 3.4; } }
-  const bk = M.blink ? Math.abs(Math.cos(Math.PI * M.blink / 0.17)) * 0.92 + 0.08 : 1;
-  let open = 1; if (st === 'crouch' || (p.air && p.hasBall && st === 'air')) open = 0.72; if (st === 'dunk' || st === 'hang') open = 0.55; if (st === 'stun') open = 1.3; if (p.lose) open = 0.6;
-  if (p.celebrate) open = 0.4 + 0.1 * Math.sin(M.t * 8);   // contento: ojos entrecerrados
-  M.eyeOpen = lerp(M.eyeOpen ?? 1, open, dampT(14, dt));
-  const own = ball.owner === p; _ey.copy(own && p.opp ? p.opp().root.position : ball.pos); if (own) _ey.y += 1.4;
-  p.R.head.worldToLocal(_ey); _ey.normalize();
-  const lx = clamp(_ey.x * 1.6, -1, 1), ly = clamp((_ey.y - 0.1) * 1.6, -1, 1);
-  M.lookX = lerp(M.lookX || 0, lx, dampT(10, dt)); M.lookY = lerp(M.lookY || 0, ly, dampT(10, dt));
-  const E = p.c.eye, S = KMII.S;
-  for (const e of p.eyes) {
-    e.grp.scale.set(1, M.eyeOpen * bk, 1);
-    e.body.position.set(M.lookX * E.hw * 0.45 * S, M.lookY * E.hh * 0.35 * S, 0); e.hi.position.set(-E.hw * 0.3 * S + M.lookX * E.hw * 0.7 * S, E.hh * 0.38 * S + M.lookY * E.hh * 0.5 * S, 0.011 * S);
-  }
+  if (M.blink) { M.blink += dt; if (M.blink > 0.15) { M.blink = 0; M.blinkT = 1.8 + Math.random() * 3.4; } }
+  p.mats.head.userData.uBlink.value = (M.blink || p.lose) ? 1 : 0;
 }
 const _la = new THREE.Vector3(), _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lk = new THREE.Vector3(), _le0 = new THREE.Vector3(), _le1 = new THREE.Vector3(), _lpole = new THREE.Vector3(), _lq0 = new THREE.Quaternion(), _lq1 = new THREE.Quaternion(), _lz = new THREE.Vector3(0, 0, 1), _lK = new THREE.Vector3();
 function limbIK(Lb, A, T, pole) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
@@ -1900,12 +1896,13 @@ function miiAirHand(p, s, tg) {
     if (s === p.shotSide) return LV(s * 0.1, lerp(1.84, 1.94, k), lerp(0.25, 0.4, k), tg);
     return LV(s * 0.34, 1.62, 0.18, tg);
   }
-  if (!hb && p.airAnim === 'layup' && p.relT >= 0) { if (s === p.shotSide) return LV(s * 0.15, 1.98, 0.42, tg); return LV(s * 0.42, hy + 0.35, 0.1, tg); }
+  if (!hb && p.airAnim === 'layup' && p.relT >= 0) { if (s === p.shotSide) return LV(s * 0.15, 1.98, 0.42, tg); return LV(s * 0.36, hy + 0.95, 0.24, tg); }   // update 31: la mano libre sube abierta al lado (equilibrio), igual en ambos lados
   if (!hb) {   // tapón / salto: las dos arriba, muy estiradas, bajan al caer
     const up = p.vel.y > -3 ? 1 : 0.55;
     return LV(s * 0.3, lerp(hy + 0.6, 2.02, up), 0.16, tg);
   }
-  return LV(s * 0.36, hy + 0.4, 0.2, tg);
+  if (p.airAnim === 'layup') return LV(s * 0.38, hy + 0.8, 0.26, tg);
+  return LV(s * 0.36, hy + 0.55, 0.2, tg);
 }
 function miiHoldHands(p, LT, L, T) {   // ajustes de agarre por estado (tiro: mano de tiro debajo-detrás, guía al lado)
   const st = p.state, s = p.shotSide || p.dribSide, b = p.mii.ball;
@@ -2517,11 +2514,11 @@ function endMatch() {
 function goMenu() {
   const first = G.state === 'loading';
   G.state = 'menu'; hide('hud'); hide('endMenu'); hide('pauseMenu'); hide('count'); show('menu'); setBodyMode();
-  G.menuChars = [getPlayer('blu', 0, false), getPlayer('aqua', 1, false)];
+  G.menuChars = ['blu', 'aqua', 'gota', 'miau', 'lima'].map((k, i) => getPlayer(k, i, false));
   for (const p of G.players) if (!G.menuChars.includes(p)) scene.remove(p.root, p.blob, p.ringM);
   G.players = G.menuChars; G.players.forEach((p) => scene.add(p.root, p.blob, p.ringM));
-  G.menuChars[0].reset(-1.4, 0.45); G.menuChars[1].reset(1.4, 0.45); G.menuChars[0].slotX = -1.4; G.menuChars[1].slotX = 1.4; G.menuChars.forEach((p) => p.ringM.material.color.set(0xffd23d));
-  G.menuChars[0].menuYaw = 0.3; G.menuChars[1].menuYaw = -0.3; G.menuChars.forEach((p) => (p.yaw = p.menuYaw));
+  G.menuChars.forEach((p, i) => { const x = (i - 2) * 0.9; p.reset(x, 0.45); p.slotX = x; p.ringM.material.color.set(0xffd23d); });
+  G.menuChars.forEach((p, i) => { p.menuYaw = (2 - i) * 0.12; p.yaw = p.menuYaw; });
   freeBall(); ball.pos.set(0, 0.6, 1.4); ball.vel.set(0, 0, 0); ball.scoredLock = true;
   G.menuShow = { t: 0.6, i: 0 }; giveBall(G.menuChars.find((p) => p.key === G.pick) || G.menuChars[0]);   // update 15: Kevin se luce en el menu con el balon
   selectChar(G.pick);
@@ -3172,7 +3169,13 @@ function updateCamera(rdt) {
     const hh = Math.max(0.12, R.b - R.t), cy = (R.t + R.b) / 2, dtv = 2.35 / (0.92 * 2 * hh);
     // update 6: en horizontal cada personaje se coloca encima de su tarjeta (más separados y más grandes en móvil apaisado)
     const sx = asp < 1 ? 1.12 : clamp(Math.min((R.cx || 0) * asp * dtv * 0.97, 0.94 * asp * dtv - 0.62), 1.55, 4.2);
-    if (G.menuChars && G.menuChars.length === 2) { const sl = asp < 1 ? 0.95 : sx, cz = document.body.classList.contains('customizing') && asp >= 1, i0 = G.menuChars.findIndex((p) => p.key === G.pick); G.menuChars[0].slotX = -sl; G.menuChars[1].slotX = sl; if (cz && i0 >= 0) { G.menuChars[i0].slotX = -sl; G.menuChars[1 - i0].slotX = sl; } }
+    if (G.menuChars && G.menuChars.length > 1) {   // update 31: 5 personajes; el elegido al centro (o a la izquierda al personalizar) y el resto repartidos a los lados
+      const cz = document.body.classList.contains('customizing') && asp >= 1, st = asp < 1 ? 0.62 : Math.min(0.95, sx * 0.62);
+      const pk = G.menuChars.find((p) => p.key === G.pick) || G.menuChars[0], rest = G.menuChars.filter((p) => p !== pk), n = rest.length;
+      pk.slotX = cz ? -(asp < 1 ? 0.95 : sx) : 0;
+      rest.forEach((p, i) => { p.slotX = cz ? (asp < 1 ? 0.95 : sx) + 4 : (i - (n - 1) / 2) * st * (i < n / 2 ? 1 : 1) + (i < n / 2 ? -st * 0.45 : st * 0.45); p.root.visible = !cz; });
+      pk.root.visible = true;
+    }
     const dt2 = Math.max(dtv, (2 * sx + 1.1) / (0.94 * 2 * asp));   // D*tan(fov/2) necesario
     const D = Math.min(8.6, dt2 / Math.tan(THREE.MathUtils.degToRad(19))), cz = 0.45, gy = 1.05;
     fov = clamp(2 * Math.atan(dt2 / D) * 180 / Math.PI, 30, 70);
@@ -3261,11 +3264,11 @@ function frame(now) {
 }
 // ===================== CARGA =====================
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const prog = { blu: 0, aqua: 0 };
-const updBoot = () => { const p = (prog.aqua + prog.blu) / 2; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
+const prog = { blu: 0, aqua: 0, gota: 0, miau: 0, lima: 0 };
+const updBoot = () => { const p = (prog.aqua + prog.blu + prog.gota + prog.miau + prog.lima) / 5; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
 async function loadMii(k, url) { GLB[k] = await loadG(url, k); prog[k] = 1; updBoot(); }   // update 19: personajes Mii de piezas sueltas
-Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=29'), loadMii('aqua', 'assets/robot/aqua.glb?v=29')])
+Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=31'), loadMii('aqua', 'assets/robot/aqua.glb?v=31'), loadMii('gota', 'assets/robot/gota.glb?v=31'), loadMii('miau', 'assets/robot/miau.glb?v=31'), loadMii('lima', 'assets/robot/lima.glb?v=31')])
   .then(() => {
     $('bootTxt').textContent = '¡Saltando a la pista!';
     onResize();

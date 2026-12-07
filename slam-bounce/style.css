@@ -285,3 +285,10 @@ body.mode-v.swipe-drib #dribZone:not(.hasBall) #lblAct{right:calc(max(18px,env(s
 body.customizing #stepC #cards,body.customizing #stepC #playBtn,body.customizing #stepC #customBtn,body.customizing #stepC .rules{visibility:hidden}
 #customBtn{margin:4px auto}
 @media (orientation:landscape){#custom{left:auto;top:0;width:min(52%,520px);align-items:flex-start}.cpanel{max-height:100%;height:auto;border-radius:22px 0 0 22px;border-bottom:3px solid #ffffffd9;border-right:0;overflow:auto}}
+
+/* update 31: 5 personajes */
+#cards{flex-wrap:wrap;justify-content:center;gap:6px!important}
+.card{width:min(18vw,150px)!important;padding:5px 4px!important}
+.card b{font-size:clamp(11px,3.2vw,18px)}
+.card small{font-size:clamp(7px,1.9vw,11px)}
+@media (orientation:portrait){.card{width:min(30vw,150px)!important}}
