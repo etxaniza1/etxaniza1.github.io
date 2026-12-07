@@ -10,7 +10,7 @@
 <title>Slam Bounce</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -42,7 +42,7 @@
     </div>
   </div>
   <button id="btnJump" class="abtn"><span id="lblJump">TIRO</span></button>
-  <div id="meter" class="hidden"><div class="zone" id="meterZone"></div><div class="fill" id="meterFill"></div></div>
+  <div id="meter" class="hidden"><div class="track"><div class="zone" id="meterZone"><span>PERFECTO</span></div><div class="fill" id="meterFill"></div></div><div class="knob" id="meterKnob"></div><div class="cue">¡SUELTA!</div></div>
   <div id="tags"></div>
   <div id="hint" class="hidden"></div>
 </div>
@@ -124,6 +124,6 @@
 
 <div id="rotate"><div class="phone"></div><p class="rh">Gira el móvil en horizontal</p><p class="rv">Pon el móvil en vertical</p><small>Elegiste este modo en el menú</small></div>
 
-<script type="module" src="main.js?v=16"></script>
+<script type="module" src="main.js?v=17"></script>
 </body>
 </html>
