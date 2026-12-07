@@ -752,13 +752,7 @@ const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } ca
 // ===================== PERSONAJES =====================
 const GLB = {};
 const CHARS = {
-  blu: { key: 'blu', name: 'BLU', short: 'BLU', css: '#38b6ff', fx: 0x38d8ff, speed: 7.4, jump: 1.03, shot: 1.15, headK: 0.1, mii: true, hipLift: -0.01,
-    def: { head: '#3b86f6', body: '#2c6fe6', arms: '#ff7a1f', legs: '#ff7a1f', eyes: '#000000' } },   // update 29: 2 personajes personalizables (robot BLU y AQUA)
-  gota: { key: 'gota', name: 'GOTA', short: 'GOTA', css: '#35b6ff', fx: 0x35b6ff, speed: 7.3, jump: 1.05, shot: 1.2, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#1fa7f2', body: '#1fa7f2', arms: '#4cc2ff', legs: '#4cc2ff', eyes: '#000000' } },
-  lima: { key: 'lima', name: 'LIMA', short: 'LIMA', css: '#8dff4a', fx: 0x8dff5a, speed: 7.5, jump: 1.08, shot: 1.1, headK: 0.1, mii: true, hipLift: -0.01, glass: true,
-    def: { head: '#72dd34', body: '#72dd34', arms: '#9cf05a', legs: '#9cf05a', eyes: '#000000' } },
-  flame: { key: 'flame', name: 'FLAME', short: 'FLAME', css: '#ff5a2a', fx: 0xff7a3a, speed: 7.6, jump: 1.04, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01, orig: true, bones: true, elbowT: 0.45, kneeT: 0.4,
+  flame: { key: 'flame', name: 'FLAME', short: 'FLAME', css: '#ff5a2a', fx: 0xff7a3a, speed: 7.6, jump: 1.04, shot: 1.12, headK: 0.1, mii: true, hipLift: -0.01, orig: true, bones: true, elbowT: 0.45, kneeT: 0.4, cpuHue: 2.1,
     def: { head: '#ffffff', body: '#ffffff', arms: '#ffffff', legs: '#ffffff', eyes: '#000000' } },   // update 40: Flame Boy, textura original, brazos y piernas articulados (codo y rodilla)
 };
 // salto en cama elástica: gravedad por tramos (subida rápida, flotación arriba, caída rápida)
@@ -1243,6 +1237,7 @@ function applyLook(p) {
   const orig = !!CHARS[p.key].orig;
   for (const g of ['head', 'body', 'arms', 'legs']) { p.mats[g].color.set(L[g]); if (!orig) p.mats[g].color.multiplyScalar(COL_K); }
   p.mats.head.userData.uEye.value.set(L.eyes);
+  if (orig) { const hv = p.team === 1 && CHARS[p.key].cpuHue ? CHARS[p.key].cpuHue : (L.hue || 0) * Math.PI / 180; for (const g of ['head', 'body', 'arms', 'legs']) p.mats[g].userData.uHue.value = hv; }
 }
 function newMiiMat(key) {
   const gl = GLB[key], glass = !!CHARS[key].glass; const base = gl.scene.getObjectByName('head_m').material;
@@ -1250,11 +1245,12 @@ function newMiiMat(key) {
   if (m.map) { m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); m.map.needsUpdate = true; }
   m.toneMapped = false;
   if (glass) { m.transparent = true; m.opacity = 0.93; m.defines = { SB_GLASS: '' }; }
-  m.userData.uEye = { value: new THREE.Color(0x000000) }; m.userData.uBlink = { value: 0 };
+  m.userData.uEye = { value: new THREE.Color(0x000000) }; m.userData.uBlink = { value: 0 }; m.userData.uHue = { value: 0 };
   const origTex = !!CHARS[key].orig;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uEye = m.userData.uEye; sh.uniforms.uBlink = m.userData.uBlink;
-    sh.fragmentShader = 'uniform vec3 uEye; uniform float uBlink;\n' + sh.fragmentShader
+    sh.uniforms.uEye = m.userData.uEye; sh.uniforms.uBlink = m.userData.uBlink; sh.uniforms.uHue = m.userData.uHue;
+    sh.fragmentShader = 'uniform vec3 uEye; uniform float uBlink; uniform float uHue;\n' + sh.fragmentShader
+      .replace(origTex ? '#include <map_fragment>' : '#include <__none__>', `vec4 sd = texture2D( map, vMapUv ); { vec3 yq = mat3( 0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312 ) * sd.rgb; float cs = cos( uHue ), sn = sin( uHue ); yq.yz = mat2( cs, sn, -sn, cs ) * yq.yz; sd.rgb = clamp( mat3( 1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703 ) * yq, 0.0, 1.0 ); } diffuseColor *= sd;`)
       .replace(origTex ? '#include <__none__>' : '#include <map_fragment>', `vec4 tp = texture2D( map, vMapUv ); float eM = tp.g * ( 1.0 - uBlink ); float hM = tp.b * ( 1.0 - uBlink );
 	diffuseColor.rgb = mix( diffuse * tp.r, uEye, eM ); 	diffuseColor.a = mix( diffuseColor.a, 1.0, max( eM, hM ) );`)
       .replace('vec3 outgoingLight = diffuseColor.rgb * matcapColor.rgb;', `float mL = dot( matcapColor.rgb, vec3( 0.333 ) );
@@ -1615,7 +1611,8 @@ function miiPose(p, dt) {
   const vy = M.hipY.v + p.vel.y * (p.air ? 1 : 0);
   const sqT = P.sq + clamp(vy * 0.03, -0.12, 0.14) + p.sq * 0.6;
   const sq = M.sq.step(sqT, dt), sqS = M.sqS.step(sqT * 0.7, dt);
-  const ts = clamp(sq, -0.25, 0.25), ss = clamp(sqS, -0.2, 0.2);
+  const sqk = p.c.bones ? 0.1 : 1;   // FLAME: el torso no se estrecha ni se ensancha
+  const ts = clamp(sq, -0.25, 0.25) * sqk, ss = clamp(sqS, -0.2, 0.2) * sqk;
   R.torso.scale.set(1 - ts * 0.5, 1 + ts, 1 - ts * 0.5); R.shorts.scale.set(1 - ss * 0.5, 1 + ss, 1 - ss * 0.5);
   R.torso.position.copy(M.torsoOff); R.shorts.position.copy(M.shortsOff);
   // cabeza: va firme con el tronco. Sin rebote rítmico (antes: muelles subamortiguados + offset con hipY.v + squash).
@@ -1787,7 +1784,7 @@ function limbIK(Lb, A, T, pole, minS = 1) {   // 2 huesos de igual longitud: ra�
   _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
   _ld.divideScalar(D); const stz = clamp(D / (Lb.L * 0.97), minS, 1.7);   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
   const Le = Lb.L * stz; if (D > Le * 0.999) { D = Le * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }
-  D = Math.max(D, Le * 0.18); Lb.b0.scale.set(1, 1, stz);
+  D = Math.max(D, Le * 0.18); const kx = 1 + (stz - 1) * 0.75; Lb.b0.scale.set(kx, kx, stz);
   const al = Math.acos(clamp(D / Le, 0, 1)), half2 = Le / 2;
   _lk.copy(pole).addScaledVector(_ld, -pole.dot(_ld)); if (_lk.lengthSq() < 1e-6) _lk.set(0, 0, 1); _lk.normalize();
   _le0.copy(_ld).multiplyScalar(Math.cos(al)).addScaledVector(_lk, Math.sin(al));
@@ -1834,8 +1831,17 @@ function miiHands(p, dt, defending, lose, gait) {
     else if (M.gOn) { const sw = Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1); RW[s] = 1; SWZ[s] = 0.34 * run * sw; LV(s * 0.39, hy + 0.39 + 0.07 * run * Math.max(0, sw) + 0.02 * Math.abs(sw), 0.02 + 0.34 * run * sw, tg); freq = 3.2; }   // braceo con codo flexionado   // braceo opuesto al pie
     else { RW[s] = 1; LV(s * 0.39, hy + 0.39 + 0.012 * Math.sin(t * 2.1 + s), 0.02 + 0.02 * Math.sin(t * 1.3 + s * 2), tg); }
   }
+  if (p.c.bones) for (const s of [1, -1]) {   // FLAME: la mano libre cuelga del hombro con el codo flexionado y braza al correr
+    if (lose || p.celebrate || st !== 'ground' || p.air || defending || (hb && M.ball.mode !== 'none' && false)) continue;
+    if (!(hb || M.gOn || true)) continue;
+    miiShoulder(p, s, _bsh); const sw = M.gOn ? Math.sin(2 * Math.PI * gait) * (s > 0 ? 1 : -1) : 0, rn = M.gOn ? run : 0;
+    const out = -s * 0.0;   // (x del rig: -s hacia fuera)
+    if (hb) T[s].set(_bsh.x - s * 0.17, _bsh.y - 0.36 + 0.03 * M.pressure, _bsh.z + 0.10 + 0.10 * M.pressure);
+    else T[s].set(_bsh.x - s * 0.16, _bsh.y - 0.34 + 0.06 * rn * Math.max(0, sw), _bsh.z + 0.05 + 0.36 * rn * sw);
+    RW[s] = 0; freq = 3.6;
+  }
   // alcance: la mano libre no se aleja más de un 'brazo' del hombro (no hay brazos, pero se lee como si los hubiera)
-  for (const s of [1, -1]) { miiShoulder(p, s, _q5); _q6.subVectors(T[s], _q5); if (_q6.length() > 0.86) T[s].copy(_q5).addScaledVector(_q6.normalize(), 0.86); }
+  for (const s of [1, -1]) { miiShoulder(p, s, _q5); _q6.subVectors(T[s], _q5); const rch = p.c.bones ? 0.62 : 0.86; if (_q6.length() > rch) T[s].copy(_q5).addScaledVector(_q6.normalize(), rch); }
   // 2) bloqueos al balón / aro
   const off = (s, out) => handOff(s, out);
   if (hb) {
@@ -1909,7 +1915,7 @@ function miiHands(p, dt, defending, lose, gait) {
    // muñeca = un poco antes del centro de la mano
   }
 }
-const _hv = new THREE.Vector3(), _hz = new THREE.Vector3(), _hd2 = new THREE.Vector3();
+const _hv = new THREE.Vector3(), _hz = new THREE.Vector3(), _hd2 = new THREE.Vector3(), _bsh = new THREE.Vector3();
 const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _hd = new THREE.Vector3(), _hs = new THREE.Vector3(), _hn = new THREE.Vector3(), _hb = new THREE.Vector3(), _hf = new THREE.Vector3(), _hy = new THREE.Vector3(), _hx = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hX = new THREE.Vector3(1, 0, 0);
 function miiAirHand(p, s, tg) {
   const M = p.mii, hy = M.hipY.x, st = p.state, hb = p.hasBall;
@@ -2032,7 +2038,7 @@ function miiFeet(p, dt, gait) {
 // ===================== PARTIDO =====================
 let MATCH_TIME = 120, WIN_PTS = 11;
 const MODES = { '1v1': { n: '1 VS 1', pts: 11, time: 120, r: 'A 11 puntos o 2 minutos · Desde fuera del arco, 3 puntos' }, blitz: { n: 'RELÁMPAGO', pts: 5, time: 60, r: 'Partido rápido: a 5 puntos o 1 minuto' }, marathon: { n: 'MARATÓN', pts: 21, time: 240, r: 'Partido largo: a 21 puntos o 4 minutos' }, prac: { n: 'PRÁCTICA', pts: 11, time: 120, r: 'Tú solo en la pista · sin reloj · el balón vuelve solo' } };
-const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'blu', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
+const G = { state: 'loading', t: 0, players: [], human: null, cpu: null, score: [0, 0], clock: MATCH_TIME, golden: false, stateT: 0, hintStage: 0, stats: { shots: [0, 0], made: [0, 0], dunks: [0, 0], blocks: [0, 0], steals: [0, 0] }, pick: 'flame', ballDip: 0, lastScorer: null, paused: false, orient: 'h', mode: '1v1', vYaw: Math.PI / 2, menuStep: 'o', prac: { made: 0, att: 0, streak: 0, best: 0, pend: false }, pracFreeT: 0, pracResetT: 0 };
 try { const sv = JSON.parse(localStorage.getItem('sb_menu') || '{}'); if (sv.o === 'h' || sv.o === 'v') G.orient = sv.o; if (MODES[sv.m]) G.mode = sv.m; if (Object.keys(CHARS).includes(sv.k)) G.pick = sv.k; } catch (e) {}
 G.orient = 'v';   // update 33: solo modo vertical (el horizontal se elimina)
 const saveMenu = () => { try { localStorage.setItem('sb_menu', JSON.stringify({ o: G.orient, m: G.mode, k: G.pick })); } catch (e) {} };
@@ -2498,7 +2504,7 @@ function setBodyMode() {
 }
 function startMatch(key) {
   G.pick = key; saveMenu(); MATCH_TIME = MODES[G.mode].time; WIN_PTS = MODES[G.mode].pts;
-  const others = Object.keys(CHARS).filter((k) => k !== key); G.matchN = (G.matchN || 0) + 1;
+  const others = Object.keys(CHARS).filter((k) => k !== key); if (!others.length) others.push(key); G.matchN = (G.matchN || 0) + 1;
   const other = QP.get('cpu') && CHARS[QP.get('cpu')] && QP.get('cpu') !== key ? QP.get('cpu') : others[G.matchN % others.length];
   for (const p of G.players) { scene.remove(p.root, p.blob, p.ringM); }
   G.vYaw = Math.PI / 2; G.vSnap = true; G.camPos = null; G.camLook = null; G.zoom = 0; G.camUp = 0; G.heat = 0; G.fireT = 0; updHeat();
@@ -2541,7 +2547,7 @@ function endMatch() {
 function goMenu() {
   const first = G.state === 'loading';
   G.state = 'menu'; hide('hud'); hide('endMenu'); hide('pauseMenu'); hide('count'); show('menu'); setBodyMode();
-  G.menuChars = ['blu', 'gota', 'lima', 'flame'].map((k, i) => getPlayer(k, i, false));
+  G.menuChars = ['flame'].map((k, i) => getPlayer(k, i, false));
   for (const p of G.players) if (!G.menuChars.includes(p)) scene.remove(p.root, p.blob, p.ringM);
   G.players = G.menuChars; G.players.forEach((p) => scene.add(p.root, p.blob, p.ringM));
   G.menuChars.forEach((p, i) => { const x = (i - 2) * 0.9; p.reset(x, 0.45); p.slotX = x; p.ringM.material.color.set(0xffd23d); });
@@ -2892,7 +2898,6 @@ function buildStadium() {
         for (let u = -half; u <= half; u += sp) {
           const lx = ax === 0 ? u : sg * (pos + 0.18), lz = ax === 0 ? sg * (pos + 0.18) : u, ry = ax === 0 ? (sg > 0 ? Math.PI : 0) : (sg > 0 ? -Math.PI / 2 : Math.PI / 2);
           seats.push([lx, y + 0.17, lz, ry]);
-          if (rnd() < 0.82) ppl.push([lx, y + 0.4, lz, ry, rnd()]);
         }
       }
     }
@@ -2910,7 +2915,7 @@ function buildStadium() {
   // público: cuerpo + cabeza, dos mitades que botan en contrafase
   const shirts = [0xffffff, 0xff4d5e, 0x2f7dff, 0xffd23d, 0x22252e, 0x8dff4a, 0xff7a1f], skins = [0xf2c7a0, 0xd9a273, 0x9a6a45, 0x6b4328, 0xffdcb8];
   STAD.userData.crowd = [];
-  for (let h = 0; h < 2; h++) {
+  for (let h = 0; h < 2 && ppl.length; h++) {   // sin público (pedido del usuario)
     const list = ppl.filter((_, i) => i % 2 === h), G2 = new THREE.Group(), IBd = new THREE.InstancedMesh(pplB, seatM, list.length), IH = new THREE.InstancedMesh(pplH, seatM, list.length);
     list.forEach((p, i) => { tmp.position.set(p[0], p[1], p[2]); tmp.rotation.set(0, p[3], 0); tmp.updateMatrix(); IBd.setMatrixAt(i, tmp.matrix); col.setHex(shirts[Math.floor(p[4] * 7) % 7]); IBd.setColorAt(i, col);
       tmp.position.set(p[0], p[1] + 0.42, p[2]); tmp.updateMatrix(); IH.setMatrixAt(i, tmp.matrix); col.setHex(skins[Math.floor(p[4] * 50) % 5]); IH.setColorAt(i, col); });
@@ -3186,13 +3191,19 @@ function customApply() { for (const p of G.menuChars || []) if (p.key === G.pick
 function customBuild() {
   const key = G.pick, L = lookOf(key); $('cTitle').textContent = 'PERSONALIZAR · ' + CHARS[key].name; const box = $('cRows'); box.innerHTML = '';
   for (const [part, label] of PARTS) {
-    if (part === 'eyes' && CHARS[key].orig) continue;
+    if (CHARS[key].orig) continue;
     const row = document.createElement('div'); row.className = 'crow'; row.innerHTML = `<span class="clab">${label}</span>`;
     const sw = document.createElement('div'); sw.className = 'csw';
     const mark = () => sw.querySelectorAll('i').forEach((i) => i.classList.toggle('on', i.dataset.c.toLowerCase() === lookOf(key)[part].toLowerCase()));
     const set = (c) => { (CUSTOM[key] = CUSTOM[key] || {})[part] = c; saveCustom(); customApply(); mark(); };
     for (const c of SWATCH) { const i = document.createElement('i'); i.style.background = c; i.dataset.c = c; i.addEventListener('click', () => { audioInit(); sfx.click(); set(c); }); sw.appendChild(i); }
     const inp = document.createElement('input'); inp.type = 'color'; inp.value = L[part]; inp.addEventListener('input', () => set(inp.value)); sw.appendChild(inp);
+    row.appendChild(sw); box.appendChild(row); mark();
+  }
+  if (CHARS[key].orig) {   // FLAME: textura original → se cambia el tono (rotación de color)
+    const row = document.createElement('div'); row.className = 'crow'; row.innerHTML = '<span class="clab">TONO</span>'; const sw = document.createElement('div'); sw.className = 'csw';
+    const cur = () => (lookOf(key).hue || 0), mark = () => sw.querySelectorAll('i').forEach((i) => i.classList.toggle('on', +i.dataset.h === cur()));
+    for (const h of [0, 60, 120, 180, 240, 300]) { const i = document.createElement('i'); i.dataset.h = h; i.style.background = `hsl(${(h + 5) % 360},85%,55%)`; i.addEventListener('click', () => { audioInit(); sfx.click(); (CUSTOM[key] = CUSTOM[key] || {}).hue = h; saveCustom(); customApply(); mark(); }); sw.appendChild(i); }
     row.appendChild(sw); box.appendChild(row); mark();
   }
 }
@@ -3542,11 +3553,11 @@ function frame(now) {
 }
 // ===================== CARGA =====================
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const prog = { blu: 0, gota: 0, lima: 0, flame: 0 };
-const updBoot = () => { const p = (prog.blu + prog.gota + prog.lima + prog.flame) / 4; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
+const prog = { flame: 0 };
+const updBoot = () => { const p = prog.flame; $('bootFill').style.width = Math.max(3, p * 92) + '%'; };
 const loadG = (url, k, part = 1) => new Promise((res, rej) => loader.load(`${url}?v=${VER}`, (g) => { res(g); }, (e) => { if (e.total && k) { prog[k] = Math.min(prog[k] + 0, e.loaded / e.total * part); updBoot(); } }, rej));
 async function loadMii(k, url) { GLB[k] = await loadG(url, k); prog[k] = 1; updBoot(); }   // update 19: personajes Mii de piezas sueltas
-Promise.all([loadMii('blu', 'assets/robot/blu.glb?v=31'), loadMii('gota', 'assets/robot/gota.glb?v=31'), loadMii('lima', 'assets/robot/lima.glb?v=31'), loadMii('flame', 'assets/robot/flame.glb?v=40')])
+Promise.all([loadMii('flame', 'assets/robot/flame.glb?v=40')])
   .then(() => {
     $('bootTxt').textContent = '¡Saltando a la pista!';
     onResize();
