@@ -327,23 +327,28 @@ function buildArena() {
   // canastas: torre de soporte hinchable + brazo + tablero + aro + red
   for (const s of [-1, 1]) {
     const sx = s * (RIMX + 2.35);
-    // update 18: soporte de canasta rediseñado: base acolchada de perfil curvo, poste cónico con collares, brazo en ménsula y tiras de luz
-    const lathe = pts => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 40);
-    put(lathe([[0.001, 0], [1.2, 0], [1.34, 0.12], [1.36, 0.42], [1.26, 0.7], [0.98, 0.92], [0.62, 1.04], [0.45, 1.1], [0.001, 1.1]]), 0x1fc4ee, [sx, 0, 0]);
-    put(new THREE.TorusGeometry(1.33, 0.07, 8, 40), PAL.white, [sx, 0.5, 0], [Math.PI / 2, 0, 0]);
-    put(new THREE.TorusGeometry(1.2, 0.05, 8, 40), 0x4fd6ff, [sx, 0.12, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    put(new THREE.CylinderGeometry(0.2, 0.34, 2.9, 20), PAL.white, [sx, 2.5, 0]);                          // poste cónico
-    put(new THREE.CylinderGeometry(0.37, 0.4, 0.22, 20), PAL.blue, [sx, 1.2, 0]);                          // collar inferior
-    put(new THREE.CylinderGeometry(0.3, 0.33, 0.14, 20), PAL.blue, [sx, 2.2, 0]);
-    put(new THREE.CylinderGeometry(0.28, 0.24, 0.5, 20), PAL.blue, [sx, 3.85, 0]);                         // cabeza del poste
-    put(new THREE.TorusGeometry(0.3, 0.035, 6, 24), 0x4fd6ff, [sx, 1.9, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    put(new THREE.TorusGeometry(0.27, 0.035, 6, 24), 0x4fd6ff, [sx, 3.1, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
-    const armL = Math.abs(sx) - BX - 0.1;
-    put(new THREE.CylinderGeometry(0.1, 0.17, armL, 14), PAL.white, [s * (BX + 0.08 + armL / 2), 3.85, 0], [0, 0, s * Math.PI / 2]);   // brazo superior cónico
-    put(tubeX(armL * 0.96, 0.04), 0x4fd6ff, [s * (BX + 0.08 + armL / 2), 4.0, 0], [0, 0, 0], [1, 1, 1], false);
-    put(tubeX(armL * 0.82, 0.1), PAL.white, [s * (BX + 0.08 + armL * 0.46), 3.2, 0], [0, 0, s * 0.34]);   // ménsula diagonal
-    put(new THREE.SphereGeometry(0.17, 12, 10), PAL.blue, [s * (BX + 0.12), 3.85, 0]);                     // rótula junto al tablero
-    put(new THREE.BoxGeometry(0.22, 0.72, 1.5), PAL.blue, [s * (BX + 0.04), 3.78, 0]);                     // herraje trasero del tablero
+    // update 36: canasta rehecha: base lastrada, poste con protector acolchado, brazo curvo tipo cuello de cisne, tablero con marco y refuerzos
+    const lathe = pts => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 48);
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    put(lathe([[0.001, 0], [1.55, 0], [1.62, 0.07], [1.6, 0.3], [1.38, 0.46], [0.7, 0.54], [0.001, 0.56]]), 0x26334f, [sx, 0, 0]);          // base lastrada oscura
+    put(new THREE.TorusGeometry(1.5, 0.045, 8, 56), 0x4fd6ff, [sx, 0.3, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);                       // tira de luz
+    put(new THREE.TorusGeometry(1.2, 0.04, 8, 48), 0xf4fcff, [sx, 0.56, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.CylinderGeometry(0.4, 0.43, 1.9, 28), 0x1fc4ee, [sx, 1.5, 0]);                                                          // protector acolchado
+    put(new THREE.SphereGeometry(0.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x1fc4ee, [sx, 2.45, 0]);
+    put(new THREE.TorusGeometry(0.41, 0.03, 8, 32), 0xf4fcff, [sx, 1.05, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.TorusGeometry(0.41, 0.03, 8, 32), 0xf4fcff, [sx, 1.95, 0], [Math.PI / 2, 0, 0], [1, 1, 1], false);
+    put(new THREE.CylinderGeometry(0.15, 0.19, 4.0, 22), PAL.white, [sx, 2.7, 0]);                                                         // mástil
+    put(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 22), PAL.blue, [sx, 3.1, 0]);
+    const bx0 = s * (BX + 0.08), byc = (BOARD_Y0 + BOARD_Y1) / 2;
+    const neck = new THREE.CatmullRomCurve3([V3(sx, 4.5, 0), V3(sx, 4.78, 0), V3(sx - s * 0.5, 4.95, 0), V3(sx - s * 1.1, 4.75, 0), V3(bx0 + s * 0.45, 4.3, 0), V3(bx0 + s * 0.08, 3.95, 0)]);
+    put(new THREE.TubeGeometry(neck, 48, 0.11, 14, false), PAL.white, [0, 0, 0]);                                                        // brazo curvo
+    put(new THREE.SphereGeometry(0.19, 16, 12), PAL.blue, [sx, 4.5, 0]);
+    put(tubeX(Math.abs(sx) - BX - 0.35, 0.065), PAL.blue, [s * (BX + 0.08 + (Math.abs(sx) - BX - 0.35) / 2 + 0.05), 3.2, 0], [0, 0, 0], [1, 1, 1], false);   // tirante inferior
+    put(new THREE.BoxGeometry(0.12, 0.9, 1.5), PAL.blue, [bx0 + s * 0.01, byc + 0.02, 0]);                                                 // placa trasera del tablero
+    for (const dz of [-0.55, 0.55]) put(new THREE.BoxGeometry(0.1, 0.07, 0.3), PAL.white, [bx0, BOARD_Y1 - 0.12, dz], [0, 0, 0], [1, 1, 1], false);
+    for (const [py, pw, ph, pz] of [[BOARD_Y0 - 0.02, 0.1, 0.08, 0], [BOARD_Y1 + 0.02, 0.1, 0.08, 0]]) put(new THREE.BoxGeometry(pw, ph, 2 * BOARD_HZ + 0.12), PAL.white, [s * (BX + 0.02), py, pz]);   // marco superior e inferior
+    for (const dz of [-1, 1]) put(new THREE.BoxGeometry(0.1, BOARD_Y1 - BOARD_Y0 + 0.14, 0.08), PAL.white, [s * (BX + 0.02), byc, dz * (BOARD_HZ + 0.02)]);   // marco lateral
+    put(new THREE.BoxGeometry(0.16, 0.12, 2 * BOARD_HZ + 0.14), 0x1fc4ee, [s * (BX + 0.01), BOARD_Y0 - 0.1, 0]);                         // protector acolchado inferior
     const g = new THREE.Group(); g.position.set(s * RIMX, RIMY, 0); scene.add(g);
     // tablero
     const bw = 2 * BOARD_HZ, bh = BOARD_Y1 - BOARD_Y0, by = (BOARD_Y0 + BOARD_Y1) / 2 - RIMY;
@@ -351,10 +356,10 @@ function buildArena() {
       c.clearRect(0, 0, w, h);
       const gl = c.createLinearGradient(0, 0, w, h); gl.addColorStop(0, 'rgba(205,235,255,.62)'); gl.addColorStop(0.5, 'rgba(160,210,255,.45)'); gl.addColorStop(1, 'rgba(215,240,255,.62)'); c.fillStyle = gl; c.fillRect(0, 0, w, h);
       c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.moveTo(w * 0.12, 0); c.lineTo(w * 0.3, 0); c.lineTo(w * 0.05, h * 0.5); c.lineTo(0, h * 0.4); c.fill();
-      c.strokeStyle = '#ffffff'; c.lineWidth = 22; c.strokeRect(11, 11, w - 22, h - 22);
+      c.strokeStyle = '#ffffff'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14);
       c.strokeStyle = '#4fd6ff'; c.lineWidth = 5; c.strokeRect(26, 26, w - 52, h - 52);
       const sw = 0.59 / bw * w, shh = 0.45 / bh * h, sy = h * (1 - (RIMY + 0.05 - BOARD_Y0) / bh);
-      c.strokeStyle = '#ff7a1f'; c.lineWidth = 12; c.strokeRect(w / 2 - sw / 2, sy - shh, sw, shh);
+      c.strokeStyle = '#ff6a1a'; c.lineWidth = 12; c.strokeRect(w / 2 - sw / 2, sy - shh, sw, shh); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; c.strokeRect(w * 0.12, h * 0.14, w * 0.76, h * 0.72);
     });
     const glassFace = new THREE.MeshBasicMaterial({ map: boardTex, transparent: true, depthWrite: false });
     const board = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.07), [toonMat(0xf4f9ff), toonMat(0xf4f9ff), toonMat(0xf4f9ff), toonMat(0xf4f9ff), glassFace, glassFace]);
@@ -365,14 +370,15 @@ function buildArena() {
     // aro (grupo que se dobla con los mates)
     const rimG = new THREE.Group(); rimG.position.set(s * (BX - RIMX), 0, 0); g.add(rimG);
     const rimMat = toonPatch(new THREE.MeshBasicMaterial({ color: 0xff5a1a }));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_T * 1.7 + 0.008, 10, 40), rimMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_R, RIM_T * 1.9 + 0.01, 12, 56), rimMat);
     rim.rotation.x = Math.PI / 2; rim.position.set(-s * (BX - RIMX), 0, 0); rimG.add(rim); addOutline(rim);
-    const brk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.16), rimMat); brk.position.set(-s * 0.1, 0, 0); rimG.add(brk);
+    const brk = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.22), rimMat); brk.position.set(-s * 0.13, 0, 0); rimG.add(brk);
     // red
-    const netTex = canvasTex(128, 64, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 4; for (let i = -64; i < 192; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); c.beginPath(); c.moveTo(i + 64, 0); c.lineTo(i, 64); c.stroke(); } });
-    netTex.wrapS = THREE.RepeatWrapping; netTex.repeat.set(3, 1);
-    const netGeo = new THREE.CylinderGeometry(RIM_R, RIM_R * 0.62, 0.5, 18, 5, true); netGeo.translate(0, -0.25, 0);
-    const net = new THREE.Mesh(netGeo, new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xffffff }));
+    const netTex = canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.lineCap = 'round'; for (const [lw, col] of [[9, 'rgba(120,160,200,.9)'], [5, '#ffffff']]) { c.strokeStyle = col; c.lineWidth = lw; for (let i = -w; i < 2 * w; i += w / 6) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + w / 3, h); c.stroke(); c.beginPath(); c.moveTo(i + w / 3, 0); c.lineTo(i, h); c.stroke(); } } });
+    netTex.wrapS = THREE.RepeatWrapping; netTex.repeat.set(2, 1);
+    const netGeo = new THREE.CylinderGeometry(RIM_R * 0.98, RIM_R * 0.6, 0.52, 24, 7, true); netGeo.translate(0, -0.26, 0);
+    { const P = netGeo.attributes.position; for (let i = 0; i < P.count; i++) { const t = clamp(-P.getY(i) / 0.52, 0, 1), f = 1 + 0.08 * Math.sin(Math.PI * t) - 0.1 * t * t; P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); } }
+    const net = new THREE.Mesh(netGeo, new THREE.MeshBasicMaterial({ map: netTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, color: 0xffffff }));
     net.position.set(-s * (BX - RIMX), -0.01, 0); rimG.add(net);
     net.userData.base = Float32Array.from(netGeo.attributes.position.array);
     // update 10: marco LED del tablero + brillo naranja del aro
@@ -856,8 +862,8 @@ const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 // ---- ajustes del jugador (se guardan en el móvil) ----
 const SET = { drib: 'swipe', speed: 'slow', bones: true };   // bones: codos y rodillas (prueba)   // drib: 'stick' (palanca) | 'swipe' (deslizar el dedo) · speed: 'fast' | 'normal' | 'slow'
 const SPEED_K = { fast: 1, normal: 1.3, slow: 1.6 };   // multiplica la duración de los regates (y reparte la misma distancia)
-try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if (sv.v === 10 && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.bones !== false; } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
-const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 10 })); } catch (e) {} };
+try { const sv = JSON.parse(localStorage.getItem('sb_set') || '{}'); if ((sv.v === 10 || sv.v === 11) && SPEED_K[sv.speed]) SET.speed = sv.speed; SET.bones = sv.v === 11 ? sv.bones !== false : true;   /* v11: ajuste guardado; antes siempre activo */ } catch (e) {}   // update 10: lentos por defecto (se ignora la velocidad guardada antes)
+const saveSet = () => { try { localStorage.setItem('sb_set', JSON.stringify({ ...SET, v: 11 })); } catch (e) {} };
 const moveK = () => SPEED_K[SET.speed] || 1;
 // ---- regates (todos los personajes): duración, clip de Kevin, si cambia de mano ----
 const MOVES = {
@@ -2780,9 +2786,7 @@ const MEADOW_T = { value: 0 };
     g.count = n; g.frustumCulled = false; g.userData.noMirror = true; MEADOW.add(g); return g;
   };
   // alta: alrededor de la pista, cada vez más densa y alta hacia fuera
-  mkGrass(21000, () => { const ang = Math.random() * 6.283, rad = 0.4 + Math.pow(Math.random(), 1.35) * 62, x = Math.cos(ang) * rad * 1.45, z = Math.sin(ang) * rad; if (Math.abs(x) < CW + 1.2 && Math.abs(z) < CD + 1.2) return null; const d = Math.max(Math.abs(x) - CW, Math.abs(z) - CD); return { x, z, w: 1.2 + Math.random() * 1.6, h: 0.55 + Math.random() * 0.7 + Math.min(1.5, d * 0.05) }; });
-  // corta: césped segado sobre la pista (se ve en 3D de cerca)
-  mkGrass(9000, () => { const x = (Math.random() * 2 - 1) * (CW + 1.2), z = (Math.random() * 2 - 1) * (CD + 1.2); return { x, z, w: 0.45 + Math.random() * 0.35, h: 0.08 + Math.random() * 0.09 }; });
+  mkGrass(21000, () => { const ang = Math.random() * 6.283, rad = 0.4 + Math.pow(Math.random(), 1.35) * 62, x = Math.cos(ang) * rad * 1.45, z = Math.sin(ang) * rad; if (Math.abs(x) < CW + 1.6 && Math.abs(z) < CD + 1.6) return null; const d = Math.max(Math.abs(x) - CW, Math.abs(z) - CD); return { x, z, w: 1.2 + Math.random() * 1.6, h: 0.55 + Math.random() * 0.7 + Math.min(1.5, d * 0.05) }; });
   // flores pequeñas en el borde
   { const fg = new THREE.IcosahedronGeometry(0.07, 0), fm = new THREE.MeshBasicMaterial({ color: 0xffffff }), fl = new THREE.InstancedMesh(fg, fm, 900), m4 = new THREE.Matrix4(), c = new THREE.Color(); let n = 0;
     while (n < 900) { const x = (Math.random() * 2 - 1) * 44, z = (Math.random() * 2 - 1) * 30; if (Math.abs(x) < CW + 1.6 && Math.abs(z) < CD + 1.6) continue; m4.makeTranslation(x, 0.25 + Math.random() * 0.45, z); fl.setMatrixAt(n, m4); c.set([0xffffff, 0xfff2a0, 0xffb0d8, 0xffffff][n % 4]); fl.setColorAt(n, c); n++; }
