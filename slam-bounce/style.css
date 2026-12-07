@@ -202,3 +202,13 @@ body.mode-v.swipe-drib #dribZone{left:30%}
 
 /* update 10: viñeta cinematográfica */
 #vig{position:fixed;inset:0;pointer-events:none;z-index:9;background:radial-gradient(ellipse at 50% 55%,transparent 58%,rgba(8,4,30,.5) 125%)}
+
+/* ===== update 11: barra de CALOR / MODO FUEGO ===== */
+#heat{position:absolute;top:calc(max(6px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);width:150px;height:14px;border-radius:9px;background:#1b0f3dcc;border:3px solid #120a2b;overflow:hidden;pointer-events:none}
+#heat i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffd23d,#ff7a1f);transition:width .15s}
+#heat span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;letter-spacing:1px;-webkit-text-stroke:2.5px #120a2b;paint-order:stroke fill}
+#heat.fire{border-color:#ff7a1f;box-shadow:0 0 12px #ff7a1f;animation:heatpulse .35s infinite alternate}
+#heat.fire i{background:linear-gradient(90deg,#ff4a2a,#ffd23d,#ff4a2a);background-size:40px 100%;animation:heatflow .5s linear infinite}
+@keyframes heatpulse{to{box-shadow:0 0 22px #ffb03d}}
+@keyframes heatflow{to{background-position:40px 0}}
+body.prac #heat{top:calc(max(6px,env(safe-area-inset-top)) + 44px)}
