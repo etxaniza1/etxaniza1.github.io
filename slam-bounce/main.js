@@ -1794,7 +1794,7 @@ function miiLimbs(p, dt) {
   }
   for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
-    node.userData.mesh.visible = false; Lb.mesh.visible = true;
+    Lb.mesh.visible = false; node.userData.mesh.visible = true; continue;   // update 39: vuelve el brazo original del GLB (pieza suelta, sin huesos)
     _la.set(-s * 0.19, 0.52, 0).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L / 2);
     limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45), 0.7);
   }
