@@ -1243,6 +1243,7 @@ function setupMii(p, rig) {
   const hipsP = pv('shorts').lerp(pv('torso'), 0.5);
   R.hips = new THREE.Group(); R.hips.name = 'hips'; rig.add(R.hips);
   R.shorts = piece('shorts', R.hips); R.shorts.position.copy(pv('shorts')).sub(hipsP);
+  R.shorts.visible = false;   // update 25: la pelvis inventada sobraba entre piernas y torso
   R.torso = piece('torso', R.hips); R.torso.position.copy(pv('torso')).sub(hipsP);
   R.head = piece('head', R.torso); R.head.position.copy(pv('head')).sub(pv('torso'));
   for (const k of ['handL', 'handR', 'shoeL', 'shoeR']) { R[k] = piece(k, rig); R[k].position.copy(R[k].userData.rest); }
@@ -1816,7 +1817,7 @@ function miiFeet(p, dt, gait) {
   const defending = !p.hasBall && st === 'ground' && ball.owner && ball.owner !== p && G.state === 'play';
   // anchura y posición de reposo de cada pie (local)
   const crouch = st === 'crouch' ? (p.kind === 'block' ? 0.55 : p.charge) : 0;
-  let wide = 0.155 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
+  let wide = 0.105 + (p.hasBall && st === 'ground' ? 0.02 : 0) + (defending ? 0.05 : 0) + 0.06 * crouch + (st === 'steal' ? 0.04 : 0) + (m ? 0.05 * bump(m.t / m.T, 0.04, 0.96) : 0);   // update 8: base más ancha durante el regate
   const rest = (s, out) => {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
@@ -1899,6 +1900,11 @@ function miiFeet(p, dt, gait) {
     if (!air) _q4.y = Math.max(_q4.y, 0);
     node.position.copy(_q4);
     F.sqz = Math.max(0, (F.sqz || 0) - dt * 7); const sq = F.sqz * F.sqz; node.scale.set(1 + 0.14 * sq, 1 - 0.22 * sq, 1 + 0.1 * sq);   // aplastamiento al pisar
+    {   // update 25: la pierna se estira hasta la cadera (sin hueco ni pieza intermedia)
+      const topY = R.hips.position.y + R.torso.position.y + 0.16, hLeg = 0.317 * KMII.S;
+      const sy = clamp((topY - node.position.y) / hLeg, 0.85, 2.6), th = 1 / Math.sqrt(sy);
+      node.scale.set(node.scale.x * th, node.scale.y * sy, node.scale.z * th);
+    }
     node.rotation.set(F.pitchS = lerp(F.pitchS || 0, pitch, dampT(20, dt)), wrapA(fyaw - yaw), 0, 'YXZ');   // pies rectos, sin openedura de pato
   }
 }
@@ -2573,7 +2579,7 @@ const SKY_BUBBLES = [], SKY_GULLS = [];
   };
   const cloudTexes = [0, 1, 2].map((k) => canvasTex(512, 256, (g, w, h) => { let sd = 31 + k * 17; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; g.clearRect(0, 0, w, h); drawCloud(g, w / 2, h * 0.58, 62 + k * 8, r); }));
   const CLOUD_SPR = [];
-  for (let i = 0; i < 0; i++) {
+  for (let i = 0; i < 22; i++) {
     const back = i < 12, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTexes[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.96 }));
     const sc = rand(34, 70); sp.scale.set(sc * 2, sc, 1);
     if (back) sp.position.set(rand(-120, 120), rand(2, 34), -rand(48, 125)); else { const sx = i % 2 ? 1 : -1; sp.position.set(sx * rand(48, 125), rand(2, 34), rand(-60, 30)); }
@@ -2584,7 +2590,7 @@ const SKY_BUBBLES = [], SKY_GULLS = [];
     g.translate(c, c); for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); const rg = g.createLinearGradient(0, 0, c, 0); rg.addColorStop(0, 'rgba(255,250,210,.35)'); rg.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = rg; g.beginPath(); g.moveTo(0, -5); g.lineTo(c, -1); g.lineTo(c, 1); g.lineTo(0, 5); g.fill(); } });
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.95 })); sun.scale.set(70, 70, 1); sun.position.set(-48, 40, -125); sun.renderOrder = -8; sun.userData.noMirror = true; SKY.add(sun); SKY.userData.sun = sun;
   const gullTex = canvasTex(64, 32, (g) => { g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(4, 20); g.quadraticCurveTo(18, 2, 32, 18); g.quadraticCurveTo(46, 2, 60, 20); g.stroke(); });
-  for (let i = 0; i < 0; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gullTex, transparent: true, depthWrite: false, fog: false })); sp.scale.set(2.2, 1.1, 1); sp.userData = { x: rand(-80, 80), y: rand(6, 22), z: -rand(40, 80), v: rand(2, 4), ph: rand(0, 6), noMirror: true }; SKY.add(sp); SKY_GULLS.push(sp); }
+  for (let i = 0; i < 10; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gullTex, transparent: true, depthWrite: false, fog: false })); sp.scale.set(2.2, 1.1, 1); sp.userData = { x: rand(-80, 80), y: rand(6, 22), z: -rand(40, 80), v: rand(2, 4), ph: rand(0, 6), noMirror: true }; SKY.add(sp); SKY_GULLS.push(sp); }
   // ---- interior: columnas, halos de los focos, galerias en los testeros y tiras LED ----
   // update 19: sin columnas blancas delante de los ventanales (tapaban la vista)
   { const strip = [], slabE = [], railE = [];
