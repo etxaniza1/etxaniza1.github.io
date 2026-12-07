@@ -329,7 +329,7 @@ function buildArena() {
     const sx = s * (RIMX + 2.35);
     put(new THREE.CylinderGeometry(0.85, 0.95, 1.1, 26), PAL.blue, [sx, 0.55, 0]);
     put(new THREE.TorusGeometry(0.88, 0.22, 10, 26), PAL.gold, [sx, 1.1, 0], [Math.PI / 2, 0, 0]);
-    put(post(2.55, 0.5), PAL.orange, [sx, 0.9, 0]);   // update 14: el poste no asoma por encima del tablero
+    put(post(2.55, 0.5), PAL.white, [sx, 0.9, 0]);   // update 14: el poste no asoma por encima del tablero
     put(new THREE.TorusGeometry(0.47, 0.15, 10, 24), PAL.blue, [sx, 3.0, 0], [Math.PI / 2, 0, 0]);
     put(new THREE.CylinderGeometry(0.4, 0.5, 0.22, 20), PAL.gold, [sx, 3.5, 0]);   // tapa del poste
     const armL = Math.abs(sx) - BX - 0.1;
@@ -2368,8 +2368,8 @@ function selectChar(k) {
 }
 
 // ===================== ESTADIO SKY (update 15): pabellón cerrado con ventanales al cielo y nubes =====================
-const COURT_SKY = canvasTex(2560, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
-  const P = COURT_PPM, X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P, BAND = 0.55;
+const COURT_SKY = canvasTex(4096, Math.round(2 * CD * 4096 / (2 * CW)), (g, w, h) => {
+  const P = 4096 / (2 * CW), X = (x) => (x + CW) * P, Z = (z) => (z + CD) * P, BAND = 0.55;
   const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3f8bff'); bg.addColorStop(0.5, '#2f74f0'); bg.addColorStop(1, '#2560d6'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 0.34 * P) { g.fillStyle = Math.floor(x / (0.34 * P)) % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,20,90,.05)'; g.fillRect(x, 0, 0.34 * P, h); }
   g.fillStyle = 'rgba(0,25,110,.16)'; for (let x = 0; x < w; x += 0.34 * P) g.fillRect(x, 0, 1.5, h);
@@ -2405,56 +2405,99 @@ const COURT_SKY = canvasTex(2560, Math.round(2 * CD * COURT_PPM), (g, w, h) => {
 });
 COURT_SKY.generateMipmaps = true; COURT_SKY.minFilter = THREE.LinearMipmapLinearFilter;
 const SKY = new THREE.Group(); scene.add(SKY);
+const SKY_BUBBLES = [];
 {
-  const RXr = CW + 9, RZb = CD + 7, ZF2 = 22, HC = 14.5;
-  // cielo: degradado + mar de nubes por debajo del horizonte (estamos en las alturas)
-  const skyTex = canvasTex(1024, 512, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1a63e0'); gr.addColorStop(0.3, '#3d93ff'); gr.addColorStop(0.46, '#8ec8ff'); gr.addColorStop(0.5, '#e4f3ff'); gr.addColorStop(0.55, '#8fbcf5'); gr.addColorStop(1, '#3f78d8');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    const puff = (x, y, rad, a, col) => { for (const ox of [0, w, -w]) { const q = g.createRadialGradient(x + ox, y, 0, x + ox, y, rad); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(0.6, `rgba(${col},${a * 0.6})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(x + ox - rad, y - rad, rad * 2, rad * 2); } };
-    for (let i = 0; i < 150; i++) { const y = h * (0.54 + Math.pow(r(), 1.3) * 0.44), k = 1 + (y / h - 0.5) * 3; puff(r() * w, y + 10 * k, 30 * k + r() * 50 * k, 0.5, '90,140,225'); }   // sombras azuladas
-    for (let i = 0; i < 220; i++) { const y = h * (0.53 + Math.pow(r(), 1.3) * 0.44), k = 1 + (y / h - 0.5) * 3; puff(r() * w, y, 24 * k + r() * 55 * k, 0.75 + r() * 0.25, '255,255,255'); }
-    for (let i = 0; i < 40; i++) puff(r() * w, h * (0.12 + r() * 0.32), 40 + r() * 90, 0.35 + r() * 0.3, '255,255,255');
+  const RXr = CW + 9, RZb = CD + 7, ZF2 = 22, HC = 15;
+  const zA = -RZb, zB = ZF2, zM = (zA + zB) / 2, zL = zB - zA;
+  // ---- cielo: cilindro panorámico (4096x1024): azul vivo, cúmulos de dibujos animados, mar turquesa, colinas verdes y mar de nubes ----
+  const skyTex = canvasTex(4096, 1024, (g, w, h) => {
+    const hz = h * 0.69;   // horizonte
+    const gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, '#0f55d8'); gr.addColorStop(0.45, '#1f86f2'); gr.addColorStop(0.8, '#49b2ff'); gr.addColorStop(1, '#a9dcff'); g.fillStyle = gr; g.fillRect(0, 0, w, hz + 1);
+    const sea = g.createLinearGradient(0, hz, 0, h); sea.addColorStop(0, '#6fd4f0'); sea.addColorStop(0.08, '#2aa9e6'); sea.addColorStop(0.5, '#4aa0ec'); sea.addColorStop(1, '#2a6fd8'); g.fillStyle = sea; g.fillRect(0, hz, w, h - hz);
+    let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    // colinas verdes lejanas
+    for (const hx of [0.07, 0.31, 0.58, 0.83]) { const cx = hx * w, rw = 220 + r() * 220; const hg = g.createLinearGradient(0, hz - 34, 0, hz + 6); hg.addColorStop(0, '#9be63a'); hg.addColorStop(1, '#3fb52a'); g.fillStyle = hg; g.beginPath(); g.ellipse(cx, hz + 4, rw, 34 + r() * 22, 0, Math.PI, 0); g.fill(); }
+    const cloud = (x, y, sc, a) => {   // cúmulo: círculos solapados con degradado blanco → azul claro (sombra inferior)
+      const gr2 = g.createLinearGradient(0, y - sc * 0.9, 0, y + sc * 0.45); gr2.addColorStop(0, `rgba(255,255,255,${a})`); gr2.addColorStop(0.6, `rgba(250,253,255,${a})`); gr2.addColorStop(1, `rgba(176,212,252,${a})`);
+      for (const ox of [0, w, -w]) {
+        g.fillStyle = gr2; g.beginPath();
+        const n = 6 + Math.floor(r() * 4);
+        for (let i = 0; i < n; i++) { const t = i / (n - 1), cx = x + ox + (t - 0.5) * sc * 2.6, rr = sc * (0.42 + 0.5 * Math.sin(Math.PI * t) * (0.7 + r() * 0.5)); g.moveTo(cx + rr, y - rr * 0.25); g.arc(cx, y - rr * 0.25, rr, 0, Math.PI * 2); }
+        g.rect(x + ox - sc * 1.5, y - sc * 0.1, sc * 3, sc * 0.35); g.fill();
+      }
+    };
+    for (let i = 0; i < 46; i++) cloud(r() * w, h * (0.08 + r() * 0.56), 26 + r() * 60, 0.72 + r() * 0.28);              // nubes del cielo
+    for (let i = 0; i < 80; i++) cloud(r() * w, hz + 18 + Math.pow(r(), 1.5) * (h - hz - 20), 26 + r() * 70, 0.9);       // mar de nubes
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0, hz - 1.5, w, 3);
   });
-  skyTex.wrapS = THREE.RepeatWrapping;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 40, 24), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -10; dome.position.y = 6; SKY.add(dome);
-  // suelo del pabellón
-  const floorTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2c68e0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); });
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(30, 30);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, RZb + ZF2), new THREE.MeshBasicMaterial({ map: floorTex })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.03, (ZF2 - RZb) / 2); SKY.add(floor);
-  const frameM = new THREE.MeshBasicMaterial({ color: 0xeaf3ff }), steelM = new THREE.MeshBasicMaterial({ color: 0x1b3f9e }), padM = new THREE.MeshBasicMaterial({ color: 0x1f56d8 }), padLM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const boxes = (list, m) => { const geos = list.map(([sx, sy, sz, x, y, z]) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z)); const mm = new THREE.Mesh(mergeGeometries(geos), m); SKY.add(mm); };
-  const fr = [], pads = [], padL = [], steel = [];
-  const zA = -RZb, zB = ZF2;
-  // ventanales: trasera (z=-RZb) y laterales (x=±RXr)
-  for (let x = -RXr; x <= RXr + 0.01; x += 4) fr.push([0.2, 9.6, 0.2, x, 6.4, zA]);
-  for (const sx of [-1, 1]) for (let z = zA; z <= zB + 0.01; z += 4) fr.push([0.2, 9.6, 0.2, sx * RXr, 6.4, z]);
-  for (const y of [3.6, 6.4, 9.2, 11.2]) { fr.push([2 * RXr, 0.18, 0.2, 0, y, zA]); for (const sx of [-1, 1]) fr.push([0.2, 0.18, zB - zA, sx * RXr, y, (zA + zB) / 2]); }
-  // zócalo acolchado y banda alta
-  pads.push([2 * RXr, 1.6, 0.4, 0, 0.8, zA]); padL.push([2 * RXr, 0.12, 0.45, 0, 1.64, zA]);
-  pads.push([2 * RXr, 3.4, 0.4, 0, 12.85, zA]);
-  for (const sx of [-1, 1]) { pads.push([0.4, 1.6, zB - zA, sx * RXr, 0.8, (zA + zB) / 2]); padL.push([0.45, 0.12, zB - zA, sx * RXr, 1.64, (zA + zB) / 2]); pads.push([0.4, 3.4, zB - zA, sx * RXr, 12.85, (zA + zB) / 2]); }
-  // techo: placa azul + cerchas + tubos de luz
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, zB - zA), new THREE.MeshBasicMaterial({ color: 0x1c46b4, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HC, (zA + zB) / 2); SKY.add(ceil);
-  for (let x = -RXr + 3; x <= RXr; x += 6) steel.push([0.38, 0.6, zB - zA, x, HC - 0.4, (zA + zB) / 2]);
-  for (let z = zA + 2; z <= zB; z += 7) steel.push([2 * RXr, 0.42, 0.34, 0, HC - 0.7, z]);
-  const lights = [];
-  for (let x = -RXr + 6; x <= RXr; x += 6) for (let z = zA + 5; z <= zB - 2; z += 7) lights.push([0.5, 0.1, 5, x, HC - 0.76, z]);
-  boxes(fr, frameM); boxes(pads, padM); boxes(padL, padLM); boxes(steel, steelM); boxes(lights, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  // reflejos de los tubos de luz sobre el parquet (barniz brillante)
-  const refl = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2 * CD), new THREE.MeshBasicMaterial({ map: canvasTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const x = (i + 0.5) * w / 7, gr = g.createLinearGradient(x - 14, 0, x + 14, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - 14, 8, 28, h - 16); } }), transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }));
-  refl.rotation.x = -Math.PI / 2; refl.position.y = 0.03; SKY.add(refl);
-  // cartel grande en la pared del fondo y en los testeros
-  const banTex = canvasTex(1024, 256, (g, w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '190px "Lilita One", Impact, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#0b2a8f'; g.strokeText('SLAM BOUNCE', w / 2, h / 2 + 6); g.shadowColor = '#7fd6ff'; g.shadowBlur = 24; g.fillStyle = '#ffffff'; g.fillText('SLAM BOUNCE', w / 2, h / 2 + 6); });
-  const banG = new THREE.PlaneGeometry(16, 4), banM = new THREE.MeshBasicMaterial({ map: banTex, transparent: true });
-  const b0 = new THREE.Mesh(banG, banM); b0.position.set(0, 12.85, zA + 0.25); SKY.add(b0);
-  for (const sx of [-1, 1]) { const b = new THREE.Mesh(banG, banM); b.position.set(sx * (RXr - 0.25), 12.85, 0); b.rotation.y = -sx * Math.PI / 2; SKY.add(b); }
+  skyTex.wrapS = THREE.RepeatWrapping; skyTex.anisotropy = 8;
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(150, 150, 130, 72, 1, true), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -10; dome.position.y = 17; SKY.add(dome);
+  // ---- suelo del pabellón: azul brillante con juntas ----
+  const floorTex = canvasTex(512, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2b86f6'); gr.addColorStop(1, '#1f6de0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); });
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(2 * RXr / 4, zL / 4); floorTex.anisotropy = 8;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, zL), new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, opacity: 0.8 })); floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.03, zM); floor.renderOrder = -6; floor.userData.noMirror = true; SKY.add(floor);
+  const mats = {
+    frame: new THREE.MeshBasicMaterial({ color: 0x2d62d8 }), frameHi: new THREE.MeshBasicMaterial({ color: 0xcfe6ff }), pad: new THREE.MeshBasicMaterial({ color: 0x1c4fd0 }), padL: new THREE.MeshBasicMaterial({ color: 0xbfe3ff }),
+    steel: new THREE.MeshBasicMaterial({ color: 0x1a48b8 }), steelHi: new THREE.MeshBasicMaterial({ color: 0x5aa0ff }), lamp: new THREE.MeshBasicMaterial({ color: 0xffffff }), rail: new THREE.MeshBasicMaterial({ color: 0xffd23d }), slab: new THREE.MeshBasicMaterial({ color: 0x3a74e8 }),
+  };
+  const boxes = (list, m) => { const geos = list.map(([sx, sy, sz, x, y, z]) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z)); const mm = new THREE.Mesh(mergeGeometries(geos), m); SKY.add(mm); return mm; };
+  const fr = [], frH = [], pads = [], padL = [], steel = [], steelH = [], lamps = [], rails = [], slab = [];
+  const PW = 4, PH = 3;   // módulos de cristal 4 x 3 m
+  const y0 = 1.6, y1 = 12.4;
+  // montantes y travesaños (con arista clara) de la pared del fondo y los dos testeros
+  for (let x = -RXr; x <= RXr + 0.01; x += PW) { fr.push([0.3, y1 - y0, 0.34, x, (y0 + y1) / 2, zA]); frH.push([0.06, y1 - y0, 0.36, x + 0.1, (y0 + y1) / 2, zA + 0.02]); }
+  for (const sx of [-1, 1]) for (let z = zA; z <= zB + 0.01; z += PW) { fr.push([0.34, y1 - y0, 0.3, sx * RXr, (y0 + y1) / 2, z]); frH.push([0.36, y1 - y0, 0.06, sx * RXr, (y0 + y1) / 2, z + 0.1]); }
+  for (let y = y0; y <= y1 + 0.01; y += PH) { fr.push([2 * RXr, 0.26, 0.32, 0, y, zA]); frH.push([2 * RXr, 0.05, 0.34, 0, y + 0.1, zA + 0.02]); for (const sx of [-1, 1]) { fr.push([0.32, 0.26, zL, sx * RXr, y, zM]); frH.push([0.34, 0.05, zL, sx * RXr, y + 0.1, zM]); } }
+  // zócalo acolchado (azul con ribete claro) y friso superior
+  pads.push([2 * RXr, 1.5, 0.5, 0, 0.75, zA]); padL.push([2 * RXr, 0.14, 0.55, 0, 1.55, zA]);
+  pads.push([2 * RXr, 2.3, 0.5, 0, y1 + 1.15, zA]);
+  for (const sx of [-1, 1]) { pads.push([0.5, 1.5, zL, sx * RXr, 0.75, zM]); padL.push([0.55, 0.14, zL, sx * RXr, 1.55, zM]); pads.push([0.5, 2.3, zL, sx * RXr, y1 + 1.15, zM]); }
+  // galería con barandilla (como el pabellón de referencia) pegada a la pared del fondo
+  const gy = 5.2, gd = 3.2; slab.push([2 * RXr - 4, 0.3, gd, 0, gy, zA + gd / 2 + 0.3]);
+  for (let x = -RXr + 3; x <= RXr - 3; x += 1.4) rails.push([0.06, 1.0, 0.06, x, gy + 0.65, zA + gd + 0.28]);
+  rails.push([2 * RXr - 6, 0.08, 0.1, 0, gy + 1.18, zA + gd + 0.28], [2 * RXr - 6, 0.05, 0.05, 0, gy + 0.62, zA + gd + 0.28]);
+  for (let x = -RXr + 8; x <= RXr - 8; x += 12) steel.push([0.4, gy - 0.1, 0.4, x, gy / 2 - 0.1, zA + gd + 0.1]);
+  // techo: placa con textura de lucernarios + cerchas de acero + tubos de luz
+  const ceilTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#1b4fcc'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const q = g.createLinearGradient(0, j * 128, 0, j * 128 + 128); q.addColorStop(0, '#3f8cff'); q.addColorStop(1, '#2468e8'); g.fillStyle = q; g.fillRect(i * 128 + 5, j * 128 + 5, 118, 118); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(i * 128 + 5, j * 128 + 5); g.lineTo(i * 128 + 123, j * 128 + 123); g.stroke(); } });
+  ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping; ceilTex.repeat.set(2 * RXr / 6, zL / 6); ceilTex.anisotropy = 8;
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, zL), new THREE.MeshBasicMaterial({ map: ceilTex, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HC, zM); SKY.add(ceil);
+  for (let x = -RXr + 3; x <= RXr; x += 6) { steel.push([0.42, 0.9, zL, x, HC - 0.55, zM]); steelH.push([0.1, 0.1, zL, x, HC - 1.05, zM], [0.1, 0.1, zL, x, HC - 0.1, zM]); }
+  for (let z = zA + 2; z <= zB; z += 7) steel.push([2 * RXr, 0.5, 0.4, 0, HC - 0.9, z]);
+  for (let x = -RXr + 6; x <= RXr; x += 6) for (let z = zA + 5; z <= zB - 2; z += 7) lamps.push([0.7, 0.14, 5.2, x, HC - 1.2, z]);
+  boxes(fr, mats.frame); boxes(frH, mats.frameHi); boxes(pads, mats.pad); boxes(padL, mats.padL); boxes(steel, mats.steel); boxes(steelH, mats.steelHi); boxes(lamps, mats.lamp); boxes(rails, mats.rail); boxes(slab, mats.slab);
+  // cristal: ligera película azulada con destellos diagonales
+  const glassTex = canvasTex(512, 512, (g, w, h) => { g.clearRect(0, 0, w, h); const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(0.5, 'rgba(120,190,255,.04)'); gr.addColorStop(1, 'rgba(255,255,255,.14)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.moveTo(60, 0); g.lineTo(130, 0); g.lineTo(0, 190); g.lineTo(0, 120); g.fill(); g.beginPath(); g.moveTo(w, 250); g.lineTo(w, 330); g.lineTo(200, h); g.lineTo(120, h); g.fill(); });
+  const glassM = new THREE.MeshBasicMaterial({ map: glassTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const gb = new THREE.Mesh(new THREE.PlaneGeometry(2 * RXr, y1 - y0), glassM); gb.position.set(0, (y0 + y1) / 2, zA + 0.05); SKY.add(gb);
+  for (const sx of [-1, 1]) { const gs = new THREE.Mesh(new THREE.PlaneGeometry(zL, y1 - y0), glassM); gs.rotation.y = Math.PI / 2; gs.position.set(sx * (RXr - 0.05), (y0 + y1) / 2, zM); SKY.add(gs); }
+  // reflejos de los tubos de luz sobre el parquet
+  const refl = new THREE.Mesh(new THREE.PlaneGeometry(2 * CW, 2 * CD), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 512, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const x = (i + 0.5) * w / 7, gr = g.createLinearGradient(x - 22, 0, x + 22, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - 22, 10, 44, h - 20); } }), transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
+  refl.rotation.x = -Math.PI / 2; refl.position.y = 0.035; refl.userData.noMirror = true; SKY.add(refl);
+  // carteles: nombre del juego y marcador LED en los testeros
+  const banTex = canvasTex(2048, 512, (g, w, h) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '380px "Lilita One", Impact, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 50; g.strokeStyle = '#0b2a8f'; g.strokeText('SLAM BOUNCE', w / 2, h / 2 + 12); g.shadowColor = '#7fd6ff'; g.shadowBlur = 40; g.fillStyle = '#ffffff'; g.fillText('SLAM BOUNCE', w / 2, h / 2 + 12); });
+  const banM = new THREE.MeshBasicMaterial({ map: banTex, transparent: true });
+  const banG = new THREE.PlaneGeometry(18, 4.5);
+  const b0 = new THREE.Mesh(banG, banM); b0.position.set(0, y1 + 1.15, zA + 0.3); SKY.add(b0);
+  const ledTex = canvasTex(1024, 320, (g, w, h) => { g.fillStyle = '#0a2a9a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#4fd6ff'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#7fe9ff'; g.shadowColor = '#4fd6ff'; g.shadowBlur = 24; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '190px "Lilita One", Impact, monospace'; g.fillText('SKY  ARENA', w / 2, h / 2 + 8); });
+  for (const sx of [-1, 1]) {
+    const b = new THREE.Mesh(banG, banM); b.position.set(sx * (RXr - 0.3), y1 + 1.15, 0); b.rotation.y = -sx * Math.PI / 2; SKY.add(b);
+    const led = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.8), new THREE.MeshBasicMaterial({ map: ledTex })); led.position.set(sx * (RXr - 0.32), 8.2, -6); led.rotation.y = -sx * Math.PI / 2; SKY.add(led);
+  }
+  // burbujas flotando
+  const bubTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 20, 64, 64, 60); gr.addColorStop(0, 'rgba(180,225,255,0)'); gr.addColorStop(0.82, 'rgba(190,230,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,.9)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(44, 40, 11, 6, -0.7, 0, Math.PI * 2); g.fill(); });
+  for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubTex, transparent: true, depthWrite: false, opacity: 0.85 })); const sc = 0.35 + Math.random() * 0.9; sp.scale.set(sc, sc, 1); sp.userData = { x: rand(-RXr + 3, RXr - 3), y: rand(0.5, 12), z: rand(zA + 2, CD + 10), sp: rand(0.15, 0.45), ph: rand(0, 6), sx: rand(0.2, 0.8) }; sp.userData.noMirror = true; SKY.add(sp); SKY_BUBBLES.push(sp); }
+  // reflejo en el suelo brillante: copia espejada de la sala bajo la pista (la pista y el suelo son semitransparentes)
+  const mir = new THREE.Group(); mir.scale.y = -1;
+  SKY.traverse((o) => { if ((o.isMesh) && !o.userData.noMirror) { const m = o.clone(); m.material = o.material.clone(); m.material.side = THREE.DoubleSide; if (m.material.isMeshBasicMaterial) { m.material.color.multiplyScalar(0.9); } mir.add(m); } });
+  mir.userData.noMirror = true; SKY.add(mir); SKY.userData.mir = mir;
+}
+function updateSky(t) {
+  for (const b of SKY_BUBBLES) { const u = b.userData; u.y += 0; b.position.set(u.x + Math.sin(t * u.sx + u.ph) * 0.8, ((u.y + t * u.sp) % 12.5) + 0.3, u.z); }
 }
 function setSkyArena(on) {
   SKY.visible = on; arena.visible = !on; venue.visible = !on; CROWD.inst.visible = CROWD.heads.visible = !on; CROWD.tiers.forEach((m) => (m.visible = !on));
   for (const b of beams) { b.piv.visible = !on; b.pool.visible = !on; }
-  courtMat.map = on ? COURT_SKY : COURT_TEX; courtMat.needsUpdate = true;
+  courtMat.map = on ? COURT_SKY : COURT_TEX; courtMat.transparent = on; courtMat.opacity = on ? 0.93 : 1; court.renderOrder = on ? -5 : 0; courtMat.needsUpdate = true;
   scene.background.set(on ? 0x8fc6ff : 0x0b0920); scene.fog.color.set(on ? 0xa6d3ff : 0x0b0920); scene.fog.near = on ? 70 : 34; scene.fog.far = on ? 190 : 80;
   hemiLight.color.set(on ? 0xdcecff : 0xb8a8ff); hemiLight.groundColor.set(on ? 0x6f8fd8 : 0x3a2050); hemiLight.intensity = on ? 1.9 : 1.55; keyLight.color.set(on ? 0xffffff : 0xfff0dc);
 }
@@ -2954,7 +2997,7 @@ function frame(now) {
   if (G.state === 'loading') return;
   if (window.__sb.freeze) { updateCamera(0.016); updateTags(); renderer.render(scene, camera); return; }
   stepGame(rdt);
-  updateBeams(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
+  updateBeams(simT); if (SKY.visible) updateSky(simT); updateConfetti(rdt, simT); updateParts(rdt * FX.slowK); updateBolts(rdt); updateRings(rdt); updateCrowd(rdt, simT); updateNeon(simT, Math.min(1, CROWD.ex));
   updateCamera(rdt);
   if (G.state !== 'menu') { updateTags(); updateButtons(); }
   renderer.render(scene, camera);
