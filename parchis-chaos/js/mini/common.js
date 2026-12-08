@@ -1,3 +1,4 @@
+import { ico, loadIconImage } from '../icons.js';
 // Motor común de los minijuegos: isla-arena, personajes con física sencilla (correr, empujar, saltar,
 // caer al mar), controles, marcador, cámara, cuenta atrás y final. Cada minijuego aporta sus reglas.
 import * as THREE from 'three';
@@ -20,8 +21,9 @@ function floorTex(color, icon) {
   x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 8;
   x.beginPath(); x.arc(256, 256, 70, 0, Math.PI * 2); x.stroke();
   x.beginPath(); x.arc(256, 256, 236, 0, Math.PI * 2); x.stroke();
-  if (icon) { x.globalAlpha = 0.35; x.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(icon, 256, 262); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (icon) loadIconImage(icon).then(img => { if (!img) return; x.globalAlpha = 0.4; x.drawImage(img, 196, 196, 120, 120); x.globalAlpha = 1; t.needsUpdate = true; });
+  return t;
 }
 export function islandDisc(world, R, color = 0x5ccf4f, opts = {}) {
   const g = new THREE.Group(); g.position.copy(STAGE); world.scene.add(g);
@@ -86,7 +88,7 @@ export function runMini(view, seats, def, opts = {}) {
       const ui = $('#battleUI'); ui.classList.remove('hidden'); ui.classList.toggle('watch', !human);
       $('#bTitle').textContent = def.title; $('#bTimer').classList.toggle('hidden', !!def.noTimer);
       $('#bBars').innerHTML = ctx.players.map(p => `<div class="sc" style="--pc:${p.team.css}"><span class="sc-ic">${p.cls.icon}</span><b>${p.s.name}${p.s.bot ? '' : ' (TÚ)'}</b><em id="sc${p.i}">${def.scoreText ? def.scoreText(p) : ''}</em></div>`).join('');
-      $('#bHelp').textContent = human ? def.help : 'Minijuego entre bots…';
+      $('#bHelp').innerHTML = human ? def.help : 'Minijuego entre bots…';
       ctx.heads = ctx.players.map(p => { const el = document.createElement('div'); el.className = 'tag'; el.style.setProperty('--pc', p.team.css); el.textContent = p.s.bot ? p.team.name : 'TÚ'; $('#labels').append(el); return el; });
     }, '#ffcc33');
     const input = human ? new Input({ a: def.buttons?.a || '', b: def.buttons?.b || '', c: '' }) : null;
@@ -173,7 +175,7 @@ export function runMini(view, seats, def, opts = {}) {
     const updateHud = () => {
       $('#bTimer').textContent = Math.max(0, Math.ceil(ctx.time));
       $('#bTimer').classList.toggle('hurry', ctx.time <= 5 && phase === 'play');
-      for (const p of ctx.players) { const el = document.getElementById('sc' + p.i); if (el && def.scoreText) el.textContent = def.scoreText(p); el && el.parentNode.classList.toggle('out', p.out); }
+      for (const p of ctx.players) { const el = document.getElementById('sc' + p.i); if (el && def.scoreText) { const v = def.scoreText(p); if (el._v !== v) { el._v = v; el.innerHTML = v; } }; el && el.parentNode.classList.toggle('out', p.out); }
       const cam = world.camera;
       ctx.players.forEach((p, k) => {
         const el = ctx.heads[k];
@@ -263,7 +265,7 @@ export function rankBySurvival(ctx) {
 // pantalla de resultados (podio)
 async function showResults(ctx, order) {
   const el = $('#miniRes');
-  const medals = ['🥇', '🥈', '🥉', '4º'];
+  const medals = [`${ico('ui_medal1')}`, `${ico('ui_medal2')}`, `${ico('ui_medal3')}`, '4º'];
   el.innerHTML = `<div class="mr-box"><div class="mr-title">${ctx.def.icon} ${ctx.def.title}</div>${order.map((i, k) => {
     const p = ctx.players[i];
     return `<div class="mr-row" style="--pc:${p.team.css};--d:${k * 0.12}s"><span class="mr-m">${medals[k]}</span><span class="mr-ic">${p.cls.icon}</span><b>${p.s.name}${p.s.bot ? '' : ' (TÚ)'}</b><em>${ctx.def.scoreText ? ctx.def.scoreText(p) : ''}</em></div>`;

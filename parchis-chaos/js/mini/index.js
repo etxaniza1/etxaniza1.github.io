@@ -1,3 +1,4 @@
+import { ico } from '../icons.js';
 // Ruleta de minijuegos + tarjeta de instrucciones + lanzador
 import { runMini } from './common.js';
 import { HUNDIR, DADOS, BOMBA, CORONA, COCHES } from './games.js';
@@ -9,8 +10,8 @@ const $ = s => document.querySelector(s);
 const PUSH_HELP = 'Mueve con el joystick o WASD.';
 export const MINIS = [
   HUNDIR, DADOS, BOMBA, CORONA, COCHES,
-  { id: 'carrera', title: 'CARRERA LOCA', icon: '🏁', desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: 'A los lados: A/D o joystick · ⤴️ Saltar: J/Espacio · 💨 Turbo: L/Shift', legacy: (v, s, o) => runRace(v, s, o) },
-  { id: 'pelea', title: 'TODOS CONTRA TODOS', icon: '⚔️', desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: 'Mover: WASD/joystick · 👊 Atacar: J · 💨 Esquivar: L · Habilidad: K', legacy: (v, s, o) => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o }) },
+  { id: 'carrera', title: 'CARRERA LOCA', get icon() { return ico('mini_carrera'); }, desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: `A los lados: A/D o joystick · ${ico('ui_jump')} Saltar: J/Espacio · ${ico('ui_dodge')} Turbo: L/Shift`, legacy: (v, s, o) => runRace(v, s, o) },
+  { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: `Mover: WASD/joystick · ${ico('ui_punch')} Atacar: J · ${ico('ui_dodge')} Esquivar: L · Habilidad: K`, legacy: (v, s, o) => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o }) },
 ];
 for (const m of MINIS) if (!m.controls) m.controls = PUSH_HELP + ' ' + (m.help || '').replace(/^Muévete \(WASD\/joystick\)\. /, '');
 export const byId = id => MINIS.find(m => m.id === id);
@@ -39,8 +40,8 @@ async function introCard(def, fast, human) {
   const el = $('#miniCard');
   const body = el.querySelector('.mc-body');
   el.querySelector('.mc-wheel').classList.add('hidden');
-  el.querySelector('.mc-head').textContent = def.icon + ' ' + def.title;
-  body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">🎮 ${def.controls}</div><div class="mc-prize">🏆 1º: +12 🪙 y 50 XP · 🥈 2º: +6 🪙 y 30 XP · 🥉 3º: 15 XP</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
+  el.querySelector('.mc-head').innerHTML = def.icon + ' ' + def.title;
+  body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">${ico('ui_controls')} ${def.controls}</div><div class="mc-prize">${ico('ui_trophy')} 1º: +12 ${ico('ui_coin')} y 50 XP · ${ico('ui_medal2')} 2º: +6 ${ico('ui_coin')} y 30 XP · ${ico('ui_medal3')} 3º: 15 XP</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
   body.classList.remove('hidden');
   await new Promise(res => {
     let done = false; const go = () => { if (done) return; done = true; sfx('pick'); res(); };

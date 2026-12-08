@@ -8,9 +8,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Parchís Arena</title>
-<script>window.__APP_V = '5';</script>
-<link rel="stylesheet" href="style.css?v=5">
+<script>window.__APP_V = '6';</script>
+<link rel="stylesheet" href="style.css?v=6">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -21,36 +22,8 @@
 
 <div id="boot"><div class="logo">Parchís<b>ARENA</b></div><div class="bb"><div class="bf" id="bootFill"></div></div><div class="bm" id="bootMsg">Cargando personajes…</div></div>
 
-<div id="start" class="hidden">
-  <div class="start-box">
-    <div class="logo">Parchís<b>ARENA</b></div>
-    <div class="tagline">Un personaje. Un circuito. Mucho caos.</div>
-    <div class="field"><div class="flabel">Elige tu personaje <span id="winsChip" class="chip"></span></div><div id="roster"></div><div id="charCard"></div></div>
-    <div class="field"><div class="flabel">Arma inicial</div><div class="items" id="wpnSeg"></div></div>
-    <div class="field"><div class="flabel">Coche inicial</div><div class="items" id="carSeg"></div></div>
-    <div class="field"><div class="flabel">Vueltas para ganar</div>
-      <div class="seg"><button data-goal="1">1 · Rápida</button><button data-goal="2">2 · Normal</button><button data-goal="3">3 · Larga</button></div>
-    </div>
-    <button id="play" class="btn primary big">¡A la arena!</button>
-    <div class="row2"><button id="colBtn" class="btn"></button><button id="howBtn" class="btn">❓ Cómo se juega</button></div>
-    <div id="how" class="how hidden">
-      <p><b>El circuito:</b> cada jugador es un solo personaje. Tira el dado y avanza por un circuito de 40 casillas. Gana quien complete antes las vueltas elegidas. Al pasar por la 🏁 salida: +8 monedas y +50 XP.</p>
-      <p><b>Casillas:</b> 🪙 monedas · 📦 caja (arma o coche al azar) · ⬆️ mejora · ⭐ XP · 💀 trampa · 🛒 tienda · ⚒️ armería (mejora el arma) · 🔧 taller (coche o mejora) · 🌀 portal (atajo al otro portal) · ⚔️ duelo (retas al rival más cercano) · 🎉 evento.</p>
-      <p><b>Rarezas:</b> <span style="color:#8a94a6">Común</span>, <span style="color:#3b9bff">Rara</span>, <span style="color:#b45cff">Épica</span>, <span style="color:#e69500">Legendaria</span> y <span style="color:#ff3d9a">Exclusiva</span> (solo en eventos). Cuanto más rara el arma, más daño; cuanto más raro el coche, mayor su dado extra. Si te toca algo peor que lo tuyo, lo vendes; si es repetido, sube de nivel (máx. +2).</p>
-      <p><b>Eventos:</b> 🌧️ Lluvia de armas (todos reciben una), 🏆 Gran Premio (choque de coches: el ganador se lleva el Tanque Chispa exclusivo), 🕶️ Mercado negro (Épica o Legendaria por 25 monedas) y 🎲 Torneo del Caos (todos contra todos: arma exclusiva).</p>
-      <p><b>Niveles:</b> ganas XP con duelos, minijuegos, vueltas y estrellas. Cada nivel da más vida y daño, y en los niveles 4, 7 y 10 avanzas una casilla más por tirada.</p>
-      <p><b>Duelos:</b> si caes donde hay un rival, peleáis en directo sobre el circuito. El ganador roba el 30 % de las monedas del otro y gana 40 XP; el perdedor retrocede 3 casillas.</p>
-      <p><b>Minijuegos 🎰:</b> cada 3 rondas, para los 4. 1º: +12 monedas y 50 XP. 2º: +6 y 30 XP. 3º: 15 XP.</p>
-      <p><b>Colección:</b> todo lo que consigues se guarda y puedes elegirlo como arma o coche inicial en la siguiente partida.</p>
-      <p><b>Controles de las batallas:</b> en móvil, arrastra en la mitad izquierda para moverte y usa los botones de la derecha. En ordenador: WASD o flechas, J/Espacio arma, L/Shift esquiva, K habilidad.</p>
-    </div>
-    <div class="field small"><div class="flabel">Opciones</div>
-      <div class="seg"><button data-q="auto">Gráficos auto</button><button data-q="alta">Alta</button><button data-q="baja">Baja</button></div>
-      <div class="seg" style="margin-top:8px"><button data-bd="fast">Ver duelos de bots</button><button data-bd="skip">Saltarlos</button></div>
-    </div>
-  </div>
-</div>
-<div id="collection" class="hidden"></div>
+<div id="start" class="hidden"><div id="lobby"></div></div>
+<div id="screen" class="hidden"></div>
 
 <div id="hud">
   <div id="topbar">
@@ -62,7 +35,7 @@
     <div id="prompt" class="hidden"></div>
     <div id="actions">
       <div id="diceVal" class="hidden"></div>
-      <button id="rollBtn" class="btn hidden"><span class="dots">🎲</span>TIRAR</button>
+      <button id="rollBtn" class="btn hidden"><span class="dots" id="rollIc"></span>TIRAR</button>
     </div>
   </div>
 </div>
@@ -84,9 +57,10 @@
 <div id="wipe"></div>
 <div id="miniCard" class="hidden"></div>
 <div id="miniRes" class="hidden"></div>
-<button id="muteBtn" aria-label="Sonido">🔊</button>
+<button id="muteBtn" aria-label="Sonido"></button>
+<div id="rotate" class="hidden"></div>
 <div id="endScreen" class="hidden"></div>
 
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { ico } from './icons.js';
 // Escenario de batallas: controles, HUD de combate y el motor de peleas (duelo 1v1 y todos contra todos)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -189,9 +190,9 @@ export function runBrawl(view, seats, opts = {}) {
     for (const f of fighters) { f.ch.root.position.set(f.x, 0, f.z); f.face = Math.atan2(C.x - f.x, C.z - f.z); f.ch.root.rotation.y = f.face; }
     const humanF = fighters.find(f => !f.s.bot);
     const hud = new BattleHud(view, fighters, opts.title || (ffa ? 'TODOS CONTRA TODOS' : 'DUELO')); hud.y0 = Y0;
-    const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : '👊', b: '💨<small>Esquiva</small>', c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
+    const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
-    $('#bHelp').textContent = human ? `Mueve con el joystick (WASD). ${humanF ? humanF.cls.weaponIcon + ' ' + humanF.cls.weapon : 'Arma'} (J/Espacio). 💨 Esquiva (L/Shift). Habilidad (K).` : 'Duelo entre bots…';
+    $('#bHelp').innerHTML = human ? `Mueve con el joystick (WASD). ${humanF ? humanF.cls.weaponIcon + ' ' + humanF.cls.weapon : 'Arma'} (J/Espacio). ${ico('ui_dodge')} Esquiva (L/Shift). Habilidad (K).` : 'Duelo entre bots…';
     const ts = opts.fast ? 1.8 : 1;
     // cámara
     world.cut();
@@ -281,11 +282,11 @@ export function runBrawl(view, seats, opts = {}) {
         const hx = f.x + Math.sin(f.face) * 0.9, hz = f.z + Math.cos(f.face) * 0.9;
         world.fx.ring(fxAt(hx, hz, 0.7), 0x2ee6ff, 1.3, 0.18);
         for (const o of enemies(f)) if (Math.hypot(o.x - hx, o.z - hz) < 1.2) hurt(o, 9 * pw(f), f.x, f.z, 6, f);
-      } else if (id === 'flame') {      // 🔥 chorro de fuego en cono corto
+      } else if (id === 'flame') {      // chorro de fuego en cono corto
         f.atkCd = 0.12; f.ch.set('shoot'); f.actT = 0.2; sfx('dash', 0.12);
         for (let k = 0; k < 4; k++) { const a = f.face + rnd(-0.35, 0.35), sp = rnd(7, 10); world.fx.add('glow', { x: f.x + Math.sin(f.face) * 0.7, y: 0.9 + Y0, z: f.z + Math.cos(f.face) * 0.7, vx: Math.sin(a) * sp, vy: rnd(0, 1), vz: Math.cos(a) * sp, g: 2, life: 0.32, max: 0.32, size: rnd(0.15, 0.28), color: [0xff6a00, 0xffb020, 0xff3d00][k % 3], drag: 2 }); }
         for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, dd = Math.hypot(dx, dz); if (dd < 3 && (dx * Math.sin(f.face) + dz * Math.cos(f.face)) / (dd || 1) > 0.8) hurt(o, 3.2 * pw(f), f.x, f.z, 2.5, f); }
-      } else if (id === 'bomb' || id === 'dice') {   // 💣 bomba en parábola / 🎲 dado gigante
+      } else if (id === 'bomb' || id === 'dice') {   // bomba en parábola / dado gigante
         f.atkCd = id === 'dice' ? 0.9 : 0.75; f.ch.set('shoot'); f.actT = 0.3; sfx('jump');
         const tx = t ? t.x : f.x + Math.sin(f.face) * 5, tz = t ? t.z : f.z + Math.cos(f.face) * 5;
         const m = id === 'dice' ? new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.6, 0.6, 2, 0.1), toon(0xffffff)) : new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10), toon(0x22202e));
@@ -301,7 +302,7 @@ export function runBrawl(view, seats, opts = {}) {
         f.atkCd = 0.9; f.ch.set('cast'); f.actT = 0.35; sfx('bigHit'); world.punch(0.5);
         world.fx.ring(fxAt(f.x, f.z, 0.3), 0xff3d9a, 4.5, 0.4); world.fx.ring(fxAt(f.x, f.z, 0.8), 0xffd23f, 3.5, 0.3);
         for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 3.4) hurt(o, 12 * pw(f), f.x, f.z, 16, f);
-      } else {                          // ⚡ rayo encadenado al más cercano (y salta a otro)
+      } else {                          // rayo encadenado al más cercano (y salta a otro)
         f.atkCd = 0.55; f.ch.set('cast'); f.actT = 0.3; sfx('power');
         if (t && d < 7) {
           zap(f.x, f.z, t.x, t.z, TEAMS[f.s.arm].hex); hurt(t, 8 * pw(f), f.x, f.z, 4, f); t.stun = Math.max(t.stun, 0.35);
@@ -487,9 +488,9 @@ export function runBrawl(view, seats, opts = {}) {
       for (let i = pickups.length - 1; i >= 0; i--) {
         const p = pickups[i]; p.m.rotation.y += dt * 3; p.m.position.y = 0.7 + Math.sin(world.t * 4) * 0.12;
         for (const f of fighters) if (f.alive && !f.falling && Math.hypot(f.x - p.m.position.x, f.z - p.m.position.z) < 0.8) {
-          if (p.kind === 'car') { mountCar(f); view.floatWorld(fxAt(f.x, f.z, 2.3), '🏎️ ¡AL COCHE!', '#fde047', true); sfx('power'); }
-          else if (p.kind === 'hp') { f.hp = Math.min(f.maxHp, f.hp + 25); view.floatWorld(fxAt(f.x, f.z, 2.3), '+25 ❤', '#86efac'); sfx('heal'); }
-          else { f.power = 6; view.floatWorld(fxAt(f.x, f.z, 2.3), '⚡ ¡POTENCIA!', '#fdba74'); }
+          if (p.kind === 'car') { mountCar(f); view.floatWorld(fxAt(f.x, f.z, 2.3), `${ico('ui_car')} ¡AL COCHE!`, '#fde047', true); sfx('power'); }
+          else if (p.kind === 'hp') { f.hp = Math.min(f.maxHp, f.hp + 25); view.floatWorld(fxAt(f.x, f.z, 2.3), `+25 ${ico('ui_heart')}`, '#86efac'); sfx('heal'); }
+          else { f.power = 6; view.floatWorld(fxAt(f.x, f.z, 2.3), `${ico('ui_turbo')} ¡POTENCIA!`, '#fdba74'); }
           world.fx.burst(fxAt(p.m.position.x, p.m.position.z, 0.7), p.kind === 'hp' ? 0x22c55e : p.kind === 'car' ? 0xffd23f : 0xf97316, 20, 5, 0.1);
           p.m.removeFromParent(); pickups.splice(i, 1); break;
         }
@@ -509,7 +510,7 @@ export function runBrawl(view, seats, opts = {}) {
         if (k >= 1) {
           const n = L.dice ? 1 + Math.floor(Math.random() * 6) : 0, dmg = (L.dice ? n * 5 : 15) * pw(L.f);
           world.fx.burst(fxAt(L.x1, L.z1, 0.4), L.dice ? 0xffffff : 0xff6a00, 30, 8, 0.15); world.fx.ring(fxAt(L.x1, L.z1, 0.1), 0xffaa00, 2.6); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.35);
-          if (L.dice) view.floatWorld(fxAt(L.x1, L.z1, 2), '🎲 ' + n, n >= 5 ? '#fde047' : '#fff', n >= 5);
+          if (L.dice) view.floatWorld(fxAt(L.x1, L.z1, 2), `${ico('ui_dice')} ` + n, n >= 5 ? '#fde047' : '#fff', n >= 5);
           for (const o of enemies(L.f)) if (Math.hypot(o.x - L.x1, o.z - L.z1) < 1.7) hurt(o, dmg, L.x1, L.z1, 10, L.f);
           L.m.removeFromParent(); lobs.splice(i, 1);
         }
