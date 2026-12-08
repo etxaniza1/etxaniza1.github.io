@@ -148,6 +148,12 @@ body[data-mode="start"] #hud, body[data-mode="battle"] #hud { display: none; }
 #btnA { right: 0; bottom: 0; width: 104px; height: 104px; background: var(--pink); font-size: 38px !important; }
 #btnB { right: 112px; bottom: 0; width: 76px; height: 76px; background: #1ba3ff; }
 #btnC { right: 14px; bottom: 114px; width: 76px; height: 76px; background: var(--vio); }
+#btnA .ammo { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); display: flex; gap: 3px; }
+#btnA .ammo i { display: block; width: 22px; height: 8px; border-radius: 4px; background: var(--ink); border: 2px solid var(--ink); overflow: hidden; }
+#btnA .ammo b { display: block; height: 100%; width: 100%; background: #ffd23f; }
+#btnC { background: conic-gradient(var(--vio) var(--sup, 0%), #3b2a6b 0) !important; }
+#btnC.ready { box-shadow: 0 6px 0 var(--ink), 0 0 0 4px #ffd23f, 0 0 22px #ffd23f; animation: supPulse .8s infinite alternate; }
+@keyframes supPulse { to { transform: scale(1.07); } }
 #bBtns button.on { transform: translateY(4px) scale(.94); box-shadow: 0 2px 0 var(--ink); }
 #battleUI.watch #joyZone, #battleUI.watch #bBtns { display: none; }
 @media (hover: hover) and (pointer: fine) { #joyZone { display: none; } #bBtns { opacity: .7; } }
