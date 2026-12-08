@@ -2,9 +2,10 @@
 import { TEAMS, CLASSES, charOf, ITEMS, ITEM_KEYS, EVENTS, EVENT_KEYS, EVENT_EVERY, EVENT_LASTS, ABILITY_CHARGE } from './data.js';
 import { RING, ENTRY, META, SEGUROS, SALIDAS, salidaOf, ringIndex, cellKey, fichaPos, ringPos } from './board.js';
 import { sleep } from './view.js';
-export const CHAOS_EVERY = 7;   // cada cuántas rondas aparece la casilla CHAOS
+export const MINI_EVERY = 3;   // cada cuántas rondas hay minijuego para los 4 (estilo fiesta)
 import { runBrawl, vsSplash } from './stage.js';
-import { runRace } from './race.js';
+import { playMinigame } from './mini/index.js';
+import { sfx, music } from './audio.js';
 import * as Bot from './bot.js';
 
 export const rnd = n => Math.floor(Math.random() * n);
@@ -203,7 +204,6 @@ export class Game {
     p.fichas[fi] = to;
     this.sync();
     // pasar por encima de la casilla CHAOS también la activa
-    if (this.chaosCell !== null) for (let s = from + 1; s < to && s <= ENTRY; s++) if (ringIndex(p.arm, s) === this.chaosCell) { await this.chaosGame(pi, fi); if (this.over) return; break; }
     await this.resolveLanding(pi, fi);
   }
 
@@ -259,7 +259,6 @@ export class Game {
     }
     if (rival && this.isSafe(g)) this.say('🛡️ Casilla segura: aquí no se pelea.');
     // casilla CHAOS: minijuego para todos
-    if (this.chaosCell === g) { await this.chaosGame(pi, fi); return; }
     // eventos de caos
     if (this.event && this.event.id === 'lava' && this.event.cells.has(g)) {
       this.view.burst(f.obj.position.x, f.obj.position.z, 0xf97316, 18, 0.09);
@@ -308,7 +307,9 @@ export class Game {
       this.hud.setMode('battle');
       const seats = [side(A, fi, false), side(D, vf, true)];
       if (!watch) await vsSplash(seats, 'DUELO');
+      if (!watch) music('battle');
       const order = await runBrawl(this.view, seats, { fast: watch, time: watch ? 14 : 25, title: 'DUELO' });
+      music('board');
       result = order[0] === 0 ? 'attacker' : 'defender';
       this.hud.setMode('board');
     }
@@ -335,30 +336,23 @@ export class Game {
     p.fichas.forEach((f, fi) => { if (f < META && f > bp) { bp = f; best = fi; } });
     return best;
   }
-  async chaosGame(pi, fi) {
-    this.chaosCell = null; this.view.syncChaos(null);
-    const kind = this.lastMinigame === 'race' ? 'ffa' : this.lastMinigame === 'ffa' ? 'race' : (Math.random() < 0.5 ? 'race' : 'ffa');
-    this.lastMinigame = kind;
-    const name = kind === 'race' ? 'CARRERA CHAOS' : 'TODOS CONTRA TODOS';
-    this.view.world.flash('#ff4fd8', 600); this.view.world.shake = 0.8; this.view.world.cheerUp(1);
-    await this.hud.toast('🌀', '¡CHAOS! ' + name, kind === 'race' ? 'Los 4 equipos a la pista. 1º: +20 casillas y habilidad llena. 2º: +10. Último: retrocede 6.' : 'Los 4 equipos a la plataforma de lava. Último en pie: +20 y habilidad llena. 2º: +10. Primero en caer: retrocede 6.', 2600);
-    const seats = this.players.map((p, i) => { const f = i === pi ? fi : this.representative(i); return { pi: i, fi: f, arm: p.arm, ci: f, bot: p.bot, name: p.name }; });
+  // ronda de minijuego para los 4: juega el personaje más adelantado de cada equipo
+  async miniRound() {
+    const seats = this.players.map((p, i) => { const f = this.representative(i); return { pi: i, fi: f, arm: p.arm, ci: f, bot: p.bot, name: p.name }; });
     const watch = seats.every(s => s.bot);
     let order;
     if (watch && this.botDuels === 'skip') order = seats.map((_, i) => i).sort(() => Math.random() - 0.5);
     else {
-      this.hud.setMode('battle');
-      await vsSplash(seats, name);
-      order = kind === 'race' ? await runRace(this.view, seats, { fast: watch }) : await runBrawl(this.view, seats, { ffa: true, fast: watch, title: name });
-      this.hud.setMode('board');
+      this.hud.setMode('battle'); music('battle');
+      ({ order } = await playMinigame(this.view, seats, { fast: watch }));
+      this.hud.setMode('board'); music('board');
     }
     const names = order.map(i => this.players[i].name);
-    await this.hud.toast('🏆', 'Resultado: ' + names.join(' › '), `${names[0]} +20 y habilidad llena · ${names[1]} +10 · ${names[3]} retrocede 6`, 2200);
-    const last = order[3], lf = seats[last].fi, lp = this.players[last];
-    if (lp.fichas[lf] >= 0 && lp.fichas[lf] <= ENTRY) await this.pushBack(last, lf, 6);
+    this.say(`🏆 Minijuego: ${names.join(' › ')}`);
     this.players[order[0]].energy = ABILITY_CHARGE;
-    await this.bonusMove(order[0], 20, 'chaos');
-    if (!this.over) await this.bonusMove(order[1], 10, 'chaos');
+    this.sync();
+    await this.bonusMove(order[0], 12, 'minijuego');
+    if (!this.over) await this.bonusMove(order[1], 6, 'minijuego');
   }
 
   async bonusMove(pi, n, why) {
@@ -473,15 +467,8 @@ export class Game {
     this.round++;
     if (this.items.size < 4) this.placeSpecials(1);
     if (this.event && this.round > this.event.until) { this.say(`${EVENTS[this.event.id].icon} Se acaba: ${EVENTS[this.event.id].name}.`); this.event = null; this.view.syncEvent(null); }
-    if (!this.event && this.round % EVENT_EVERY === 0) await this.startEvent();
-    if (this.chaosCell === null && this.round % CHAOS_EVERY === 0) {
-      const [g] = this.freeCells(1);
-      if (g !== undefined) {
-        this.chaosCell = g; this.view.syncChaos(g);
-        const [x, z] = ringPos(g); this.view.boom(x, z, 0xff4fd8);
-        await this.hud.toast('🌀', '¡Ha aparecido una casilla CHAOS!', 'Quien pase por ella o caiga en ella desata un minijuego para los 4 equipos: carrera o todos contra todos.', 2400);
-      }
-    }
+    if (!this.event && this.round % EVENT_EVERY === 1 && this.round > 1) await this.startEvent();
+    if (this.round % MINI_EVERY === 0 && !this.over) await this.miniRound();
     this.sync();
   }
   async startEvent() {

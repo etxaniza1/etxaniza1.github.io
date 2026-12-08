@@ -1,6 +1,7 @@
 // Interfaz HTML sobre la escena 3D
 import { TEAMS, CLASSES, charOf, ABILITY_CHARGE } from './data.js';
 import { META } from './board.js';
+import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
 
@@ -54,7 +55,7 @@ export class Hud {
       const done = r => { removeEventListener('keydown', key); this.prompt(''); this.hideRoll(); res(r); };
       const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); done({ type: 'roll' }); } };
       addEventListener('keydown', key);
-      roll.onclick = () => done({ type: 'roll' });
+      roll.onclick = () => { sfx('pick'); done({ type: 'roll' }); };
       ab.onclick = () => {
         panel.innerHTML = '<div class="ap-title">Habilidades (gastan toda la energía)</div>' + ability.map(a => {
           const c = charOf(p.arm, a.fi);
@@ -72,7 +73,7 @@ export class Hud {
     const el = $('#toast');
     el.innerHTML = `<div class="t-ic">${icon}</div><div><b>${title}</b><p>${text}</p></div>`;
     el.classList.remove('hidden');
-    el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); sfx('whoosh');
     return new Promise(r => {
       let closed = false;
       const close = () => { if (closed) return; closed = true; el.classList.add('hidden'); r(); };

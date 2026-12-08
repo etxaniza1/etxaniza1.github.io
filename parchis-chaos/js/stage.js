@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TEAMS, charOf } from './data.js';
 import { Character } from './chars.js';
+import { toon, addOutline } from './toon.js';
+import { sfx } from './audio.js';
 
 export const STAGE = new THREE.Vector3(140, 0, 0);   // las arenas están lejos del tablero
 const $ = s => document.querySelector(s);
@@ -101,36 +103,30 @@ export function vsSplash(sides, title) {
 // ---------- arena ----------
 function buildArena(world, R, opts) {
   const g = new THREE.Group(); g.position.copy(STAGE); world.scene.add(g);
-  const plat = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.92, 1.2, 64), new THREE.MeshPhysicalMaterial({ color: 0x1e1b4b, roughness: 0.35, clearcoat: 0.8, metalness: 0.2 }));
-  plat.position.y = -0.6; plat.receiveShadow = true; plat.castShadow = true; g.add(plat);
-  // dibujo del suelo
+  // suelo dibujado
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-  x.fillStyle = '#251a5c'; x.fillRect(0, 0, 512, 512);
-  x.strokeStyle = 'rgba(167,139,250,0.35)'; x.lineWidth = 3;
-  for (let i = 1; i < 6; i++) { x.beginPath(); x.arc(256, 256, i * 46, 0, Math.PI * 2); x.stroke(); }
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; x.beginPath(); x.moveTo(256, 256); x.lineTo(256 + Math.cos(a) * 256, 256 + Math.sin(a) * 256); x.stroke(); }
-  x.font = '120px "Lilita One"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,79,216,0.25)'; x.fillText(opts.ffa ? 'CHAOS' : 'VS', 256, 262);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const top = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.3, clearcoat: 1 }));
-  top.rotation.x = -Math.PI / 2; top.position.y = 0.005; top.receiveShadow = true; g.add(top);
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(R, 0.09, 8, 96), new THREE.MeshBasicMaterial({ color: opts.ffa ? 0xff4fd8 : 0x22d3ee }));
-  edge.rotation.x = Math.PI / 2; edge.position.y = 0.05; g.add(edge);
+  const A = opts.ffa ? ['#ffb347', '#ffa02e'] : ['#7c6cff', '#6a58f5'];
+  for (let i = 0; i < 16; i++) { x.fillStyle = A[i % 2]; x.beginPath(); x.moveTo(256, 256); x.arc(256, 256, 300, i / 16 * Math.PI * 2, (i + 1) / 16 * Math.PI * 2); x.fill(); }
+  x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 10;
+  for (const r of [70, 160, 240]) { x.beginPath(); x.arc(256, 256, r, 0, Math.PI * 2); x.stroke(); }
+  x.font = (opts.ffa ? '84px' : '110px') + ' "Lilita One"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 14; x.strokeStyle = '#1b1035'; x.strokeText(opts.ffa ? 'CHAOS' : 'VS', 256, 262); x.fillStyle = '#ffe14d'; x.fillText(opts.ffa ? 'CHAOS' : 'VS', 256, 262);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2;
+  const side = toon(opts.ffa ? 0xff8c1a : 0x5b4bd6);
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.96, 0.8, 48), [side, toon(0xffffff, { map: tex }), side]);
+  plat.position.y = -0.4; plat.receiveShadow = true; g.add(plat); addOutline(plat, 0.06);
+  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.3, 5, 12), toon(0xa86b3c)); cliff.position.y = -3.3; g.add(cliff); addOutline(cliff, 0.06);
   const pillars = [];
   if (!opts.ffa) {
     // muro de energía
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.6, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.6, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
     wall.position.y = 0.8; g.add(wall);
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2 + Math.PI / 4, r = R * 0.48;
-      const p = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.8, 1.1, 3, 0.15), new THREE.MeshPhysicalMaterial({ color: 0x7c3aed, roughness: 0.3, clearcoat: 1, emissive: 0x4c1d95, emissiveIntensity: 0.3 }));
-      p.position.set(Math.cos(a) * r, 0.9, Math.sin(a) * r); p.castShadow = true; p.receiveShadow = true; g.add(p);
+      const p = new THREE.Mesh(new RoundedBoxGeometry(1.1, 1.3, 1.1, 2, 0.12), toon([0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15][i]));
+      p.position.set(Math.cos(a) * r, 0.65, Math.sin(a) * r); p.castShadow = true; p.receiveShadow = true; g.add(p); addOutline(p, 0.05);
       pillars.push({ x: STAGE.x + p.position.x, z: STAGE.z + p.position.z, r: 0.75 });
     }
   }
-  // lava/vacío debajo
-  const below = new THREE.Mesh(new THREE.CircleGeometry(R * 3, 48), new THREE.MeshBasicMaterial({ color: opts.ffa ? 0xff3d00 : 0x0b0420, transparent: true, opacity: opts.ffa ? 0.6 : 1 }));
-  below.rotation.x = -Math.PI / 2; below.position.y = -6; g.add(below);
-  if (opts.ffa) { const glow = new THREE.PointLight(0xff5a1f, 30, 20); glow.position.y = -4; g.add(glow); }
   return { group: g, pillars, dispose: () => world.scene.remove(g) };
 }
 
@@ -154,17 +150,18 @@ export function runBrawl(view, seats, opts = {}) {
       const r = ffa ? R * 0.55 : R * 0.55;
       const x = STAGE.x + Math.cos(a) * r, z = STAGE.z + Math.sin(a) * r * (ffa ? 1 : 0.2);
       ch.root.position.set(x, 0, z); world.scene.add(ch.root);
+      const wpn = weaponMesh(cls.id, TEAMS[s.arm].hex); wpn.position.set(0.5, 0.75, 0.15); wpn.scale.setScalar(1.1); ch.root.add(wpn);
       const maxHp = 100 + (s.bonusHp || 0);
-      return { i, s, cls, ch, x, y: 0, z, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, hp: maxHp, maxHp, alive: true, atkCd: 0.5, dashCd: 0, abCd: 2, dashT: 0, chargeT: 0, inv: 0, shield: 0, stun: 0, dmgMul: s.dmg || 1, power: 0, face: 0, aiT: 0, aiDir: Math.random() < 0.5 ? 1 : -1, mines: 0, falling: false, elimAt: null, hits: 0, actT: 0 };
+      return { i, s, cls, ch, wpn, swing: 0, x, y: 0, z, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, hp: maxHp, maxHp, alive: true, atkCd: 0.5, dashCd: 0, abCd: 2, dashT: 0, chargeT: 0, inv: 0, shield: 0, stun: 0, dmgMul: s.dmg || 1, power: 0, face: 0, aiT: 0, aiDir: Math.random() < 0.5 ? 1 : -1, mines: 0, falling: false, elimAt: null, hits: 0, actT: 0 };
     });
     // en duelo, el humano a la izquierda de la pantalla
     if (!ffa) { const L = fighters.find(f => !f.s.bot) || fighters[0]; const other = fighters.find(f => f !== L); L.x = STAGE.x - R * 0.55; L.z = STAGE.z; other.x = STAGE.x + R * 0.55; other.z = STAGE.z; }
     for (const f of fighters) { f.ch.root.position.set(f.x, 0, f.z); f.face = Math.atan2(STAGE.x - f.x, STAGE.z - f.z); f.ch.root.rotation.y = f.face; }
     const humanF = fighters.find(f => !f.s.bot);
     const hud = new BattleHud(view, fighters, opts.title || (ffa ? 'TODOS CONTRA TODOS' : 'DUELO'));
-    const input = human ? new Input({ a: '👊<small>Ataque</small>', b: '💨<small>Esquiva</small>', c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
+    const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : '👊', b: '💨<small>Esquiva</small>', c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
-    $('#bHelp').textContent = human ? 'Mueve con el joystick (WASD). 👊 Ataque: cerca golpea, lejos dispara (J/Espacio). 💨 Esquiva (L/Shift). Habilidad (K).' : 'Duelo entre bots…';
+    $('#bHelp').textContent = human ? `Mueve con el joystick (WASD). ${humanF ? humanF.cls.weaponIcon + ' ' + humanF.cls.weapon : 'Arma'} (J/Espacio). 💨 Esquiva (L/Shift). Habilidad (K).` : 'Duelo entre bots…';
     const ts = opts.fast ? 1.8 : 1;
     // cámara
     world.cut();
@@ -176,19 +173,19 @@ export function runBrawl(view, seats, opts = {}) {
       let cx = 0, cz = 0; for (const f of pts) { cx += f.x; cz += f.z; } cx /= pts.length; cz /= pts.length;
       let spread = 0; for (const f of pts) spread = Math.max(spread, Math.hypot(f.x - cx, f.z - cz));
       const tilt = world.portrait ? 62 : 52;
-      const d = world.fitDist(Math.max(4.2, spread + 3), tilt);
+      const d = world.fitDist(Math.max(5.6, spread + 3.4), tilt);
       return world.orbitShot(cx * 0.7 + STAGE.x * 0.3, cz * 0.7 + STAGE.z * 0.3 - 0.8, d, tilt, 0, 0.6);
     };
     world.flash('#fff', 400);
     const bullets = [], mines = [], pickups = [];
     let time = TIME, intro = 1.3, outro = -1, pickT = 3, order = [];
-    hud.banner(ffa ? '¡TODOS CONTRA TODOS!<small>El último en pie gana. ¡No te caigas!</small>' : '¡A PELEAR!', 1200);
+    hud.banner(ffa ? '¡TODOS CONTRA TODOS!<small>El último en pie gana. ¡No te caigas!</small>' : '¡A PELEAR!', 1200); sfx('go');
 
     const alive = () => fighters.filter(f => f.alive);
     const enemies = f => fighters.filter(o => o !== f && o.alive && !o.falling);
     const nearest = f => { let b = null, bd = 1e9; for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; b = o; } } return [b, bd]; };
     const fxAt = (x, z, y = 0.8) => new THREE.Vector3(x, y, z);
-    const kbMul = f => ffa ? 1 + (1 - f.hp / f.maxHp) * 1.8 : 1;
+    const kbMul = f => ffa ? 0.55 + (1 - f.hp / f.maxHp) * 1.3 : 1;
 
     const hurt = (f, dmg, fromX, fromZ, kb, by) => {
       if (!f.alive || f.inv > 0 || f.falling) return false;
@@ -198,7 +195,9 @@ export function runBrawl(view, seats, opts = {}) {
       const dx = f.x - fromX, dz = f.z - fromZ, l = Math.hypot(dx, dz) || 1, k = kb * kbMul(f);
       f.kx += dx / l * k; f.kz += dz / l * k; f.stun = Math.max(f.stun, 0.18 + kb * 0.015);
       f.ch.set('hit'); f.ch.flash(0.2); f.actT = 0.25;
-      world.fx.burst(fxAt(f.x, f.z), 0xfff1a8, 14, 6, 0.09); world.hitStop = 0.05; world.shake = Math.max(world.shake, 0.25 + dmg * 0.01);
+      world.fx.burst(fxAt(f.x, f.z), 0xfff1a8, 14, 6, 0.09); world.hitStop = 0.05 + dmg * 0.002; world.shake = Math.max(world.shake, 0.25 + dmg * 0.01);
+      f.ch.squash(0.3 + dmg * 0.01); sfx(dmg >= 14 ? 'bigHit' : 'hit'); if (!f.s.bot || (by && !by.s.bot)) world.punch(0.4 + dmg * 0.03);
+      if (!f.s.bot) { const v = document.getElementById('vignette'); if (v) { v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); } }
       view.floatWorld(fxAt(f.x, f.z, 2.2), '-' + dmg, by && !by.s.bot ? '#fde047' : '#fca5a5', dmg >= 15);
       if (by) by.hits++;
       if (f.hp <= 0 && !ffa) ko(f, dx / l, dz / l);
@@ -210,7 +209,7 @@ export function runBrawl(view, seats, opts = {}) {
       f.ch.set('tumble'); f.kx = dx * 14; f.kz = dz * 14; f.vy = 9;
       world.timeScale = 0.35; setTimeout(() => world.timeScale = 1, 700);
       world.fx.burst(fxAt(f.x, f.z), TEAMS[f.s.arm].hex, 50, 10, 0.16); world.fx.ring(fxAt(f.x, f.z, 0.1), 0xffffff, 4);
-      hud.banner('¡K.O.!', 900); world.cheerUp(1);
+      hud.banner('¡K.O.!', 900); world.cheerUp(1); sfx('ko'); world.punch(1.5);
     };
     const shoot = (f, target, off = 0, dmg = 8, speed = 15, size = 0.14) => {
       const tx = target ? target.x : f.x + Math.sin(f.face), tz = target ? target.z : f.z + Math.cos(f.face);
@@ -221,25 +220,51 @@ export function runBrawl(view, seats, opts = {}) {
       bullets.push({ m, x: f.x + Math.cos(ang) * 0.6, z: f.z + Math.sin(ang) * 0.6, vx: Math.cos(ang) * speed, vz: Math.sin(ang) * speed, owner: f, dmg: dmg * f.dmgMul * (f.power > 0 ? 1.6 : 1), life: 1.1, col });
       f.face = Math.atan2(tx - f.x, tz - f.z); f.ch.set('shoot'); f.actT = 0.25;
     };
+    // arma única de cada personaje
+    const pw = f => f.dmgMul * (f.power > 0 ? 1.6 : 1);
     const attack = f => {
       if (f.atkCd > 0) return;
-      const [t, d] = nearest(f);
-      if (t && d < 1.7) {
-        // golpe cuerpo a cuerpo: golpea a todos los que tenga delante
-        f.face = Math.atan2(t.x - f.x, t.z - f.z); f.ch.set('punch'); f.actT = 0.3; f.atkCd = 0.38;
-        f.kx += Math.sin(f.face) * 4; f.kz += Math.cos(f.face) * 4;
-        for (const o of enemies(f)) {
-          const dx = o.x - f.x, dz = o.z - f.z, dd = Math.hypot(dx, dz);
-          if (dd < 1.8 && (dx * Math.sin(f.face) + dz * Math.cos(f.face)) / (dd || 1) > 0.2) hurt(o, 11 * f.dmgMul * (f.power > 0 ? 1.6 : 1), f.x, f.z, 8, f);
-        }
-        world.fx.ring(fxAt(f.x + Math.sin(f.face) * 0.8, f.z + Math.cos(f.face) * 0.8, 0.6), 0xffffff, 1.2, 0.2);
-      } else { shoot(f, t); f.atkCd = 0.3; }
+      const [t, d] = nearest(f); const id = f.cls.id;
+      if (t) f.face = Math.atan2(t.x - f.x, t.z - f.z);
+      f.swing = 1;
+      if (id === 'tirador') {          // 🧨 petardo que explota en área
+        f.atkCd = 0.5; shoot(f, t, 0, 9, 13, 0.16); bullets[bullets.length - 1].kind = 'rocket'; sfx('shoot');
+      } else if (id === 'toro') {      // 🔨 martillazo: golpe en arco con onda expansiva
+        f.atkCd = 0.62; f.ch.set('punch'); f.actT = 0.35;
+        const hx = f.x + Math.sin(f.face) * 1.1, hz = f.z + Math.cos(f.face) * 1.1;
+        setTimeout(() => {
+          if (!f.alive) return;
+          world.fx.ring(fxAt(hx, hz, 0.1), 0xffe08a, 2.4, 0.35); world.fx.dust(fxAt(hx, hz, 0.1), 12, 0xffffff); sfx('bigHit'); world.punch(0.5);
+          for (const o of enemies(f)) if (Math.hypot(o.x - hx, o.z - hz) < 1.5) hurt(o, 16 * pw(f), f.x, f.z, 11, f);
+        }, 140 / ts);
+      } else if (id === 'zarza') {     // 🪃 bumerán que va y vuelve
+        if (f.boomer) return;
+        f.atkCd = 0.4; f.ch.set('shoot'); f.actT = 0.25; f.wpn.visible = false; sfx('dash');
+        const m = weaponMesh('zarza', TEAMS[f.s.arm].hex); m.scale.setScalar(1.6); world.scene.add(m);
+        const ang = Math.atan2(Math.cos(f.face), Math.sin(f.face));
+        f.boomer = { m, x: f.x, z: f.z, dx: Math.cos(ang), dz: Math.sin(ang), t: 0, hit: new Set() };
+      } else {                          // ⚡ rayo encadenado al más cercano (y salta a otro)
+        f.atkCd = 0.55; f.ch.set('cast'); f.actT = 0.3; sfx('power');
+        if (t && d < 7) {
+          zap(f.x, f.z, t.x, t.z, TEAMS[f.s.arm].hex); hurt(t, 8 * pw(f), f.x, f.z, 4, f); t.stun = Math.max(t.stun, 0.35);
+          const [t2] = nearest(t); if (t2 && t2 !== f && Math.hypot(t2.x - t.x, t2.z - t.z) < 4) { zap(t.x, t.z, t2.x, t2.z, 0xfde047); hurt(t2, 5 * pw(f), t.x, t.z, 3, f); }
+        } else zap(f.x, f.z, f.x + Math.sin(f.face) * 4, f.z + Math.cos(f.face) * 4, TEAMS[f.s.arm].hex);
+      }
+    };
+    const zaps = [];
+    const zap = (x0, z0, x1, z1, col) => {
+      const pts = []; const n = 8;
+      for (let k = 0; k <= n; k++) { const t = k / n; pts.push(new THREE.Vector3(x0 + (x1 - x0) * t + (k && k < n ? rnd(-0.3, 0.3) : 0), 1.0 + (k && k < n ? rnd(-0.3, 0.3) : 0), z0 + (z1 - z0) * t + (k && k < n ? rnd(-0.3, 0.3) : 0))); }
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 16, 0.06, 4);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff })); world.scene.add(m);
+      const m2 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 16, 0.15, 4), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6 })); world.scene.add(m2);
+      zaps.push({ m, m2, t: 0.16 }); world.fx.burst(fxAt(x1, z1, 1), col, 10, 4, 0.08);
     };
     const dash = (f, dx, dz) => {
       if (f.dashCd > 0) return;
       if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(f.face); dz = Math.cos(f.face); }
       const l = Math.hypot(dx, dz); f.dvx = dx / l; f.dvz = dz / l;
-      f.dashT = 0.2; f.dashCd = 0.9; f.inv = 0.25; f.ch.set('dash'); f.actT = 0.2;
+      f.dashT = 0.2; f.dashCd = 0.9; f.inv = 0.25; f.ch.set('dash'); f.actT = 0.2; sfx('dash');
       world.fx.dust(fxAt(f.x, f.z, 0.1), 8);
     };
     const ability = f => {
@@ -251,7 +276,7 @@ export function runBrawl(view, seats, opts = {}) {
       else if (id === 'zarza') {
         for (let k = 0; k < 3; k++) {
           const a = f.face + (k - 1) * 1.6, mx = f.x + Math.sin(a) * 1.2, mz = f.z + Math.cos(a) * 1.2;
-          const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: TEAMS[f.s.arm].hex, emissiveIntensity: 0.8 }));
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), toon(0x18181b, { emissive: TEAMS[f.s.arm].hex, emissiveIntensity: 0.8 }));
           m.position.set(mx, 0.22, mz); world.scene.add(m); m.castShadow = true;
           mines.push({ m, x: mx, z: mz, owner: f, arm: 0.6 });
         }
@@ -291,9 +316,10 @@ export function runBrawl(view, seats, opts = {}) {
       f.atkCd -= dt; f.dashCd -= dt; f.abCd -= dt; f.inv -= dt; f.shield -= dt; f.stun -= dt; f.power -= dt; f.actT -= dt;
       if (f.falling) {
         f.vy -= 25 * dt; f.y += f.vy * dt; f.x += f.kx * dt * 0.5; f.z += f.kz * dt * 0.5;
+        if (f.y < -3 && !f.splashed) { f.splashed = true; world.fx.burst(fxAt(f.x, f.z, -3), 0xe0f7ff, 26, 5, 0.14, 0.9, 7); sfx('splash'); }
         if (f.y < -7 && f.alive) {
           f.alive = false; f.elimAt = time; order.unshift(f.i);
-          world.fx.burst(fxAt(f.x, f.z, -5), 0xff5a1f, 40, 8, 0.15); hud.banner(`¡${f.cls.name} cae!`, 900); world.cheerUp(1);
+          hud.banner(`¡${f.cls.name} al agua!`, 900); world.cheerUp(1);
         }
       } else if (!f.alive) {
         f.vy -= 25 * dt; f.y = Math.max(0, f.y + f.vy * dt); f.x += f.kx * dt; f.z += f.kz * dt; f.kx *= Math.pow(0.1, dt); f.kz *= Math.pow(0.1, dt);
@@ -328,6 +354,23 @@ export function runBrawl(view, seats, opts = {}) {
       f.ch.root.position.set(f.x, f.y, f.z);
       f.ch.root.rotation.y = lerpA(f.ch.root.rotation.y, f.face, Math.min(1, dt * 14));
       f.ch.ring.material.color.setHex(f.shield > 0 ? 0x67e8f9 : TEAMS[f.s.arm].hex);
+      // animación del arma
+      f.swing = Math.max(0, f.swing - dt * 4);
+      const sw = Math.sin(f.swing * Math.PI);
+      if (f.cls.id === 'toro') { f.wpn.rotation.x = -sw * 2.2 + 0.2; f.wpn.position.set(0.5, 0.65 + sw * 0.3, 0.15); }
+      else if (f.cls.id === 'tirador') { f.wpn.position.set(0.45, 0.9, 0.2 - sw * 0.25); }
+      else if (f.cls.id === 'nube') { f.wpn.rotation.x = sw * 1.2; f.wpn.userData.star && (f.wpn.userData.star.rotation.y += dt * 4); }
+      if (f.boomer) {
+        const B = f.boomer; B.t += dt;
+        const out = B.t < 0.45;
+        if (out) { B.x += B.dx * 15 * dt; B.z += B.dz * 15 * dt; } else { const dx = f.x - B.x, dz = f.z - B.z, l = Math.hypot(dx, dz) || 1; B.x += dx / l * 16 * dt; B.z += dz / l * 16 * dt; if (l < 0.7) { B.m.removeFromParent(); f.boomer = null; f.wpn.visible = true; } if (out !== B.wasOut) B.hit.clear(); }
+        B.wasOut = out;
+        if (f.boomer) {
+          B.m.position.set(B.x, 1.0, B.z); B.m.rotation.y += dt * 25;
+          for (const o of enemies(f)) if (!B.hit.has(o) && Math.hypot(o.x - B.x, o.z - B.z) < 0.8) { B.hit.add(o); hurt(o, 9 * pw(f), B.x, B.z, 6, f); }
+          for (const p of arena.pillars) if (Math.hypot(B.x - p.x, B.z - p.z) < p.r) B.t = Math.max(B.t, 0.45);
+        }
+      }
       f.ch.update(dt);
     };
     const finish = () => {
@@ -336,6 +379,8 @@ export function runBrawl(view, seats, opts = {}) {
       hud.dispose();
       for (const f of fighters) f.ch.dispose();
       for (const b of bullets) world.scene.remove(b.m);
+      for (const f of fighters) if (f.boomer) f.boomer.m.removeFromParent();
+      for (const z of zaps) { z.m.removeFromParent(); z.m2.removeFromParent(); }
       for (const m of mines) world.scene.remove(m.m);
       for (const p of pickups) world.scene.remove(p.m);
       arena.dispose();
@@ -362,7 +407,7 @@ export function runBrawl(view, seats, opts = {}) {
         pickT = rnd(3, 5);
         const a = Math.random() * Math.PI * 2, r = Math.random() * R * 0.6;
         const kind = Math.random() < 0.55 ? 'hp' : 'pow';
-        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), new THREE.MeshStandardMaterial({ color: kind === 'hp' ? 0x22c55e : 0xf97316, emissive: kind === 'hp' ? 0x16a34a : 0xea580c, emissiveIntensity: 1.2 }));
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), toon(kind === 'hp' ? 0x22c55e : 0xf97316, { emissive: kind === 'hp' ? 0x16a34a : 0xea580c, emissiveIntensity: 0.5 }));
         m.position.set(STAGE.x + Math.cos(a) * r, 0.7, STAGE.z + Math.sin(a) * r); world.scene.add(m);
         pickups.push({ m, kind });
       }
@@ -384,6 +429,7 @@ export function runBrawl(view, seats, opts = {}) {
         } else ctl = f.alive && !f.falling ? ai(f, dt) : { mx: 0, mz: 0 };
         step(f, ctl, dt);
       }
+      for (let i = zaps.length - 1; i >= 0; i--) { const z = zaps[i]; z.t -= dt; z.m2.material.opacity = z.t * 4; if (z.t <= 0) { z.m.removeFromParent(); z.m2.removeFromParent(); zaps.splice(i, 1); } }
       // balas
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
@@ -393,6 +439,10 @@ export function runBrawl(view, seats, opts = {}) {
         let dead = b.life <= 0;
         for (const p of arena.pillars) if (Math.hypot(b.x - p.x, b.z - p.z) < p.r) { dead = true; world.fx.burst(b.m.position, 0xc4b5fd, 6, 3, 0.06); }
         if (!dead) for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 0.55) { hurt(o, b.dmg, b.x - b.vx * 0.05, b.z - b.vz * 0.05, 5, b.owner); dead = true; break; }
+        if (dead && b.kind === 'rocket') {
+          world.fx.burst(b.m.position, 0xff6a00, 26, 7, 0.14); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xffaa00, 2.2); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.25);
+          for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 1.5) hurt(o, b.dmg * 0.6, b.x, b.z, 7, b.owner);
+        }
         if (dead) { world.scene.remove(b.m); bullets.splice(i, 1); }
       }
       // minas
@@ -425,3 +475,26 @@ export function runBrawl(view, seats, opts = {}) {
 }
 
 function lerpA(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
+
+// ---------- armas: modelo que lleva cada personaje ----------
+export function weaponMesh(id, hex) {
+  const g = new THREE.Group();
+  const ol = m => { addOutline(m, 0.025); m.castShadow = true; return m; };
+  if (id === 'tirador') {      // lanzapetardos: tubo con boca de color
+    const tube = ol(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.75, 12), toon(0x374151))); tube.rotation.x = Math.PI / 2; g.add(tube);
+    const ring = ol(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 6, 14), toon(hex))); ring.position.z = 0.36; g.add(ring);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 10), toon(0xef4444)); tip.rotation.x = Math.PI / 2; tip.position.z = 0.42; g.add(tip);
+  } else if (id === 'toro') {  // martillo gigante
+    const h = ol(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), toon(0x8b5a2b))); h.position.y = 0.5; g.add(h);
+    const head = ol(new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.38, 0.38, 2, 0.08), toon(hex))); head.position.y = 1.05; g.add(head);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.1, 0.42), toon(0xffc93c)); band.position.y = 1.05; g.add(band);
+  } else if (id === 'zarza') { // bumerán de pinchos
+    const b = ol(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.07, 6, 16, Math.PI * 1.2), toon(hex))); b.rotation.x = Math.PI / 2; g.add(b);
+    for (let k = 0; k < 4; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), toon(0xe5e7eb)); const a = k / 3 * Math.PI * 1.2; sp.position.set(Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38); sp.rotation.z = -Math.PI / 2; sp.rotation.y = -a; g.add(sp); }
+  } else {                     // varita de rayos
+    const st = ol(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 8), toon(0xf5f5f4))); st.position.y = 0.45; g.add(st);
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: 0xfde047 })); star.position.y = 0.98; g.add(star); addOutline(star, 0.03);
+    g.userData.star = star;
+  }
+  return g;
+}

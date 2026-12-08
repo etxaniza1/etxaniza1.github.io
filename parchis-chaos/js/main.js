@@ -6,19 +6,26 @@ import { Hud } from './hud.js';
 import { Game } from './game.js';
 import { loadModels } from './chars.js';
 import { runBrawl, vsSplash } from './stage.js';
-import { runRace } from './race.js';
+import { playMinigame } from './mini/index.js';
+import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
-const cfg = { arm: 1, goal: 2, botDuels: 'fast', quality: isMobile ? 'fast' : 'hd', speed: +(qs.get('speed') || 1) };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('parchisArena2') || '{}')); } catch (e) {}
+const cfg = { arm: 1, goal: 2, botDuels: 'fast', quality: 'auto', speed: +(qs.get('speed') || 1) };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('parchisArena3') || '{}')); } catch (e) {}
 if (qs.get('bd')) cfg.botDuels = qs.get('bd');
 if (qs.get('goal')) cfg.goal = +qs.get('goal');
 if (qs.get('start')) cfg.start = +qs.get('start');
-if (qs.get('q')) cfg.quality = qs.get('q');
-const save = () => { try { localStorage.setItem('parchisArena2', JSON.stringify({ arm: cfg.arm, goal: cfg.goal, botDuels: cfg.botDuels, quality: cfg.quality })); } catch (e) {} };
+if (qs.get('q')) cfg.quality = { hd: 'alta', fast: 'baja' }[qs.get('q')] || qs.get('q');
+const save = () => { try { localStorage.setItem('parchisArena3', JSON.stringify({ arm: cfg.arm, goal: cfg.goal, botDuels: cfg.botDuels, quality: cfg.quality })); } catch (e) {} };
 
 let world, view;
+unlockAudio();
+function muteBtn() {
+  const b = $('#muteBtn'); if (!b) return;
+  const draw = () => b.textContent = isMuted() ? '🔇' : '🔊';
+  draw(); b.onclick = () => { setMuted(!isMuted()); draw(); };
+}
 async function boot() {
   const fill = $('#bootFill');
   await loadModels(p => { fill.style.width = (10 + p * 80) + '%'; });
@@ -31,13 +38,14 @@ async function boot() {
   view.placeAll({ players: preview, occupants: () => [], isShielded: () => false, itemIcon: () => '' });
   view.placedOnce = true;
   $('#boot').classList.add('hidden');
+  muteBtn();
   if (qs.get('auto')) return start();
   $('#start').classList.remove('hidden');
   drawStart();
 }
 
 function drawStart() {
-  $('#roster').innerHTML = CLASSES.map((_, ci) => charOf(cfg.arm, ci)).map(c => `<div class="ro"><div class="ic">${c.icon}</div><b>${c.name}</b><small>${c.role}</small></div>`).join('');
+  $('#roster').innerHTML = CLASSES.map((_, ci) => charOf(cfg.arm, ci)).map(c => `<div class="ro"><div class="ic">${c.icon}</div><b>${c.name}</b><small>${c.role}</small><span class="wp">${c.weaponIcon} ${c.weapon}</span></div>`).join('');
   $('#teamSeg').innerHTML = TEAMS.map((t, i) => `<button data-arm="${i}" style="--pc:${t.css}" class="${i === cfg.arm ? 'sel' : ''}">${t.name}</button>`).join('');
   document.querySelectorAll('[data-arm]').forEach(b => b.onclick = () => { cfg.arm = +b.dataset.arm; drawStart(); });
   document.querySelectorAll('[data-goal]').forEach(b => { b.classList.toggle('sel', +b.dataset.goal === cfg.goal); b.onclick = () => { cfg.goal = +b.dataset.goal; drawStart(); }; });
@@ -49,6 +57,7 @@ function drawStart() {
 
 async function start() {
   save();
+  sfx('go'); music('board');
   $('#start').classList.add('hidden');
   document.body.dataset.mode = 'board';
   const allBots = qs.get('bots') === 'all';
@@ -69,8 +78,7 @@ async function start() {
     hud.setMode('battle');
     let r;
     if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO' }); }
-    else if (test === 'ffa') { await vsSplash(seatsT, 'TODOS CONTRA TODOS'); r = await runBrawl(view, seatsT, { ffa: true }); }
-    else { await vsSplash(seatsT, 'CARRERA CHAOS'); r = await runRace(view, seatsT, {}); }
+    else r = (await playMinigame(view, seatsT, { id: { ffa: 'pelea', race: 'carrera' }[test] || test, fast: allBots, skipIntro: !!qs.get('nointro') })).order;
     hud.setMode('board'); hud.msg('Resultado: ' + r.map(i => game.players[i].name).join(' › '));
     window.__testResult = r;
     return;

@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { TEAMS, ROSTER } from './data.js';
 import { autoRig, instantiate, Animator } from './rig.js';
+import { toToon, toon, addOutline } from './toon.js';
 
 const rigs = {};
 
@@ -22,14 +23,14 @@ export async function loadModels(onProgress) {
   let done = 0;
   await Promise.all(ids.map(id => new Promise(res => {
     loader.load('assets/models/' + manifest[id] + '?v=' + (window.__APP_V || 1), g => {
-      try { rigs[id] = autoRig(g.scene); } catch (e) { console.warn('Auto-rig falló', id, e); }
+      try { rigs[id] = autoRig(g.scene); rigs[id].mat = toToon(rigs[id].mat); } catch (e) { console.warn('Auto-rig falló', id, e); }
       done++; onProgress && onProgress(done / ids.length); res();
     }, undefined, err => { console.warn('GLB no cargado', id, err); done++; res(); });
   })));
   return Object.keys(rigs);
 }
 
-const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...extra });
+const mat = (color, extra = {}) => toon(color, extra);
 const ringGeo = new THREE.RingGeometry(0.34, 0.46, 40);
 const blobGeo = new THREE.CircleGeometry(0.42, 24);
 let blobTex = null;
@@ -60,23 +61,33 @@ export class Character {
       this.body.add(this.inst.mesh);
       this.anim = new Animator(this.inst);
       this.meshes = [this.inst.mesh];
+      addOutline(this.inst.mesh, 0.022);
     } else {
       this.proc = buildProcedural(this.body, ci, team, height);
       this.meshes = [];
       this.body.traverse(o => { if (o.isMesh) { o.castShadow = true; this.meshes.push(o); } });
+      for (const m of this.meshes.slice()) addOutline(m, 0.02);
     }
     this.height = height;
-    this.flashT = 0;
+    this.flashT = 0; this.sq = 0; this.sqv = 0;
     this.state = 'idle';
   }
   set(state, speed = 1) { this.state = state; if (this.anim) this.anim.set(state, speed); }
+  // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
+  squash(k = 0.35) { this.sqv -= k * 14; }
   update(dt) {
     if (this.anim) this.anim.update(dt);
+    if (this.sq !== 0 || this.sqv !== 0) {
+      this.sqv += (-this.sq * 260 - this.sqv * 14) * Math.min(dt, 0.033); this.sq += this.sqv * Math.min(dt, 0.033);
+      if (Math.abs(this.sq) < 0.002 && Math.abs(this.sqv) < 0.02) { this.sq = 0; this.sqv = 0; }
+      const k = Math.max(-0.5, Math.min(0.5, this.sq));
+      this.body.scale.set(1 - k * 0.6, 1 + k, 1 - k * 0.6);
+    }
     else if (this.proc) this.proc(dt, this.state);
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0 && Math.floor(this.flashT * 30) % 2 === 0;
-      for (const m of this.meshes) if (m.material.emissive) { m.material.emissive.setHex(on ? 0xffffff : 0x000000); m.material.emissiveIntensity = on ? 0.8 : 1; }
+      for (const m of this.meshes) if (m.material.emissive) { m.material.emissive.setHex(on ? 0xffffff : 0x000000); m.material.emissiveIntensity = on ? 1 : 1; }
     }
   }
   // parpadeo blanco al recibir daño (clona el material para no afectar a otros)
