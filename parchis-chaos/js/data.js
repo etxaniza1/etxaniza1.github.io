@@ -80,7 +80,7 @@ export const EVENTS = {
   tormenta: { name: 'Tormenta de cajas', icon: '🎁', desc: 'Llueven cajas de objetos por todo el tablero.' },
 };
 export const EVENT_KEYS = Object.keys(EVENTS);
-export const EVENT_EVERY = 2;   // un evento nuevo cada N rondas
+export const EVENT_EVERY = 3;   // un evento nuevo cada N rondas
 export const EVENT_LASTS = 2;   // dura N rondas
 
 export const DUEL_TIME = 10;    // segundos del minicombate
