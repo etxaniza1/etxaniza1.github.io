@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <title>Parchís Arena</title>
-<script>window.__APP_V = '3';</script>
-<link rel="stylesheet" href="style.css?v=3">
+<script>window.__APP_V = '4';</script>
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -19,11 +19,11 @@
 <canvas id="c"></canvas>
 <div id="labels"></div>
 
-<div id="boot"><div class="logo">Parchís <b>Arena</b></div><div class="bb"><div class="bf" id="bootFill"></div></div><div class="bm" id="bootMsg">Cargando personajes…</div></div>
+<div id="boot"><div class="logo">Parchís<b>ARENA</b></div><div class="bb"><div class="bf" id="bootFill"></div></div><div class="bm" id="bootMsg">Cargando personajes…</div></div>
 
 <div id="start" class="hidden">
   <div class="start-box">
-    <div class="logo">Parchís <b>Arena</b></div>
+    <div class="logo">Parchís<b>ARENA</b></div>
     <div class="tagline">El parchís de siempre… pero cada ficha pelea.</div>
     <div id="roster"></div>
     <div class="field"><div class="flabel">Tu equipo</div><div class="seg" id="teamSeg"></div></div>
@@ -31,7 +31,7 @@
       <div class="seg"><button data-goal="2">Corta · 2</button><button data-goal="3">Media · 3</button><button data-goal="4">Clásica · 4</button></div>
     </div>
     <div class="field"><div class="flabel">Gráficos</div>
-      <div class="seg"><button data-q="hd">HD</button><button data-q="fast">Rápido</button></div>
+      <div class="seg"><button data-q="auto">Auto</button><button data-q="alta">Alta</button><button data-q="baja">Baja</button></div>
     </div>
     <div class="field"><div class="flabel">Duelos entre bots</div>
       <div class="seg"><button data-bd="fast">Verlos rápido</button><button data-bd="skip">Saltarlos</button></div>
@@ -40,13 +40,15 @@
     <button id="howBtn" class="btn link">¿Cómo se juega?</button>
     <div id="how" class="how hidden">
       <p><b>Parchís clásico:</b> sacas con un 5 (y si puedes, es obligatorio), el 6 repite y con tres 6 seguidos el último que moviste vuelve a casa. Dos fichas tuyas juntas hacen barrera. Llegar a meta da +10. Gana quien meta antes 2, 3 o 4 personajes según la duración (en Corta y Media cada equipo empieza con un personaje ya fuera).</p>
-      <p><b>Duelos:</b> si caes donde hay un rival, los dos personajes saltan a la arena de combate. 👊 Ataque (cerca golpea, lejos dispara), 💨 esquiva y la habilidad de cada personaje. Gana quien deja al otro K.O. o tiene más vida al acabar el tiempo. El perdedor vuelve a casa. Ganar atacando da +20; defender con éxito, +10.</p>
-      <p><b>Casilla CHAOS 🌀:</b> cada 7 rondas aparece en el tablero. Quien pase por ella o caiga en ella desata un minijuego para los 4 equipos: una carrera de obstáculos o un todos contra todos sobre lava. Premios: 1º +20 y habilidad llena, 2º +10, último retrocede 6.</p>
+      <p><b>Duelos en el tablero:</b> si caes donde hay un rival, se abre un ruedo ahí mismo y peleáis sobre el tablero mientras los demás miran. Ataca con tu arma, 💨 esquiva y usa la habilidad de cada personaje. Gana quien deja al otro K.O. o tiene más vida al acabar el tiempo. El perdedor vuelve a casa. Ganar atacando da +20; defender con éxito, +10.</p>
+      <p><b>Minijuegos 🎰:</b> cada 3 rondas la ruleta elige un minijuego para los 4 equipos: Suelo que se hunde, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca o Todos contra todos. Premios: 1º +12 casillas y habilidad llena, 2º +6.</p>
+      <p><b>Armas:</b> cada personaje pelea con la suya: 🧨 lanzapetardos (explota en área), 🔨 martillo gigante (golpe con onda), 🪃 bumerán de pinchos (va y vuelve) y ⚡ varita de rayos (salta de un rival a otro).</p>
       <p><b>Casillas seguras 🛡️:</b> la cúpula azul protege: allí no se pelea.</p>
       <p><b>Habilidades:</b> ganas 1 de energía por turno. Con la barra llena, antes de tirar, uno de tus personajes puede usar su habilidad en el tablero: 🎯 disparo, 💥 empujón, 🪤 trampa o 🛡️ escudo.</p>
-      <p><b>Cajas ?:</b> dan objetos: 🚀 bazuca y ❤️ vida extra para el próximo duelo, ⚡ turbo para la próxima tirada, 🫧 burbuja protectora.</p>
-      <p><b>Eventos:</b> cada 3 rondas pasa algo en el tablero: suelo de lava, bumpers, cañonazos o lluvia de cajas.</p>
-      <p><b>Controles de las batallas:</b> en móvil, arrastra en la mitad izquierda para moverte y usa los botones de la derecha. En ordenador: WASD o flechas para moverte, J/Espacio ataque (o saltar en la carrera), L/Shift esquiva (o turbo) y K habilidad.</p>
+      <p><b>Cajas ?:</b> dan objetos: 🚀 bazuca y ❤️ vida extra para el próximo duelo, ⚡ turbo para la próxima tirada, 🫧 burbuja protectora y 🏎️ coche (el personaje avanza 4 más en el coche de su equipo y atropella a los rivales que pille).</p>
+      <p><b>Coches de equipo:</b> 🔥 Petardo GT (Rojo), 🦈 Tiburoneta (Azul), 🌿 Cortacésped Turbo (Verde) y ⚡ Taxi Rayo (Amarillo). En los duelos puede caer una caja de coche: 5 segundos arrollando todo.</p>
+      <p><b>Eventos:</b> de vez en cuando pasa algo en el tablero: suelo de lava, bumpers, cañonazos o lluvia de cajas.</p>
+      <p><b>Controles de las batallas:</b> en móvil, arrastra en la mitad izquierda para moverte y usa los botones de la derecha. En ordenador: WASD o flechas para moverte, J/Espacio arma o empujar (o saltar en la carrera), L/Shift esquiva (o turbo) y K habilidad.</p>
     </div>
   </div>
 </div>
@@ -62,7 +64,7 @@
     <div id="actions">
       <div id="diceVal" class="hidden"></div>
       <button id="abilityBtn" class="btn hidden">⚡ Habilidad</button>
-      <button id="rollBtn" class="btn primary hidden">🎲 Tirar</button>
+      <button id="rollBtn" class="btn hidden"><span class="dots">🎲</span>TIRAR</button>
       <button id="cancelBtn" class="btn hidden">Cancelar</button>
     </div>
   </div>
@@ -80,8 +82,13 @@
 <div id="bigBanner"></div>
 <div id="vs" class="hidden"></div>
 <div id="flash"></div>
+<div id="vignette"></div>
+<div id="wipe"></div>
+<div id="miniCard" class="hidden"></div>
+<div id="miniRes" class="hidden"></div>
+<button id="muteBtn" aria-label="Sonido">🔊</button>
 <div id="endScreen" class="hidden"></div>
 
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

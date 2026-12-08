@@ -12,28 +12,28 @@ export const TEAMS = [
 export const CLASSES = [
   {
     id: 'tirador', name: 'Chispa', role: 'Disparo', icon: '🎯',
-    ability: 'Disparo', abilityIcon: '🎯',
+    ability: 'Disparo', abilityIcon: '🎯', weapon: 'Lanzapetardos', weaponIcon: '🧨',
     boardDesc: 'Dispara a un rival que esté de 1 a 6 casillas por delante: retrocede 5.',
     duelDesc: 'Ráfaga de 3 balas en abanico.',
     hp: 3, speed: 5.2,
   },
   {
     id: 'toro', name: 'Titán', role: 'Empujón', icon: '💥',
-    ability: 'Empujón', abilityIcon: '💥',
+    ability: 'Empujón', abilityIcon: '💥', weapon: 'Martillo gigante', weaponIcon: '🔨',
     boardDesc: 'Embiste a un rival a 1 o 2 casillas (delante o detrás): lo empuja 4 hacia atrás.',
     duelDesc: 'Carga rápida: si choca, quita 1 vida y lanza lejos al rival.',
     hp: 4, speed: 4.6,
   },
   {
     id: 'zarza', name: 'Zarza', role: 'Trampas', icon: '🪤',
-    ability: 'Trampa', abilityIcon: '🪤',
+    ability: 'Trampa', abilityIcon: '🪤', weapon: 'Bumerán de pinchos', weaponIcon: '🪃',
     boardDesc: 'Deja una trampa en su casilla (si no es segura). El rival que caiga en ella vuelve a casa.',
     duelDesc: 'Suelta una mina que explota al pisarla.',
     hp: 3, speed: 5.0,
   },
   {
     id: 'nube', name: 'Nube', role: 'Cura y escudo', icon: '💚',
-    ability: 'Escudo', abilityIcon: '🛡️',
+    ability: 'Escudo', abilityIcon: '🛡️', weapon: 'Varita de rayos', weaponIcon: '⚡',
     boardDesc: 'Escuda a todas tus fichas a 4 casillas o menos hasta tu próximo turno: no las pueden comer.',
     duelDesc: 'Recupera 1 vida y se protege 1,5 s.',
     hp: 3, speed: 5.0,
@@ -69,6 +69,7 @@ export const ITEMS = {
   turbo: { name: 'Turbo', icon: '⚡', desc: 'Tu próxima tirada suma +2.' },
   escudo: { name: 'Burbuja', icon: '🫧', desc: 'Esta ficha no puede ser comida hasta tu próximo turno.' },
   vida: { name: 'Corazón', icon: '❤️', desc: 'En el próximo duelo empiezas con +2 vidas.' },
+  coche: { name: 'Coche', icon: '🏎️', desc: 'Su próximo movimiento va en el coche del equipo: +4 casillas y atropella a los rivales por los que pase (retroceden 3).' },
 };
 export const ITEM_KEYS = Object.keys(ITEMS);
 

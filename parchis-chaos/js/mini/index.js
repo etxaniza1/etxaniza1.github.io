@@ -1,0 +1,63 @@
+// Ruleta de minijuegos + tarjeta de instrucciones + lanzador
+import { runMini } from './common.js';
+import { HUNDIR, DADOS, BOMBA, CORONA, COCHES } from './games.js';
+import { runBrawl } from '../stage.js';
+import { runRace } from '../race.js';
+import { sfx } from '../audio.js';
+
+const $ = s => document.querySelector(s);
+const PUSH_HELP = 'Mueve con el joystick o WASD.';
+export const MINIS = [
+  HUNDIR, DADOS, BOMBA, CORONA, COCHES,
+  { id: 'carrera', title: 'CARRERA LOCA', icon: '🏁', desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: 'A los lados: A/D o joystick · ⤴️ Saltar: J/Espacio · 💨 Turbo: L/Shift', legacy: (v, s, o) => runRace(v, s, o) },
+  { id: 'pelea', title: 'TODOS CONTRA TODOS', icon: '⚔️', desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: 'Mover: WASD/joystick · 👊 Atacar: J · 💨 Esquivar: L · Habilidad: K', legacy: (v, s, o) => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o }) },
+];
+for (const m of MINIS) if (!m.controls) m.controls = PUSH_HELP + ' ' + (m.help || '').replace(/^Muévete \(WASD\/joystick\)\. /, '');
+export const byId = id => MINIS.find(m => m.id === id);
+
+let lastIds = [];
+// ruleta: va saltando entre minijuegos y se para en uno
+async function roulette(def, fast) {
+  const el = $('#miniCard');
+  el.innerHTML = `<div class="mc-head">¡MINIJUEGO!</div><div class="mc-wheel">${MINIS.map(m => `<div class="mc-slot" data-id="${m.id}"><span>${m.icon}</span><small>${m.title}</small></div>`).join('')}</div><div class="mc-body hidden"></div>`;
+  el.classList.remove('hidden'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  const slots = [...el.querySelectorAll('.mc-slot')];
+  const target = MINIS.indexOf(def);
+  const total = (fast ? 1 : 2) * MINIS.length + target;
+  let i = 0, delay = fast ? 40 : 60;
+  for (let k = 0; k <= total; k++) {
+    slots.forEach((s, j) => s.classList.toggle('on', j === k % MINIS.length));
+    sfx('click', 0.01);
+    await new Promise(r => setTimeout(r, delay));
+    if (k > total - 6) delay *= 1.35;
+    i = k;
+  }
+  slots[target].classList.add('win'); sfx('fanfare');
+  await new Promise(r => setTimeout(r, fast ? 300 : 600));
+}
+async function introCard(def, fast, human) {
+  const el = $('#miniCard');
+  const body = el.querySelector('.mc-body');
+  el.querySelector('.mc-wheel').classList.add('hidden');
+  el.querySelector('.mc-head').textContent = def.icon + ' ' + def.title;
+  body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">🎮 ${def.controls}</div><div class="mc-prize">🏆 1º: +12 casillas y habilidad llena · 🥈 2º: +6</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
+  body.classList.remove('hidden');
+  await new Promise(res => {
+    let done = false; const go = () => { if (done) return; done = true; sfx('pick'); res(); };
+    const b = $('#mcGo'); if (b) b.onclick = go;
+    const key = e => { if (e.code === 'Space' || e.key === 'Enter') { removeEventListener('keydown', key); go(); } };
+    addEventListener('keydown', key);
+    setTimeout(go, human ? 12000 : fast ? 1200 : 2600);
+  });
+  el.classList.add('hidden');
+}
+// elige un minijuego (sin repetir los 2 últimos), presenta y juega. Devuelve el orden final.
+export async function playMinigame(view, seats, { fast = false, id = null, skipIntro = false } = {}) {
+  const pool = MINIS.filter(m => !lastIds.includes(m.id));
+  const def = (id && byId(id)) || pool[Math.floor(Math.random() * pool.length)];
+  lastIds = [def.id, ...lastIds].slice(0, 2);
+  const human = seats.some(s => !s.bot);
+  if (!skipIntro) { await roulette(def, fast); await introCard(def, fast, human); }
+  const order = def.legacy ? await def.legacy(view, seats, { fast }) : await runMini(view, seats, def, { fast });
+  return { order, def };
+}
