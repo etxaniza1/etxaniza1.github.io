@@ -1579,7 +1579,7 @@ function miiPose(p, dt) {
   P.tp += clamp(M.acc.z * 0.006, -0.12, 0.12); P.tr += clamp(-M.acc.x * 0.008, -0.14, 0.14);
   if (m) { P.hr += clamp(-vL * 0.012, -0.12, 0.12); P.tr += clamp(-vL * 0.016, -0.14, 0.14); P.tp += clamp(vF * 0.005, 0, 0.05); }   // update 8: el cuerpo se inclina hacia donde viaja
   // --- regates (curvas de autor) ---
-  if (m) { miiMovePose(p, m, P); if (p.c.bones) { P.hr *= 0.5; P.tr *= 0.5; P.hx *= 0.55; P.hp *= 0.6; P.tw *= 0.7; P.dy = (P.dy || 0) * 0.6; } hy += P.dy || 0; }   // FLAME: cuerpo articulado → regates menos exagerados
+  if (m) { miiMovePose(p, m, P); if (p.c.bones) { P.hr *= 0.5; P.tr *= 0.5; P.hx *= 0.55; P.hp *= 0.6; P.tw *= 0.7; P.dy = (P.dy || 0) * 1.25; } hy += P.dy || 0; }   // FLAME: cuerpo articulado → regates menos exagerados
   if (p.pump > 0 && st === 'ground') { const k = Math.sin(Math.PI * clamp(1 - p.pump / 0.38, 0, 1)); hy += 0.07 * k; P.hp -= 0.2 * k; P.tp -= 0.12 * k; P.lp -= 0.2 * k; }
   // --- aire ---
   if (p.air) miiAirPose(p, P), hy += P.dy || 0;
@@ -1636,10 +1636,11 @@ function miiPose(p, dt) {
   R.head.scale.set(invx, inv, invx);   // cancela el squash del tronco; la cabeza no pulsa
   p.body.updateMatrixWorld(true);
   // --- balón y manos ---
+  if (p.c.bones) miiFeet(p, dt, gait);   // FLAME: pies primero (el balón choca con las piernas)
   miiBall(p, dt); if (p.c.bones && p.hasBall) flameBallReach(p);
   miiEyes(p, dt);
   miiHands(p, dt, defending, lose, gait);
-  miiFeet(p, dt, gait);
+  if (!p.c.bones) miiFeet(p, dt, gait);
   miiLimbs(p, dt);
 }
 // regates: caderas/tronco con anticipación, peso de lado a lado y exageración para que se lean desde las dos cámaras
@@ -1777,8 +1778,21 @@ function flameShoulder(p, s, out) {   // hombro real de FLAME (extremo superior 
   return out.copy(p.limbInfo[s > 0 ? 'handR' : 'handL'].A).applyMatrix4(_sm);
 }
 const FL_REACH = 0.49, _fb = new THREE.Vector3(), _fs = new THREE.Vector3();
+const _cA = new THREE.Vector3(), _cB = new THREE.Vector3(), _cP = new THREE.Vector3();
+function pushOut(c, A, B, r) {   // saca el punto c de la cápsula A-B de radio r (prefiere salir en horizontal)
+  _cB.subVectors(B, A); const t = clamp(_cP.subVectors(c, A).dot(_cB) / Math.max(_cB.lengthSq(), 1e-6), 0, 1);
+  _cP.copy(A).addScaledVector(_cB, t); _cP.subVectors(c, _cP); _cP.y *= 0.3; const d = _cP.length();
+  if (d < r) { if (d < 1e-4) _cP.set(0, 0, 1); else _cP.divideScalar(d); c.addScaledVector(_cP, r - d); return true; } return false;
+}
+function flameBallBody(p) {   // el balón no atraviesa el tronco ni las piernas
+  const b = p.mii.ball, R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
+  _cA.set(0, 0.1, -0.01).applyMatrix4(_sm); const top = new THREE.Vector3(0, 0.5, -0.01).applyMatrix4(_sm);
+  pushOut(b.loc, _cA, top, 0.15 + BALL_R);
+  for (const k of ['shoeL', 'shoeR']) { const A = p.limbInfo[k].A.clone().applyMatrix4(_sm), F2 = R[k].position.clone(); F2.y += 0.08; pushOut(b.loc, A, F2, 0.055 + BALL_R); }
+}
 function flameBallReach(p) {   // el balón agarrado nunca se aleja más de lo que llega el brazo (si no, el brazo se estiraba como un chicle)
   const b = p.mii.ball, held = b.mode === 'contact' || b.mode === 'hold' || (b.mode === 'move' && b.mphase === 'carry');
+  if (p.state === 'ground' && b.mode !== 'none') { flameBallBody(p); if (!held) { outBall(p, b); return; } }
   if (!held) return;
   const hs = b.mode === 'hold' ? [1, -1] : [b.s];
   for (let it = 0; it < 2; it++) for (const s of hs) {
@@ -1826,8 +1840,9 @@ function miiLimbs(p, dt) {
     else { Lb.mesh.visible = false; node.userData.mesh.visible = true; _ld.subVectors(_la, _lt); if (_ld.lengthSq() > 1e-6) { _ld.normalize(); node.quaternion.setFromUnitVectors(_shY, _ld); } }   // pierna rígida que pivota desde la cadera
   }
   if (bones) {   // baja la cadera lo justo para que las rodillas se doblen (se aplica en el siguiente fotograma, con muelle)
-    const tgt = clamp((M.legDrop || 0) + needDrop, 0, 0.16), cur = M.legDrop || 0;
-    M.legDrop = cur + (tgt - cur) * dampT(tgt > cur ? 30 : 8, dt);
+    const base = 0.05 + 0.04 * clamp(M.spd / 7, 0, 1) + (p.move && p.state === 'ground' ? 0.05 : 0) + (p.hasBall && p.state === 'ground' ? 0.02 : 0);   // postura atlética: rodillas flexionadas
+    const tgt = clamp(Math.max((M.legDrop || 0) + needDrop, base), 0, 0.24), cur = M.legDrop || 0;
+    M.legDrop = cur + (tgt - cur) * dampT(tgt > cur ? 26 : 7, dt); if (p.air || p.state !== 'ground') M.legDrop *= 1 - dampT(10, dt);
   }
   for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
@@ -1919,6 +1934,7 @@ function miiHands(p, dt, defending, lose, gait) {
     if (H.hp) { _hd2.subVectors(H.pos, H.hp); const mx = (p.c.bones ? 7 : 11) * dt; if (_hd2.length() > mx) H.pos.copy(H.hp).addScaledVector(_hd2.normalize(), mx); } else H.hp = new THREE.Vector3();   // update 32: limite de velocidad: la mano nunca se teletransporta
     H.hp.copy(H.pos);
     H.prev.copy(H.pos);
+    if (p.c.bones && p.hasBall && lw < 0.5) { _fb.subVectors(H.pos, ballL); const d = _fb.length(), rr = BALL_R + KMII.HAND_R * 0.8; if (d < rr) H.pos.copy(ballL).addScaledVector(d > 1e-4 ? _fb.divideScalar(d) : _fb.set(s, 0, 0), rr); }
     if (p.c.bones) { flameShoulder(p, s, _fs); _fb.subVectors(H.pos, _fs); const d = _fb.length(); if (d > FL_REACH + 0.02) H.pos.copy(_fs).addScaledVector(_fb, (FL_REACH + 0.02) / d); }   // FLAME: la mano siempre al alcance del brazo
     node.position.copy(H.pos);
     if (H.sqI) { H.sq.v += H.sqI * 30; H.sqI = 0; }
@@ -1984,8 +2000,9 @@ function miiFeet(p, dt, gait) {
     LV(s * wide, 0, M.footRest[s].z, out);
     if (m) {
       const u = m.t / m.T, s0 = m.s0;
-      if (m.type === 'btw') { out.z += (s === -s0 ? 0.42 : -0.26) * bump(u, 0.0, 1.05); out.x *= 1.5; }   // pie contrario delante: el balón pasa entre las zapatillas
-      else if (m.type === 'cross' || m.type === 'behind' || m.type === 'crab' || m.type === 'btbk') out.x *= 1.6;
+      if (m.type === 'btw' || m.type === 'btw2') { out.z += (s === -s0 ? 0.42 : -0.26) * bump(u, 0.0, 1.05) * (p.c.bones ? 0.75 : 1); out.x *= p.c.bones ? 2.1 : 1.5; }   // pie contrario delante: el balón pasa entre las zapatillas
+      else if (m.type === 'cross' || m.type === 'behind' || m.type === 'crab' || m.type === 'btbk') out.x *= p.c.bones ? 2.0 : 1.6;
+      else if (p.c.bones) out.x *= 1.5;
       else if (m.type === 'step') out.z += s === s0 ? -0.15 : 0.12;
     }
     if (st === 'steal') out.z += s === (p.camSideCached || 1) ? 0.35 : -0.2;
@@ -2019,7 +2036,8 @@ function miiFeet(p, dt, gait) {
           F.stance = 0; if (F.swing <= 0) { F.swing = 1e-4; F.from.copy(F.plant); F.fromYaw = F.yaw; F.mode = 'gait'; }
           const k = ph / duty, rem = (1 - k) * duty / cad + 0.5 * (1 - duty) / cad;
           _q3.copy(_q2).addScaledVector(p.vel, rem); _q3.y = rp.y;
-          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.pow(Math.sin(Math.PI * k), 0.9) * lerp(0.07, 0.15, clamp(spd / 7, 0, 1));
+          F.pos.lerpVectors(F.from, _q3, eIO(k)); F.pos.y = rp.y; fy = Math.pow(Math.sin(Math.PI * k), 0.9) * (p.c.bones ? lerp(0.12, 0.27, clamp(spd / 7, 0, 1)) : lerp(0.07, 0.15, clamp(spd / 7, 0, 1)));
+          if (p.c.bones) { const kick = Math.sin(Math.PI * clamp(k / 0.55, 0, 1)) * 0.14 * clamp(spd / 7, 0, 1); _q5.copy(p.vel); _q5.y = 0; if (_q5.lengthSq() > 0.01) F.pos.addScaledVector(_q5.normalize(), -kick); }   // talón atrás al despegar
           fyaw = F.fromYaw + wrapA(yaw - F.fromYaw) * eIO(k); pitch = k < 0.35 ? 0.7 * Math.sin(Math.PI * k / 0.35) : -0.35 * Math.sin(Math.PI * (k - 0.35) / 0.65);
           F.lastK = k;
         } else if (F.swing > 0) { F.swing = 0; F.plant.copy(F.pos); F.yaw = fyaw = yaw; F.sqz = 1; }
@@ -2057,7 +2075,7 @@ function miiFeet(p, dt, gait) {
       }
     }
     if (p.c.bones && !air) {   // FLAME: el pie nunca se queda lejos de su sitio (se arrastra en vez de estirar la pierna)
-      const dx = F.pos.x - _q2.x, dz = F.pos.z - _q2.z, d = Math.hypot(dx, dz), RM = 0.3;
+      const dx = F.pos.x - _q2.x, dz = F.pos.z - _q2.z, d = Math.hypot(dx, dz), RM = m ? 0.4 : 0.32;
       if (d > RM) { const k = RM / d; F.pos.x = _q2.x + dx * k; F.pos.z = _q2.z + dz * k; if (!(F.swing > 0)) F.plant.copy(F.pos); }
     }
     // al nodo (local del cuerpo)
