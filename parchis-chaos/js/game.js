@@ -1,7 +1,10 @@
 // Parchís Arena: reglas y flujo de la partida
 import { TEAMS, CLASSES, charOf, ITEMS, ITEM_KEYS, EVENTS, EVENT_KEYS, EVENT_EVERY, EVENT_LASTS, ABILITY_CHARGE } from './data.js';
 import { RING, ENTRY, META, SEGUROS, SALIDAS, salidaOf, ringIndex, cellKey, fichaPos, ringPos } from './board.js';
-import { Duel } from './duel.js';
+import { sleep } from './view.js';
+export const CHAOS_EVERY = 7;   // cada cuántas rondas aparece la casilla CHAOS
+import { runBrawl, vsSplash } from './stage.js';
+import { runRace } from './race.js';
 import * as Bot from './bot.js';
 
 export const rnd = n => Math.floor(Math.random() * n);
@@ -21,7 +24,7 @@ export class Game {
     this.goal = cfg.goal || 4;
     this.round = 1; this.turnNo = 0; this.current = 0;
     this.items = new Set(); this.traps = new Map(); this.event = null; this.over = false; this.winner = null;
-    this.duel = new Duel(view);
+    this.chaosCell = null; this.lastMinigame = null;
     this.botDuels = cfg.botDuels || 'fast';
   }
 
@@ -145,8 +148,8 @@ export class Game {
       }
       const moves = this.legalMoves(pi, v, raw);
       let chosen = null;
-      if (!moves.length) { this.say(`${p.name} no puede mover.`); await this.wait(800); }
-      else if (p.bot) { await this.wait(350); chosen = Bot.chooseMove(this, pi, moves, v); }
+      if (!moves.length) { this.say(`${p.name} no puede mover.`); await this.wait(500); }
+      else if (p.bot) { await this.wait(150); chosen = Bot.chooseMove(this, pi, moves, v); }
       else chosen = moves.length === 1 ? moves[0] : await this.pickMove(pi, moves, `Has sacado ${v}. Toca el personaje que quieres mover.`);
       this.view.hideDice();
       if (chosen) {
@@ -175,10 +178,12 @@ export class Game {
   async exitFicha(pi, fi) {
     const p = this.players[pi], g = salidaOf(p.arm);
     const rivals = this.ringOcc(g).filter(o => o[0] !== pi);
-    p.fichas[fi] = 0;
     this.say(`${p.name} saca a ${this.cn(pi, fi)} a la arena.`);
+    await this.view.runPath(pi, fi, [fichaPos(p.arm, 0, fi)], 6 * this.speed);
+    p.fichas[fi] = 0;
+    this.view.world.fx.ring(this.view.lw(...fichaPos(p.arm, 0, fi)), TEAMS[p.arm].hex, 1.6);
     this.sync();
-    await this.wait(450);
+    await this.wait(200);
     // si ya había 2 en tu salida, te comes al último rival
     if (this.ringOcc(g).length > 2) {
       const victim = rivals.slice().reverse().find(v => !this.isShielded(v[0], v[1]));
@@ -192,23 +197,24 @@ export class Game {
 
   async moveFicha(pi, fi, to) {
     const p = this.players[pi], from = p.fichas[fi];
-    const ms = p.bot ? 150 : 190;
-    for (let s = from + 1; s <= to; s++) {
-      const [x, z] = fichaPos(p.arm, Math.min(s, META), fi);
-      await this.view.hop(pi, fi, x, z, ms / this.speed);
-    }
+    const pts = [];
+    for (let s = from + 1; s <= to; s++) pts.push(fichaPos(p.arm, Math.min(s, META), fi));
+    await this.view.runPath(pi, fi, pts, (p.bot ? 9 : 7.5) * this.speed);
     p.fichas[fi] = to;
     this.sync();
+    // pasar por encima de la casilla CHAOS también la activa
+    if (this.chaosCell !== null) for (let s = from + 1; s < to && s <= ENTRY; s++) if (ringIndex(p.arm, s) === this.chaosCell) { await this.chaosGame(pi, fi); if (this.over) return; break; }
     await this.resolveLanding(pi, fi);
   }
 
   async sendHome(pi, fi) {
     const p = this.players[pi];
     const f = this.view.fichas[pi][fi];
-    this.view.burst(f.obj.position.x, f.obj.position.z, TEAMS[p.arm].hex, 16, 0.09);
+    this.view.boom(f.obj.position.x, f.obj.position.z, TEAMS[p.arm].hex);
     p.fichas[fi] = -1; p.items[fi] = null; p.shield.delete(fi);
+    const [hx, hz] = fichaPos(p.arm, -1, fi);
+    await this.view.launchHome(pi, fi, hx, hz);
     this.sync();
-    await this.wait(400);
   }
   // retrocede n casillas sin pasar de la salida y buscando hueco (máx. 2 por casilla)
   async pushBack(pi, fi, n) {
@@ -227,7 +233,9 @@ export class Game {
     if (at >= META) {
       p.stats.metas++;
       this.say(`🏁 ¡${this.cn(pi, fi)} de ${p.name} llega a la meta! +10`);
-      this.view.burst(0, 0, TEAMS[p.arm].hex, 26, 0.1);
+      this.view.world.fx.confetti(this.view.lw(0, 0, 1.5), 70); this.view.world.fx.beam(this.view.lw(0, 0, 0.4), TEAMS[p.arm].hex, 9, 1.2, 0.8);
+      this.view.world.cheerUp(1);
+      this.view.act(pi, fi, 'victory', 1100);
       if (this.metaCount(p) >= this.goal) { this.over = true; this.winner = p; return; }
       await this.bonusMove(pi, 10, 'meta');
       return;
@@ -238,7 +246,7 @@ export class Game {
     if (this.traps.has(g) && this.traps.get(g) !== pi) {
       this.traps.delete(g);
       this.view.burst(f.obj.position.x, f.obj.position.z, 0x71717a, 20, 0.1);
-      this.view.shake = 0.4;
+      this.view.world.shake = 0.4;
       this.say(`🪤 ¡${this.cn(pi, fi)} de ${p.name} cae en una trampa y vuelve a casa!`);
       await this.sendHome(pi, fi);
       return;
@@ -250,6 +258,8 @@ export class Game {
       return;
     }
     if (rival && this.isSafe(g)) this.say('🛡️ Casilla segura: aquí no se pelea.');
+    // casilla CHAOS: minijuego para todos
+    if (this.chaosCell === g) { await this.chaosGame(pi, fi); return; }
     // eventos de caos
     if (this.event && this.event.id === 'lava' && this.event.cells.has(g)) {
       this.view.burst(f.obj.position.x, f.obj.position.z, 0xf97316, 18, 0.09);
@@ -283,33 +293,72 @@ export class Game {
   async fight(att, def, g) {
     const [pi, fi] = att, [vi, vf] = def;
     const A = this.players[pi], D = this.players[vi];
-    const side = (p, f) => ({ pi: p.idx, fi: f, arm: p.arm, ci: f, bot: p.bot, name: p.name, bonusHp: p.items[f] === 'vida' ? 2 : 0, dmg: p.items[f] === 'bazooka' ? 2 : 1 });
+    const side = (p, f, defender) => ({ pi: p.idx, fi: f, arm: p.arm, ci: f, bot: p.bot, name: p.name, defender, bonusHp: p.items[f] === 'vida' ? 40 : 0, dmg: p.items[f] === 'bazooka' ? 1.5 : 1 });
     this.say(`⚔️ ¡${this.cn(pi, fi)} (${A.name}) contra ${this.cn(vi, vf)} (${D.name})!`);
-    await this.wait(300);
+    const fa = this.view.fichas[pi][fi].obj.position, fd = this.view.fichas[vi][vf].obj.position;
+    this.view.act(pi, fi, 'punch', 500, fd); this.view.act(vi, vf, 'hit', 500);
+    this.view.world.fx.burst(this.view.lw(fd.x, fd.z, 1), 0xfff1a8, 30, 6, 0.12); this.view.world.shake = 0.4;
+    await this.wait(550);
     const watch = A.bot && D.bot;
     let result;
     if (watch && this.botDuels === 'skip') {
-      const sa = CLASSES[fi].hp + (A.items[fi] === 'vida' ? 2 : 0) + (A.items[fi] === 'bazooka' ? 1.5 : 0);
-      const sd = CLASSES[vf].hp + (D.items[vf] === 'vida' ? 2 : 0) + (D.items[vf] === 'bazooka' ? 1.5 : 0) + 0.3;
+      const sa = 3 + (A.items[fi] ? 1 : 0), sd = 3.2 + (D.items[vf] ? 1 : 0);
       result = Math.random() * (sa + sd) < sa ? 'attacker' : 'defender';
     } else {
-      this.hud.setMode('duel');
-      result = await this.duel.run(side(A, fi), side(D, vf), ringPos(g), { fast: watch });
+      this.hud.setMode('battle');
+      const seats = [side(A, fi, false), side(D, vf, true)];
+      if (!watch) await vsSplash(seats, 'DUELO');
+      const order = await runBrawl(this.view, seats, { fast: watch, time: watch ? 14 : 25, title: 'DUELO' });
+      result = order[0] === 0 ? 'attacker' : 'defender';
       this.hud.setMode('board');
     }
-    // los objetos de duelo se gastan
     for (const [p, f] of [[A, fi], [D, vf]]) if (p.items[f] === 'vida' || p.items[f] === 'bazooka') p.items[f] = null;
     if (result === 'attacker') {
       A.stats.duelsWon++; D.stats.duelsLost++;
       this.say(`💥 ${A.name} gana el duelo: ${this.cn(vi, vf)} vuelve a casa. ¡+20!`);
       await this.sendHome(vi, vf);
+      this.view.act(pi, fi, 'victory', 900);
       await this.bonusMove(pi, 20, 'comer');
     } else {
       D.stats.duelsWon++; A.stats.duelsLost++;
       this.say(`🛡️ ${D.name} aguanta: ${this.cn(pi, fi)} de ${A.name} vuelve a casa. ¡${D.name} +10!`);
       await this.sendHome(pi, fi);
+      this.view.act(vi, vf, 'victory', 900);
       await this.bonusMove(vi, 10, 'defensa');
     }
+  }
+
+  // ---------- casilla CHAOS: minijuego para los 4 ----------
+  representative(pi) {
+    const p = this.players[pi];
+    let best = 0, bp = -2;
+    p.fichas.forEach((f, fi) => { if (f < META && f > bp) { bp = f; best = fi; } });
+    return best;
+  }
+  async chaosGame(pi, fi) {
+    this.chaosCell = null; this.view.syncChaos(null);
+    const kind = this.lastMinigame === 'race' ? 'ffa' : this.lastMinigame === 'ffa' ? 'race' : (Math.random() < 0.5 ? 'race' : 'ffa');
+    this.lastMinigame = kind;
+    const name = kind === 'race' ? 'CARRERA CHAOS' : 'TODOS CONTRA TODOS';
+    this.view.world.flash('#ff4fd8', 600); this.view.world.shake = 0.8; this.view.world.cheerUp(1);
+    await this.hud.toast('🌀', '¡CHAOS! ' + name, kind === 'race' ? 'Los 4 equipos a la pista. 1º: +20 casillas y habilidad llena. 2º: +10. Último: retrocede 6.' : 'Los 4 equipos a la plataforma de lava. Último en pie: +20 y habilidad llena. 2º: +10. Primero en caer: retrocede 6.', 2600);
+    const seats = this.players.map((p, i) => { const f = i === pi ? fi : this.representative(i); return { pi: i, fi: f, arm: p.arm, ci: f, bot: p.bot, name: p.name }; });
+    const watch = seats.every(s => s.bot);
+    let order;
+    if (watch && this.botDuels === 'skip') order = seats.map((_, i) => i).sort(() => Math.random() - 0.5);
+    else {
+      this.hud.setMode('battle');
+      await vsSplash(seats, name);
+      order = kind === 'race' ? await runRace(this.view, seats, { fast: watch }) : await runBrawl(this.view, seats, { ffa: true, fast: watch, title: name });
+      this.hud.setMode('board');
+    }
+    const names = order.map(i => this.players[i].name);
+    await this.hud.toast('🏆', 'Resultado: ' + names.join(' › '), `${names[0]} +20 y habilidad llena · ${names[1]} +10 · ${names[3]} retrocede 6`, 2200);
+    const last = order[3], lf = seats[last].fi, lp = this.players[last];
+    if (lp.fichas[lf] >= 0 && lp.fichas[lf] <= ENTRY) await this.pushBack(last, lf, 6);
+    this.players[order[0]].energy = ABILITY_CHARGE;
+    await this.bonusMove(order[0], 20, 'chaos');
+    if (!this.over) await this.bonusMove(order[1], 10, 'chaos');
   }
 
   async bonusMove(pi, n, why) {
@@ -374,15 +423,18 @@ export class Game {
       const [qi, qf] = target, q = this.players[qi];
       const to = this.view.fichas[qi][qf].obj.position;
       if (id === 'tirador') {
-        for (let i = 0; i < 3; i++) this.view.projectile([me.x, me.z], [to.x, to.z], TEAMS[p.arm].hex, 340, 0.4 + i * 0.15);
-        await this.wait(380);
+        this.view.act(pi, fi, 'shoot', 700, to);
+        for (let i = 0; i < 3; i++) { this.view.projectile([me.x, me.z], [to.x, to.z], TEAMS[p.arm].hex, 340, 0.3 + i * 0.15); await sleep(110); }
+        await this.wait(300);
       } else {
         const [sx, sz] = [me.x, me.z];
-        await this.view.hop(pi, fi, to.x, to.z, 160);
-        await this.view.hop(pi, fi, sx, sz, 160);
+        this.view.fichas[pi][fi].ch.set('dash');
+        await this.view.runPath(pi, fi, [[to.x, to.z]], 14);
+        this.view.act(qi, qf, 'hit', 500);
+        await this.view.runPath(pi, fi, [[sx, sz]], 9);
       }
       this.view.burst(to.x, to.z, 0xfde047, 14, 0.08);
-      this.view.shake = 0.3;
+      this.view.world.shake = 0.3;
       const n = id === 'tirador' ? 5 : 4;
       this.say(`💢 ${this.cn(qi, qf)} de ${q.name} retrocede ${n}.`);
       await this.pushBack(qi, qf, n);
@@ -391,10 +443,13 @@ export class Game {
       const mine = [...this.traps].filter(([, o]) => o === pi).map(([k]) => k);
       if (mine.length >= 2) this.traps.delete(mine[0]);
       this.traps.set(g, pi);
+      await this.view.act(pi, fi, 'cast', 500);
       this.say('🪤 Trampa colocada. El rival que caiga aquí vuelve a casa.');
     } else {
       const myG = p.fichas[fi];
       p.fichas.forEach((f, k) => { if (f >= 0 && f < META && Math.abs(f - myG) <= 4) p.shield.add(k); });
+      this.view.world.fx.beam(this.view.lw(me.x, me.z, 0.4), 0x67e8f9, 5, 0.9);
+      await this.view.act(pi, fi, 'cast', 600);
       this.say(`🛡️ Escudo para ${p.shield.size} personaje(s) de ${p.name} hasta su próximo turno.`);
     }
     this.sync();
@@ -404,6 +459,7 @@ export class Game {
   // ---------- rondas, casillas especiales y caos ----------
   freeCells(n) {
     const busy = new Set([...this.items, ...this.traps.keys()]);
+    if (this.chaosCell !== null) busy.add(this.chaosCell);
     this.players.forEach(p => p.fichas.forEach(f => { if (f >= 0 && f <= ENTRY) busy.add(ringIndex(p.arm, f)); }));
     const free = [];
     for (let g = 0; g < RING; g++) if (!SEGUROS.has(g) && !busy.has(g)) free.push(g);
@@ -418,6 +474,14 @@ export class Game {
     if (this.items.size < 4) this.placeSpecials(1);
     if (this.event && this.round > this.event.until) { this.say(`${EVENTS[this.event.id].icon} Se acaba: ${EVENTS[this.event.id].name}.`); this.event = null; this.view.syncEvent(null); }
     if (!this.event && this.round % EVENT_EVERY === 0) await this.startEvent();
+    if (this.chaosCell === null && this.round % CHAOS_EVERY === 0) {
+      const [g] = this.freeCells(1);
+      if (g !== undefined) {
+        this.chaosCell = g; this.view.syncChaos(g);
+        const [x, z] = ringPos(g); this.view.boom(x, z, 0xff4fd8);
+        await this.hud.toast('🌀', '¡Ha aparecido una casilla CHAOS!', 'Quien pase por ella o caiga en ella desata un minijuego para los 4 equipos: carrera o todos contra todos.', 2400);
+      }
+    }
     this.sync();
   }
   async startEvent() {
@@ -429,7 +493,7 @@ export class Game {
     if (id === 'tormenta') this.placeSpecials(8);
     this.event = id === 'tormenta' ? null : ev;
     this.view.syncEvent(this.event);
-    this.view.shake = 0.5;
+    this.view.world.shake = 0.5;
     this.hud.event(this.event ? EVENTS[id] : null);
     await this.hud.toast(EVENTS[id].icon, '¡Caos! ' + EVENTS[id].name, EVENTS[id].desc, 2300);
   }
@@ -442,7 +506,7 @@ export class Game {
     const shots = [...targets].map((g, i) => {
       const [x, z] = ringPos(g); const a = i % 4;
       const c = this.view.layer.cannons.children[a] ? this.view.layer.cannons.children[a].position : { x: 14, z: 14 };
-      return this.view.projectile([c.x, c.z], [x, z], 0x111827, 650, 4).then(() => { this.view.burst(x, z, 0xf97316, 18, 0.1); this.view.shake = 0.35; });
+      return this.view.projectile([c.x, c.z], [x, z], 0x111827, 650, 4).then(() => { this.view.burst(x, z, 0xf97316, 18, 0.1); this.view.world.shake = 0.35; });
     });
     await Promise.all(shots);
     for (const g of targets) for (const [pi, fi] of this.ringOcc(g)) {
