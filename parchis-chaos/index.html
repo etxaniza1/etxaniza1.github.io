@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e0b3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Parchís Chaos</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="start">
+  <div class="start-box">
+    <div class="logo">Parchís <b>Chaos</b></div>
+    <div class="tagline">El Parchís de siempre, hasta que suena el reloj.</div>
+    <div class="host">🎩 <span>Don Azar os da la bienvenida a la feria</span></div>
+
+    <div class="field"><div class="flabel">Jugadores</div>
+      <div class="seg"><button data-count="2">2</button><button data-count="3">3</button><button data-count="4">4</button></div>
+    </div>
+    <div class="field"><div class="flabel">Quién juega (toca para cambiar)</div><div id="seats"></div></div>
+    <div class="field"><div class="flabel">Modo</div>
+      <div class="seg"><button data-mode="caos">🌀 Caos</button><button data-mode="clasico">🎲 Clásico</button></div>
+    </div>
+    <div class="field"><div class="flabel">Velocidad</div>
+      <div class="seg"><button data-speed="1">Normal</button><button data-speed="2">Rápida</button></div>
+    </div>
+    <button id="play" class="btn primary big">¡A jugar!</button>
+    <button id="howBtn" class="btn link">¿Cómo se juega?</button>
+    <div id="how" class="how hidden">
+      <p><b>Lo de siempre:</b> sacas ficha con un 5, el 6 repite (y si no tienes fichas en casa vale 7), comer a un rival te da 20 casillas y llegar a meta te da 10. Dos fichas iguales hacen barrera. Gana quien meta sus 4 fichas.</p>
+      <p><b>Karma 🍀:</b> cada 1 o 2 que sacas te da Karma. Luego puedes gastar 1 para sumar o restar 1 al dado, o 3 para elegir el número.</p>
+      <p><b>El Reloj:</b> arriba ves qué pasa al final de cada ronda: eventos globales, el Bazar 🛒 y las Fiestas 🎪 (minijuegos).</p>
+      <p><b>Casillas especiales:</b> 🌀 Portal (minijuego con medalla), 🎁 Cofre (una decisión), 🛒 Bazar ambulante y 💰 Bote.</p>
+      <p><b>Chispas ✨ y cartas:</b> con Chispas compras Amuletos (máximo 3, se activan solos) y Trucos (máximo 2, se usan una vez). Dos o tres Amuletos del mismo sello dan un bonus extra.</p>
+      <p><b>Botín:</b> al comer eliges 20 casillas o 10 casillas + 4 Chispas.</p>
+      <p><b>Rivalidades 🔥:</b> si dos jugadores se pelean mucho, la rivalidad se declara y hay duelo.</p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header id="reloj"></header>
+  <div id="main">
+    <div id="boardCol">
+      <div id="boardWrap">
+        <canvas id="board"></canvas>
+        <div id="dice"></div>
+        <div id="bubble"></div>
+      </div>
+      <div id="eventBanner" class="hidden"></div>
+    </div>
+    <div id="side">
+      <div id="actions"></div>
+      <div id="players"></div>
+      <div id="me"></div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+<div id="overlays"></div>
+<div id="mg" class="hidden"></div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
