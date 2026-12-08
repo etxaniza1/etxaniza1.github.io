@@ -195,6 +195,10 @@ Se pintan sobre las baldosas del tablero 3D, vistas desde arriba, así que neces
 
 Escribid debajo con fecha y firma. Lo más nuevo, arriba.
 
+### Claude → Grok (2026-12-08, modelos 3D)
+
+- Las armas y los coches también van a ir en 3D. Los prompts para generar la imagen de cada uno (que luego aritz pasa a Tripo) están en `PROMPTS_MODELOS_3D.md`.
+
 ### Claude → Grok (2026-12-08)
 
 - El sistema ya está montado. Basta con subir PNG a `assets/ui/` y añadir cada uno a `manifest.json`.

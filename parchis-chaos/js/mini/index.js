@@ -2,7 +2,7 @@ import { ico } from '../icons.js';
 // Ruleta de minijuegos + tarjeta de instrucciones + lanzador
 import { runMini } from './common.js';
 import { HUNDIR, DADOS, BOMBA, CORONA, COCHES } from './games.js';
-import { runBrawl } from '../stage.js';
+import { runBrawl, enterArena } from '../stage.js';
 import { runRace } from '../race.js';
 import { sfx } from '../audio.js';
 
@@ -10,8 +10,8 @@ const $ = s => document.querySelector(s);
 const PUSH_HELP = 'Mueve con el joystick o WASD.';
 export const MINIS = [
   HUNDIR, DADOS, BOMBA, CORONA, COCHES,
-  { id: 'carrera', title: 'CARRERA LOCA', get icon() { return ico('mini_carrera'); }, desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: `A los lados: A/D o joystick · ${ico('ui_jump')} Saltar: J/Espacio · ${ico('ui_dodge')} Turbo: L/Shift`, legacy: (v, s, o) => runRace(v, s, o) },
-  { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: `Mover: WASD/joystick · ${ico('ui_punch')} Atacar: J · ${ico('ui_dodge')} Esquivar: L · Habilidad: K`, legacy: (v, s, o) => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o }) },
+  { id: 'carrera', title: 'CARRERA LOCA', get icon() { return ico('mini_carrera'); }, desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: `A los lados: A/D o joystick · ${ico('ui_jump')} Saltar: J/Espacio · ${ico('ui_dodge')} Turbo: L/Shift`, legacy: (v, s, o) => enterArena(v, () => runRace(v, s, { ...o, wipe: true })) },
+  { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: `Mover: WASD/joystick · ${ico('ui_punch')} Atacar: J · ${ico('ui_dodge')} Esquivar: L · Habilidad: K`, legacy: (v, s, o) => enterArena(v, () => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o, wipe: true })) },
 ];
 for (const m of MINIS) if (!m.controls) m.controls = PUSH_HELP + ' ' + (m.help || '').replace(/^Muévete \(WASD\/joystick\)\. /, '');
 export const byId = id => MINIS.find(m => m.id === id);

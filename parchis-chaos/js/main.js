@@ -1,11 +1,12 @@
 // Parchís Arena: arranque, menú principal (estilo lobby), modos y partida
 import { TEAMS, CHARACTERS, CHAR, ABILITIES, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR } from './data.js';
 import { World, isMobile } from './world.js';
-import { View, TOP, CELL_POS } from './view.js';
+import { View } from './view.js';
 import { Hud } from './hud.js';
 import { Game } from './game.js';
 import { loadModels } from './chars.js';
-import { runBrawl, vsSplash, weaponMesh } from './stage.js';
+import { loadItems } from './items.js';
+import { runBrawl, vsSplash, weaponMesh, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
 import { profile, saveProfile, owned, collectionCount } from './profile.js';
@@ -59,7 +60,7 @@ function watchOrientation() {
 async function boot() {
   const fill = $('#bootFill');
   await loadIcons();
-  await loadModels(p => { fill.style.width = (10 + p * 80) + '%'; });
+  await Promise.all([loadModels(p => { fill.style.width = (10 + p * 80) + '%'; }), loadItems()]);
   fill.style.width = '95%';
   world = new World($('#c'), cfg.quality);
   view = new View(world);
@@ -237,15 +238,14 @@ async function start() {
     hud.toast = async () => {}; hud.reveal = async () => {}; hud.podium = async () => {}; hud.banner = async () => {};
     if (qs.get('sim') === '2') world.renderer.setAnimationLoop(null);
   }
-  // pruebas directas: ?auto=1&test=duel|bduel|hundir|...
+  // pruebas directas: ?auto=1&test=duel|hundir|...
   const test = qs.get('test');
   if (test) {
     game.sync(); view.placedOnce = true;
     const seatsT = game.players.map((p, i) => game.seat(i));
     hud.setMode('battle');
     let r;
-    if (test === 'bduel') { const p = CELL_POS[22]; r = await runBrawl(view, seatsT.slice(0, 2), { title: '¡DUELO EN EL CIRCUITO!', center: view.lw(p.x, p.z, 0), y0: TOP, R: 3.6 }); }
-    else if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO' }); }
+    if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await enterArena(view, () => runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO', wipe: true })); }
     else r = (await playMinigame(view, seatsT, { id: { ffa: 'pelea', race: 'carrera' }[test] || test, fast: allBots, skipIntro: !!qs.get('nointro') })).order;
     hud.setMode('board'); hud.msg('Resultado: ' + r.map(i => game.players[i].name).join(' › '));
     window.__testResult = r;

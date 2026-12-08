@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { toon, addOutline } from './toon.js';
 
 import { CAR } from './data.js';
+import { itemModel } from './items.js';
 // modelo de un coche: id de CARS (data.js) o índice de malla 0..7
 export const meshOf = id => typeof id === 'number' ? id : (CAR[id] ? CAR[id].mesh : 0);
 export const SEAT_Y = 0.42;   // altura del asiento (el personaje va sentado ahí)
@@ -14,6 +15,8 @@ function part(g, geo, color, x, y, z, ol = 0.03, opts) {
 }
 // El coche mira a +Z.
 export function carMesh(id) {
+  // si hay GLB del coche (assets/models/items.json), se usa ese
+  const glb = typeof id === 'string' && itemModel('car_' + id); if (glb) return glb;
   const arm = meshOf(id);
   const g = new THREE.Group(); const wheels = [];
   const W = (x, z, r = 1) => { const w = part(g, wheelGeo, 0x22202e, x, 0.26 * r, z, 0.03); w.scale.setScalar(r); wheels.push(w); const hub = part(g, new THREE.CylinderGeometry(0.1, 0.1, 0.22, 8).rotateZ(Math.PI / 2), 0xd1d5db, x, 0.26 * r, z, 0); hub.scale.setScalar(r); wheels.push(hub); };

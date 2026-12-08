@@ -2,7 +2,7 @@ import { ico } from './icons.js';
 // Parchís Arena: reglas del circuito (una ficha = un personaje por jugador)
 import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY } from './data.js';
 import { sleep, TOP, N_CELLS } from './view.js';
-import { runBrawl, vsSplash } from './stage.js';
+import { runBrawl, vsSplash, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { sfx, music } from './audio.js';
 import { unlock } from './profile.js';
@@ -344,21 +344,11 @@ export class Game {
       winner = Math.random() * (pw(A) + pw(D)) < pw(A) ? A : D;
       await this.wait(400);
     } else {
-      // el retado se acerca a la casilla del retador
-      if (challenge) { await this.view.teleport(di, this.cellOf(A)); }
-      const [cx, cz] = this.view.cellPos(this.cellOf(A));
-      const center = this.view.lw(cx, cz, 0), R = 3.6;
+      // el duelo se juega en su propia arena, fuera del tablero
       this.hud.setMode('battle');
-      const hidden = [];
-      this.view.pieces.forEach((f, i) => {
-        const w = f.obj.getWorldPosition(f.obj.position.clone());
-        if (i === ai || i === di || Math.hypot(w.x - center.x, w.z - center.z) < R + 0.6) { f.obj.visible = false; hidden.push(f); }
-        else if (!f.busy) f.ch.set('victory');
-      });
       if (!watch) { music('battle'); sfx('fanfare'); await vsSplash([this.seat(ai), this.seat(di)], challenge ? 'RETO' : 'DUELO'); }
-      const order = await runBrawl(this.view, [this.seat(ai), this.seat(di)], { fast: watch, time: watch ? 14 : 25, title: '¡DUELO EN EL CIRCUITO!', center, y0: TOP, R });
-      for (const f of hidden) f.obj.visible = true;
-      this.view.pieces.forEach(f => { if (!f.busy) f.ch.set('idle'); });
+      const order = await enterArena(this.view, () => (this.view.pieces.forEach(f => f.obj.visible = false), runBrawl(this.view, [this.seat(ai), this.seat(di)], { fast: watch, time: watch ? 14 : 25, title: challenge ? 'RETO' : 'DUELO', wipe: true })));
+      this.view.pieces.forEach(f => f.obj.visible = true);
       music('board');
       this.hud.setMode('board');
       winner = order[0] === 0 ? A : D;

@@ -1,0 +1,3 @@
+{
+  "_info": "Armas y coches en GLB. Clave weapon_<id> o car_<id> (lista en NOTAS_ARTE.md) y ruta dentro de assets/models/. Lo que no esté aquí se dibuja con piezas."
+}
