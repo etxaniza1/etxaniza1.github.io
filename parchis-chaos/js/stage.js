@@ -563,7 +563,13 @@ function lerpA(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI
 export function weaponMesh(id, hex, rarity) {
   // si hay GLB del arma (assets/models/items.json), se usa ese
   const w = Object.values(WEAPON).find(o => o.kind === id);
-  const glb = w && itemModel('weapon_' + w.id); if (glb) return glb;
+  const glb = w && itemModel('weapon_' + w.id);
+  if (glb) {
+    if (rarity && rarity !== 'comun') {   // brillo de rareza, igual que en las de piezas
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 20), new THREE.MeshBasicMaterial({ color: RARITIES[rarity].hex })); r.rotation.x = Math.PI / 2; r.position.y = -0.15; glb.add(r);
+    }
+    return glb;
+  }
   const g = new THREE.Group();
   const ol = m => { addOutline(m, 0.025); m.castShadow = true; return m; };
   const M = (geo, c, x = 0, y = 0, z = 0, o = true) => { const m = new THREE.Mesh(geo, toon(c)); m.position.set(x, y, z); if (o) ol(m); g.add(m); return m; };

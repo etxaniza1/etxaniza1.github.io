@@ -11,7 +11,8 @@ const models = {};
 // tamaño final: armas, el lado largo mide 0,85 y apunta a +Z · coches, largo 1,9 mirando a +Z y ruedas en y=0
 const SIZE = { weapon: 0.85, car: 1.9 };
 
-function normalize(scene, kind, cfg) {
+const MELEE = ['weapon_martillo', 'weapon_varita', 'weapon_espada', 'weapon_dado', 'weapon_guitarra'];
+function normalize(scene, kind, cfg, id) {
   const inner = new THREE.Group(); inner.add(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   let box = new THREE.Box3().setFromObject(inner), s = box.getSize(new THREE.Vector3());
@@ -30,6 +31,12 @@ function normalize(scene, kind, cfg) {
   const c = box.getCenter(new THREE.Vector3());
   inner.position.x -= c.x; inner.position.z -= c.z;
   inner.position.y -= kind === 'car' ? box.min.y : c.y;
+  // armas de golpe que vienen de pie (mango abajo; o "grip": true en items.json): más grandes y cogidas por el mango, no por el centro
+  if (kind === 'weapon' && cfg.auto === false && (cfg.grip || MELEE.includes(id))) {
+    const m = cfg.scale ? 1 : 1.3; inner.scale.multiplyScalar(m);
+    inner.position.multiplyScalar(m);
+    inner.position.y += s.y * m * 0.38;
+  }
   return inner;
 }
 
@@ -46,7 +53,7 @@ export async function loadItems(onProgress) {
   await Promise.all(ids.map(id => new Promise(res => {
     const cfg = typeof manifest[id] === 'string' ? { file: manifest[id] } : manifest[id];
     loader.load('assets/models/' + cfg.file + '?v=' + (window.__APP_V || 1), g => {
-      models[id] = normalize(g.scene, id.split('_')[0], cfg);
+      models[id] = normalize(g.scene, id.split('_')[0], cfg, id);
       done++; onProgress && onProgress(done / ids.length); res();
     }, undefined, err => { console.warn('GLB no cargado', id, err); done++; res(); });
   })));
