@@ -1,7 +1,8 @@
 // Minijuegos para los 4 equipos (estilo fiesta): reglas de cada uno sobre el motor común (common.js)
 import { THREE, STAGE, toon, addOutline, sfx, islandDisc, rnd, toward, nearestOf, rankBySurvival, TEAMS } from './common.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { carMesh, spinCar, CARS, SEAT_Y } from '../cars.js';
+import { carMesh, spinCar, SEAT_Y } from '../cars.js';
+import { CAR } from '../data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PUSH = '💥<small>Empujar</small>', JUMP = '⤴️<small>Saltar</small>';
@@ -365,10 +366,10 @@ export const CORONA = {
 // Cada equipo con su coche. Embiste a los demás para tirarlos al mar. El último en la isla gana.
 export const COCHES = {
   id: 'coches', title: 'CHOQUE DE COCHES', icon: '🏎️',
-  desc: 'Cada equipo conduce su coche: Petardo GT, Tiburoneta, Cortacésped Turbo y Taxi Rayo. Embiste a los rivales para tirarlos al mar. ¡El último en la isla gana!',
+  desc: 'Cada uno conduce su coche (o uno de alquiler si no tiene). Embiste a los rivales para tirarlos al mar. ¡El último en la isla gana!',
   help: 'Conduce con el joystick o WASD (el coche gira hacia donde apuntas). 🔥 Turbo (J/Espacio): embestida brutal.',
   buttons: { a: '🔥<small>Turbo</small>' }, time: 50, R: 8.2, lastStanding: true, charH: 1.15,
-  scoreText: p => p.out ? '💦 fuera' : CARS[p.s.arm].icon + ' ' + CARS[p.s.arm].name,
+  scoreText: p => p.out ? '💦 fuera' : p.carDef.icon + ' ' + p.carDef.name,
   spawn: i => [[-1, -1], [1, -1], [1, 1], [-1, 1]][i].map(v => v * 4.2),
   setup(ctx) {
     ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 0x9aa7b8, { icon: '🏎️', curb: 0xffd23f }));
@@ -378,7 +379,9 @@ export const COCHES = {
   },
   afterSpawn(ctx) {
     for (const p of ctx.players) {
-      const car = carMesh(p.s.arm); p.ch.root.add(car); p.car = car;
+      const cid = p.s.car ? p.s.car.id : ['cortacesped', 'golf', 'taxi', 'tiburoneta'][p.i % 4];
+      p.carDef = CAR[cid];
+      const car = carMesh(cid); p.ch.root.add(car); p.car = car;
       p.ch.body.position.y = SEAT_Y - 0.1; p.ch.ring.visible = false;
       p.heading = Math.atan2(STAGE.x - p.x, STAGE.z - p.z); p.face = p.heading; p.speed = 0; p.turbo = 0;
     }

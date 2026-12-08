@@ -1,5 +1,6 @@
-// Parchís Arena: datos (equipos, personajes, objetos, eventos de caos)
+// Parchís Arena (arcade de un personaje): personajes, rarezas, armas, coches, casillas y eventos
 
+// Colores de los 4 jugadores
 export const TEAMS = [
   { name: 'Rojo', hex: 0xef4444, css: '#ef4444', dark: '#7f1d1d', light: '#fecaca' },
   { name: 'Azul', hex: 0x3b82f6, css: '#3b82f6', dark: '#1e3a8a', light: '#bfdbfe' },
@@ -7,81 +8,98 @@ export const TEAMS = [
   { name: 'Amarillo', hex: 0xfacc15, css: '#facc15', dark: '#713f12', light: '#fef08a' },
 ];
 
-// Las 4 fichas de cada equipo son estos 4 personajes (mismo orden para todos).
-// Los GLB de cada personaje se declaran en assets/models/models.json (ver js/chars.js).
-export const CLASSES = [
-  {
-    id: 'tirador', name: 'Chispa', role: 'Disparo', icon: '🎯',
-    ability: 'Disparo', abilityIcon: '🎯', weapon: 'Lanzapetardos', weaponIcon: '🧨',
-    boardDesc: 'Dispara a un rival que esté de 1 a 6 casillas por delante: retrocede 5.',
-    duelDesc: 'Ráfaga de 3 balas en abanico.',
-    hp: 3, speed: 5.2,
-  },
-  {
-    id: 'toro', name: 'Titán', role: 'Empujón', icon: '💥',
-    ability: 'Empujón', abilityIcon: '💥', weapon: 'Martillo gigante', weaponIcon: '🔨',
-    boardDesc: 'Embiste a un rival a 1 o 2 casillas (delante o detrás): lo empuja 4 hacia atrás.',
-    duelDesc: 'Carga rápida: si choca, quita 1 vida y lanza lejos al rival.',
-    hp: 4, speed: 4.6,
-  },
-  {
-    id: 'zarza', name: 'Zarza', role: 'Trampas', icon: '🪤',
-    ability: 'Trampa', abilityIcon: '🪤', weapon: 'Bumerán de pinchos', weaponIcon: '🪃',
-    boardDesc: 'Deja una trampa en su casilla (si no es segura). El rival que caiga en ella vuelve a casa.',
-    duelDesc: 'Suelta una mina que explota al pisarla.',
-    hp: 3, speed: 5.0,
-  },
-  {
-    id: 'nube', name: 'Nube', role: 'Cura y escudo', icon: '💚',
-    ability: 'Escudo', abilityIcon: '🛡️', weapon: 'Varita de rayos', weaponIcon: '⚡',
-    boardDesc: 'Escuda a todas tus fichas a 4 casillas o menos hasta tu próximo turno: no las pueden comer.',
-    duelDesc: 'Recupera 1 vida y se protege 1,5 s.',
-    hp: 3, speed: 5.0,
-  },
+// Personajes (cada uno es un GLB de assets/models/models.json).
+// hp: vida en los duelos · spd: velocidad en peleas · ability: habilidad (botón K) · perk: ventaja pasiva
+export const CHARACTERS = [
+  { key: 'chispa', name: 'Chispa', icon: '🔥', hp: 95, spd: 1.05, ability: 'tirador', perk: 'mecha', perkName: 'Mecha corta', perkDesc: '+20 % de daño con armas explosivas.' },
+  { key: 'sprint', name: 'Sprint', icon: '🤖', hp: 90, spd: 1.15, ability: 'toro', perk: 'piernas', perkName: 'Piernas turbo', perkDesc: 'Avanza +1 casilla en cada tirada.' },
+  { key: 'oni', name: 'Oni', icon: '👹', hp: 105, spd: 1.0, ability: 'toro', perk: 'furia', perkName: 'Furia', perkDesc: '+30 % de daño con menos de la mitad de vida.' },
+  { key: 'tibu', name: 'Tibu', icon: '🦈', hp: 110, spd: 1.0, ability: 'toro', perk: 'mordisco', perkName: 'Mordisco', perkDesc: 'Al ganar un duelo roba el doble de monedas.' },
+  { key: 'robi', name: 'Robi', icon: '🛡️', hp: 100, spd: 0.95, ability: 'nube', perk: 'blindaje', perkName: 'Blindaje', perkDesc: 'Recibe un 20 % menos de daño.' },
+  { key: 'bloque', name: 'Bloque', icon: '🧱', hp: 135, spd: 0.85, ability: 'toro', perk: 'tanque', perkName: 'Tanque', perkDesc: 'Mucha vida, pero lento.' },
+  { key: 'pincho', name: 'Pincho', icon: '🌵', hp: 95, spd: 1.05, ability: 'zarza', perk: 'pinchos', perkName: 'Pinchos', perkDesc: 'Las trampas no le afectan.' },
+  { key: 'gecko', name: 'Gecko', icon: '🦎', hp: 90, spd: 1.1, ability: 'zarza', perk: 'suerte', perkName: 'Suerte de lagarto', perkDesc: 'Las cajas le dan mejores rarezas.' },
+  { key: 'merlin', name: 'Merlín', icon: '🧙', hp: 95, spd: 1.0, ability: 'nube', perk: 'magia', perkName: 'Magia', perkDesc: 'Empieza la partida con un arma Rara.' },
+];
+export const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.key, c]));
+export const ABILITIES = {
+  tirador: { name: 'Ráfaga', icon: '🎯' },
+  toro: { name: 'Embestida', icon: '💥' },
+  zarza: { name: 'Minas', icon: '🪤' },
+  nube: { name: 'Cura y escudo', icon: '💚' },
+};
+
+// Rarezas
+export const RARITIES = {
+  comun: { name: 'Común', color: '#b8c0cc', hex: 0xb8c0cc, mul: 1, order: 0 },
+  rara: { name: 'Rara', color: '#3b9bff', hex: 0x3b9bff, mul: 1.15, order: 1 },
+  epica: { name: 'Épica', color: '#b45cff', hex: 0xb45cff, mul: 1.3, order: 2 },
+  legendaria: { name: 'Legendaria', color: '#ffb020', hex: 0xffb020, mul: 1.5, order: 3 },
+  exclusiva: { name: 'Exclusiva', color: '#ff3d9a', hex: 0xff3d9a, mul: 1.65, order: 4 },
+};
+export const RARITY_KEYS = ['comun', 'rara', 'epica', 'legendaria'];   // las exclusivas solo en eventos
+
+// Armas: kind = comportamiento en las peleas (js/stage.js)
+export const WEAPONS = [
+  { id: 'petardos', name: 'Lanzapetardos', icon: '🧨', kind: 'rocket', rarity: 'comun', boom: true, desc: 'Petardos que explotan en área.' },
+  { id: 'martillo', name: 'Martillo gigante', icon: '🔨', kind: 'hammer', rarity: 'comun', desc: 'Golpe lento con onda expansiva.' },
+  { id: 'bumeran', name: 'Bumerán de pinchos', icon: '🪃', kind: 'boomer', rarity: 'comun', desc: 'Va y vuelve: golpea dos veces.' },
+  { id: 'varita', name: 'Varita de rayos', icon: '⚡', kind: 'zap', rarity: 'rara', desc: 'Rayo que salta de un rival a otro.' },
+  { id: 'confeti', name: 'Escopeta de confeti', icon: '🎉', kind: 'spread', rarity: 'rara', desc: 'Abanico de 5 bolas de confeti.' },
+  { id: 'espada', name: 'Espada de neón', icon: '🗡️', kind: 'sword', rarity: 'rara', desc: 'Tajos muy rápidos cuerpo a cuerpo.' },
+  { id: 'lanzallamas', name: 'Lanzallamas', icon: '🔥', kind: 'flame', rarity: 'epica', boom: true, desc: 'Chorro de fuego a corta distancia.' },
+  { id: 'bomba', name: 'Bombas rebotonas', icon: '💣', kind: 'bomb', rarity: 'epica', boom: true, desc: 'Lanza una bomba en parábola que explota.' },
+  { id: 'laser', name: 'Cañón láser', icon: '🔫', kind: 'laser', rarity: 'legendaria', desc: 'Rayo que atraviesa todo.' },
+  { id: 'dado', name: 'Dado del Caos', icon: '🎲', kind: 'dice', rarity: 'exclusiva', boom: true, desc: 'Lanza un dado gigante: daño del 1 al 6 ×5.' },
+  { id: 'guitarra', name: 'Guitarra sónica', icon: '🎸', kind: 'wave', rarity: 'exclusiva', desc: 'Onda sónica que empuja a todos.' },
+];
+export const WEAPON = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
+
+// Coches: dice = dado extra máximo al tirar (1..dice) · armor = reduce daño en duelos
+export const CARS = [
+  { id: 'cortacesped', name: 'Cortacésped Turbo', icon: '🌿', rarity: 'comun', dice: 2, armor: 0.05, mesh: 2 },
+  { id: 'golf', name: 'Carrito de golf', icon: '⛳', rarity: 'comun', dice: 2, armor: 0.08, mesh: 4 },
+  { id: 'taxi', name: 'Taxi Rayo', icon: '🚕', rarity: 'rara', dice: 3, armor: 0.1, mesh: 3 },
+  { id: 'tiburoneta', name: 'Tiburoneta', icon: '🦈', rarity: 'rara', dice: 3, armor: 0.12, mesh: 1 },
+  { id: 'petardogt', name: 'Petardo GT', icon: '🏎️', rarity: 'epica', dice: 4, armor: 0.1, mesh: 0 },
+  { id: 'monster', name: 'Monster Truck', icon: '🛻', rarity: 'epica', dice: 3, armor: 0.25, mesh: 5 },
+  { id: 'neon', name: 'Bólido Neón', icon: '💜', rarity: 'legendaria', dice: 5, armor: 0.15, mesh: 6 },
+  { id: 'tanque', name: 'Tanque Chispa', icon: '🪖', rarity: 'exclusiva', dice: 4, armor: 0.35, mesh: 7 },
+];
+export const CAR = Object.fromEntries(CARS.map(c => [c.id, c]));
+export const MAX_ITEM_LVL = 3;
+
+// Tipos de casilla
+export const CELLS = {
+  start: { name: 'Salida', icon: '🏁', color: 0xffffff, desc: 'Al pasar: +8 monedas y +50 XP.' },
+  coins: { name: 'Monedas', icon: '🪙', color: 0xffd23f, desc: '+4 a +8 monedas.' },
+  box: { name: 'Caja', icon: '📦', color: 0xff9f1c, desc: 'Arma o coche al azar según rareza.' },
+  upgrade: { name: 'Mejora', icon: '⬆️', color: 0x2ee6ff, desc: 'Sube de nivel tu arma o tu coche.' },
+  xp: { name: 'Estrella', icon: '⭐', color: 0xfff27a, desc: '+35 XP.' },
+  trap: { name: 'Trampa', icon: '💀', color: 0x5b5b6b, desc: 'Pierdes monedas o retrocedes.' },
+  shop: { name: 'Tienda', icon: '🛒', color: 0x8cf03c, desc: 'Compra cajas, mejoras o turbo con monedas.' },
+  forge: { name: 'Armería', icon: '⚒️', color: 0xff6b6b, desc: 'Mejora tu arma gratis (+1 nivel).' },
+  garage: { name: 'Taller', icon: '🔧', color: 0x7c8cff, desc: 'Te dan un coche o mejoran el tuyo.' },
+  tele: { name: 'Portal', icon: '🌀', color: 0xb45cff, desc: 'Te teletransporta al otro portal.' },
+  duel: { name: 'Duelo', icon: '⚔️', color: 0xff3d7f, desc: 'Retas al rival más cercano.' },
+  event: { name: 'Evento', icon: '🎉', color: 0xff3d9a, desc: 'Lluvia de armas, Gran Premio, Mercado negro o Torneo.' },
+};
+// circuito: 40 casillas
+export const TRACK = [
+  'start', 'coins', 'box', 'trap', 'xp', 'coins', 'duel', 'shop', 'coins', 'event',
+  'box', 'tele', 'coins', 'trap', 'upgrade', 'xp', 'forge', 'coins', 'box', 'duel',
+  'event', 'coins', 'trap', 'box', 'xp', 'garage', 'coins', 'tele', 'upgrade', 'trap',
+  'event', 'coins', 'box', 'duel', 'shop', 'xp', 'coins', 'trap', 'upgrade', 'event',
 ];
 
-// Personajes con GLB (archivo en assets/models/models.json) y qué personaje lleva cada equipo
-// en cada rol: ROSTER[rol][equipo]. Si un GLB no está, se usa el personaje procedural del rol.
-export const MODELS = {
-  chispa: 'Chispa', sprint: 'Sprint', oni: 'Oni',
-  tibu: 'Tibu', robi: 'Robi', bloque: 'Bloque',
-  pincho: 'Pincho', gecko: 'Gecko',
-  merlin: 'Merlín',
-};
-export const ROSTER = [
-  ['chispa', 'sprint', 'oni', 'chispa'],   // Tirador  (Rojo, Azul, Verde, Amarillo)
-  ['tibu', 'robi', 'tibu', 'bloque'],      // Empujón
-  ['pincho', 'gecko', 'gecko', 'pincho'],  // Trampero
-  ['merlin', 'merlin', 'merlin', 'merlin'], // Sanador
-];
-// Datos del personaje ci del equipo arm (rol + nombre del modelo)
-export function charOf(arm, ci) {
-  const key = ROSTER[ci][arm];
-  return { ...CLASSES[ci], key, name: MODELS[key] || CLASSES[ci].name };
-}
-
-// Carga de habilidad del tablero: se llena 1 por turno propio
-export const ABILITY_CHARGE = 3;
-
-// Objetos de las casillas especiales (cajas ⚡)
-export const ITEMS = {
-  bazooka: { name: 'Bazuca', icon: '🚀', desc: 'En el próximo duelo tus balas quitan 2 vidas.' },
-  turbo: { name: 'Turbo', icon: '⚡', desc: 'Tu próxima tirada suma +2.' },
-  escudo: { name: 'Burbuja', icon: '🫧', desc: 'Esta ficha no puede ser comida hasta tu próximo turno.' },
-  vida: { name: 'Corazón', icon: '❤️', desc: 'En el próximo duelo empiezas con +2 vidas.' },
-  coche: { name: 'Coche', icon: '🏎️', desc: 'Su próximo movimiento va en el coche del equipo: +4 casillas y atropella a los rivales por los que pase (retroceden 3).' },
-};
-export const ITEM_KEYS = Object.keys(ITEMS);
-
-// Eventos de caos (salen entre rondas y duran 2 rondas)
 export const EVENTS = {
-  lava: { name: 'Suelo de lava', icon: '🔥', desc: 'Algunas casillas arden: quien termine en una retrocede 6.' },
-  bumpers: { name: 'Bumpers', icon: '🟣', desc: 'Aparecen bumpers: quien termine en uno sale disparado 3 casillas hacia delante.' },
-  canones: { name: 'Cañonazos', icon: '💣', desc: 'Al acabar cada ronda, los cañones disparan a casillas al azar: las fichas que estén ahí retroceden 4 (las seguras aguantan).' },
-  tormenta: { name: 'Tormenta de cajas', icon: '🎁', desc: 'Llueven cajas de objetos por todo el tablero.' },
+  lluvia: { name: 'Lluvia de armas', icon: '🌧️', desc: 'Caen armas del cielo: todos reciben una. Quien activó el evento, mínimo Épica.' },
+  granpremio: { name: 'Gran Premio', icon: '🏆', desc: 'Choque de coches para los 4. El ganador se lleva el coche exclusivo Tanque Chispa.' },
+  mercado: { name: 'Mercado negro', icon: '🕶️', desc: 'Un arma o coche Épico o Legendario por 25 monedas.' },
+  torneo: { name: 'Torneo del Caos', icon: '🎲', desc: 'Todos contra todos. El ganador se lleva un arma exclusiva.' },
 };
-export const EVENT_KEYS = Object.keys(EVENTS);
-export const EVENT_EVERY = 3;   // un evento nuevo cada N rondas
-export const EVENT_LASTS = 2;   // dura N rondas
 
-export const DUEL_TIME = 10;    // segundos del minicombate
+// Niveles: XP total necesaria para cada nivel (1..10)
+export const LEVEL_XP = [0, 60, 140, 240, 360, 500, 660, 840, 1040, 1260];
+export const levelOf = xp => { let l = 1; for (let i = 0; i < LEVEL_XP.length; i++) if (xp >= LEVEL_XP[i]) l = i + 1; return l; };
+export const MINI_EVERY = 3;

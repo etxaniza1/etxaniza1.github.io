@@ -221,3 +221,139 @@ body[data-mode="start"] #muteBtn { top: calc(8px + var(--safe-t)); bottom: auto;
   .bb { font-size: 10px; }
   #bBars { gap: 4px; top: calc(68px + var(--safe-t)); }
 }
+
+/* ===== v5: menú de personaje, colección, rarezas ===== */
+#start { background: transparent; justify-content: flex-end; padding-right: max(14px, 4vw); pointer-events: none; }
+#start::before { display: none; }
+#start::after { display: none; }
+#start .start-box { pointer-events: auto; width: min(440px, 100%); background: rgba(46,20,110,.82); border: 4px solid var(--ink); border-radius: 24px; padding: 14px; box-shadow: 0 8px 0 var(--ink); height: fit-content; gap: 12px; }
+#start .logo { font-size: clamp(40px, 9vw, 64px); }
+.chip { float: right; font-size: 12px; background: var(--ink); color: var(--yel); border-radius: 8px; padding: 1px 8px; }
+#roster { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.ro { background: #fff; color: var(--ink); border: var(--st); box-shadow: 0 3px 0 var(--ink); border-radius: 12px; padding: 4px 2px 3px; text-align: center; transform: rotate(var(--r, -2deg)); transition: transform .15s cubic-bezier(.2,1.6,.4,1); }
+.ro:nth-child(odd) { --r: 2deg; }
+.ro.sel { background: var(--yel); transform: scale(1.12) rotate(-4deg); z-index: 1; box-shadow: 0 3px 0 var(--ink), 0 0 0 3px #fff; }
+.ro .ic { font-size: 24px; display: block; }
+.ro b { display: block; font-size: 12px; }
+#charCard { margin-top: 10px; background: var(--paper); color: var(--ink); border: var(--st); border-radius: 14px; padding: 8px 10px; box-shadow: 0 4px 0 var(--ink); transform: rotate(-1deg); }
+.cc-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.cc-ic { font-size: 34px; }
+.cc-head b { font-size: 24px; display: block; line-height: 1; }
+.cc-head small { color: #5b4a8a; font-weight: 700; }
+.sb { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; margin: 3px 0; }
+.sb span { width: 92px; }
+.sb div { flex: 1; height: 10px; background: #e5defa; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.sb i { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--yel)); }
+.cc-perk { margin-top: 6px; font-size: 13px; line-height: 1.3; }
+.cc-perk b { color: var(--vio); }
+.items { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; }
+.it { flex: 0 0 72px; background: #fff; color: var(--ink); border: 3px solid var(--rc); outline: 2px solid var(--ink); border-radius: 12px; padding: 4px 2px; text-align: center; box-shadow: 0 3px 0 var(--ink); }
+.it span { font-size: 24px; display: block; }
+.it small { display: block; font-size: 10px; line-height: 1.1; font-weight: 700; }
+.it.sel { background: var(--yel); transform: translateY(-2px) rotate(-3deg); }
+.row2 { display: flex; gap: 8px; }
+.row2 .btn { flex: 1; font-size: 16px; }
+#colBtn span { background: var(--ink); color: var(--yel); border-radius: 6px; padding: 0 6px; font-size: 13px; }
+.field.small .seg button { font-size: 13px; padding: 7px 2px; }
+@media (max-width: 760px) {
+  #start { justify-content: center; padding: 46vh 10px 30px; }
+  #start .start-box { width: 100%; }
+  #start .logo { position: absolute; top: calc(12px + var(--safe-t)); left: 0; right: 0; font-size: 40px; pointer-events: none; }
+  #start .tagline { display: none; }
+}
+
+/* colección */
+#collection { position: fixed; inset: 0; z-index: 46; background: rgba(27,16,53,.75); display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; padding: calc(14px + var(--safe-t)) 10px 30px; touch-action: pan-y; }
+.cl-box { width: min(640px, 100%); background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; padding: 12px; box-shadow: 0 8px 0 var(--ink); }
+.cl-head { display: flex; align-items: center; gap: 10px; }
+.cl-head b { font-size: 26px; flex: 1; }
+.cl-head span { font-family: "Lilita One"; background: var(--ink); color: var(--yel); border-radius: 8px; padding: 2px 8px; }
+.cl-help { font-size: 13px; margin: 6px 0; }
+.cl-sec { font-family: "Lilita One"; font-size: 18px; margin: 10px 0 6px; color: var(--vio); }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.cl-it { position: relative; background: #fff; border: 3px solid var(--rc); outline: 2px solid var(--ink); border-radius: 14px; padding: 8px; text-align: center; box-shadow: 0 4px 0 var(--ink); overflow: hidden; }
+.cl-it::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 20%, var(--rc), transparent 65%); opacity: .25; }
+.cl-it > * { position: relative; }
+.cl-it.locked { background: #ece8f5; }
+.cl-it.locked .cl-ic, .cl-it.locked b { opacity: .35; }
+.cl-head { padding-right: 40px; }
+.cl-ic { font-size: 34px; display: block; }
+.cl-it b { display: block; font-size: 15px; }
+.cl-it small { display: block; font-size: 11px; line-height: 1.25; }
+.cl-it .cl-r { font-family: "Lilita One"; color: var(--rc); -webkit-text-stroke: .6px var(--ink); paint-order: stroke fill; font-size: 13px; }
+.cl-rars { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-rars span { font-family: "Lilita One"; background: var(--rc); color: #fff; -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; border: 2px solid var(--ink); border-radius: 8px; padding: 2px 10px; }
+.r-legendaria::after, .r-exclusiva::after { content: ""; position: absolute; inset: -50%; background: conic-gradient(from 0deg, transparent 0 40%, rgba(255,255,255,.55) 50%, transparent 60%); animation: spin 2.4s linear infinite; pointer-events: none; }
+
+/* fichas de jugador del circuito */
+.pl-top { gap: 4px; justify-content: flex-start; }
+.pl-ic { font-size: 15px; }
+.pl-top b { flex: 1; }
+.pl-lv { font-family: "Lilita One"; background: var(--yel); color: var(--ink); border: 2px solid var(--ink); border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.pl-xp { height: 5px; background: var(--ink); border-radius: 3px; margin: 3px 0; overflow: hidden; }
+.pl-xp i { display: block; height: 100%; background: #fff27a; }
+.pl-kit { display: flex; gap: 3px; align-items: center; }
+.pl-kit i { position: relative; font-style: normal; font-size: 13px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: #fff; border: 3px solid var(--rc, #ccc); outline: 1.5px solid var(--ink); border-radius: 7px; }
+.pl-kit i.none { opacity: .5; --rc: #ddd; }
+.pl-kit sup { position: absolute; right: -6px; top: -7px; font-family: "Lilita One"; font-size: 9px; background: var(--cyan); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 5px; padding: 0 2px; line-height: 1.2; }
+.pl-co { margin-left: auto; font-family: "Lilita One"; font-size: 13px; background: var(--ink); color: var(--yel); border-radius: 6px; padding: 0 4px; }
+.pl-lap { position: relative; height: 13px; background: rgba(27,16,53,.6); border-radius: 6px; margin-top: 4px; overflow: hidden; }
+.pl-lap i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, #fff 0 6px, #e8e8e8 6px 12px); }
+.pl-lap span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: var(--ink); text-shadow: 0 0 2px #fff; }
+.pl.me { outline: 3px dashed #fff; outline-offset: 2px; }
+
+/* dado compuesto */
+#diceVal { width: auto; min-width: 64px; padding: 0 10px; gap: 4px; font-size: 22px; }
+#diceVal .dz { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 0 5px; font-size: 18px; }
+#diceVal .dz.car { background: var(--cyan); }
+#diceVal em { font-style: normal; font-size: 16px; }
+#diceVal .dt { font-size: 40px; color: var(--pink); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+
+/* carta de objeto */
+#reveal { position: fixed; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; background: rgba(27,16,53,.55); pointer-events: auto; }
+.rv-card { position: relative; width: min(300px, 84vw); background: radial-gradient(circle at 50% 30%, var(--rc), #1b1035 75%); border: 5px solid var(--ink); outline: 4px solid var(--rc); border-radius: 22px; padding: 14px 14px 10px; text-align: center; color: #fff; box-shadow: 0 10px 0 var(--ink), 0 0 60px var(--rc); overflow: hidden; }
+.rv-card > * { position: relative; z-index: 1; }
+#reveal.in .rv-card { animation: cardIn .6s cubic-bezier(.2,1.5,.4,1); }
+@keyframes cardIn { 0% { transform: rotateY(90deg) scale(.4); } 60% { transform: rotateY(-10deg) scale(1.08); } 100% { transform: none; } }
+.rv-from { font-size: 12px; font-weight: 800; opacity: .85; text-transform: uppercase; letter-spacing: 1px; }
+.rv-rar { font-family: "Lilita One"; font-size: 28px; color: var(--rc); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; filter: brightness(1.3); }
+.rv-ic { font-size: 84px; line-height: 1.1; filter: drop-shadow(0 6px 0 var(--ink)); animation: floaty 1.6s ease-in-out infinite; }
+@keyframes floaty { 50% { transform: translateY(-8px) rotate(4deg); } }
+.rv-name { display: block; font-size: 26px; -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; }
+.rv-type { font-size: 12px; font-weight: 800; margin: 2px 0 6px; }
+.rv-new { color: var(--yel); }
+.rv-card p { font-size: 13px; margin: 4px 0; }
+.rv-stat { display: inline-block; background: rgba(0,0,0,.35); border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 700; }
+.rv-out { margin-top: 8px; font-family: "Lilita One"; font-size: 18px; background: var(--lime); color: var(--ink); border: 3px solid var(--ink); border-radius: 10px; padding: 4px; }
+.rv-out.sell { background: #ddd; }
+.rv-out.up { background: var(--cyan); }
+.rv-tap { display: block; margin-top: 6px; font-size: 11px; opacity: .7; }
+.rv-card.mini { width: 180px; margin: 8px auto; padding: 8px; }
+.rv-card.mini .rv-ic { font-size: 54px; }
+
+/* panel: tienda, mercado, podio */
+#panel { position: fixed; inset: 0; z-index: 31; display: flex; align-items: center; justify-content: center; background: rgba(27,16,53,.45); pointer-events: auto; }
+.pn-box { width: min(380px, 92vw); background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 20px; padding: 12px; box-shadow: 0 8px 0 var(--ink); display: flex; flex-direction: column; gap: 8px; transform: rotate(-1deg); animation: slamIn2 .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes slamIn2 { from { transform: scale(1.6) rotate(-8deg); opacity: 0; } }
+.pn-box.dark { background: #1b1035; color: #fff; }
+.pn-head { font-family: "Lilita One"; font-size: 24px; text-align: center; }
+.pn-head span { font-size: 16px; background: var(--ink); color: var(--yel); border-radius: 8px; padding: 1px 8px; vertical-align: middle; }
+.pn-opt { display: flex; gap: 10px; align-items: center; text-align: left; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 8px; box-shadow: 0 3px 0 var(--ink); }
+.pn-opt[disabled] { opacity: .4; }
+.pn-ic { font-size: 28px; }
+.pn-t { flex: 1; }
+.pn-t small { display: block; font-size: 12px; color: #5b4a8a; }
+.pn-cost { font-family: "Lilita One"; font-size: 18px; background: var(--yel); border: 2px solid var(--ink); border-radius: 8px; padding: 2px 6px; }
+.pd-row { display: flex; align-items: center; gap: 8px; background: var(--pc); border: 3px solid var(--ink); border-radius: 12px; padding: 6px 10px; box-shadow: 0 3px 0 var(--ink); }
+.pd-row b { flex: 1; color: #fff; -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; font-size: 17px; }
+.pd-row small { font-weight: 800; color: #fff; -webkit-text-stroke: .5px var(--ink); }
+.pd-m { font-size: 22px; font-family: "Lilita One"; }
+.er { gap: 8px; }
+.er b { flex: 1; }
+@media (max-width: 600px) {
+  .pl-top b { display: none; }
+  .pl-top { justify-content: space-between; }
+  .pl-kit i { width: 20px; height: 20px; font-size: 11px; }
+  .pl-top b { font-size: 12px; }
+  .pl-co { font-size: 11px; }
+}

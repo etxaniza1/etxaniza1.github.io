@@ -1,71 +1,68 @@
-// Interfaz HTML sobre la escena 3D
-import { TEAMS, CLASSES, charOf, ABILITY_CHARGE } from './data.js';
-import { META } from './board.js';
+// Interfaz HTML sobre la escena 3D (circuito)
+import { TEAMS, CHAR, RARITIES, WEAPON, CAR, LEVEL_XP } from './data.js';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
+const rar = r => RARITIES[r];
+const tap = (el, ms) => new Promise(res => {
+  let done = false; const go = () => { if (done) return; done = true; removeEventListener('keydown', key); res(); };
+  const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); go(); } };
+  setTimeout(() => { el.onclick = go; addEventListener('keydown', key); }, 350);
+  if (ms) setTimeout(go, ms);
+});
 
 export class Hud {
-  constructor() {
-    this.onCancel = null;
-    $('#cancelBtn').onclick = () => { const f = this.onCancel; this.onCancel = null; this.prompt(''); f && f(); };
-  }
   msg(t) {
     const el = $('#msg');
     el.textContent = t;
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
-  prompt(t, cancellable = false) {
-    $('#prompt').textContent = t;
-    $('#prompt').classList.toggle('hidden', !t);
-    $('#cancelBtn').classList.toggle('hidden', !cancellable);
-    if (!cancellable) this.onCancel = null;
-  }
+  prompt(t) { $('#prompt').textContent = t; $('#prompt').classList.toggle('hidden', !t); }
   setMode(m) { document.body.dataset.mode = m; }
+
   setPlayers(game) {
-    const el = $('#players');
-    el.innerHTML = game.players.map((p, i) => {
-      const t = TEAMS[p.arm];
-      const chars = p.fichas.map((f, fi) => `<i class="${f >= META ? 'meta' : f < 0 ? 'casa' : 'on'}" title="${charOf(p.arm, fi).name}">${CLASSES[fi].icon}</i>`).join('');
-      const pips = Array.from({ length: ABILITY_CHARGE }, (_, k) => `<u class="${k < p.energy ? 'f' : ''}"></u>`).join('');
-      return `<div class="pl ${i === game.current ? 'cur' : ''}" style="--pc:${t.css};--pd:${t.dark}">
-        <div class="pl-top"><b>${p.name}</b><span>${p.bot ? '🤖' : '🙂'}</span></div>
-        <div class="pl-chars">${chars}</div>
-        <div class="pl-en">${pips}</div></div>`;
+    $('#players').innerHTML = game.players.map((p, i) => {
+      const t = TEAMS[p.arm], c = CHAR[p.key], w = WEAPON[p.weapon.id], car = p.car && CAR[p.car.id];
+      const lo = LEVEL_XP[p.level - 1], hi = LEVEL_XP[p.level] ?? lo;
+      const xpk = hi > lo ? Math.min(1, (p.xp - lo) / (hi - lo)) : 1;
+      const lapK = Math.min(1, p.pos / (game.goal * 40));
+      return `<div class="pl ${i === game.current ? 'cur' : ''} ${p.bot ? '' : 'me'}" style="--pc:${t.css};--pd:${t.dark}">
+        <div class="pl-top"><span class="pl-ic">${c.icon}</span><b>${c.name}</b><span class="pl-lv">${p.level}</span></div>
+        <div class="pl-xp"><i style="width:${xpk * 100}%"></i></div>
+        <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : '<i class="none">🚶</i>'}<span class="pl-co">🪙${p.coins}</span></div>
+        <div class="pl-lap"><i style="width:${lapK * 100}%"></i><span>🏁 ${Math.min(game.goal, p.lap ?? 0)}/${game.goal}</span></div></div>`;
     }).join('');
-    $('#round').textContent = 'Ronda ' + game.round + ' · Meta ' + game.goal + ' 🏁';
+    $('#round').textContent = `Ronda ${game.round} · 🎰 en ${3 - ((game.round - 1) % 3)}`;
   }
   event(ev) {
     const el = $('#eventChip');
     el.classList.toggle('hidden', !ev);
     if (ev) el.textContent = ev.icon + ' ' + ev.name;
   }
-  dice(raw, v) { const d = $('#diceVal'); d.textContent = v; d.classList.remove('hidden', 'pop'); void d.offsetWidth; d.classList.add('pop'); }
-  hideRoll() { $('#rollBtn').classList.add('hidden'); $('#abilityBtn').classList.add('hidden'); $('#abilityPanel').classList.add('hidden'); }
+  dice({ d, carD, perkB, lvlB, turbo, total, car }) {
+    const parts = [`<span class="dz">🎲${d}</span>`];
+    if (carD) parts.push(`<span class="dz car">${car.icon}${carD}</span>`);
+    if (perkB) parts.push(`<span class="dz">🦵${perkB}</span>`);
+    if (lvlB) parts.push(`<span class="dz">⭐${lvlB}</span>`);
+    if (turbo) parts.push(`<span class="dz">⚡${turbo}</span>`);
+    const el = $('#diceVal');
+    el.innerHTML = (parts.length > 1 ? parts.join('<em>+</em>') + '<em>=</em>' : '') + `<span class="dt">${total}</span>`;
+    el.classList.remove('hidden', 'pop'); void el.offsetWidth; el.classList.add('pop');
+  }
+  clearDice() { $('#diceVal').classList.add('hidden'); }
+  hideRoll() { $('#rollBtn').classList.add('hidden'); }
 
-  // Espera a que el humano tire (o use una habilidad)
-  waitRoll(game, p, { ability }) {
+  waitRoll(game, p) {
     $('#diceVal').classList.add('hidden');
     return new Promise(res => {
-      const roll = $('#rollBtn'), ab = $('#abilityBtn'), panel = $('#abilityPanel');
+      const roll = $('#rollBtn');
       roll.classList.remove('hidden');
       roll.style.setProperty('--pc', TEAMS[p.arm].css);
-      ab.classList.toggle('hidden', !ability || !ability.some(a => a.ok));
-      this.prompt('Tu turno: tira el dado' + (ability && ability.some(a => a.ok) ? ' o usa una habilidad.' : '.'));
-      const done = r => { removeEventListener('keydown', key); this.prompt(''); this.hideRoll(); res(r); };
-      const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); done({ type: 'roll' }); } };
+      this.prompt('¡Tu turno! Tira el dado' + (p.car ? ' (tu coche añade otro)' : '') + '.');
+      const done = () => { removeEventListener('keydown', key); this.prompt(''); this.hideRoll(); res(); };
+      const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); done(); } };
       addEventListener('keydown', key);
-      roll.onclick = () => { sfx('pick'); done({ type: 'roll' }); };
-      ab.onclick = () => {
-        panel.innerHTML = '<div class="ap-title">Habilidades (gastan toda la energía)</div>' + ability.map(a => {
-          const c = charOf(p.arm, a.fi);
-          return `<button class="ap-card" data-fi="${a.fi}" ${a.ok ? '' : 'disabled'}>
-            <span class="ap-ic">${c.abilityIcon}</span><span class="ap-t"><b>${c.name} · ${c.ability}</b><small>${a.ok ? c.boardDesc : sinObjetivo(game, p, a.fi)}</small></span></button>`;
-        }).join('') + '<button class="btn link" id="apClose">Cerrar</button>';
-        panel.classList.remove('hidden');
-        panel.querySelectorAll('.ap-card').forEach(b => b.onclick = () => { panel.classList.add('hidden'); done({ type: 'ability', fi: +b.dataset.fi }); });
-        $('#apClose').onclick = () => panel.classList.add('hidden');
-      };
+      roll.onclick = () => { sfx('pick'); done(); };
     });
   }
 
@@ -81,24 +78,67 @@ export class Hud {
       setTimeout(close, ms);
     });
   }
-
-  end(game) {
-    const el = $('#endScreen');
-    const w = game.winner;
-    const rows = game.players.slice().sort((a, b) => game.progress(b) - game.progress(a)).map(p =>
-      `<div class="er" style="--pc:${TEAMS[p.arm].css}"><b>${p.name}</b><span>🏁 ${game.metaCount(p)}/${game.goal} · ⚔️ ${p.stats.duelsWon} ganados</span></div>`).join('');
-    el.innerHTML = `<div class="end-box"><div class="logo">${w && !w.bot ? '¡Has ganado!' : '¡Gana ' + (w ? w.name : '') + '!'}</div>${rows}
-      <button class="btn primary big" id="again">Otra partida</button></div>`;
-    el.classList.remove('hidden');
-    return new Promise(() => { $('#again').onclick = () => location.reload(); });
+  banner(title, sub, ms = 1200) {
+    const b = $('#bigBanner');
+    b.innerHTML = `${title}<small>${sub || ''}</small>`; b.className = 'show';
+    return new Promise(r => setTimeout(() => { b.className = ''; r(); }, ms));
   }
-}
 
-function sinObjetivo(game, p, fi) {
-  const f = p.fichas[fi];
-  if (f < 0) return 'Está en casa.';
-  if (f >= META) return 'Ya está en la meta.';
-  const id = CLASSES[fi].id;
-  if (id === 'zarza') return 'No puede poner trampa aquí (casilla segura, pasillo o ya hay una).';
-  return 'No hay rivales a tiro.';
+  // carta de objeto conseguido (rareza con brillo)
+  async reveal(it, outcome, isNew, title) {
+    const el = $('#reveal'), R = rar(it.rarity);
+    const stat = it.type === 'weapon' ? `💥 Daño ×${R.mul.toFixed(2)}` : `🎲 Dado extra 1-${it.def.dice} · 🛡️ ${Math.round(it.def.armor * 100)} %`;
+    el.innerHTML = `<div class="rv-card r-${it.rarity}" style="--rc:${R.color}">
+      <div class="rv-from">${title}</div>
+      <div class="rv-rar">${R.name}</div>
+      <div class="rv-ic">${it.def.icon}</div>
+      <b class="rv-name">${it.def.name}</b>
+      <div class="rv-type">${it.type === 'weapon' ? 'ARMA' : 'COCHE'}${isNew ? ' · <span class="rv-new">¡NUEVO EN TU COLECCIÓN!</span>' : ''}</div>
+      <p>${it.type === 'weapon' ? it.def.desc : 'Al tirar, el coche añade su propio dado. En los duelos te protege.'}</p>
+      <div class="rv-stat">${stat}</div>
+      <div class="rv-out ${outcome.kind}">${outcome.text}</div>
+      <small class="rv-tap">Toca para seguir</small></div>`;
+    el.classList.remove('hidden'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    await tap(el, 6000);
+    el.classList.add('hidden');
+  }
+  // tienda: devuelve el id elegido o null
+  shop(p, opts) {
+    const el = $('#panel');
+    el.innerHTML = `<div class="pn-box"><div class="pn-head">🛒 TIENDA <span>🪙 ${p.coins}</span></div>
+      ${opts.map(o => `<button class="pn-opt" data-id="${o.id}" ${o.off || o.cost > p.coins ? 'disabled' : ''}><span class="pn-ic">${o.icon}</span><span class="pn-t"><b>${o.name}</b><small>${o.desc}</small></span><span class="pn-cost">${o.cost}🪙</span></button>`).join('')}
+      <button class="btn" data-id="">Nada, gracias</button></div>`;
+    el.classList.remove('hidden');
+    return new Promise(res => el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { sfx('pick'); el.classList.add('hidden'); res(b.dataset.id || null); }));
+  }
+  offer(it, cost) {
+    const el = $('#panel'), R = rar(it.rarity);
+    el.innerHTML = `<div class="pn-box dark"><div class="pn-head">🕶️ MERCADO NEGRO</div>
+      <div class="rv-card mini r-${it.rarity}" style="--rc:${R.color}"><div class="rv-rar">${R.name}</div><div class="rv-ic">${it.def.icon}</div><b class="rv-name">${it.def.name}</b></div>
+      <button class="btn primary" data-v="1">Comprar por ${cost} 🪙</button><button class="btn" data-v="">No</button></div>`;
+    el.classList.remove('hidden');
+    return new Promise(res => el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { sfx('pick'); el.classList.add('hidden'); res(!!b.dataset.v); }));
+  }
+  async podium(game, order) {
+    const el = $('#panel');
+    const medals = ['🥇', '🥈', '🥉', '4º'], prize = ['+12🪙 +50 XP', '+6🪙 +30 XP', '+15 XP', ''];
+    el.innerHTML = `<div class="pn-box"><div class="pn-head">🎰 RESULTADO</div>${order.map((pi, k) => {
+      const p = game.players[pi];
+      return `<div class="pd-row" style="--pc:${TEAMS[p.arm].css}"><span class="pd-m">${medals[k]}</span><span>${CHAR[p.key].icon}</span><b>${p.name}</b><small>${prize[k]}</small></div>`;
+    }).join('')}<small class="rv-tap">Toca para seguir</small></div>`;
+    el.classList.remove('hidden');
+    await tap(el, game.players.every(p => p.bot) ? 1200 : 4000);
+    el.classList.add('hidden');
+  }
+
+  end(game, human) {
+    const el = $('#endScreen');
+    const w = game.winner, rank = game.ranking();
+    const rows = rank.map((p, k) =>
+      `<div class="er" style="--pc:${TEAMS[p.arm].css}"><span class="pd-m">${['🥇', '🥈', '🥉', '4º'][k]}</span><span>${CHAR[p.key].icon}</span><b>${p.name}</b><span>Nv ${p.level} · ${WEAPON[p.weapon.id].icon}${p.car ? CAR[p.car.id].icon : ''} · ⚔️ ${p.stats.duelsWon}</span></div>`).join('');
+    el.innerHTML = `<div class="end-box"><div class="logo">${w && !w.bot ? '¡Has ganado!' : '¡Gana ' + (w ? w.short : '') + '!'}</div>${rows}
+      <button class="btn primary big" id="again">Otra partida</button><button class="btn" id="toMenu">Menú</button></div>`;
+    el.classList.remove('hidden');
+    return new Promise(() => { $('#again').onclick = () => { sessionStorage.setItem('pa_again', '1'); location.reload(); }; $('#toMenu').onclick = () => location.reload(); });
+  }
 }

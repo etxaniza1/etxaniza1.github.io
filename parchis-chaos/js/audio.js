@@ -73,6 +73,8 @@ const SFX = {
   cheer: t => { for (let i = 0; i < 3; i++) noise(t + i * 0.08, { dur: 1.4, vol: 0.12, type: 'bandpass', f: 1000 + i * 500, q: 0.7, a: 0.25 }); },
   crown: t => { [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.05, { f, dur: 0.18, vol: 0.12, type: 'triangle' })); },
   fall: t => { tone(t, { f: 900, f2: 150, dur: 0.7, vol: 0.15, type: 'triangle' }); },
+  levelup: t => { [523, 784, 1047, 1568].forEach((f, i) => tone(t + i * 0.07, { f, dur: 0.22, vol: 0.14, type: 'triangle' })); tone(t, { f: 200, f2: 900, dur: 0.35, vol: 0.12, type: 'sawtooth', curve: 'lin' }); },
+  box: t => { noise(t, { dur: 0.15, vol: 0.35, type: 'bandpass', f: 900, f2: 300, q: 2 }); tone(t + 0.1, { f: 400, f2: 1600, dur: 0.4, vol: 0.14, type: 'triangle' }); },
   rumble: t => { noise(t, { dur: 0.5, vol: 0.25, f: 200, f2: 80 }); },
 };
 export function sfx(name, minGap = 0.03) {
