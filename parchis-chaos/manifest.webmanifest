@@ -1,0 +1,9 @@
+{
+  "name": "Parchís Arena",
+  "short_name": "Parchís Arena",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#160a2e",
+  "theme_color": "#160a2e"
+}

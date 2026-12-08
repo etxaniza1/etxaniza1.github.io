@@ -1,3 +1,4 @@
+import { ico } from './icons.js';
 // Interfaz HTML sobre la escena 3D (circuito)
 import { TEAMS, CHAR, RARITIES, WEAPON, CAR, LEVEL_XP } from './data.js';
 import { sfx } from './audio.js';
@@ -14,7 +15,7 @@ const tap = (el, ms) => new Promise(res => {
 export class Hud {
   msg(t) {
     const el = $('#msg');
-    el.textContent = t;
+    el.innerHTML = t;
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
   prompt(t) { $('#prompt').textContent = t; $('#prompt').classList.toggle('hidden', !t); }
@@ -29,22 +30,22 @@ export class Hud {
       return `<div class="pl ${i === game.current ? 'cur' : ''} ${p.bot ? '' : 'me'}" style="--pc:${t.css};--pd:${t.dark}">
         <div class="pl-top"><span class="pl-ic">${c.icon}</span><b>${c.name}</b><span class="pl-lv">${p.level}</span></div>
         <div class="pl-xp"><i style="width:${xpk * 100}%"></i></div>
-        <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : '<i class="none">🚶</i>'}<span class="pl-co">🪙${p.coins}</span></div>
-        <div class="pl-lap"><i style="width:${lapK * 100}%"></i><span>🏁 ${Math.min(game.goal, p.lap ?? 0)}/${game.goal}</span></div></div>`;
+        <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : `<i class="none">${ico('ui_walk')}</i>`}<span class="pl-co">${ico('ui_coin')}${p.coins}</span></div>
+        <div class="pl-lap"><i style="width:${lapK * 100}%"></i><span>${ico('ui_flag')} ${Math.min(game.goal, p.lap ?? 0)}/${game.goal}</span></div></div>`;
     }).join('');
-    $('#round').textContent = `Ronda ${game.round} · 🎰 en ${3 - ((game.round - 1) % 3)}`;
+    $('#round').innerHTML = `Ronda ${game.round} · ${ico('ui_minigame')} en ${3 - ((game.round - 1) % 3)}`;
   }
   event(ev) {
     const el = $('#eventChip');
     el.classList.toggle('hidden', !ev);
-    if (ev) el.textContent = ev.icon + ' ' + ev.name;
+    if (ev) el.innerHTML = ev.icon + ' ' + ev.name;
   }
   dice({ d, carD, perkB, lvlB, turbo, total, car }) {
-    const parts = [`<span class="dz">🎲${d}</span>`];
+    const parts = [`<span class="dz">${ico('ui_dice')}${d}</span>`];
     if (carD) parts.push(`<span class="dz car">${car.icon}${carD}</span>`);
-    if (perkB) parts.push(`<span class="dz">🦵${perkB}</span>`);
-    if (lvlB) parts.push(`<span class="dz">⭐${lvlB}</span>`);
-    if (turbo) parts.push(`<span class="dz">⚡${turbo}</span>`);
+    if (perkB) parts.push(`<span class="dz">${ico('ui_perk')}${perkB}</span>`);
+    if (lvlB) parts.push(`<span class="dz">${ico('ui_xp')}${lvlB}</span>`);
+    if (turbo) parts.push(`<span class="dz">${ico('ui_turbo')}${turbo}</span>`);
     const el = $('#diceVal');
     el.innerHTML = (parts.length > 1 ? parts.join('<em>+</em>') + '<em>=</em>' : '') + `<span class="dt">${total}</span>`;
     el.classList.remove('hidden', 'pop'); void el.offsetWidth; el.classList.add('pop');
@@ -87,7 +88,7 @@ export class Hud {
   // carta de objeto conseguido (rareza con brillo)
   async reveal(it, outcome, isNew, title) {
     const el = $('#reveal'), R = rar(it.rarity);
-    const stat = it.type === 'weapon' ? `💥 Daño ×${R.mul.toFixed(2)}` : `🎲 Dado extra 1-${it.def.dice} · 🛡️ ${Math.round(it.def.armor * 100)} %`;
+    const stat = it.type === 'weapon' ? `${ico('ui_punch')} Daño ×${R.mul.toFixed(2)}` : `${ico('ui_dice')} Dado extra 1-${it.def.dice} · ${ico('ui_shield')} ${Math.round(it.def.armor * 100)} %`;
     el.innerHTML = `<div class="rv-card r-${it.rarity}" style="--rc:${R.color}">
       <div class="rv-from">${title}</div>
       <div class="rv-rar">${R.name}</div>
@@ -105,24 +106,24 @@ export class Hud {
   // tienda: devuelve el id elegido o null
   shop(p, opts) {
     const el = $('#panel');
-    el.innerHTML = `<div class="pn-box"><div class="pn-head">🛒 TIENDA <span>🪙 ${p.coins}</span></div>
-      ${opts.map(o => `<button class="pn-opt" data-id="${o.id}" ${o.off || o.cost > p.coins ? 'disabled' : ''}><span class="pn-ic">${o.icon}</span><span class="pn-t"><b>${o.name}</b><small>${o.desc}</small></span><span class="pn-cost">${o.cost}🪙</span></button>`).join('')}
+    el.innerHTML = `<div class="pn-box"><div class="pn-head">${ico('ui_shop')} TIENDA <span>${ico('ui_coin')} ${p.coins}</span></div>
+      ${opts.map(o => `<button class="pn-opt" data-id="${o.id}" ${o.off || o.cost > p.coins ? 'disabled' : ''}><span class="pn-ic">${o.icon}</span><span class="pn-t"><b>${o.name}</b><small>${o.desc}</small></span><span class="pn-cost">${o.cost}${ico('ui_coin')}</span></button>`).join('')}
       <button class="btn" data-id="">Nada, gracias</button></div>`;
     el.classList.remove('hidden');
     return new Promise(res => el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { sfx('pick'); el.classList.add('hidden'); res(b.dataset.id || null); }));
   }
   offer(it, cost) {
     const el = $('#panel'), R = rar(it.rarity);
-    el.innerHTML = `<div class="pn-box dark"><div class="pn-head">🕶️ MERCADO NEGRO</div>
+    el.innerHTML = `<div class="pn-box dark"><div class="pn-head">${ico('event_mercado')} MERCADO NEGRO</div>
       <div class="rv-card mini r-${it.rarity}" style="--rc:${R.color}"><div class="rv-rar">${R.name}</div><div class="rv-ic">${it.def.icon}</div><b class="rv-name">${it.def.name}</b></div>
-      <button class="btn primary" data-v="1">Comprar por ${cost} 🪙</button><button class="btn" data-v="">No</button></div>`;
+      <button class="btn primary" data-v="1">Comprar por ${cost} ${ico('ui_coin')}</button><button class="btn" data-v="">No</button></div>`;
     el.classList.remove('hidden');
     return new Promise(res => el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { sfx('pick'); el.classList.add('hidden'); res(!!b.dataset.v); }));
   }
   async podium(game, order) {
     const el = $('#panel');
-    const medals = ['🥇', '🥈', '🥉', '4º'], prize = ['+12🪙 +50 XP', '+6🪙 +30 XP', '+15 XP', ''];
-    el.innerHTML = `<div class="pn-box"><div class="pn-head">🎰 RESULTADO</div>${order.map((pi, k) => {
+    const medals = [`${ico('ui_medal1')}`, `${ico('ui_medal2')}`, `${ico('ui_medal3')}`, '4º'], prize = [`+12${ico('ui_coin')} +50 XP`, `+6${ico('ui_coin')} +30 XP`, '+15 XP', ''];
+    el.innerHTML = `<div class="pn-box"><div class="pn-head">${ico('ui_minigame')} RESULTADO</div>${order.map((pi, k) => {
       const p = game.players[pi];
       return `<div class="pd-row" style="--pc:${TEAMS[p.arm].css}"><span class="pd-m">${medals[k]}</span><span>${CHAR[p.key].icon}</span><b>${p.name}</b><small>${prize[k]}</small></div>`;
     }).join('')}<small class="rv-tap">Toca para seguir</small></div>`;
@@ -135,7 +136,7 @@ export class Hud {
     const el = $('#endScreen');
     const w = game.winner, rank = game.ranking();
     const rows = rank.map((p, k) =>
-      `<div class="er" style="--pc:${TEAMS[p.arm].css}"><span class="pd-m">${['🥇', '🥈', '🥉', '4º'][k]}</span><span>${CHAR[p.key].icon}</span><b>${p.name}</b><span>Nv ${p.level} · ${WEAPON[p.weapon.id].icon}${p.car ? CAR[p.car.id].icon : ''} · ⚔️ ${p.stats.duelsWon}</span></div>`).join('');
+      `<div class="er" style="--pc:${TEAMS[p.arm].css}"><span class="pd-m">${[`${ico('ui_medal1')}`, `${ico('ui_medal2')}`, `${ico('ui_medal3')}`, '4º'][k]}</span><span>${CHAR[p.key].icon}</span><b>${p.name}</b><span>Nv ${p.level} · ${WEAPON[p.weapon.id].icon}${p.car ? CAR[p.car.id].icon : ''} · ${ico('ui_duel')} ${p.stats.duelsWon}</span></div>`).join('');
     el.innerHTML = `<div class="end-box"><div class="logo">${w && !w.bot ? '¡Has ganado!' : '¡Gana ' + (w ? w.short : '') + '!'}</div>${rows}
       <button class="btn primary big" id="again">Otra partida</button><button class="btn" id="toMenu">Menú</button></div>`;
     el.classList.remove('hidden');

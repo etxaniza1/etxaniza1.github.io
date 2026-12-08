@@ -6,6 +6,7 @@ import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, SEAT_Y } from './cars.js';
+import { iconTexture } from './icons.js';
 
 export const TOP = 0.42;     // altura de la cara superior de las casillas
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -34,14 +35,6 @@ export const CELL_POS = (() => {
   const k0 = out.reduce((bi, p, i) => (p.z > out[bi].z + 0.01 || (Math.abs(p.z - out[bi].z) < 0.01 && Math.abs(p.x) < Math.abs(out[bi].x)) ? i : bi), 0);
   return out.slice(k0).concat(out.slice(0, k0)).map(p => ({ ...p, ang: p.ang }));
 })();
-
-function emblemTex(icon, ring = '#38bdf8') {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.strokeStyle = ring; x.lineWidth = 6; x.globalAlpha = 0.35; x.beginPath(); x.arc(64, 64, 54, 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
-  x.font = '64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(icon, 64, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 
 export class View {
   constructor(world) {
@@ -102,7 +95,7 @@ export class View {
       q.setFromAxisAngle(up, p.ang);
       m4.compose(new THREE.Vector3(p.x, TOP - 0.15, p.z), q, new THREE.Vector3(1, 1, 1)); tiles.setMatrixAt(i, m4);
       tiles.setColorAt(i, c.setHex(CELLS[type].color));
-      const ic = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), new THREE.MeshBasicMaterial({ map: emblemTex(CELLS[type].icon, '#1b1035'), transparent: true, depthWrite: false }));
+      const ic = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), new THREE.MeshBasicMaterial({ map: iconTexture('cell_' + type, { ring: '#1b1035' }), transparent: true, depthWrite: false }));
       ic.rotation.x = -Math.PI / 2; ic.rotation.z = p.ang + Math.PI; ic.position.set(p.x, TOP + 0.01, p.z); root.add(ic);
       this.cellIcons.push(ic);
     });
@@ -123,6 +116,7 @@ export class View {
     // el cartel, sobre el lado de dentro del circuito
     const lbl = makeLabelSprite('SALIDA', 0.6, '#ffd23f'); lbl.position.set(-Math.sign(s0.z) * 0, 1.9, 0); root.add(lbl);
     lbl.position.set(s0.x, TOP + 1.7, s0.z - 1.6);
+    this.startDeco = [arch, lbl];
     // trofeo gigante en el centro
     const cup = new THREE.Group(); const gold = toon(0xffc93c, { emissive: 0x6b4500, emissiveIntensity: 0.25, side: THREE.DoubleSide });
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.4, 1.4, 24, 1, true), gold); bowl.position.y = 2.2; cup.add(bowl); addOutline(bowl, 0.05);
@@ -282,7 +276,7 @@ export class View {
   floatText(x, z, text, color = '#fff', big = false) { this.floatWorld(this.lw(x, z, TOP + 1.8), text, color, big); }
   floatWorld(wp, text, color = '#fff', big = false) {
     const el = document.createElement('div');
-    el.className = 'ftext' + (big ? ' big' : ''); el.textContent = text; el.style.color = color;
+    el.className = 'ftext' + (big ? ' big' : ''); el.innerHTML = text; el.style.color = color;
     this.labels.append(el);
     this.floaters.push({ el, wp: wp.clone(), life: 1.3 });
   }

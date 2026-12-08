@@ -1,0 +1,41 @@
+// Retratos de los personajes sacados de su modelo 3D (se usan como icono char_<key> si no hay arte en assets/ui/)
+import * as THREE from 'three';
+import { CHARACTERS } from './data.js';
+import { Character } from './chars.js';
+import { setIconOverride, hasArt } from './icons.js';
+
+export function renderPortraits(renderer) {
+  const S = 192;
+  const rt = new THREE.WebGLRenderTarget(S, S);
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7ab8, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 4, 5); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  const buf = new Uint8Array(S * S * 4);
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), img = x.createImageData(S, S);
+  const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+  const prevTM = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  for (const ch of CHARACTERS) {
+    if (hasArt('char_' + ch.key)) continue;
+    const pc = new Character(ch.key, 1, 1.55);
+    pc.root.children.forEach(o => { if (o !== pc.body) o.visible = false; });
+    pc.update(0.016);
+    scene.add(pc.root);
+    const h = 1.55, look = new THREE.Vector3(0, h * 0.64, 0);
+    cam.position.set(0.45, h * 0.74, 2.3); cam.lookAt(look);
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf);
+    for (let r = 0; r < S; r++) img.data.set(buf.subarray((S - 1 - r) * S * 4, (S - r) * S * 4), r * S * 4);
+    x.putImageData(img, 0, 0);
+    setIconOverride('char_' + ch.key, c.toDataURL('image/png'));
+    pc.dispose();
+  }
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(prevColor, prevAlpha);
+  renderer.toneMapping = prevTM;
+  rt.dispose();
+}

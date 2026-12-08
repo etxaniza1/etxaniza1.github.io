@@ -1,3 +1,4 @@
+import { ico } from './icons.js';
 // Minijuego CARRERA: pista con barridos, huecos, muros móviles y turbos. Gana quien cruce antes la meta.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -78,9 +79,9 @@ export function runRace(view, seats, opts = {}) {
     const hud = new BattleHud(view, runners, 'CARRERA CHAOS');
     $('#bBars').innerHTML = runners.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.s.name} · ${r.cls.name}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
     for (const h of hud.heads) h.remove(); hud.heads = runners.map(() => document.createElement('div')); hud.noHeads = true;
-    const input = human ? new Input({ a: '⤴️<small>Saltar</small>', b: '💨<small>Turbo</small>', c: '' }) : null;
+    const input = human ? new Input({ a: `${ico('ui_jump')}<small>Saltar</small>`, b: `${ico('ui_dodge')}<small>Turbo</small>`, c: '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
-    $('#bHelp').textContent = human ? 'Corres solo: muévete a los lados para esquivar (A/D). ⤴️ Saltar los huecos (J/Espacio). 💨 Turbo (L/Shift).' : 'Carrera entre bots…';
+    $('#bHelp').innerHTML = human ? `Corres solo: muévete a los lados para esquivar (A/D). ${ico('ui_jump')} Saltar los huecos (J/Espacio). ${ico('ui_dodge')} Turbo (L/Shift).` : 'Carrera entre bots…';
     let time = 32, intro = 1.6, outro = -1, place = 0;
     hud.banner('¡CARRERA!<small>3… 2… 1…</small>', 1400);
     world.cut(); world.shotK = 6; world.flash('#fff', 400);

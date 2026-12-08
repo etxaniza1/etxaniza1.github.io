@@ -1,3 +1,4 @@
+import { ico } from '../icons.js';
 // Minijuegos para los 4 equipos (estilo fiesta): reglas de cada uno sobre el motor común (common.js)
 import { THREE, STAGE, toon, addOutline, sfx, islandDisc, rnd, toward, nearestOf, rankBySurvival, TEAMS } from './common.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -5,19 +6,19 @@ import { carMesh, spinCar, SEAT_Y } from '../cars.js';
 import { CAR } from '../data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const PUSH = '💥<small>Empujar</small>', JUMP = '⤴️<small>Saltar</small>';
+const PUSH = `${ico('ui_punch')}<small>Empujar</small>`, JUMP = `${ico('ui_jump')}<small>Saltar</small>`;
 
 // ============ 1. SUELO QUE SE HUNDE ============
 // Las casillas del parchís tiemblan y caen al mar. Empuja a los demás. El último en pie gana.
 export const HUNDIR = (() => {
   const N = 7, S = 1.7;
   return {
-    id: 'hundir', title: 'SUELO QUE SE HUNDE', icon: '🟥',
+    id: 'hundir', title: 'SUELO QUE SE HUNDE', get icon() { return ico('mini_hundir'); },
     desc: 'Las casillas tiemblan y se caen al mar. Salta los huecos, empuja a los rivales al agua y sé el último en pie.',
-    help: 'Muévete (WASD/joystick). 💥 Empujar (J/Espacio). ⤴️ Saltar (L/Shift).',
+    help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio). ${ico('ui_jump')} Saltar (L/Shift).`,
     buttons: { a: PUSH, b: JUMP }, time: 50, R: N * S / 2 * 1.22, lastStanding: true, pushForce: 12,
     spawn: i => [[-1, -1], [1, -1], [-1, 1], [1, 1]][i].map(v => v * S * 1.5),
-    scoreText: p => p.out ? '💦 fuera' : '✔ en pie',
+    scoreText: p => p.out ? `${ico('ui_out')} fuera` : `${ico('ui_check')} en pie`,
     setup(ctx) {
       const geo = new RoundedBoxGeometry(S - 0.1, 0.6, S - 0.1, 2, 0.1);
       const mesh = new THREE.InstancedMesh(geo, toon(0xffffff), N * N);
@@ -113,13 +114,13 @@ function dieFaceTex(n) {
 }
 let dieMats = null, coinGeo = null, coinMat = null;
 export const DADOS = {
-  id: 'dados', title: 'LLUVIA DE DADOS', icon: '🎲',
+  id: 'dados', title: 'LLUVIA DE DADOS', get icon() { return ico('mini_dados'); },
   desc: 'Caen dados gigantes del cielo. Cada dado suelta tantas monedas como su número. ¡Cógelas y que no te aplasten! Si te aplastan o te empujan, pierdes monedas.',
-  help: 'Muévete (WASD/joystick). 💥 Empujar (J/Espacio): el empujado suelta una moneda.',
+  help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio): el empujado suelta una moneda.`,
   buttons: { a: PUSH }, time: 30, R: 7, pushForce: 10,
-  scoreText: p => '🪙 ' + p.score,
+  scoreText: p => `${ico('ui_coin')} ` + p.score,
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 7.4, 0x6fd657, { icon: '🎲' }));
+    ctx.add(islandDisc(ctx.world, 7.4, 0x6fd657, { icon: 'ui_dice' }));
     if (!dieMats) { dieMats = [3, 4, 1, 6, 2, 5].map(n => toon(0xffffff, { map: dieFaceTex(n) })); coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16); coinGeo.rotateX(Math.PI / 2); coinMat = toon(0xffc93c, { emissive: 0x6b4500, emissiveIntensity: 0.35 }); }
     ctx.dice = []; ctx.coins = []; ctx.dieT = 1.0; ctx.coinT = 0;
     ctx.spawnCoin = (x, z, vx = 0, vz = 0, vy = 0) => {
@@ -165,7 +166,7 @@ export const DADOS = {
           }
           // el dado suelta n monedas
           for (let k = 0; k < D.n; k++) { const a = k / D.n * 6.28 + Math.random() * 0.4, s = rnd(2.5, 4); ctx.spawnCoin(D.x, D.z, Math.cos(a) * s, Math.sin(a) * s, rnd(6, 8)); }
-          ctx.view.floatWorld(V(D.x, 2.6, D.z), '+' + D.n + ' 🪙', '#fde047', D.n >= 5);
+          ctx.view.floatWorld(V(D.x, 2.6, D.z), '+' + D.n + ` ${ico('ui_coin')}`, '#fde047', D.n >= 5);
         }
       } else {
         D.t -= dt;
@@ -212,13 +213,13 @@ export const DADOS = {
 
 // ============ 3. BOMBA CALIENTE ============
 export const BOMBA = {
-  id: 'bomba', title: 'BOMBA CALIENTE', icon: '💣',
+  id: 'bomba', title: 'BOMBA CALIENTE', get icon() { return ico('mini_bomba'); },
   desc: 'Quien lleva la bomba la pasa tocando a otro. Cuando explota, el que la tiene sale volando al mar. ¡El último que quede gana!',
-  help: 'Muévete (WASD/joystick). 💥 Empujar (J/Espacio): si llevas la bomba, ¡así la pasas!',
+  help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio): si llevas la bomba, ¡así la pasas!`,
   buttons: { a: PUSH }, time: 99, noTimer: true, R: 6.3, lastStanding: true, pushForce: 9,
-  scoreText: p => p.out ? '💥 fuera' : p.bomb ? '💣 ¡BOMBA!' : '✔',
+  scoreText: p => p.out ? `${ico('ui_punch')} fuera` : p.bomb ? `${ico('mini_bomba')} ¡BOMBA!` : `${ico('ui_check')}`,
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 6.6, 0xf2c76b, { icon: '💣', curb: 0x111827 }));
+    ctx.add(islandDisc(ctx.world, 6.6, 0xf2c76b, { icon: 'mini_bomba', curb: 0x111827 }));
     // setas que rebotan
     ctx.bumpers = [[0, 0], [-3, 2.2], [3, 2.2], [0, -3.2]].map(([x, z], k) => {
       const g = new THREE.Group(); g.position.set(STAGE.x + x, 0, STAGE.z + z); ctx.add(g);
@@ -293,13 +294,13 @@ export const BOMBA = {
 
 // ============ 4. ATRAPA LA CORONA ============
 export const CORONA = {
-  id: 'corona', title: 'ATRAPA LA CORONA', icon: '👑',
+  id: 'corona', title: 'ATRAPA LA CORONA', get icon() { return ico('mini_corona'); },
   desc: 'Coge la corona y aguanta con ella. Cada segundo con la corona suma un punto. ¡Empuja al que la lleve para quitársela!',
-  help: 'Muévete (WASD/joystick). 💥 Empujar (J/Espacio): si golpeas al que lleva la corona, se le cae.',
+  help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio): si golpeas al que lleva la corona, se le cae.`,
   buttons: { a: PUSH }, time: 30, R: 7, pushForce: 11,
-  scoreText: p => (p.crown ? '👑 ' : '') + p.score.toFixed(1) + ' s',
+  scoreText: p => (p.crown ? `${ico('ui_crown')} ` : '') + p.score.toFixed(1) + ' s',
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 7.4, 0x9be15d, { icon: '👑', curb: 0xffc93c }));
+    ctx.add(islandDisc(ctx.world, 7.4, 0x9be15d, { icon: 'ui_crown', curb: 0xffc93c }));
     ctx.rocks = [[-3.2, -2.4], [3.2, -2.4], [-3.2, 2.6], [3.2, 2.6]].map(([x, z]) => {
       const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), toon(0xb8b2c8)); m.position.set(STAGE.x + x, 0.5, STAGE.z + z); m.castShadow = true; ctx.add(m); addOutline(m, 0.05);
       return { x: STAGE.x + x, z: STAGE.z + z, r: 0.85 };
@@ -325,7 +326,7 @@ export const CORONA = {
       ctx.crown.position.set(ctx.cx, ctx.cy + Math.sin(ctx.world.t * 4) * 0.1, ctx.cz); ctx.crown.rotation.y += dt * 3;
       if (ctx.cy < 1.4) for (const p of ctx.alive()) if ((p.crownCd || 0) <= 0 && p.stun <= 0 && Math.hypot(p.x - ctx.cx, p.z - ctx.cz) < 0.9) {
         ctx.holder = p; p.crown = true; p.speedMul = 0.9; sfx('crown'); ctx.world.fx.burst(V(p.x, 2, p.z), 0xffd34d, 18, 5, 0.1);
-        if (p === ctx.human) ctx.banner('👑 ¡LA TIENES!', 700); else ctx.float(p, '👑', '#fde047', true);
+        if (p === ctx.human) ctx.banner(`${ico('ui_crown')} ¡LA TIENES!`, 700); else ctx.float(p, `${ico('ui_crown')}`, '#fde047', true);
         break;
       }
     }
@@ -365,14 +366,14 @@ export const CORONA = {
 // ============ 5. CHOQUE DE COCHES ============
 // Cada equipo con su coche. Embiste a los demás para tirarlos al mar. El último en la isla gana.
 export const COCHES = {
-  id: 'coches', title: 'CHOQUE DE COCHES', icon: '🏎️',
+  id: 'coches', title: 'CHOQUE DE COCHES', get icon() { return ico('mini_coches'); },
   desc: 'Cada uno conduce su coche (o uno de alquiler si no tiene). Embiste a los rivales para tirarlos al mar. ¡El último en la isla gana!',
-  help: 'Conduce con el joystick o WASD (el coche gira hacia donde apuntas). 🔥 Turbo (J/Espacio): embestida brutal.',
-  buttons: { a: '🔥<small>Turbo</small>' }, time: 50, R: 8.2, lastStanding: true, charH: 1.15,
-  scoreText: p => p.out ? '💦 fuera' : p.carDef.icon + ' ' + p.carDef.name,
+  help: `Conduce con el joystick o WASD (el coche gira hacia donde apuntas). ${ico('ui_turbo_fire')} Turbo (J/Espacio): embestida brutal.`,
+  buttons: { a: `${ico('ui_turbo_fire')}<small>Turbo</small>` }, time: 50, R: 8.2, lastStanding: true, charH: 1.15,
+  scoreText: p => p.out ? `${ico('ui_out')} fuera` : p.carDef.icon + ' ' + p.carDef.name,
   spawn: i => [[-1, -1], [1, -1], [1, 1], [-1, 1]][i].map(v => v * 4.2),
   setup(ctx) {
-    ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 0x9aa7b8, { icon: '🏎️', curb: 0xffd23f }));
+    ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 0x9aa7b8, { icon: 'ui_car', curb: 0xffd23f }));
     // rampas decorativas y conos
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), toon(0xff7a00)); c.position.set(STAGE.x + Math.cos(a) * 7.7, 0.3, STAGE.z + Math.sin(a) * 7.7); ctx.add(c); addOutline(c, 0.03); }
     ctx.shrinkT = 0; ctx.Rnow = 8.2;

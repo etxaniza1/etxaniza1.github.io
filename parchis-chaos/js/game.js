@@ -1,3 +1,4 @@
+import { ico } from './icons.js';
 // Parchís Arena: reglas del circuito (una ficha = un personaje por jugador)
 import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY } from './data.js';
 import { sleep, TOP, N_CELLS } from './view.js';
@@ -74,7 +75,7 @@ export class Game {
     this.sync();
     this.view.placedOnce = true;
     const h = this.human;
-    await this.hud.toast('🏁', '¡Al circuito!', `Da ${this.goal} ${this.goal > 1 ? 'vueltas' : 'vuelta'} antes que nadie. Abre cajas, mejora tu arma y tu coche y gana los duelos.`, 2600);
+    await this.hud.toast(`${ico('ui_flag')}`, '¡Al circuito!', `Da ${this.goal} ${this.goal > 1 ? 'vueltas' : 'vuelta'} antes que nadie. Abre cajas, mejora tu arma y tu coche y gana los duelos.`, 2600);
     while (!this.over) {
       for (let i = 0; i < this.players.length && !this.over; i++) {
         this.current = i;
@@ -135,10 +136,10 @@ export class Game {
     const lapNow = Math.floor(newPos / N_CELLS);
     if (lapNow > Math.floor(old / N_CELLS) && lapNow > p.maxLap) {
       p.maxLap = lapNow;
-      if (lapNow >= this.goal) { this.over = true; this.winner = p; this.sync(); this.say(`🏆 ¡${p.name} completa ${this.goal} ${this.goal > 1 ? 'vueltas' : 'vuelta'} y gana!`); return; }
+      if (lapNow >= this.goal) { this.over = true; this.winner = p; this.sync(); this.say(`${ico('ui_trophy')} ¡${p.name} completa ${this.goal} ${this.goal > 1 ? 'vueltas' : 'vuelta'} y gana!`); return; }
       p.coins += 8; sfx('coin');
-      this.float(pi, `🏁 Vuelta ${lapNow}! +8🪙`, '#ffd23f', true);
-      this.say(`🏁 ${p.name} completa la vuelta ${lapNow}: +8 monedas y +50 XP.`);
+      this.float(pi, `${ico('ui_flag')} Vuelta ${lapNow}! +8${ico('ui_coin')}`, '#ffd23f', true);
+      this.say(`${ico('ui_flag')} ${p.name} completa la vuelta ${lapNow}: +8 monedas y +50 XP.`);
       await this.addXp(pi, 50);
     }
     this.sync();
@@ -150,8 +151,8 @@ export class Game {
     if (p.level > before) {
       sfx('levelup'); this.view.world.fx.beam(this.view.localToWorld(this.view.pieces[pi].obj.position), 0xfff27a, 6, 1);
       const extra = [4, 7, 10].some(l => before < l && p.level >= l) ? ' ¡Ahora avanza +1 casilla más en cada tirada!' : '';
-      this.say(`⭐ ${p.name} sube a nivel ${p.level}: más vida y más daño.${extra}`);
-      if (!p.bot) await this.hud.banner(`⭐ ¡NIVEL ${p.level}!`, extra ? '+1 casilla por tirada' : 'Más vida y más daño', 1300);
+      this.say(`${ico('ui_xp')} ${p.name} sube a nivel ${p.level}: más vida y más daño.${extra}`);
+      if (!p.bot) await this.hud.banner(`${ico('ui_xp')} ¡NIVEL ${p.level}!`, extra ? '+1 casilla por tirada' : 'Más vida y más daño', 1300);
       this.view.act(pi, 'victory', 700);
     }
     this.hud.setPlayers(this);
@@ -159,7 +160,7 @@ export class Game {
   async addCoins(pi, n) {
     const p = this.players[pi];
     p.coins = Math.max(0, p.coins + n);
-    if (n) { sfx(n > 0 ? 'coin' : 'hurt'); this.float(pi, (n > 0 ? '+' : '') + n + ' 🪙', n > 0 ? '#ffd23f' : '#ff6b6b'); }
+    if (n) { sfx(n > 0 ? 'coin' : 'hurt'); this.float(pi, (n > 0 ? '+' : '') + n + ` ${ico('ui_coin')}`, n > 0 ? '#ffd23f' : '#ff6b6b'); }
     this.hud.setPlayers(this);
   }
 
@@ -184,7 +185,7 @@ export class Game {
       case 'shop': await this.shop(pi); break;
       case 'tele': {
         const to = PORTALS.find(c => c !== cell);
-        this.say(`🌀 ${p.name} entra en el portal…`);
+        this.say(`${ico('ui_portal')} ${p.name} entra en el portal…`);
         await this.view.teleport(pi, to);
         await this.advanceTo(pi, p.pos + ((to - cell + N_CELLS) % N_CELLS));
         if (this.over) return;
@@ -192,13 +193,13 @@ export class Game {
       }
       case 'duel': {
         const t = this.nearestRival(pi);
-        if (t) { this.say(`⚔️ ${p.name} reta a ${t.name}.`); await this.duel(pi, t.idx, true); }
+        if (t) { this.say(`${ico('ui_duel')} ${p.name} reta a ${t.name}.`); await this.duel(pi, t.idx, true); }
         break;
       }
       case 'event': await this.event(pi); break;
     }
     if (rival && !this.over && type !== 'duel' && this.cellOf(rival) === this.cellOf(p)) {
-      this.say(`⚔️ ¡${p.name} cae donde ${rival.name}! Duelo.`);
+      this.say(`${ico('ui_duel')} ¡${p.name} cae donde ${rival.name}! Duelo.`);
       await this.duel(pi, rival.idx, false);
     }
   }
@@ -214,11 +215,11 @@ export class Game {
   }
   async trap(pi) {
     const p = this.players[pi];
-    if (this.perk(p) === 'pinchos') { this.float(pi, '🌵 ¡Inmune!', '#8cf03c', true); this.say(`🌵 ${p.name} pisa la trampa… pero sus pinchos la rompen.`); return; }
+    if (this.perk(p) === 'pinchos') { this.float(pi, `${ico('ui_perk')} ¡Inmune!`, '#8cf03c', true); this.say(`${ico('ui_perk')} ${p.name} pisa la trampa… pero sus pinchos la rompen.`); return; }
     const [x, z] = this.view.cellPos(this.cellOf(p));
     this.view.boom(x, z, 0x5b5b6b);
-    if (p.coins >= 4 && Math.random() < 0.5) { const n = Math.min(p.coins, 4 + rnd(4)); this.say(`💀 Trampa: ${p.name} pierde ${n} monedas.`); await this.addCoins(pi, -n); await this.view.act(pi, 'hit', 500); }
-    else { this.say(`💀 Trampa: ${p.name} sale volando 3 casillas atrás.`); await this.knockBack(pi, 3); }
+    if (p.coins >= 4 && Math.random() < 0.5) { const n = Math.min(p.coins, 4 + rnd(4)); this.say(`${ico('ui_trap')} Trampa: ${p.name} pierde ${n} monedas.`); await this.addCoins(pi, -n); await this.view.act(pi, 'hit', 500); }
+    else { this.say(`${ico('ui_trap')} Trampa: ${p.name} sale volando 3 casillas atrás.`); await this.knockBack(pi, 3); }
   }
   async knockBack(pi, n) {
     const p = this.players[pi];
@@ -245,7 +246,7 @@ export class Game {
     let outcome;
     if (cur && cur.id === it.id) {
       if (cur.lvl < MAX_ITEM_LVL) { cur.lvl++; outcome = { kind: 'up', text: `¡Repetido! Sube a nivel ${cur.lvl}.` }; }
-      else { await this.addCoins(pi, 6); outcome = { kind: 'sell', text: 'Ya al máximo: lo vendes por 6 🪙.' }; }
+      else { await this.addCoins(pi, 6); outcome = { kind: 'sell', text: `Ya al máximo: lo vendes por 6 ${ico('ui_coin')}.` }; }
     } else if (ord(it.rarity) >= curR) {
       const nw = { id: it.id, lvl: 1 };
       if (it.type === 'weapon') p.weapon = nw; else p.car = nw;
@@ -253,7 +254,7 @@ export class Game {
     } else {
       const v = 3 + ord(it.rarity) * 3;
       await this.addCoins(pi, v);
-      outcome = { kind: 'sell', text: `Peor que lo tuyo: lo vendes por ${v} 🪙.` };
+      outcome = { kind: 'sell', text: `Peor que lo tuyo: lo vendes por ${v} ${ico('ui_coin')}.` };
     }
     const isNew = !p.bot ? unlock(it.type, it.id) : false;
     this.view.rarityBeam(pi, it.rarity);
@@ -269,21 +270,21 @@ export class Game {
     const it = which === 'car' ? p.car : p.weapon;
     if (!it) return this.upgrade(pi, 'weapon');
     const def = which === 'car' ? CAR[it.id] : WEAPON[it.id];
-    if (it.lvl >= MAX_ITEM_LVL) { this.say(`⬆️ ${def.name} ya está al máximo: +20 XP.`); await this.addXp(pi, 20); return; }
+    if (it.lvl >= MAX_ITEM_LVL) { this.say(`${ico('ui_upgrade')} ${def.name} ya está al máximo: +20 XP.`); await this.addXp(pi, 20); return; }
     it.lvl++;
     sfx('levelup');
     this.view.world.fx.ring(this.view.localToWorld(this.view.pieces[pi].obj.position), 0x2ee6ff, 2.5);
     this.float(pi, `${def.icon} +${it.lvl - 1}`, '#2ee6ff', true);
-    this.say(`⬆️ ${p.name} mejora ${def.icon} ${def.name} a nivel ${it.lvl}${which === 'car' ? ' (+1 al dado del coche)' : ' (+25 % de daño)'}.`);
+    this.say(`${ico('ui_upgrade')} ${p.name} mejora ${def.icon} ${def.name} a nivel ${it.lvl}${which === 'car' ? ' (+1 al dado del coche)' : ' (+25 % de daño)'}.`);
     this.sync();
     await this.wait(700);
   }
   async shop(pi) {
     const p = this.players[pi];
     const opts = [
-      { id: 'box', icon: '📦', name: 'Caja', desc: 'Arma o coche al azar', cost: 12 },
-      { id: 'wup', icon: '⬆️', name: 'Mejorar arma', desc: `${WEAPON[p.weapon.id].icon} a nivel ${Math.min(MAX_ITEM_LVL, p.weapon.lvl + 1)}`, cost: 15, off: p.weapon.lvl >= MAX_ITEM_LVL },
-      { id: 'turbo', icon: '⚡', name: 'Turbo', desc: '+3 casillas en la próxima tirada', cost: 6 },
+      { id: 'box', icon: `${ico('ui_box')}`, name: 'Caja', desc: 'Arma o coche al azar', cost: 12 },
+      { id: 'wup', icon: `${ico('ui_upgrade')}`, name: 'Mejorar arma', desc: `${WEAPON[p.weapon.id].icon} a nivel ${Math.min(MAX_ITEM_LVL, p.weapon.lvl + 1)}`, cost: 15, off: p.weapon.lvl >= MAX_ITEM_LVL },
+      { id: 'turbo', icon: `${ico('ui_turbo')}`, name: 'Turbo', desc: '+3 casillas en la próxima tirada', cost: 6 },
     ];
     let choice;
     if (p.bot) {
@@ -292,12 +293,12 @@ export class Game {
       await this.wait(400);
     } else choice = await this.hud.shop(p, opts);
     const o = opts.find(x => x.id === choice);
-    if (!o || o.cost > p.coins) { this.say(`🛒 ${p.name} no compra nada.`); return; }
+    if (!o || o.cost > p.coins) { this.say(`${ico('ui_shop')} ${p.name} no compra nada.`); return; }
     await this.addCoins(pi, -o.cost);
-    this.say(`🛒 ${p.name} compra ${o.icon} ${o.name}.`);
+    this.say(`${ico('ui_shop')} ${p.name} compra ${o.icon} ${o.name}.`);
     if (o.id === 'box') await this.openBox(pi, 0, 'Tienda');
     else if (o.id === 'wup') await this.upgrade(pi, 'weapon');
-    else { p.turbo = 3; this.float(pi, '⚡ Turbo +3', '#2ee6ff', true); }
+    else { p.turbo = 3; this.float(pi, `${ico('ui_turbo')} Turbo +3`, '#2ee6ff', true); }
   }
 
   // ---------- eventos ----------
@@ -316,7 +317,7 @@ export class Game {
     } else if (id === 'mercado') {
       const it = randomItem(Math.random() < 0.5 ? 'weapon' : 'car', Math.random() < 0.65 ? 'epica' : 'legendaria');
       let buy;
-      if (p.coins < 25) { this.say(`🕶️ ${p.name} no tiene 25 monedas. El vendedor se larga.`); buy = false; }
+      if (p.coins < 25) { this.say(`${ico('event_mercado')} ${p.name} no tiene 25 monedas. El vendedor se larga.`); buy = false; }
       else if (p.bot) buy = true;
       else buy = await this.hud.offer(it, 25);
       if (buy) { await this.addCoins(pi, -25); await this.giveItem(pi, it, 'Mercado negro'); }
@@ -365,9 +366,9 @@ export class Game {
     const loser = winner === A ? D : A;
     winner.stats.duelsWon++;
     const steal = Math.min(loser.coins, Math.floor(loser.coins * (this.perk(winner) === 'mordisco' ? 0.6 : 0.3)));
-    this.say(`🏆 ${winner.name} gana el duelo${steal ? ` y roba ${steal} monedas` : ''}. ${loser.name} sale despedido.`);
+    this.say(`${ico('ui_trophy')} ${winner.name} gana el duelo${steal ? ` y roba ${steal} monedas` : ''}. ${loser.name} sale despedido.`);
     loser.coins -= steal; winner.coins += steal;
-    if (steal) this.float(winner.idx, `+${steal} 🪙`, '#ffd23f', true);
+    if (steal) this.float(winner.idx, `+${steal} ${ico('ui_coin')}`, '#ffd23f', true);
     this.view.act(winner.idx, 'victory', 900);
     await this.addXp(winner.idx, 40);
     await this.knockBack(loser.idx, 3);
@@ -393,7 +394,7 @@ export class Game {
   async miniRound() {
     const order = await this.playMini();
     const names = order.map(i => this.players[i].short);
-    this.say(`🎰 Minijuego: ${names.join(' › ')}`);
+    this.say(`${ico('ui_minigame')} Minijuego: ${names.join(' › ')}`);
     this.players[order[0]].stats.minis++;
     await this.hud.podium(this, order);
     const prizes = [[12, 50], [6, 30], [0, 15]];
