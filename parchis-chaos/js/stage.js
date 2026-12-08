@@ -613,11 +613,15 @@ export function runBrawl(view, seats, opts = {}) {
         const cp = world.camera.position;
         for (const p of arena.pillars) {
           if (!p.m) continue;
-          const ax = humanF.x - cp.x, az = humanF.z - cp.z, l2 = ax * ax + az * az || 1;
-          const t = Math.max(0, Math.min(1, ((p.x - cp.x) * ax + (p.z - cp.z) * az) / l2));
-          const d = Math.hypot(cp.x + ax * t - p.x, cp.z + az * t - p.z);
+          // ¿tapa la línea cámara → tu personaje o cámara → rival fijado?
+          const blocks = q => {
+            if (!q) return false;
+            const ax = q.x - cp.x, az = q.z - cp.z, l2 = ax * ax + az * az || 1;
+            const t = Math.max(0, Math.min(1, ((p.x - cp.x) * ax + (p.z - cp.z) * az) / l2));
+            return t < 0.98 && Math.hypot(cp.x + ax * t - p.x, cp.z + az * t - p.z) < 1.3;
+          };
           const mt = Array.isArray(p.m.material) ? p.m.material : [p.m.material];
-          const op = d < 1.3 && t < 0.98 ? 0.25 : 1;
+          const op = blocks(humanF) || (humanF.lock && blocks(humanF.lock)) ? 0.25 : 1;
           for (const m of mt) { m.transparent = true; m.opacity += (op - m.opacity) * Math.min(1, rdt0 * 10); m.depthWrite = m.opacity > 0.9; }
           p.m.children.forEach(c => c.visible = op > 0.5);
         }
