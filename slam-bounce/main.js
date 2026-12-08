@@ -1579,7 +1579,7 @@ function miiPose(p, dt) {
   P.tp += clamp(M.acc.z * 0.006, -0.12, 0.12); P.tr += clamp(-M.acc.x * 0.008, -0.14, 0.14);
   if (m) { P.hr += clamp(-vL * 0.012, -0.12, 0.12); P.tr += clamp(-vL * 0.016, -0.14, 0.14); P.tp += clamp(vF * 0.005, 0, 0.05); }   // update 8: el cuerpo se inclina hacia donde viaja
   // --- regates (curvas de autor) ---
-  if (m) miiMovePose(p, m, P), hy += P.dy || 0;
+  if (m) { miiMovePose(p, m, P); if (p.c.bones) { P.hr *= 0.5; P.tr *= 0.5; P.hx *= 0.55; P.hp *= 0.6; P.tw *= 0.7; P.dy = (P.dy || 0) * 0.6; } hy += P.dy || 0; }   // FLAME: cuerpo articulado → regates menos exagerados
   if (p.pump > 0 && st === 'ground') { const k = Math.sin(Math.PI * clamp(1 - p.pump / 0.38, 0, 1)); hy += 0.07 * k; P.hp -= 0.2 * k; P.tp -= 0.12 * k; P.lp -= 0.2 * k; }
   // --- aire ---
   if (p.air) miiAirPose(p, P), hy += P.dy || 0;
@@ -1598,7 +1598,7 @@ function miiPose(p, dt) {
   M.hipX.step(P.hx, dt); M.hipZ.step(P.hz, dt);
   const fastM = m || p.air ? 1.6 : 1;
   const hp = M.hipP.step(P.hp, dt, 4.5 * fastM), hr = M.hipR.step(P.hr, dt, 4.5 * fastM), hw = M.hipW.step(P.hw, dt, 5 * fastM);
-  R.hips.position.set(M.hip0.x + M.hipX.x, hyS, M.hip0.z + M.hipZ.x);
+  R.hips.position.set(M.hip0.x + M.hipX.x, hyS - (M.legDrop || 0), M.hip0.z + M.hipZ.x);   // legDrop: la cadera baja si las piernas no llegan (rodillas flexionadas en vez de estirarse)
   R.hips.rotation.set(hp, hw, hr, 'YXZ');
   // tronco: sigue a la cadera con retardo (rotación mundo con muelle)
   const tp = M.torP.step(P.tp, dt, 4 * fastM), tr = M.torR.step(P.tr, dt, 4 * fastM);
@@ -1636,7 +1636,7 @@ function miiPose(p, dt) {
   R.head.scale.set(invx, inv, invx);   // cancela el squash del tronco; la cabeza no pulsa
   p.body.updateMatrixWorld(true);
   // --- balón y manos ---
-  miiBall(p, dt);
+  miiBall(p, dt); if (p.c.bones && p.hasBall) flameBallReach(p);
   miiEyes(p, dt);
   miiHands(p, dt, defending, lose, gait);
   miiFeet(p, dt, gait);
@@ -1772,6 +1772,22 @@ function miiShoulder(p, s, out) {   // hombro en el espacio del rig (sigue la in
   const R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
   return out.set(-s * 0.15, 0.4, 0).applyMatrix4(_sm);
 }
+function flameShoulder(p, s, out) {   // hombro real de FLAME (extremo superior del brazo), en el espacio del rig
+  const R = p.R; R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
+  return out.copy(p.limbInfo[s > 0 ? 'handR' : 'handL'].A).applyMatrix4(_sm);
+}
+const FL_REACH = 0.49, _fb = new THREE.Vector3(), _fs = new THREE.Vector3();
+function flameBallReach(p) {   // el balón agarrado nunca se aleja más de lo que llega el brazo (si no, el brazo se estiraba como un chicle)
+  const b = p.mii.ball, held = b.mode === 'contact' || b.mode === 'hold' || (b.mode === 'move' && b.mphase === 'carry');
+  if (!held) return;
+  const hs = b.mode === 'hold' ? [1, -1] : [b.s];
+  for (let it = 0; it < 2; it++) for (const s of hs) {
+    if (b.mode === 'hold') _fb.set(-s * (BALL_R + KMII.HAND_R * 0.75), -0.03, -0.035).add(b.loc); else handOff(s, _fb).add(b.loc);
+    flameShoulder(p, s, _fs); _fb.sub(_fs); const d = _fb.length();
+    if (d > FL_REACH) b.loc.addScaledVector(_fb, -(d - FL_REACH) / d);
+  }
+  b.loc.y = Math.max(b.loc.y, BALL_R); outBall(p, b);
+}
 function miiEyes(p, dt) {   // update 31: los ojos van en la textura; el parpadeo apaga la mascara de ojos ~0,15 s
   const M = p.mii; if (!p.mats) return;
   M.blinkT = (M.blinkT ?? 1.5) - dt;
@@ -1782,7 +1798,7 @@ function miiEyes(p, dt) {   // update 31: los ojos van en la textura; el parpade
 const _la = new THREE.Vector3(), _lt = new THREE.Vector3(), _ld = new THREE.Vector3(), _lk = new THREE.Vector3(), _le0 = new THREE.Vector3(), _le1 = new THREE.Vector3(), _lpole = new THREE.Vector3(), _lq0 = new THREE.Quaternion(), _lq1 = new THREE.Quaternion(), _lz = new THREE.Vector3(0, 0, 1), _lK = new THREE.Vector3();
 function limbIK(Lb, A, T, pole, minS = 1) {   // 2 huesos de igual longitud: raíz en A, punta en T, codo/rodilla hacia 'pole'
   _ld.subVectors(T, A); let D = _ld.length(); if (D < 1e-4) { _ld.set(0, -1, 0); D = 1e-4; }
-  _ld.divideScalar(D); const stz = clamp(D / (Lb.L * 0.97), minS, 1.7);   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
+  _ld.divideScalar(D); Lb.r = D / Lb.L; const stz = clamp(D / (Lb.L * 0.97), minS, 1.7);   // update 35: fuera de alcance el brazo/pierna se estira (sigue unido al cuerpo) en vez de despegarse
   const Le = Lb.L * stz; if (D > Le * 0.999) { D = Le * 0.999; A = _la.copy(T).addScaledVector(_ld, -D); }
   D = Math.max(D, Le * 0.18); const kx = 1 + (stz - 1) * 0.75; Lb.b0.scale.set(kx, kx, stz);
   const al = Math.acos(clamp(D / Le, 0, 1)), half2 = Le / 2;
@@ -1795,17 +1811,30 @@ function limbIK(Lb, A, T, pole, minS = 1) {   // 2 huesos de igual longitud: ra�
 function miiLimbs(p, dt) {
   const R = p.R, M = p.mii, bones = !!p.c.bones, S = KMII.S;   // update 40: solo FLAME tiene codos y rodillas (huesos); el resto, piezas del GLB
   R.hips.updateMatrix(); R.torso.updateMatrix(); _sm.multiplyMatrices(R.hips.matrix, R.torso.matrix);
+  let needDrop = -1;
   for (const k of ['shoeL', 'shoeR']) {   // piernas: caderas bajo el torso → pie
     const s = k === 'shoeR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
-    if (bones) { const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm); _lt.copy(node.position).add(I.tOff); node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(0, 0, 1), 0.85); continue; }
+    if (bones) {
+      const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm); _lt.copy(node.position).add(I.tOff); node.userData.mesh.visible = false; Lb.mesh.visible = true;
+      _ld.subVectors(_lt, _la); const Lr = Lb.L * 0.96, hz = Math.hypot(_ld.x, _ld.z), hzc = Math.min(hz, Lr * 0.8), need = (_la.y - _lt.y) - Math.sqrt(Lr * Lr - hzc * hzc);
+      needDrop = Math.max(needDrop, need);
+      if (_ld.length() > Lr) _lt.copy(_la).addScaledVector(_ld.normalize(), Lr);   // nunca se estira: el pie se queda donde llega la pierna
+      limbIK(Lb, _la, _lt, _lpole.set(0, 0, 1), 0.85); continue;
+    }
     _la.set(-s * 0.1, 0.1, 0).applyMatrix4(_sm); _lt.copy(node.position);
     if (false) { }
     else { Lb.mesh.visible = false; node.userData.mesh.visible = true; _ld.subVectors(_la, _lt); if (_ld.lengthSq() > 1e-6) { _ld.normalize(); node.quaternion.setFromUnitVectors(_shY, _ld); } }   // pierna rígida que pivota desde la cadera
   }
+  if (bones) {   // baja la cadera lo justo para que las rodillas se doblen (se aplica en el siguiente fotograma, con muelle)
+    const tgt = clamp((M.legDrop || 0) + needDrop, 0, 0.16), cur = M.legDrop || 0;
+    M.legDrop = cur + (tgt - cur) * dampT(tgt > cur ? 30 : 8, dt);
+  }
   for (const k of ['handL', 'handR']) {   // brazos: hombro → mano
     const s = k === 'handR' ? 1 : -1, node = R[k], Lb = p.limbs[k];
     if (!bones) { Lb.mesh.visible = false; node.userData.mesh.visible = true; continue; }   // el brazo original del GLB (pieza suelta) para el resto de personajes
-    const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm); _ld.set(0, 0, 1).applyQuaternion(node.quaternion); _lt.copy(node.position).addScaledVector(_ld, Lb.L - I.Ltop);
+    const I = p.limbInfo[k]; _la.copy(I.A).applyMatrix4(_sm);
+    _ld.subVectors(node.position, _la); const dl = Math.max(_ld.length(), 1e-4); _ld.divideScalar(dl);   // punta = centro de la mano + un poco en la dirección del brazo (no depende del giro de la mano → no salta)
+    _lt.copy(node.position).addScaledVector(_ld, 0.05); if (dl + 0.05 > Lb.L) _lt.copy(_la).addScaledVector(_ld, Lb.L);
     node.userData.mesh.visible = false; Lb.mesh.visible = true; limbIK(Lb, _la, _lt, _lpole.set(-s * 0.3, -1, -0.45), 0.8);
   }
 }
@@ -1887,9 +1916,10 @@ function miiHands(p, dt, defending, lose, gait) {
     H.spr.step(T[s], dt, freq, zeta);
     H.pos.copy(H.spr.x); if (lw > 0.001) H.pos.lerp(LT[s], lw);
     if (lw > 0.5) { H.spr.v.subVectors(H.pos, H.prev).divideScalar(dt).multiplyScalar(0.7).clampLength(0, 8); H.spr.x.copy(H.pos); }   // al soltar sigue con su inercia
-    if (H.hp) { _hd2.subVectors(H.pos, H.hp); const mx = 11 * dt; if (_hd2.length() > mx) H.pos.copy(H.hp).addScaledVector(_hd2.normalize(), mx); } else H.hp = new THREE.Vector3();   // update 32: limite de velocidad: la mano nunca se teletransporta
+    if (H.hp) { _hd2.subVectors(H.pos, H.hp); const mx = (p.c.bones ? 7 : 11) * dt; if (_hd2.length() > mx) H.pos.copy(H.hp).addScaledVector(_hd2.normalize(), mx); } else H.hp = new THREE.Vector3();   // update 32: limite de velocidad: la mano nunca se teletransporta
     H.hp.copy(H.pos);
     H.prev.copy(H.pos);
+    if (p.c.bones) { flameShoulder(p, s, _fs); _fb.subVectors(H.pos, _fs); const d = _fb.length(); if (d > FL_REACH + 0.02) H.pos.copy(_fs).addScaledVector(_fb, (FL_REACH + 0.02) / d); }   // FLAME: la mano siempre al alcance del brazo
     node.position.copy(H.pos);
     if (H.sqI) { H.sq.v += H.sqI * 30; H.sqI = 0; }
     const q = clamp(H.sq.step(0, dt), -0.3, 0.3); node.scale.set(1 - q * 0.6, 1 + q, 1 - q * 0.6);
@@ -1964,7 +1994,7 @@ function miiFeet(p, dt, gait) {
   };
   // fase de la zancada
   const runGait = !air && st === 'ground' && !m && spd > 1.3;
-  if (runGait) { const stride = clamp(0.8 + spd * 0.13, 0.9, 1.7); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
+  if (runGait) { const stride = p.c.bones ? clamp(0.6 + spd * 0.09, 0.7, 1.25) : clamp(0.8 + spd * 0.13, 0.9, 1.7); M.gph = (M.gph + dt * spd / stride) % 1; M.gOn = true; M.cad = spd / stride; }
   else M.gOn = false;
   const duty = lerp(0.5, 0.62, clamp(spd / 7, 0, 1)), cad = M.cad || 1;
   for (const s of [1, -1]) {
@@ -2025,6 +2055,10 @@ function miiFeet(p, dt, gait) {
         if (m && m.type === 'hesi') { const u = m.t / m.T; if (u > 0.05 && u < 0.5) fy += Math.max(0, Math.sin(u * 52 + (s > 0 ? 0 : Math.PI))) * 0.05; }
         if (p.celebrate && st === 'ground') fy += Math.max(0, p.mii.hipY.x - p.mii.hip0.y) * 1.4;   // salta con los saltitos
       }
+    }
+    if (p.c.bones && !air) {   // FLAME: el pie nunca se queda lejos de su sitio (se arrastra en vez de estirar la pierna)
+      const dx = F.pos.x - _q2.x, dz = F.pos.z - _q2.z, d = Math.hypot(dx, dz), RM = 0.3;
+      if (d > RM) { const k = RM / d; F.pos.x = _q2.x + dx * k; F.pos.z = _q2.z + dz * k; if (!(F.swing > 0)) F.plant.copy(F.pos); }
     }
     // al nodo (local del cuerpo)
     if (!air) fy += Math.abs(Math.sin(F.pitchS || 0)) * 0.19;   // la punta/talón no atraviesa el suelo
