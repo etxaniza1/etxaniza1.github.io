@@ -3,20 +3,18 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon, addOutline } from './toon.js';
 
-export const CARS = [
-  { name: 'Petardo GT', icon: '🔥', desc: 'Bólido rojo con llamas y tubos de escape' },
-  { name: 'Tiburoneta', icon: '🦈', desc: 'Kart con forma de tiburón' },
-  { name: 'Cortacésped Turbo', icon: '🌿', desc: 'Cortacésped tuneado con cuchillas' },
-  { name: 'Taxi Rayo', icon: '⚡', desc: 'Taxi amarillo con rayo en el techo' },
-];
+import { CAR } from './data.js';
+// modelo de un coche: id de CARS (data.js) o índice de malla 0..7
+export const meshOf = id => typeof id === 'number' ? id : (CAR[id] ? CAR[id].mesh : 0);
 export const SEAT_Y = 0.42;   // altura del asiento (el personaje va sentado ahí)
 
 const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.2, 14); wheelGeo.rotateZ(Math.PI / 2);
 function part(g, geo, color, x, y, z, ol = 0.03, opts) {
   const m = new THREE.Mesh(geo, toon(color, opts)); m.position.set(x, y, z); m.castShadow = true; g.add(m); if (ol) addOutline(m, ol); return m;
 }
-// arm: 0 Rojo, 1 Azul, 2 Verde, 3 Amarillo. El coche mira a +Z.
-export function carMesh(arm) {
+// El coche mira a +Z.
+export function carMesh(id) {
+  const arm = meshOf(id);
   const g = new THREE.Group(); const wheels = [];
   const W = (x, z, r = 1) => { const w = part(g, wheelGeo, 0x22202e, x, 0.26 * r, z, 0.03); w.scale.setScalar(r); wheels.push(w); const hub = part(g, new THREE.CylinderGeometry(0.1, 0.1, 0.22, 8).rotateZ(Math.PI / 2), 0xd1d5db, x, 0.26 * r, z, 0); hub.scale.setScalar(r); wheels.push(hub); };
   if (arm === 0) {          // Petardo GT: bajo, largo, alerón y tubos con llama
@@ -41,6 +39,32 @@ export function carMesh(arm) {
     for (const s of [-0.45, 0.45]) part(g, new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6).rotateX(-0.5), 0x1b1035, s, 0.75, -0.6, 0);
     part(g, new THREE.ConeGeometry(0.1, 0.3, 6), 0xfacc15, 0.3, 0.95, -0.2);
     W(-0.6, 0.5); W(0.6, 0.5); W(-0.62, -0.5, 1.25); W(0.62, -0.5, 1.25);
+  } else if (arm === 4) {   // Carrito de golf: techo blanco con postes
+    part(g, new RoundedBoxGeometry(1.0, 0.3, 1.5, 2, 0.1), 0xf8fafc, 0, 0.38, 0);
+    for (const [x, z] of [[-0.42, 0.5], [0.42, 0.5], [-0.42, -0.55], [0.42, -0.55]]) part(g, new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6), 0x9ca3af, x, 0.95, z, 0);
+    part(g, new RoundedBoxGeometry(1.05, 0.08, 1.3, 2, 0.04), 0x34d399, 0, 1.38, -0.02);
+    part(g, new THREE.SphereGeometry(0.12, 10, 8), 0xffffff, 0.35, 0.62, -0.7, 0.02);
+    W(-0.5, 0.5, 0.75); W(0.5, 0.5, 0.75); W(-0.5, -0.55, 0.75); W(0.5, -0.55, 0.75);
+  } else if (arm === 5) {   // Monster Truck: ruedas gigantes y caja naranja
+    part(g, new RoundedBoxGeometry(1.1, 0.4, 1.6, 2, 0.12), 0xff7a1a, 0, 0.95, 0);
+    part(g, new RoundedBoxGeometry(0.9, 0.35, 0.7, 2, 0.1), 0xff9b4a, 0, 1.3, 0.1);
+    part(g, new THREE.BoxGeometry(0.92, 0.25, 0.4), 0x7dd3fc, 0, 1.32, 0.35, 0);
+    for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(0.08, 0.25, 1.5), 0x1b1035, s * 0.58, 0.8, 0, 0);
+    W(-0.65, 0.6, 1.8); W(0.65, 0.6, 1.8); W(-0.65, -0.6, 1.8); W(0.65, -0.6, 1.8);
+  } else if (arm === 6) {   // Bólido Neón: cuña morada con luces
+    part(g, new RoundedBoxGeometry(1.15, 0.26, 2.0, 2, 0.1), 0x7c3aed, 0, 0.3, 0);
+    part(g, new THREE.ConeGeometry(0.55, 1.0, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), 0x8b5cf6, 0, 0.42, 0.65);
+    for (const s of [-1, 1]) part(g, new THREE.BoxGeometry(0.06, 0.06, 1.9), 0x2ee6ff, s * 0.6, 0.3, 0, 0, { emissive: 0x2ee6ff, emissiveIntensity: 1 });
+    part(g, new THREE.BoxGeometry(1.3, 0.06, 0.3), 0x2ee6ff, 0, 0.75, -0.9, 0.02, { emissive: 0x2ee6ff, emissiveIntensity: 0.6 });
+    for (const s of [-0.5, 0.5]) part(g, new THREE.BoxGeometry(0.06, 0.35, 0.06), 0x1b1035, s, 0.55, -0.9, 0);
+    W(-0.6, 0.65, 0.9); W(0.6, 0.65, 0.9); W(-0.62, -0.65, 1.1); W(0.62, -0.65, 1.1);
+  } else if (arm === 7) {   // Tanque Chispa: orugas y cañón
+    for (const s of [-1, 1]) part(g, new RoundedBoxGeometry(0.4, 0.45, 1.9, 2, 0.15), 0x3f3f46, s * 0.55, 0.25, 0);
+    part(g, new RoundedBoxGeometry(0.9, 0.35, 1.6, 2, 0.1), 0x65a30d, 0, 0.55, 0);
+    part(g, new THREE.CylinderGeometry(0.4, 0.45, 0.3, 14), 0x4d7c0f, 0, 0.85, -0.2);
+    part(g, new THREE.CylinderGeometry(0.09, 0.11, 1.1, 10).rotateX(Math.PI / 2), 0x365314, 0, 0.9, 0.5);
+    part(g, new THREE.SphereGeometry(0.12, 8, 6), 0xffd23f, 0, 1.08, -0.25, 0.02, { emissive: 0xff8a00, emissiveIntensity: 0.6 });
+    for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) { const w = part(g, wheelGeo, 0x22202e, s * 0.55, 0.2, k * 0.38, 0); w.scale.setScalar(0.7); wheels.push(w); }
   } else {                  // Taxi Rayo: taxi con cartel y franja de cuadros
     part(g, new RoundedBoxGeometry(1.1, 0.42, 1.7, 2, 0.12), 0xfacc15, 0, 0.4, 0);
     part(g, new RoundedBoxGeometry(0.95, 0.38, 0.8, 2, 0.1), 0xfde047, 0, 0.78, -0.25);

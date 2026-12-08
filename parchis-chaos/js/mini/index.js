@@ -40,7 +40,7 @@ async function introCard(def, fast, human) {
   const body = el.querySelector('.mc-body');
   el.querySelector('.mc-wheel').classList.add('hidden');
   el.querySelector('.mc-head').textContent = def.icon + ' ' + def.title;
-  body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">🎮 ${def.controls}</div><div class="mc-prize">🏆 1º: +12 casillas y habilidad llena · 🥈 2º: +6</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
+  body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">🎮 ${def.controls}</div><div class="mc-prize">🏆 1º: +12 🪙 y 50 XP · 🥈 2º: +6 🪙 y 30 XP · 🥉 3º: 15 XP</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
   body.classList.remove('hidden');
   await new Promise(res => {
     let done = false; const go = () => { if (done) return; done = true; sfx('pick'); res(); };

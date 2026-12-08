@@ -1,10 +1,10 @@
 // Personajes: GLB auto-rigeados y animados (js/rig.js). Si falta un GLB, personaje procedural.
 // Para añadir un GLB: copia el archivo a assets/models/, añádelo a assets/models/models.json
-//   { "clave": "archivo.glb" } y pon esa clave en ROSTER (js/data.js) para el rol y equipo que quieras.
+//   { "clave": "archivo.glb" } y añade el personaje con esa clave a CHARACTERS (js/data.js).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { TEAMS, ROSTER } from './data.js';
+import { TEAMS, CHARACTERS } from './data.js';
 import { autoRig, instantiate, Animator } from './rig.js';
 import { toToon, toon, addOutline } from './toon.js';
 
@@ -18,7 +18,7 @@ export async function loadModels(onProgress) {
   } catch (e) { /* sin manifiesto: todo procedural */ }
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const used = new Set(ROSTER.flat());
+  const used = new Set(CHARACTERS.map(c => c.key));
   const ids = Object.keys(manifest).filter(k => used.has(k));
   let done = 0;
   await Promise.all(ids.map(id => new Promise(res => {
@@ -45,8 +45,10 @@ function blobTexture() {
 
 // Personaje con raíz, animador y aro de equipo bajo los pies
 export class Character {
-  constructor(ci, arm, height = 1.15) {
-    this.ci = ci; this.arm = arm;
+  // key: personaje (CHARACTERS) · arm: color del jugador
+  constructor(key, arm, height = 1.15) {
+    const ci = Math.max(0, CHARACTERS.findIndex(c => c.key === key)) % 4;
+    this.key = key; this.ci = ci; this.arm = arm;
     const team = TEAMS[arm];
     this.root = new THREE.Group();
     this.body = new THREE.Group(); this.root.add(this.body);
@@ -55,7 +57,7 @@ export class Character {
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.02; this.root.add(this.ring);
     const blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; this.root.add(blob);
-    const rig = rigs[ROSTER[ci][arm]];
+    const rig = rigs[key];
     if (rig) {
       this.inst = instantiate(rig, height);
       this.body.add(this.inst.mesh);

@@ -1,9 +1,9 @@
 // Minijuego CARRERA: pista con barridos, huecos, muros móviles y turbos. Gana quien cruce antes la meta.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { TEAMS, charOf } from './data.js';
+import { TEAMS } from './data.js';
 import { Character } from './chars.js';
-import { STAGE, Input, BattleHud } from './stage.js';
+import { STAGE, Input, BattleHud, kitOf } from './stage.js';
 
 const W = 7, LEN = 78;            // ancho y largo de la pista (eje +x)
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -68,8 +68,8 @@ export function runRace(view, seats, opts = {}) {
     const T = buildTrack(world);
     const human = seats.some(s => !s.bot);
     const runners = seats.map((s, i) => {
-      const cls = charOf(s.arm, s.ci);
-      const ch = new Character(s.ci, s.arm, 1.3);
+      const cls = kitOf(s);
+      const ch = new Character(s.key, s.arm, 1.3);
       const z = (i - (seats.length - 1) / 2) * 1.5;
       ch.root.position.set(T.startX, 0, STAGE.z + z); ch.root.rotation.y = Math.PI / 2; world.scene.add(ch.root);
       return { i, s, cls, ch, x: T.startX, y: 0, z: STAGE.z + z, vz: 0, vy: 0, speed: s.bot ? rnd(7.2, 7.8) : 7.6, boost: 0, stun: 0, dashCd: 0, grounded: true, falling: false, checkpoint: T.startX, finished: false, finishT: 0, hp: 1, maxHp: 1, alive: true, aiLane: z, aiT: 0 };

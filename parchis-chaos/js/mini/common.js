@@ -1,9 +1,9 @@
 // Motor común de los minijuegos: isla-arena, personajes con física sencilla (correr, empujar, saltar,
 // caer al mar), controles, marcador, cámara, cuenta atrás y final. Cada minijuego aporta sus reglas.
 import * as THREE from 'three';
-import { TEAMS, charOf } from '../data.js';
+import { TEAMS } from '../data.js';
 import { Character } from '../chars.js';
-import { STAGE, Input } from '../stage.js';
+import { STAGE, Input, kitOf } from '../stage.js';
 import { toon, addOutline } from '../toon.js';
 import { sfx } from '../audio.js';
 
@@ -43,8 +43,8 @@ export function islandDisc(world, R, color = 0x5ccf4f, opts = {}) {
 // Jugador de minijuego
 class P {
   constructor(i, s, x, z, h = 1.3) {
-    this.i = i; this.s = s; this.cls = charOf(s.arm, s.ci); this.team = TEAMS[s.arm];
-    this.ch = new Character(s.ci, s.arm, h);
+    this.i = i; this.s = s; this.cls = kitOf(s); this.team = TEAMS[s.arm];
+    this.ch = new Character(s.key, s.arm, h);
     this.x = x; this.y = 0; this.z = z; this.vx = 0; this.vz = 0; this.vy = 0; this.kx = 0; this.kz = 0;
     this.face = 0; this.grounded = true; this.out = false; this.falling = false; this.outAt = 0;
     this.stun = 0; this.dashT = 0; this.dashCd = 0; this.inv = 0; this.speedMul = 1; this.score = 0;
