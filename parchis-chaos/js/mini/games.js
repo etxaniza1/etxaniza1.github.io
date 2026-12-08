@@ -1,6 +1,7 @@
 // Minijuegos para los 4 equipos (estilo fiesta): reglas de cada uno sobre el motor común (common.js)
 import { THREE, STAGE, toon, addOutline, sfx, islandDisc, rnd, toward, nearestOf, rankBySurvival, TEAMS } from './common.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { carMesh, spinCar, CARS, SEAT_Y } from '../cars.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PUSH = '💥<small>Empujar</small>', JUMP = '⤴️<small>Saltar</small>';
@@ -358,4 +359,82 @@ export const CORONA = {
     const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     return { mx, mz, a };
   },
+};
+
+// ============ 5. CHOQUE DE COCHES ============
+// Cada equipo con su coche. Embiste a los demás para tirarlos al mar. El último en la isla gana.
+export const COCHES = {
+  id: 'coches', title: 'CHOQUE DE COCHES', icon: '🏎️',
+  desc: 'Cada equipo conduce su coche: Petardo GT, Tiburoneta, Cortacésped Turbo y Taxi Rayo. Embiste a los rivales para tirarlos al mar. ¡El último en la isla gana!',
+  help: 'Conduce con el joystick o WASD (el coche gira hacia donde apuntas). 🔥 Turbo (J/Espacio): embestida brutal.',
+  buttons: { a: '🔥<small>Turbo</small>' }, time: 50, R: 8.2, lastStanding: true, charH: 1.15,
+  scoreText: p => p.out ? '💦 fuera' : CARS[p.s.arm].icon + ' ' + CARS[p.s.arm].name,
+  spawn: i => [[-1, -1], [1, -1], [1, 1], [-1, 1]][i].map(v => v * 4.2),
+  setup(ctx) {
+    ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 0x9aa7b8, { icon: '🏎️', curb: 0xffd23f }));
+    // rampas decorativas y conos
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), toon(0xff7a00)); c.position.set(STAGE.x + Math.cos(a) * 7.7, 0.3, STAGE.z + Math.sin(a) * 7.7); ctx.add(c); addOutline(c, 0.03); }
+    ctx.shrinkT = 0; ctx.Rnow = 8.2;
+  },
+  afterSpawn(ctx) {
+    for (const p of ctx.players) {
+      const car = carMesh(p.s.arm); p.ch.root.add(car); p.car = car;
+      p.ch.body.position.y = SEAT_Y - 0.1; p.ch.ring.visible = false;
+      p.heading = Math.atan2(STAGE.x - p.x, STAGE.z - p.z); p.face = p.heading; p.speed = 0; p.turbo = 0;
+    }
+  },
+  update(ctx, dt) {
+    // a partir de 20 s la isla se va encogiendo
+    if (ctx.elapsed > 20) { const prev = ctx.Rnow; ctx.Rnow = Math.max(5.2, 8.2 - (ctx.elapsed - 20) * 0.1); const k = ctx.Rnow / 8.2; ctx.isl.scale.set(k, 1, k); if (Math.floor(prev * 2) !== Math.floor(ctx.Rnow * 2)) sfx('rumble', 0.3); }
+  },
+  groundAt(ctx, x, z) { return Math.hypot(x - STAGE.x, z - STAGE.z) < ctx.Rnow + 0.2 ? 0 : null; },
+  move(ctx, p, c, dt) {
+    const mag = Math.min(1, Math.hypot(c.mx || 0, c.mz || 0));
+    let turnK = 1;
+    if (mag > 0.15) { const want = Math.atan2(c.mx, c.mz); const d = ((want - p.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; p.heading += Math.max(-1, Math.min(1, d * 2)) * dt * 5.5; turnK = 0.3 + 0.7 * Math.max(0, Math.cos(d)); }
+    p.turbo -= dt;
+    if (c.a && p.dashCd <= 0) { p.turbo = 0.55; p.dashCd = 2.0; sfx('power'); ctx.world.fx.ring(V(p.x, 0.1, p.z), p.team.hex, 2); if (p === ctx.human) ctx.world.punch(0.5); }
+    const target = p.turbo > 0 ? 17 : mag * 9.5 * turnK;
+    p.speed += (target - p.speed) * (1 - Math.exp(-dt * (p.turbo > 0 ? 8 : 2.6)));
+    const vx = Math.sin(p.heading) * p.speed, vz = Math.cos(p.heading) * p.speed;
+    p.vx = vx; p.vz = vz;
+    p.x += (vx + p.kx) * dt; p.z += (vz + p.kz) * dt;
+    p.kx *= Math.exp(-dt * 3); p.kz *= Math.exp(-dt * 3);
+    p.face = p.heading + Math.sin(ctx.world.t * 30) * Math.min(0.05, Math.hypot(p.kx, p.kz) * 0.01);
+    spinCar(p.car, p.speed, dt, ctx.world.t);
+    if (p.speed > 4 && Math.random() < 0.4) ctx.world.fx.dust(V(p.x - Math.sin(p.heading) * 0.8, 0.1, p.z - Math.cos(p.heading) * 0.8), 1, 0xffffff);
+    if (p.turbo > 0) ctx.world.fx.trail(V(p.x - Math.sin(p.heading) * 1.1, 0.4, p.z - Math.cos(p.heading) * 1.1), 0xff8a00, 0.25);
+    p.ch.set(p.turbo > 0 ? 'dash' : 'idle');
+  },
+  bump(ctx, a, b) {
+    if (a.i > b.i) return;   // cada pareja una vez
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 1.55;
+    if (d >= m || d < 0.001) return;
+    const nx = dx / d, nz = dz / d;
+    a.x -= nx * (m - d) / 2; a.z -= nz * (m - d) / 2; b.x += nx * (m - d) / 2; b.z += nz * (m - d) / 2;
+    const va = (a.vx + a.kx) * nx + (a.vz + a.kz) * nz, vb = (b.vx + b.kx) * nx + (b.vz + b.kz) * nz;
+    const rel = va - vb;
+    if (rel <= 0.5 || (a.bumpT > ctx.elapsed && b.bumpT > ctx.elapsed)) return;
+    a.bumpT = b.bumpT = ctx.elapsed + 0.25;
+    const imp = rel * 0.9 + 2;
+    b.kx += nx * imp * (va > 0 ? 1 : 0.4); b.kz += nz * imp * (va > 0 ? 1 : 0.4);
+    a.kx -= nx * imp * (vb < 0 ? 1 : 0.4); a.kz -= nz * imp * (vb < 0 ? 1 : 0.4);
+    a.speed *= 0.4; b.speed *= 0.4;
+    const big = rel > 10;
+    ctx.world.fx.burst(V((a.x + b.x) / 2, 0.7, (a.z + b.z) / 2), 0xfff1a8, big ? 26 : 12, big ? 8 : 5, 0.1);
+    sfx(big ? 'bigHit' : 'hit'); ctx.world.hitStop = big ? 0.09 : 0.03;
+    if (a === ctx.human || b === ctx.human) { ctx.world.punch(big ? 1.2 : 0.5); if (big) ctx.view.floatWorld(V(b.x, 2, b.z), '¡CRASH!', '#fde047', true); }
+    b.ch.squash(0.3); a.ch.squash(0.2);
+  },
+  ai(ctx, p, dt) {
+    const al = ctx.alive().filter(o => o !== p);
+    const rx = p.x - STAGE.x, rz = p.z - STAGE.z, rd = Math.hypot(rx, rz);
+    if (rd > ctx.Rnow - 2.6) { const out = Math.sin(p.heading) * rx / rd + Math.cos(p.heading) * rz / rd; return { mx: -rx / rd, mz: -rz / rd, a: false }; }
+    p.aiT -= dt; if (p.aiT <= 0 || !al.includes(p.mem.t)) { p.aiT = rnd(1, 2.5); p.mem.t = al[Math.floor(Math.random() * al.length)]; }
+    const t = p.mem.t; if (!t) return { mx: 0, mz: 0 };
+    const [dx, dz, d] = toward(p, t.x + t.vx * 0.3, t.z + t.vz * 0.3);
+    const aligned = Math.cos(Math.atan2(dx, dz) - p.heading) > 0.92;
+    return { mx: dx, mz: dz, a: aligned && d < 6 && d > 2 && Math.random() < dt * 3 };
+  },
+  rank: rankBySurvival,
 };

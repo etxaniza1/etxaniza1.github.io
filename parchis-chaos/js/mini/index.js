@@ -1,6 +1,6 @@
 // Ruleta de minijuegos + tarjeta de instrucciones + lanzador
 import { runMini } from './common.js';
-import { HUNDIR, DADOS, BOMBA, CORONA } from './games.js';
+import { HUNDIR, DADOS, BOMBA, CORONA, COCHES } from './games.js';
 import { runBrawl } from '../stage.js';
 import { runRace } from '../race.js';
 import { sfx } from '../audio.js';
@@ -8,7 +8,7 @@ import { sfx } from '../audio.js';
 const $ = s => document.querySelector(s);
 const PUSH_HELP = 'Mueve con el joystick o WASD.';
 export const MINIS = [
-  HUNDIR, DADOS, BOMBA, CORONA,
+  HUNDIR, DADOS, BOMBA, CORONA, COCHES,
   { id: 'carrera', title: 'CARRERA LOCA', icon: '🏁', desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: 'A los lados: A/D o joystick · ⤴️ Saltar: J/Espacio · 💨 Turbo: L/Shift', legacy: (v, s, o) => runRace(v, s, o) },
   { id: 'pelea', title: 'TODOS CONTRA TODOS', icon: '⚔️', desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: 'Mover: WASD/joystick · 👊 Atacar: J · 💨 Esquivar: L · Habilidad: K', legacy: (v, s, o) => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o }) },
 ];

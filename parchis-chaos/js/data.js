@@ -69,6 +69,7 @@ export const ITEMS = {
   turbo: { name: 'Turbo', icon: '⚡', desc: 'Tu próxima tirada suma +2.' },
   escudo: { name: 'Burbuja', icon: '🫧', desc: 'Esta ficha no puede ser comida hasta tu próximo turno.' },
   vida: { name: 'Corazón', icon: '❤️', desc: 'En el próximo duelo empiezas con +2 vidas.' },
+  coche: { name: 'Coche', icon: '🏎️', desc: 'Su próximo movimiento va en el coche del equipo: +4 casillas y atropella a los rivales por los que pase (retroceden 3).' },
 };
 export const ITEM_KEYS = Object.keys(ITEMS);
 

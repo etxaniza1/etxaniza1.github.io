@@ -1,7 +1,8 @@
 // Parchís Arena: arranque, pantalla de inicio y partida
 import { TEAMS, CLASSES, charOf } from './data.js';
 import { World, isMobile } from './world.js';
-import { View } from './view.js';
+import { View, TOP } from './view.js';
+import { ringPos } from './board.js';
 import { Hud } from './hud.js';
 import { Game } from './game.js';
 import { loadModels } from './chars.js';
@@ -77,7 +78,8 @@ async function start() {
     const seatsT = game.players.map((p, i) => ({ pi: i, fi: i % 4, arm: p.arm, ci: +(qs.get('ci') || i) % 4, bot: p.bot, name: p.name }));
     hud.setMode('battle');
     let r;
-    if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO' }); }
+    if (test === 'bduel') { const [cx, cz] = ringPos(22); r = await runBrawl(view, seatsT.slice(0, 2), { title: '¡DUELO EN EL TABLERO!', center: view.lw(cx, cz, 0), y0: TOP, R: 3.6 }); }
+    else if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO' }); }
     else r = (await playMinigame(view, seatsT, { id: { ffa: 'pelea', race: 'carrera' }[test] || test, fast: allBots, skipIntro: !!qs.get('nointro') })).order;
     hud.setMode('board'); hud.msg('Resultado: ' + r.map(i => game.players[i].name).join(' › '));
     window.__testResult = r;

@@ -78,6 +78,7 @@ export function runMini(view, seats, def, opts = {}) {
         return p;
       });
       ctx.human = ctx.players.find(p => !p.s.bot);
+      def.afterSpawn && def.afterSpawn(ctx);
       world.shadowAt(STAGE.x, STAGE.z, (def.R || 7) + 3);
       world.shotK = 4;
       world.shot = () => def.camera ? def.camera(ctx) : defaultCam(ctx);
@@ -120,6 +121,14 @@ export function runMini(view, seats, def, opts = {}) {
         if (p.y < -3.0 && !p.splashed) { p.splashed = true; world.fx.burst(V(p.x, -3, p.z), 0xe0f7ff, 26, 5, 0.14, 0.9, 7); world.fx.ring(V(p.x, -3.1, p.z), 0xffffff, 2.5); sfx('splash'); }
         if (p.y < -5) { p.out = true; p.ch.root.visible = false; p.outAt = ctx.elapsed; ctx.outOrder.push(p.i); def.onFall && def.onFall(ctx, p); }
         p.ch.root.position.set(p.x, p.y, p.z); p.ch.update(dt); return;
+      }
+      if (def.move) {           // movimiento propio (p. ej. coches)
+        def.move(ctx, p, p.stun > 0 ? { mx: 0, mz: 0 } : c, dt);
+        const gh = def.groundAt ? def.groundAt(ctx, p.x, p.z, p) : (Math.hypot(p.x - STAGE.x, p.z - STAGE.z) < (def.R || 7) ? 0 : null);
+        if (gh === null) { p.falling = true; p.grounded = false; p.ch.set('tumble'); sfx('fall'); p.vy = 2; }
+        for (const o of ctx.players) if (o !== p && !o.out && !o.falling) def.bump && def.bump(ctx, p, o);
+        p.ch.root.position.set(p.x, p.y, p.z); p.ch.root.rotation.y = p.face; p.ch.update(dt);
+        return;
       }
       let mx = 0, mz = 0;
       if (p.stun <= 0 && !p.frozen) {

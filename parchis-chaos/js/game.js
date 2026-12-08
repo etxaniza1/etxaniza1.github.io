@@ -1,12 +1,13 @@
 // Parchís Arena: reglas y flujo de la partida
 import { TEAMS, CLASSES, charOf, ITEMS, ITEM_KEYS, EVENTS, EVENT_KEYS, EVENT_EVERY, EVENT_LASTS, ABILITY_CHARGE } from './data.js';
 import { RING, ENTRY, META, SEGUROS, SALIDAS, salidaOf, ringIndex, cellKey, fichaPos, ringPos } from './board.js';
-import { sleep } from './view.js';
+import { sleep, TOP } from './view.js';
 export const MINI_EVERY = 3;   // cada cuántas rondas hay minijuego para los 4 (estilo fiesta)
 import { runBrawl, vsSplash } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { sfx, music } from './audio.js';
 import * as Bot from './bot.js';
+import { CARS } from './cars.js';
 
 export const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
@@ -198,10 +199,33 @@ export class Game {
 
   async moveFicha(pi, fi, to) {
     const p = this.players[pi], from = p.fichas[fi];
+    // 🏎️ coche: +4 casillas y atropella a los rivales del camino
+    const car = p.items[fi] === 'coche' && from >= 0;
+    let runOver = [];
+    if (car) {
+      p.items[fi] = null;
+      const t2 = this.dest(pi, fi, to - from + 4); if (t2 !== null) to = t2;
+      for (let s = from + 1; s < to && s <= ENTRY; s++) {
+        const g = ringIndex(p.arm, s);
+        if (this.isSafe(g)) continue;
+        for (const o of this.ringOcc(g)) if (o[0] !== pi && !this.isShielded(o[0], o[1])) runOver.push(o);
+      }
+      this.say(`🏎️ ¡${this.cn(pi, fi)} se sube al ${CARS[p.arm].name}!`);
+      this.view.mountCar(pi, fi); sfx('power');
+    }
     const pts = [];
     for (let s = from + 1; s <= to; s++) pts.push(fichaPos(p.arm, Math.min(s, META), fi));
-    await this.view.runPath(pi, fi, pts, (p.bot ? 9 : 7.5) * this.speed);
+    await this.view.runPath(pi, fi, pts, (car ? 13 : p.bot ? 9 : 7.5) * this.speed, car);
     p.fichas[fi] = to;
+    if (car) {
+      this.view.dismountCar(pi, fi);
+      for (const [qi, qf] of runOver) {
+        const q = this.view.fichas[qi][qf].obj.position;
+        this.view.boom(q.x, q.z, 0xffd23f); this.view.floatText(q.x, q.z, '¡ATROPELLO!', '#fde047', true);
+        this.say(`🏎️ ¡${this.cn(pi, fi)} atropella a ${this.cn(qi, qf)}! Retrocede 3.`);
+        await this.pushBack(qi, qf, 3);
+      }
+    }
     this.sync();
     // pasar por encima de la casilla CHAOS también la activa
     await this.resolveLanding(pi, fi);
@@ -304,11 +328,20 @@ export class Game {
       const sa = 3 + (A.items[fi] ? 1 : 0), sd = 3.2 + (D.items[vf] ? 1 : 0);
       result = Math.random() * (sa + sd) < sa ? 'attacker' : 'defender';
     } else {
+      // duelo en directo sobre el propio tablero: se abre un ruedo en la casilla y el resto mira
       this.hud.setMode('battle');
       const seats = [side(A, fi, false), side(D, vf, true)];
-      if (!watch) await vsSplash(seats, 'DUELO');
-      if (!watch) music('battle');
-      const order = await runBrawl(this.view, seats, { fast: watch, time: watch ? 14 : 25, title: 'DUELO' });
+      const [cx, cz] = ringPos(g), center = this.view.lw(cx, cz, 0), R = 3.6;
+      const hidden = [];
+      this.view.fichas.forEach((team, tpi) => team.forEach((f, tfi) => {
+        const w = f.obj.getWorldPosition(f.obj.position.clone());
+        if (f.obj.visible && Math.hypot(w.x - center.x, w.z - center.z) < R + 0.5) { f.obj.visible = false; hidden.push(f); }
+        else if (f.obj.visible && !f.busy) f.ch.set('victory');
+      }));
+      if (!watch) { music('battle'); sfx('fanfare'); }
+      const order = await runBrawl(this.view, seats, { fast: watch, time: watch ? 14 : 25, title: '¡DUELO EN EL TABLERO!', center, y0: TOP, R });
+      for (const f of hidden) f.obj.visible = true;
+      this.view.fichas.forEach(team => team.forEach(f => { if (!f.busy) f.ch.set('idle'); }));
       music('board');
       result = order[0] === 0 ? 'attacker' : 'defender';
       this.hud.setMode('board');

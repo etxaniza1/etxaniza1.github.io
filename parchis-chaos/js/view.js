@@ -6,6 +6,7 @@ import { RING, SEGUROS, salidaOf, pasilloCell, toWorld, homeCenter, homeRect, me
 import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
+import { carMesh, spinCar, SEAT_Y } from './cars.js';
 
 export const TOP = 0.42;     // altura de la cara superior de las casillas
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -254,9 +255,9 @@ export class View {
       .then(() => { f.busy = false; if (f.ch.state === 'run') f.ch.set('idle'); });
   }
   // corre por una lista de puntos (casillas) a velocidad constante
-  async runPath(pi, fi, pts, speed = 7) {
+  async runPath(pi, fi, pts, speed = 7, driving = false) {
     const f = this.fichas[pi][fi], o = f.obj;
-    f.busy = true; f.ch.set('run', speed / 6);
+    f.busy = true; f.ch.set(driving ? 'idle' : 'run', speed / 6);
     this.follow(o);
     let from = o.position.clone();
     for (const [x, z] of pts) {
@@ -265,15 +266,26 @@ export class View {
       o.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
       const s = from.clone();
       let n = 0;
-      const hopH = d > 0.5 ? 0.35 : 0;
+      const hopH = d > 0.5 && !driving ? 0.35 : 0;
       await this.tween(d / speed * 1000, (e, t) => {
         o.position.lerpVectors(s, to, t); o.position.y += Math.sin(t * Math.PI) * hopH;
+        if (driving) { spinCar(f.car, speed, 1 / 60, this.world.t); if (Math.random() < 0.5) this.world.fx.trail(this.localToWorld(o.position.clone().add(new THREE.Vector3(0, 0.3, 0))), 0xffd23f, 0.15); }
       }, true);
       if (hopH) { sfx('hop'); f.ch.squash(0.18); this.world.fx.dust(this.localToWorld(o.position), 3); }
       from = to;
     }
     f.busy = false; f.ch.set('idle');
     setTimeout(() => { if (this.following === o) this.follow(null); }, 700);
+  }
+  // sube / baja al personaje de su coche
+  mountCar(pi, fi) {
+    const f = this.fichas[pi][fi]; if (f.car) return;
+    f.car = carMesh(f.ch.arm); f.car.scale.setScalar(0.75); f.obj.add(f.car); f.ch.body.position.y = SEAT_Y * 0.75 - 0.1;
+    this.world.fx.ring(this.localToWorld(f.obj.position), 0xffd23f, 1.8); f.ch.squash(0.3);
+  }
+  dismountCar(pi, fi) {
+    const f = this.fichas[pi][fi]; if (!f.car) return;
+    f.car.removeFromParent(); f.car = null; f.ch.body.position.y = 0; this.world.fx.dust(this.localToWorld(f.obj.position), 8, 0xffffff);
   }
   // animación de acción en el sitio
   async act(pi, fi, state, ms = 500, faceTo) {
