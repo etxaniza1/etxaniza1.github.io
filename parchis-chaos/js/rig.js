@@ -231,7 +231,7 @@ export class Animator {
     this.pose = {}; for (const k of POSE_KEYS) this.pose[k] = 0;
     this.pose.squash = 1;
     const ai = inst.rig.armInfo;
-    this.armRest = ai ? [-ai.angle[0] * 0.55 + 0.05, ai.angle[1] * 0.55 - 0.05] : [0, 0];
+    this.armRest = ai ? [-ai.angle[0] * 0.12, ai.angle[1] * 0.12] : [0, 0];   // casi la pose original: bajar mucho los brazos deforma la malla
     this.phase = Math.random() * 10;
     this.legAmp = inst.rig.crotch < 0.15 ? 0.35 : 0.9;   // personajes rechonchos: andar de pato
     this.blob = inst.rig.crotch < 0.15;
@@ -248,16 +248,16 @@ export class Animator {
       p.squash = 1 + Math.sin(ph * 2.2) * 0.015;
     } else if (st === 'run') {
       const w = 15 * this.speed, s = Math.sin(t * w);
-      const A = this.legAmp;
+      const A = this.legAmp * 0.7;
       p.legLX = -s * A; p.legRX = s * A;
       p.kneeLX = Math.max(0, s) * A * 1.2; p.kneeRX = Math.max(0, -s) * A * 1.2;
       if (this.blob) p.hipsZ = s * 0.12;
-      p.armLX = s * 0.9; p.armRX = -s * 0.9; p.elbowLX = -0.5; p.elbowRX = -0.5;
+      p.armLX = s * 0.5; p.armRX = -s * 0.5; p.elbowLX = -0.25; p.elbowRX = -0.25;
       p.hipsX = 0.22; p.chestY = s * 0.15; p.headX = -0.12;
       p.lift = Math.abs(Math.cos(t * w)) * 0.08;
     } else if (st === 'jump') {
       p.legLX = -0.9; p.legRX = -0.5; p.kneeLX = 1.3; p.kneeRX = 1.0;
-      p.armLZ = this.armRest[0] - 1.4; p.armRZ = this.armRest[1] + 1.4; p.hipsX = 0.1;
+      p.armLZ = this.armRest[0] + 0.7; p.armRZ = this.armRest[1] - 0.7; p.hipsX = 0.1;
     } else if (st === 'shoot') {
       p.armRX = -1.45; p.armRZ = this.armRest[1] * 0.2; p.elbowRX = 0; p.chestY = -0.25; p.hipsX = 0.05;
       p.armLX = 0.3; p.legLX = -0.25; p.legRX = 0.2;
@@ -270,19 +270,19 @@ export class Animator {
       p.hipsX = 0.6; p.armLX = 1.2; p.armRX = 1.2; p.legLX = 0.6; p.legRX = 0.2; p.kneeLX = 0.8; p.kneeRX = 0.5; p.headX = -0.4;
     } else if (st === 'hit') {
       const k = Math.max(0, 1 - T * 3);
-      p.hipsX = -0.45 * k; p.headX = 0.5 * k; p.armLZ = this.armRest[0] - 0.9 * k; p.armRZ = this.armRest[1] + 0.9 * k;
+      p.hipsX = -0.45 * k; p.headX = 0.5 * k; p.armLZ = this.armRest[0] + 0.5 * k; p.armRZ = this.armRest[1] - 0.5 * k;
       p.legLX = -0.4 * k; p.kneeLX = 0.5 * k; p.squash = 1 - 0.12 * k;
     } else if (st === 'cast') {
       const k = Math.min(1, T * 5);
-      p.armLZ = this.armRest[0] - 2.2 * k; p.armRZ = this.armRest[1] + 2.2 * k; p.headX = -0.3 * k; p.spineX = -0.15 * k;
+      p.armLZ = this.armRest[0] + 1.1 * k; p.armRZ = this.armRest[1] - 1.1 * k; p.headX = -0.3 * k; p.spineX = -0.15 * k;
       p.lift = Math.sin(Math.min(1, T * 2) * Math.PI) * 0.12;
     } else if (st === 'victory') {
       const j = Math.abs(Math.sin(t * 9));
-      p.armLZ = this.armRest[0] - 2.4; p.armRZ = this.armRest[1] + 2.4; p.armLX = Math.sin(t * 9) * 0.3; p.armRX = -Math.sin(t * 9) * 0.3;
+      p.armLZ = this.armRest[0] + 1.1; p.armRZ = this.armRest[1] - 1.1; p.armLX = Math.sin(t * 9) * 0.3; p.armRX = -Math.sin(t * 9) * 0.3;
       p.lift = j * 0.25; p.legLX = -j * 0.4; p.legRX = -j * 0.4; p.kneeLX = j * 0.6; p.kneeRX = j * 0.6;
-      p.headX = -0.2; p.squash = 1 + (1 - j) * 0.06;
+      p.headX = -0.2; p.squash = 1 + (1 - j) * 0.08; p.hipsY = Math.sin(t * 4.5) * 0.35;
     } else if (st === 'tumble') {
-      p.hipsX = Math.sin(t * 20) * 0.4; p.armLZ = this.armRest[0] - 1.6; p.armRZ = this.armRest[1] + 1.6; p.legLX = -0.8; p.legRX = 0.6; p.headX = 0.4;
+      p.hipsX = Math.sin(t * 20) * 0.4; p.armLZ = this.armRest[0] + 0.8; p.armRZ = this.armRest[1] - 0.8; p.legLX = -0.8; p.legRX = 0.6; p.headX = 0.4;
     } else if (st === 'sad') {
       p.headX = 0.5; p.spineX = 0.25; p.armLZ = this.armRest[0] * 0.3; p.armRZ = this.armRest[1] * 0.3; p.squash = 0.96;
     }
@@ -304,8 +304,10 @@ export class Animator {
     b.legL.rotation.set(p.legLX - p.hipsX, 0, p.legLZ); b.legR.rotation.set(p.legRX - p.hipsX, 0, p.legRZ);
     b.kneeL.rotation.x = p.kneeLX; b.kneeR.rotation.x = p.kneeRX;
     if (b.armL) {
-      b.armL.rotation.set(p.armLX, 0, p.armLZ); b.armR.rotation.set(p.armRX, 0, p.armRZ);
-      b.elbowL.rotation.x = p.elbowLX; b.elbowR.rotation.x = p.elbowRX;
+      // los brazos casi no se mueven: el auto-rig no da para más sin estirar la ropa y el torso
+      const cl = v => Math.max(-0.45, Math.min(0.45, v));
+      b.armL.rotation.set(cl(p.armLX), 0, this.armRest[0]); b.armR.rotation.set(cl(p.armRX), 0, this.armRest[1]);
+      b.elbowL.rotation.x = cl(p.elbowLX) * 0.5; b.elbowR.rotation.x = cl(p.elbowRX) * 0.5;
     }
     this.inst.mesh.scale.y = this.inst.mesh.scale.x * p.squash;
   }

@@ -23,7 +23,8 @@ export async function loadModels(onProgress) {
   let done = 0;
   await Promise.all(ids.map(id => new Promise(res => {
     loader.load('assets/models/' + manifest[id] + '?v=' + (window.__APP_V || 1), g => {
-      try { rigs[id] = autoRig(g.scene); rigs[id].mat = toToon(rigs[id].mat); } catch (e) { console.warn('Auto-rig falló', id, e); }
+      // se respeta el material original del GLB (sin toon ni contorno)
+      try { rigs[id] = autoRig(g.scene); } catch (e) { console.warn('Auto-rig falló', id, e); }
       done++; onProgress && onProgress(done / ids.length); res();
     }, undefined, err => { console.warn('GLB no cargado', id, err); done++; res(); });
   })));
@@ -63,7 +64,6 @@ export class Character {
       this.body.add(this.inst.mesh);
       this.anim = new Animator(this.inst);
       this.meshes = [this.inst.mesh];
-      addOutline(this.inst.mesh, 0.022);
     } else {
       this.proc = buildProcedural(this.body, ci, team, height);
       this.meshes = [];
