@@ -1,3 +1,47 @@
 {
-  "_info": "Armas y coches en GLB. Clave weapon_<id> o car_<id> (lista en NOTAS_ARTE.md) y ruta dentro de assets/models/. Lo que no esté aquí se dibuja con piezas."
+  "_info": "Armas y coches en GLB. Clave weapon_<id> o car_<id> (lista en NOTAS_ARTE.md) y ruta dentro de assets/models/. Lo que no esté aquí se dibuja con piezas.",
+  "weapon_petardos": {
+    "file": "weapons/petardos.glb",
+    "auto": false
+  },
+  "weapon_martillo": {
+    "file": "weapons/martillo.glb",
+    "auto": false
+  },
+  "weapon_bumeran": {
+    "file": "weapons/bumeran.glb",
+    "auto": false
+  },
+  "weapon_varita": {
+    "file": "weapons/varita.glb",
+    "auto": false
+  },
+  "weapon_confeti": {
+    "file": "weapons/confeti.glb",
+    "auto": false
+  },
+  "weapon_espada": {
+    "file": "weapons/espada.glb",
+    "auto": false
+  },
+  "weapon_lanzallamas": {
+    "file": "weapons/lanzallamas.glb",
+    "auto": false
+  },
+  "weapon_bomba": {
+    "file": "weapons/bomba.glb",
+    "auto": false
+  },
+  "weapon_laser": {
+    "file": "weapons/laser.glb",
+    "auto": false
+  },
+  "weapon_dado": {
+    "file": "weapons/dado.glb",
+    "auto": false
+  },
+  "weapon_guitarra": {
+    "file": "weapons/guitarra.glb",
+    "auto": false
+  }
 }

@@ -2,6 +2,7 @@
 // Para activar uno: copia el GLB a assets/models/weapons/ o assets/models/cars/ y añádelo a assets/models/items.json:
 //   { "weapon_laser": "weapons/laser.glb", "car_taxi": "cars/taxi.glb" }
 // Si sale girado o con otro tamaño se puede ajustar: { "car_taxi": { "file": "cars/taxi.glb", "rotY": 180, "scale": 1.1 } }
+// "auto": false desactiva el giro automático (para GLB que ya vienen orientados: +Y arriba, mirando a +Z)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -15,7 +16,9 @@ function normalize(scene, kind, cfg) {
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   let box = new THREE.Box3().setFromObject(inner), s = box.getSize(new THREE.Vector3());
   // el lado más largo se tumba a lo largo de Z (Tripo no siempre lo deja igual)
-  if (kind === 'weapon' && s.y > s.x && s.y > s.z) inner.rotation.x = Math.PI / 2;
+  // con "auto": false se respeta la orientación del GLB (ya viene con +Y arriba y mirando a +Z)
+  if (cfg.auto === false) { /* sin giro automático */ }
+  else if (kind === 'weapon' && s.y > s.x && s.y > s.z) inner.rotation.x = Math.PI / 2;
   else if (s.x > s.z && (kind === 'car' || s.x >= s.y)) inner.rotation.y = Math.PI / 2;
   if (cfg.rotY) inner.rotation.y += cfg.rotY * Math.PI / 180;
   inner.updateMatrixWorld(true);
