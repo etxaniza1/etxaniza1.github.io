@@ -84,7 +84,7 @@ export function runRace(view, seats, opts = {}) {
     $('#bHelp').innerHTML = human ? `Corres solo: muévete a los lados para esquivar (A/D). ${ico('ui_jump')} Saltar los huecos (J/Espacio). ${ico('ui_dodge')} Turbo (L/Shift).` : 'Carrera entre bots…';
     let time = 32, intro = 1.6, outro = -1, place = 0;
     hud.banner('¡CARRERA!<small>3… 2… 1…</small>', 1400);
-    world.cut(); world.shotK = 6; world.flash('#fff', 400);
+    world.cut(); world.shotK = 6; if (!opts.wipe) world.flash('#fff', 400);
     world.shadowAt(T.startX + 10, STAGE.z, 18);
     world.shot = () => {
       const focus = humanR && !humanR.finished ? humanR : runners.reduce((a, b) => (b.x > a.x && !b.finished ? b : a), runners[0]);
@@ -97,12 +97,15 @@ export function runRace(view, seats, opts = {}) {
     const jump = r => { if (!r.grounded || r.falling) return; r.vy = 8.5; r.grounded = false; r.ch.set('jump'); world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 6); };
     const finish = () => {
       world.updaters.delete(tick);
-      input && input.dispose(); hud.dispose();
-      for (const r of runners) r.ch.dispose();
-      T.dispose(); world.flash('#fff', 400);
-      world.shot = prevShot; world.cut(); view.boardShot();
       const order = runners.slice().sort((a, b) => (a.finished && b.finished) ? a.finishT - b.finishT : a.finished ? -1 : b.finished ? 1 : b.x - a.x).map(r => r.i);
-      resolve(order);
+      const cleanup = () => {
+        input && input.dispose(); hud.dispose();
+        for (const r of runners) r.ch.dispose();
+        T.dispose();
+        world.shot = prevShot; world.cut(); view.boardShot();
+        resolve(order);
+      };
+      if (opts.wipe) world.wipe(cleanup, '#6d28d9'); else { world.flash('#fff', 400); cleanup(); }
     };
     const tick = dt => {
       for (const s of T.sweepers) { s.ang += s.sp * dt; s.p.rotation.y = s.ang; }

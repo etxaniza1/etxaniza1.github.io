@@ -7,6 +7,7 @@ import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, SEAT_Y } from './cars.js';
+import { itemModel } from './items.js';
 
 export const STAGE = new THREE.Vector3(140, 0, 0);   // las arenas están lejos del tablero
 // equipo de combate de un asiento: personaje + arma (rareza y nivel) + habilidad
@@ -146,17 +147,10 @@ function buildArena(world, R, opts) {
   return { group: g, pillars, dispose: () => world.scene.remove(g) };
 }
 
-// ruedo de energía sobre el propio tablero (duelos en directo)
-function boardRing(layer, C, R) {
-  const g = new THREE.Group(); g.position.set(C.x, 0, C.z); layer.add(g);
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.4, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3d7f, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-  wall.position.y = 0.7; g.add(wall);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.07, 6, 64), new THREE.MeshBasicMaterial({ color: 0xffd23f })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; g.add(rim);
-  const top = rim.clone(); top.position.y = 1.4; g.add(top);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 48), new THREE.MeshBasicMaterial({ color: 0xff3d7f, transparent: true, opacity: 0.12, depthWrite: false })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.03; g.add(floor);
-  g.scale.set(0.01, 1, 0.01);
-  let k = 0; const grow = () => { k = Math.min(1, k + 0.08); const e = 1 - Math.pow(1 - k, 3); g.scale.set(e, 1, e); if (k < 1) requestAnimationFrame(grow); }; grow();
-  return { group: g, pillars: [], dispose: () => g.removeFromParent() };
+// entra en una arena con cortinilla: tapa la pantalla, monta la arena y destapa
+export async function enterArena(view, start) {
+  let run; await view.world.wipe(() => { run = start(); }, '#6d28d9');
+  return run;
 }
 
 // ---------- motor de peleas ----------
@@ -165,13 +159,13 @@ function boardRing(layer, C, R) {
 // devuelve el orden final (índices de seats, del 1º al último)
 export function runBrawl(view, seats, opts = {}) {
   const world = view.world;
-  const ffa = !!opts.ffa, onBoard = !!opts.center, R = opts.R || (ffa ? 7.5 : 6.2);
-  const C = opts.center || STAGE, Y0 = opts.y0 || 0;   // centro y altura del suelo (en el tablero: la casilla del duelo)
+  const ffa = !!opts.ffa, R = opts.R || (ffa ? 7.5 : 6.2);
+  const C = STAGE, Y0 = 0;   // siempre en su propia arena, lejos del tablero
   const TIME = opts.time || (ffa ? 40 : 25);
   return new Promise(async resolve => {
     const prevShot = world.shot;
     const layer = new THREE.Group(); layer.position.y = Y0; world.scene.add(layer);
-    const arena = onBoard ? boardRing(layer, C, R) : buildArena(world, R, { ffa });
+    const arena = buildArena(world, R, { ffa });
     world.shadowAt(C.x, C.z, R + 3);
     const human = seats.some(s => !s.bot);
     const fighters = seats.map((s, i) => {
@@ -203,11 +197,11 @@ export function runBrawl(view, seats, opts = {}) {
       const pts = al.length ? al : fighters;
       let cx = 0, cz = 0; for (const f of pts) { cx += f.x; cz += f.z; } cx /= pts.length; cz /= pts.length;
       let spread = 0; for (const f of pts) spread = Math.max(spread, Math.hypot(f.x - cx, f.z - cz));
-      const tilt = world.portrait ? 64 : onBoard ? 56 : 52;
-      const d = world.fitDist(Math.max(onBoard ? 5.8 : 5.6, spread + 3.4), tilt);
+      const tilt = world.portrait ? 64 : 52;
+      const d = world.fitDist(Math.max(5.6, spread + 3.4), tilt);
       return world.orbitShot(cx * 0.7 + C.x * 0.3, cz * 0.7 + C.z * 0.3 - 0.8, d, tilt, 0, 0.6);
     };
-    if (!onBoard) world.flash('#fff', 400);
+    if (!opts.wipe) world.flash('#fff', 400);
     const bullets = [], mines = [], pickups = [];
     let time = TIME, intro = 1.3, outro = -1, pickT = 3, order = [];
     hud.banner(ffa ? '¡TODOS CONTRA TODOS!<small>El último en pie gana. ¡No te caigas!</small>' : '¡A PELEAR!', 1200); sfx('go');
@@ -446,6 +440,10 @@ export function runBrawl(view, seats, opts = {}) {
     };
     const finish = () => {
       world.updaters.delete(tick);
+      // con cortinilla: se tapa la pantalla antes de volver al tablero
+      if (opts.wipe) world.wipe(cleanup, '#6d28d9'); else { world.flash('#fff', 400); cleanup(); }
+    };
+    const cleanup = () => {
       input && input.dispose();
       hud.dispose();
       for (const f of fighters) f.ch.dispose();
@@ -457,7 +455,6 @@ export function runBrawl(view, seats, opts = {}) {
       for (const p of pickups) p.m.removeFromParent();
       arena.dispose(); layer.removeFromParent();
       world.timeScale = 1;
-      if (!onBoard) world.flash('#fff', 400);
       world.shot = prevShot; world.cut();
       view.boardShot();
       resolve(order);
@@ -564,6 +561,15 @@ function lerpA(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI
 
 // ---------- armas: modelo que lleva cada personaje ----------
 export function weaponMesh(id, hex, rarity) {
+  // si hay GLB del arma (assets/models/items.json), se usa ese
+  const w = Object.values(WEAPON).find(o => o.kind === id);
+  const glb = w && itemModel('weapon_' + w.id);
+  if (glb) {
+    if (rarity && rarity !== 'comun') {   // brillo de rareza, igual que en las de piezas
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 20), new THREE.MeshBasicMaterial({ color: RARITIES[rarity].hex })); r.rotation.x = Math.PI / 2; r.position.y = -0.15; glb.add(r);
+    }
+    return glb;
+  }
   const g = new THREE.Group();
   const ol = m => { addOutline(m, 0.025); m.castShadow = true; return m; };
   const M = (geo, c, x = 0, y = 0, z = 0, o = true) => { const m = new THREE.Mesh(geo, toon(c)); m.position.set(x, y, z); if (o) ol(m); g.add(m); return m; };
