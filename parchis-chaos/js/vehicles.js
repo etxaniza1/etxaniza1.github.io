@@ -850,18 +850,79 @@ function glbVehicle(id) {
   return v;
 }
 
+// ---- pintura propia para GLB por piezas ----
+// Cada pieza conserva los detalles dibujados de su textura (ojos, espiral, llantas…) pero se repinta con una rampa de
+// 3 colores según la luz de la textura: oscuro → c0, medio → c1, claro → c2. Va con el mismo sombreado que los demás.
+const _lumR = new Map();
+function lumRange(t) {   // percentiles 5 y 95 de la luminancia (lineal) de la textura
+  if (_lumR.has(t)) return _lumR.get(t);
+  let r = [0, 1];
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(t.image, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data, L = [];
+    const lin = v => Math.pow(v / 255, 2.2);
+    for (let i = 0; i < d.length; i += 4) L.push(0.299 * lin(d[i]) + 0.587 * lin(d[i + 1]) + 0.114 * lin(d[i + 2]));
+    L.sort((a, b) => a - b); r = [L[Math.floor(L.length * 0.05)], L[Math.floor(L.length * 0.95)]];
+    if (r[1] - r[0] < 0.04) r = [Math.max(0, r[0] - 0.2), r[1] + 0.2];
+  } catch (e) { /* sin imagen legible: rampa completa */ }
+  _lumR.set(t, r); return r;
+}
+const skinMats = new Map();
+function skinMat(map, sp) {
+  const [c0, c1, c2, kind = 'paint'] = sp, key = (map ? map.uuid : '-') + sp.join();
+  if (skinMats.has(key)) return skinMats.get(key);
+  const m = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+  vehPatch(m, KIND[kind]);
+  const lr = map ? lumRange(map) : [0, 1];
+  const u = { uC0: { value: new THREE.Color(c0) }, uC1: { value: new THREE.Color(c1) }, uC2: { value: new THREE.Color(c2) }, uLo: { value: lr[0] }, uHi: { value: lr[1] } };
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = sh => {
+    prev(sh); Object.assign(sh.uniforms, u);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uC0, uC1, uC2;\nuniform float uLo, uHi;\nvoid main() {')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+	vec4 sdc = texture2D( map, vMapUv );
+	float lm = clamp( ( dot( sdc.rgb, vec3( 0.299, 0.587, 0.114 ) ) - uLo ) / max( uHi - uLo, 0.01 ), 0.0, 1.0 );
+	diffuseColor.rgb *= lm < 0.5 ? mix( uC0, uC1, lm * 2.0 ) : mix( uC1, uC2, lm * 2.0 - 1.0 );
+#else
+	diffuseColor.rgb *= uC1;
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'paVehSkin1';
+  m.userData.kind = kind; skinMats.set(key, m); return m;
+}
+
 // ---- GLB por piezas (Tripo con piezas sueltas) ----
 // Cada nodo se llama <rol>_<n>: w0, w1… = rueda (gira; delante si z > 0), h = manillar, s = horquilla/guardabarros
 // (giran con la dirección), b = carrocería. Lo prepara el script de separación: frente +Z, largo 1,9, suelo y=0.
 const PARTS = {
   motofutura: { kind: 'bike', seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
     pose: { lean: 0.85, knee: [0.6, 0.2, 1], elbow: [1, -0.4, -0.3], lookUp: 0.15 } },
-  fantasma: { kind: 'bike', seat: [0, 0.8, -0.3], pegs: [[0.28, 0.4, -0.12], [-0.28, 0.4, -0.12]],
+  fantasma: { kind: 'bike', skin: 'fantasma', seat: [0, 0.8, -0.3], pegs: [[0.28, 0.4, -0.12], [-0.28, 0.4, -0.12]],
     pose: { lean: 0.35, knee: [0.6, 0.3, 1], elbow: [1, -0.4, -0.3], lookUp: 0.05 } },
-  vespa: { kind: 'bike', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
+  vespa: { kind: 'bike', skin: 'vespa', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
     pose: { lean: 0.1, knee: [0.4, 0.8, 0.6], elbow: [1, -0.4, -0.3], lookUp: 0 } },
   cojin: { kind: 'car', seat: [0, 0.9, 0.14], pedals: [0.5, 0.62], pose: { lean: 0.02 }, arms: [[0.4, 1.05, 0.25], [-0.4, 1.05, 0.25]],
     flames: [[0, 0.97, -0.95, 0.09, 0.3], [0, 0.66, -0.95, 0.09, 0.3]] },
+};
+// pinturas: número de pieza → [oscuro, medio, claro, tipo]; '*' = el resto
+const ECTO = ['#0f3d33', '#3dffb0', '#eafff6'], NIGHT = ['#0b0916', '#352d52', '#b9adf0', 'metal'], GHOST = ['#170f3a', '#6fd3ff', '#dcf8ff'], PURP = ['#1d0b3a', '#8b4dff', '#e6d9ff'];
+const SKINS = {
+  fantasma: {
+    0: GHOST, 28: GHOST,   // el fantasma y el guardabarros: azul hielo con ojos de noche
+    32: ECTO, 37: ECTO, 69: ECTO, 70: ECTO, 58: ECTO, 59: ECTO, 64: ECTO, 66: ECTO,   // motor, puños y bujes en verde ectoplasma
+    56: PURP, 57: PURP, 65: PURP, 68: PURP, 24: PURP, 72: PURP,
+    2: ['#0c0a16', '#241d3c', '#3dffb0', 'rubber'], 14: ['#0c0a16', '#241d3c', '#3dffb0', 'rubber'],   // neumático negro, llanta verde
+    '*': NIGHT,
+  },
+  vespa: {
+    10: ['#155e57', '#5fdcc0', '#effff8'], 12: ['#155e57', '#5fdcc0', '#effff8'],   // menta
+    11: ['#6e2a45', '#ff8fbb', '#fff4ea'],   // nata y fresa (asiento y cola)
+    42: ['#5c0c2c', '#ff3f85', '#ffd6e6'], 52: ['#5c0c2c', '#ff3f85', '#ffd6e6'],
+    18: ['#5a3010', '#f0a64a', '#fff3cf'], 55: ['#5a3010', '#f0a64a', '#fff3cf'],   // caramelo
+    35: ['#24130a', '#6e4226', '#f5dcbd'], 36: ['#24130a', '#6e4226', '#f5dcbd'],   // chocolate
+    17: ['#1b120e', '#5a3a2c', '#fff0cf', 'rubber'], 16: ['#1b120e', '#5a3a2c', '#fff0cf', 'rubber'],
+    '*': ['#2a2a36', '#b3bccb', '#ffffff', 'metal'],
+  },
 };
 const _bx = new THREE.Box3(), _mw = new THREE.Matrix4();
 function partsBox(list) { const b = new THREE.Box3(); for (const m of list) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(_bx.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } return b; }
@@ -879,7 +940,8 @@ function glbParts(id) {
   const W = wk.map(k => { const b = partsBox(groups[k]), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); return { k, c, r: Math.max(s.y, s.z) / 2, front: c.z > 0 }; });
   const place = (m, node) => {
     node.updateWorldMatrix(true, false);
-    const c = new THREE.Mesh(m.geometry, m.material); c.name = m.name; c.castShadow = true;
+    const sk = SKINS[cfg.skin], num = (m.name.match(/_(\d+)/) || [])[1], sp = sk && (sk[num] || sk['*']);
+    const c = new THREE.Mesh(m.geometry, sp ? skinMat(m.material.map, sp) : m.material); c.name = m.name; c.castShadow = true;
     _mw.copy(node.matrixWorld).invert().multiply(m.matrixWorld); _mw.decompose(c.position, c.quaternion, c.scale);
     ensureSmoothN(c.geometry);
     const ol = new THREE.Mesh(c.geometry, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; c.add(ol);
