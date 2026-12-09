@@ -205,7 +205,7 @@ export function runBrawl(view, seats, opts = {}) {
   return new Promise(async resolve => {
     const prevShot = world.shot;
     const layer = new THREE.Group(); layer.position.y = Y0; world.scene.add(layer);
-    const arena = buildMap(world, C), boxes = arena.boxes, H = arena.H, R = H;
+    const arena = buildMap(world, C, practice ? 1 : 0.65), boxes = arena.boxes, H = arena.H, R = H;
     world.shadowAt(C.x, C.z, H + 2);
     const human = seats.some(s => !s.bot);
     const fighters = seats.map((s, i) => {
@@ -221,30 +221,14 @@ export function runBrawl(view, seats, opts = {}) {
     for (const f of fighters) { f.ch.root.position.set(f.x, 0, f.z); f.face = Math.atan2(C.x - f.x, C.z - f.z); f.ch.root.rotation.y = f.face; }
     if (practice) for (const f of fighters) if (f.s.bot) { f.face = Math.PI; f.hx = f.x; f.hz = f.z; }   // los muñecos te miran
     const humanF = fighters.find(f => !f.s.bot);
-    // ---- primera persona: cámara en los ojos, arma en pantalla ----
+    // ---- controles de shooter (ratón / arrastrar) con cámara en tercera persona ----
     const fps = !!humanF;
-    let yaw = humanF ? humanF.face : 0, pitch = 0, scoped = false, vm = null, vmKick = 0, bob = 0;
-    const prevFov = world.baseFov, camParent = world.camera.parent;
-    const vmRoot = new THREE.Group();
-    const buildViewModel = () => {
-      vmRoot.clear(); if (!humanF) return;
-      const wk = humanF.cls.wk, gun = GUNS.includes(wk);
-      vm = weaponMesh(wk, TEAMS[humanF.s.arm].hex, humanF.cls.rarity);
-      vm.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
-      const hold = new THREE.Group(); hold.add(vm);
-      if (gun) { vm.scale.setScalar(0.42); vm.rotation.set(0, Math.PI, 0); hold.position.set(0.25, -0.24, -0.52); }
-      else { vm.scale.setScalar(0.34); vm.rotation.set(-0.55, Math.PI, -0.3); hold.position.set(0.3, -0.36, -0.6); }
-      // brazo con manga del color del equipo y mano
-      const arm = new THREE.Group();
-      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.42, 10).rotateX(Math.PI / 2), toon(TEAMS[humanF.s.arm].hex)); sleeve.position.set(0.03, -0.06, 0.26); arm.add(sleeve); addOutline(sleeve, 0.012);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8).scale(1, 0.85, 1.2), toon(0xf2c29b)); hand.position.set(0.02, -0.05, 0.04); arm.add(hand); addOutline(hand, 0.01);
-      arm.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-      hold.add(arm); vmRoot.add(hold); vm.userData.hold = hold; vm.userData.base = hold.position.clone();
-    };
+    let yaw = humanF ? humanF.face : 0, pitch = 0, scoped = false, bob = 0;
+    const prevFov = world.baseFov;
     if (fps) {
-      world.scene.add(world.camera); world.camera.add(vmRoot);
-      humanF.fpsHide = true; humanF.ch.root.visible = false;
-      world.baseFov = 72; buildViewModel();
+      // tercera persona: se ve tu personaje con su arma; la mira del centro manda
+      humanF.fpsHide = true;
+      world.baseFov = 62;
     }
     const hud = new BattleHud(view, fighters, opts.title || (ffa ? 'TODOS CONTRA TODOS' : 'DUELO')); hud.y0 = Y0;
     const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
@@ -256,7 +240,8 @@ export function runBrawl(view, seats, opts = {}) {
     // cámara
     world.cut();
     world.shotK = humanF ? 60 : 5;
-    const eye = () => humanF.y + 1.32 + Math.sin(bob) * 0.035;
+    const eye = () => humanF.y + 1.55;
+    const camRay = { o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, 1) };
     world.shot = () => {
       if (humanF && humanF.alive) {
         world.snap = true;
@@ -266,7 +251,19 @@ export function runBrawl(view, seats, opts = {}) {
           return { pos: new THREE.Vector3(humanF.x - bx * 5.5, humanF.y + 2.8 + Y0, humanF.z - bz * 5.5), look: new THREE.Vector3(humanF.x + bx * 4, humanF.y + 1 + Math.sin(pitch) * 4 + Y0, humanF.z + bz * 4) };
         }
         const e = eye() + Y0;
-        return { pos: new THREE.Vector3(humanF.x, e, humanF.z), look: new THREE.Vector3(humanF.x + fx * 10, e + fy * 10, humanF.z + fz * 10) };
+        if (scoped) {   // mira del rifle: desde los ojos
+          camRay.o.set(humanF.x, e, humanF.z); camRay.d.set(fx, fy, fz);
+          return { pos: new THREE.Vector3(humanF.x + fx * 0.4, e, humanF.z + fz * 0.4), look: new THREE.Vector3(humanF.x + fx * 10, e + fy * 10, humanF.z + fz * 10) };
+        }
+        // por encima del hombro derecho; si hay un muro detrás, la cámara se acerca
+        const rx = -Math.cos(yaw), rz = Math.sin(yaw), side = 0.7;
+        const px = humanF.x + rx * side, py = e + 0.25, pz = humanF.z + rz * side;
+        const full = world.portrait ? 4.2 : 3.4; let back = full;
+        for (let k = 1; k <= 8; k++) { const t = full * k / 8; if (hitsBox(boxes, px - fx * t, pz - fz * t, py - fy * t)) { back = Math.max(0.8, t - 0.4); break; } }
+        // pegado a un muro: la cámara sube para seguir viendo por encima de tu personaje
+        const pos = new THREE.Vector3(px - fx * back, Math.max(0.4, py - fy * back) + (full - back) * 0.45, pz - fz * back);
+        camRay.o.copy(pos); camRay.d.set(fx, fy, fz);
+        return { pos, look: new THREE.Vector3(px + fx * 10, py + fy * 10, pz + fz * 10) };
       }
       const al = fighters.filter(f => f.alive);
       const pts = al.length ? al : fighters;
@@ -290,7 +287,7 @@ export function runBrawl(view, seats, opts = {}) {
       for (const o of enemies(f)) {
         const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); if (d > 45) continue;
         const a = Math.abs(lerpA(0, Math.atan2(dx, dz) - yaw, 1)) - 0.5 / Math.max(1, d);   // los cercanos, más fáciles
-        const pa = Math.abs(Math.atan2(o.y + 0.8 - eye(), d) - pitch);
+        const pa = Math.abs(Math.atan2(o.y + 0.8 - camRay.o.y, Math.hypot(o.x - camRay.o.x, o.z - camRay.o.z)) - pitch);
         if (a < ba && pa < 0.35) { ba = a; best = o; }
       }
       return best;
@@ -342,17 +339,21 @@ export function runBrawl(view, seats, opts = {}) {
       hud.banner('¡K.O.!', 900); world.cheerUp(1); sfx('ko'); world.punch(1.5);
     };
     const shoot = (f, target, off = 0, dmg = 8, speed = 15, size = 0.14) => {
-      const tx = target ? target.x : f.x + Math.sin(f.face), tz = target ? target.z : f.z + Math.cos(f.face);
+      // tu personaje dispara hacia el punto de la mira (rayo de la cámara)
+      let aimP = null;
+      if (f.fpsHide && !target) { let t = 30; for (let k = 2; k <= 30; k++) { const q = camRay.o.clone().addScaledVector(camRay.d, k); if (q.y < 0 || hitsBox(boxes, q.x, q.z, q.y)) { t = k; break; } } aimP = camRay.o.clone().addScaledVector(camRay.d, t); }
+      const tx = target ? target.x : aimP ? aimP.x : f.x + Math.sin(f.face), tz = target ? target.z : aimP ? aimP.z : f.z + Math.cos(f.face);
       const ang = Math.atan2(tz - f.z, tx - f.x) + off + (f.s.bot ? rnd(-0.1, 0.1) : 0);
-      const y0 = f.fpsHide ? eye() - 0.18 : f.y + 0.8;
+      const y0 = f.y + 0.95;
       const col = f.power > 0 || f.dmgMul > 1 ? 0xff5a1f : TEAMS[f.s.arm].hex;
       const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({ color: col }));
       layer.add(m);
       speed *= 0.7;   // balas más lentas: se ven venir y se pueden esquivar
       // altura: hacia el centro del objetivo, o según hacia dónde miras (primera persona)
       const dist = target ? Math.max(0.5, Math.hypot(tx - f.x, tz - f.z)) : 0;
-      const vy = target ? (target.y + 0.8 - y0) / dist * speed : f.fpsHide ? Math.tan(pitch) * speed : 0;
-      if (f.fpsHide) vmKick = 1;
+      const dist2 = aimP ? Math.max(0.5, Math.hypot(tx - f.x, tz - f.z)) : 0;
+      const vy = target ? (target.y + 0.8 - y0) / dist * speed : aimP ? (aimP.y - y0) / dist2 * speed : 0;
+      f.ch.kick && f.ch.kick();
       bullets.push({ m, y: y0, vy, x: f.x + Math.cos(ang) * 0.6, z: f.z + Math.sin(ang) * 0.6, vx: Math.cos(ang) * speed, vz: Math.sin(ang) * speed, owner: f, dmg: dmg * f.dmgMul * (f.power > 0 ? 1.6 : 1), life: 1.55, col });
       f.face = Math.atan2(tx - f.x, tz - f.z); f.ch.set('shoot'); f.actT = 0.25;
     };
@@ -490,7 +491,7 @@ export function runBrawl(view, seats, opts = {}) {
       if (f.dashCd > 0) return;
       if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(f.face); dz = Math.cos(f.face); }
       const l = Math.hypot(dx, dz); f.dvx = dx / l; f.dvz = dz / l;
-      f.dashT = 0.26; f.dashCd = 1.3; f.inv = 0.3; f.ch.set('dash'); f.actT = 0.2; sfx('dash');
+      f.dashT = 0.26; f.dashCd = 1.3; f.inv = 0.3; f.ch.rollDir = Math.atan2(f.dvx, f.dvz) - f.face; f.ch.set('dash'); f.actT = 0.34; sfx('dash');
       world.fx.dust(fxAt(f.x, f.z, 0.1), 8);
     };
     const ability = f => {
@@ -590,7 +591,9 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.fpsHide && f.chargeT <= 0) f.face = yaw;
         else if (f.chargeT <= 0 && f.dashT <= 0 && L && !f.car) f.face = Math.atan2(L.x - f.x, L.z - f.z);
         else if (sp > 0.5 && f.chargeT <= 0) f.face = Math.atan2(vx, vz);
-        if (f.actT <= 0) f.ch.set(air ? 'jump' : sp > 0.5 ? 'run' : 'idle', 1.1);
+        f.ch.air = air;
+        const back = sp > 0.5 && (vx * Math.sin(f.face) + vz * Math.cos(f.face)) < -0.3 * sp;   // andando hacia atrás: la carrera al revés
+        if (f.actT <= 0) f.ch.set(air ? 'jump' : sp > 0.5 ? 'run' : 'idle', back ? -0.9 : 1.1);
         if (sp > 3 && !air && Math.random() < 0.3) world.fx.dust(fxAt(f.x, f.z, f.y + 0.05), 1);
       }
       f.ch.root.position.set(f.x, f.y, f.z);
@@ -642,7 +645,7 @@ export function runBrawl(view, seats, opts = {}) {
       for (const T of teles) T.m.removeFromParent();
       for (const f of fighters) if (f.aim) f.aim.removeFromParent();
       arena.dispose(); layer.removeFromParent();
-      if (fps) { vmRoot.removeFromParent(); if (camParent) camParent.add(world.camera); else world.scene.remove(world.camera); world.baseFov = prevFov; world.camera.fov = prevFov; world.camera.updateProjectionMatrix(); }
+      if (fps) { world.baseFov = prevFov; world.camera.fov = prevFov; world.camera.updateProjectionMatrix(); }
       world.timeScale = 1;
       world.shot = prevShot; world.cut();
       view.boardShot();
@@ -699,7 +702,7 @@ export function runBrawl(view, seats, opts = {}) {
           input.take('a');
           // mira telescópica del rifle (clic derecho o mantener disparo en móvil no la usa)
           const wantScope = f.cls.wk === 'sniper' && input.scope && !f.car;
-          if (wantScope !== scoped) { scoped = wantScope; $('#battleUI').classList.toggle('scoped', scoped); world.baseFov = scoped ? 22 : 72; vmRoot.visible = !scoped; }
+          if (wantScope !== scoped) { scoped = wantScope; $('#battleUI').classList.toggle('scoped', scoped); world.baseFov = scoped ? 22 : 62; f.ch.root.visible = !scoped; }
           const as = aimAssist(f); $('#cross').classList.toggle('lock', !!as);
           bob += (Math.hypot(f.vx || 0, f.vz || 0) > 0.5 && f.y <= groundAt(boxes, f.x, f.z, f.y) + 0.02 ? rdt0 * 11 : 0);
         } else if (f.s.dummy) {
@@ -757,13 +760,8 @@ export function runBrawl(view, seats, opts = {}) {
         }
       }
       // arma en pantalla: balanceo al andar y retroceso al disparar
-      if (fps && vm) {
-        const hold = vm.userData.hold, base = vm.userData.base;
-        vmKick = Math.max(0, vmKick - rdt0 * 7); const sw = Math.sin(humanF.swing * Math.PI);
-        hold.position.set(base.x + Math.cos(bob * 0.5) * 0.012, base.y + Math.abs(Math.sin(bob * 0.5)) * 0.014 - vmKick * 0.02, base.z + vmKick * 0.08);
-        hold.rotation.set(GUNS.includes(humanF.cls.wk) ? vmKick * 0.18 : -sw * 1.4, 0, GUNS.includes(humanF.cls.wk) ? 0 : sw * 0.6);
-        vmRoot.visible = !scoped && !humanF.car && humanF.alive && !humanF.boomer;
-        humanF.ch.root.visible = !!humanF.car;
+      if (fps) {
+        humanF.ch.aimPitch = pitch;
         const hp = $('#fpsHp'); hp.firstChild.textContent = Math.max(0, Math.ceil(humanF.hp)); hp.classList.toggle('low', humanF.hp < humanF.maxHp * 0.3);
         $('#fpsAmmo').textContent = humanF.maxAmmo ? `${Math.floor(humanF.ammo)} / ${humanF.maxAmmo}` : '';
       }
@@ -790,7 +788,6 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.boomer) { f.boomer.m.removeFromParent(); f.boomer = null; }
         f.wpn = weaponMesh(f.cls.wk, TEAMS[f.s.arm].hex, f.cls.rarity); f.wpn.scale.setScalar(1.1); f.ch.hold(f.wpn, GUNS.includes(f.cls.wk));
         if (f.car) f.wpn.visible = false;
-        if (fps) buildViewModel();
         const a = $('#btnA'); a.innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`;
         world.fx.ring(fxAt(f.x, f.z, 0.1), RARITIES[f.cls.rarity].hex, 2); sfx('pick');
       },

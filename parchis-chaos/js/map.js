@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon, addOutline } from './toon.js';
 
-export const MAP_H = 20;   // medio lado del mapa (40 x 40)
+export const MAP_H = 20;   // medio lado del mapa grande (40 x 40); el de las peleas se encoge con k
 
 function tileTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
@@ -23,9 +23,10 @@ function stripeTexture(a, b) {
   return t;
 }
 
-// center: Vector3 del centro · devuelve { group, boxes, pillars, H, spawns, dispose }
-export function buildMap(world, center) {
-  const H = MAP_H;
+// center: Vector3 del centro · k: escala de las distancias (1 = grande, como en Práctica; 0,65 = peleas)
+// devuelve { group, boxes, pillars, H, spawns, dispose }
+export function buildMap(world, center, k = 1) {
+  const H = Math.round(MAP_H * k);
   const g = new THREE.Group(); g.position.copy(center); world.scene.add(g);
   const boxes = [];
   // suelo de baldosas y un borde de tierra
@@ -33,11 +34,12 @@ export function buildMap(world, center) {
   floor.position.y = -0.5; floor.receiveShadow = true; g.add(floor);
   const base = new THREE.Mesh(new THREE.BoxGeometry(H * 2 + 2, 6, H * 2 + 2), toon(0x8a6a44)); base.position.y = -4; g.add(base);
   // zonas de color de cada lado (bases)
-  for (const [x, z, col] of [[-H + 4, 0, 0x3b82f6], [H - 4, 0, 0xef4444], [0, -H + 4, 0x22c55e], [0, H - 4, 0xfacc15]]) {
+  for (const [x, z, col] of [[-H + 3, 0, 0x3b82f6], [H - 3, 0, 0xef4444], [0, -H + 3, 0x22c55e], [0, H - 3, 0xfacc15]]) {
     const pad = new THREE.Mesh(new THREE.CircleGeometry(3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false }));
     pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.02, z); g.add(pad);
   }
   const addBox = (x, z, w, d, h, col, opts = {}) => {
+    if (!opts.abs) { x *= k; z *= k; }
     const geo = opts.round === false ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, Math.min(0.12, h * 0.1, w * 0.1, d * 0.1));
     const m = new THREE.Mesh(geo, opts.mat || toon(col)); m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; g.add(m);
     if (opts.outline !== false) addOutline(m, 0.04);
@@ -47,8 +49,8 @@ export function buildMap(world, center) {
   // muro exterior con almenas
   const wallM = toon(0x9aa6c0);
   for (const s of [-1, 1]) {
-    addBox(0, s * (H + 0.5), H * 2 + 2, 1, 3, 0, { mat: wallM });
-    addBox(s * (H + 0.5), 0, 1, H * 2, 3, 0, { mat: wallM });
+    addBox(0, s * (H + 0.5), H * 2 + 2, 1, 3, 0, { mat: wallM, abs: true });
+    addBox(s * (H + 0.5), 0, 1, H * 2, 3, 0, { mat: wallM, abs: true });
   }
   for (let k = -H; k <= H; k += 4) for (const s of [-1, 1]) {
     for (const [x, z] of [[k, s * (H + 0.5)], [s * (H + 0.5), k]]) {
@@ -57,8 +59,8 @@ export function buildMap(world, center) {
   }
   // torres altas en las esquinas interiores y a los lados (como columnas para cubrirse)
   const towerCols = [0xff6b6b, 0x4dabf7, 0x51cf66, 0xffd43b];
-  [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([x, z], i) => {
-    addBox(x, z, 2.2, 2.2, 7, towerCols[i]);
+  [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([x0, z0], i) => {
+    addBox(x0, z0, 2.2, 2.2, 7, towerCols[i]); const x = x0 * k, z = z0 * k;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.6, 4), toon(0x6c3cff)); roof.rotation.y = Math.PI / 4; roof.position.set(x, 7.8, z); g.add(roof); addOutline(roof, 0.04);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshBasicMaterial({ color: towerCols[i], side: THREE.DoubleSide })); flag.position.set(x + 0.6, 9.1, z); g.add(flag);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), toon(0xffffff)); pole.position.set(x, 8.9, z); g.add(pole);
@@ -84,9 +86,10 @@ export function buildMap(world, center) {
     const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon(k % 2 ? 0x2f9e44 : 0x40c057)); crown.position.y = 3; tr.add(crown); addOutline(crown, 0.05);
     g.add(tr);
   }
+  const sk = ([x, z]) => [x * k, z * k];
   const spawns = {
-    duel: [[-17, 0], [17, 0]],
-    ffa: [[-17, -17], [17, 17], [17, -17], [-17, 17]],
+    duel: [[-15.8, 0], [15.8, 0]].map(sk),
+    ffa: [[-17, -17], [17, 17], [17, -17], [-17, 17]].map(sk),
     practice: [[0, -12.2], [-6, -7.8], [0, -7.6], [6, -7.8]],
   };
   return { group: g, boxes, pillars: [], H, spawns, dispose: () => world.scene.remove(g) };

@@ -17,7 +17,7 @@ const BS = {};
 export const hasBS = key => !!BS[key];
 const LOOPS = /^(Idle|Walk|Run|Dribble|GK_Idle|Celebrate)$/;
 // estado del juego -> animación del GLB (null = se queda la que hay y se mueve el brazo por código)
-const CLIP = { idle: 'Idle', run: 'Run', jump: 'GK_Jump', dash: 'Tackle', cast: 'Header', victory: 'Celebrate', tumble: 'GK_Dive_L', sad: 'Idle', shoot: null, punch: null, hit: null };
+const CLIP = { idle: 'Idle', run: 'Run', jump: null, dash: null, cast: 'Header', victory: 'Celebrate', tumble: 'GK_Dive_L', sad: 'Idle', shoot: null, punch: null, hit: null };
 async function loadBS(loader, keys, onProgress) {
   let done = 0;
   await Promise.all(keys.map(k => new Promise(res => {
@@ -163,10 +163,13 @@ export class Character {
     if (this.mixer) {
       if (state === 'punch' && changed) this.swingT = 0.32;
       if (state === 'hit' && changed) this.hitT = 0.3;
+      if (state === 'dash' && changed && !this.anim.sitting) { this.rollT = 0.34; this.rollA = this.rollDir || 0; }
+      if ((state === 'dash' || state === 'jump') && this.cur !== 'Run' && this.cur !== 'Idle') this.play('Idle', 0.1);
       if (this.anim.sitting) { this.play('Idle', 0.2); return; }
       const c = CLIP[state];
       if (c === null) { if (this.cur !== 'Run' && this.cur !== 'Idle') this.play('Idle', 0.12); return; }
-      this.play(c, state === 'run' ? 0.18 : 0.12, changed && !LOOPS.test(c), state === 'sad' ? 0.45 : state === 'run' ? Math.max(0.7, speed) : 1);
+
+      this.play(c, state === 'run' ? 0.18 : 0.12, changed && !LOOPS.test(c), state === 'sad' ? 0.45 : state === 'run' ? (speed < 0 ? Math.min(-0.7, speed) : Math.max(0.7, speed)) : 1);
       return;
     }
     if (this.anim) this.anim.set(state, speed);
@@ -177,10 +180,10 @@ export class Character {
     this.root.updateMatrixWorld(true);
     const q = this.root.getWorldQuaternion(new THREE.Quaternion());
     const W = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q);
-    const st = this.state, busy = st === 'victory' || st === 'tumble' || st === 'dash';
+    const st = this.state, busy = st === 'victory' || st === 'tumble';
+    const h = this.height;
     if (this.hitT > 0 && b.spine) { this.hitT -= dt; const k = Math.max(0, this.hitT / 0.3); b.spine.rotateX(-0.5 * k); }
     if (this.anim.sitting) {
-      const h = this.height;
       if (b.spine && b.head) aimDir(b.spine, b.head, W(0, 1, 0.18 + Math.abs(this.anim.steer) * 0.05));
       for (const [sd, sx] of [['L', 1], ['R', -1]]) {
         const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
@@ -199,16 +202,54 @@ export class Character {
       }
       return;
     }
+    // voltereta al esquivar: el cuerpo gira entero hacia donde esquivas, alrededor de su centro
+    const roll = this.rollT > 0;
+    if (roll) {
+      this.rollT -= dt; const k = 1 - Math.max(0, this.rollT) / 0.34, ang = k * Math.PI * 2, a = this.rollA || 0;
+      const axis = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));   // perpendicular a la dirección (sin(a), cos(a))
+      const c = new THREE.Vector3(0, h * 0.45, 0), qq = new THREE.Quaternion().setFromAxisAngle(axis, ang);
+      this.body.quaternion.copy(qq); this.body.position.copy(c).sub(c.clone().applyQuaternion(qq)); this.body.position.y += Math.sin(k * Math.PI) * h * 0.12;
+      if (this.rollT <= 0) { this.body.quaternion.identity(); this.body.position.set(0, 0, 0); }
+      this.root.updateMatrixWorld(true);
+    }
+    // en el aire (salto o voltereta): rodillas recogidas
+    if ((this.air || roll) && b.thigh_L) {
+      for (const [sd, sx] of [['L', 1], ['R', -1]]) {
+        const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
+        if (!th || !sh || !ft) continue;
+        const tp = wpos(th, new THREE.Vector3());
+        const tuck = roll ? 0.22 : 0.12 + (sx > 0 ? 0.03 : -0.02);
+        ik2(th, sh, ft, tp.add(W(sx * h * 0.05, -h * tuck, h * (roll ? 0.16 : 0.1))), W(0, 0.3, 1));
+      }
+      if (!this.held || roll) for (const [sd, sx] of [['L', 1], ['R', -1]]) {   // brazos abiertos para equilibrarse
+        const u = b['upperarm_' + sd], f = b['forearm_' + sd], hh = b['hand_' + sd];
+        if (u && f && hh && !(sd === 'R' && this.held)) { const d = W(sx * 0.9, 0.35, 0.1); aimDir(u, f, d); aimDir(f, hh, d); }
+      }
+    }
     const ua = b.upperarm_R, fa = b.forearm_R, hd = b.hand_R;
-    if (!ua || !fa || !hd || busy) return;
+    if (!ua || !fa || !hd || busy || roll) return;
+    const pitch = this.aimPitch || 0;
+    this.recoil = Math.max(0, (this.recoil || 0) - dt * 7);
     if (this.swingT > 0) {   // golpe con el arma: de arriba atrás a abajo delante
       this.swingT -= dt; const k = 1 - Math.max(0, this.swingT) / 0.32, a = -1.9 + k * 3.2;
       const d = W(-0.25, Math.cos(a) * 0.9, Math.sin(a) + 0.4);
+      if (b.spine) b.spine.rotateY(-0.5 + k * 1.0);
       aimDir(ua, fa, d); aimDir(fa, hd, d);
-    } else if (this.anim.aim) {   // arma de fuego: brazo derecho estirado al frente
-      const d = W(-0.12, -0.05, 1); aimDir(ua, fa, d); aimDir(fa, hd, d);
+    } else if (this.anim.aim) {   // arma de fuego: brazo estirado hacia donde apuntas, la otra mano sujeta el arma y retroceso al disparar
+      const r = this.recoil, py = Math.sin(pitch) + r * 0.35;
+      if (b.spine) { b.spine.rotateY(-0.25); b.spine.rotateX(-r * 0.12); }
+      const d = W(-0.1, py - 0.05, 1); aimDir(ua, fa, d); aimDir(fa, hd, d);
+      const ul = b.upperarm_L, fl = b.forearm_L, hl = b.hand_L;
+      if (ul && fl && hl) {
+        const hp = wpos(hd, new THREE.Vector3());
+        const grip = hp.add(W(0.06 * h, -0.03 * h, -0.07 * h + 0.05 * h));
+        ik2(ul, fl, hl, grip, W(0.8, -0.8, -0.3));
+      }
+    } else if (this.held && st !== 'cast') {   // arma de golpe en guardia, delante del cuerpo
+      const d = W(0.15, -0.55, 0.75); aimDir(ua, fa, d); aimDir(fa, hd, W(0.05, 0.2, 1));
     }
   }
+  kick() { this.recoil = 1; }
   // coge un objeto (arma) con la mano derecha: sigue a la mano en cada animación
   hold(obj, aim = false) {
     if (this.held && this.held !== obj) this.held.removeFromParent();
