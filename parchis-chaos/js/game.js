@@ -347,7 +347,7 @@ export class Game {
       // el duelo se juega en su propia arena, fuera del tablero
       this.hud.setMode('battle');
       if (!watch) { music('battle'); sfx('fanfare'); await vsSplash([this.seat(ai), this.seat(di)], challenge ? 'RETO' : 'DUELO'); }
-      const order = await enterArena(this.view, () => (this.view.pieces.forEach(f => f.obj.visible = false), runBrawl(this.view, [this.seat(ai), this.seat(di)], { fast: watch, time: watch ? 14 : 25, title: challenge ? 'RETO' : 'DUELO', wipe: true })));
+      const order = await enterArena(this.view, () => (this.view.pieces.forEach(f => f.obj.visible = false), runBrawl(this.view, [this.seat(ai), this.seat(di)], { fast: watch, time: watch ? 20 : 40, title: challenge ? 'RETO' : 'DUELO', wipe: true })));
       this.view.pieces.forEach(f => f.obj.visible = true);
       music('board');
       this.hud.setMode('board');

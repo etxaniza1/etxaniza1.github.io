@@ -11,7 +11,7 @@ const models = {};
 // tamaño final: armas, el lado largo mide 0,85 y apunta a +Z · coches, largo 1,9 mirando a +Z y ruedas en y=0
 const SIZE = { weapon: 0.85, car: 1.9 };
 
-const MELEE = ['weapon_martillo', 'weapon_varita', 'weapon_espada', 'weapon_dado', 'weapon_guitarra'];
+const MELEE = ['weapon_martillo', 'weapon_varita', 'weapon_espada', 'weapon_dado', 'weapon_guitarra', 'weapon_hacha', 'weapon_hoz'];
 function normalize(scene, kind, cfg, id) {
   const inner = new THREE.Group(); inner.add(scene);
   scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

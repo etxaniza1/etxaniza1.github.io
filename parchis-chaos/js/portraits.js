@@ -1,6 +1,7 @@
 // Retratos de los personajes sacados de su modelo 3D (se usan como icono char_<key> si no hay arte en assets/ui/)
 import * as THREE from 'three';
-import { CHARACTERS } from './data.js';
+import { CHARACTERS, WEAPONS } from './data.js';
+import { itemModel } from './items.js';
 import { Character } from './chars.js';
 import { setIconOverride, hasArt } from './icons.js';
 
@@ -37,5 +38,41 @@ export function renderPortraits(renderer) {
   renderer.setRenderTarget(null);
   renderer.setClearColor(prevColor, prevAlpha);
   renderer.toneMapping = prevTM;
+  rt.dispose();
+}
+
+// iconos de las armas que tienen GLB, sacados del propio modelo (si no hay arte en assets/ui/)
+export function renderItemIcons(renderer) {
+  const S = 160;
+  const rt = new THREE.WebGLRenderTarget(S, S); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7ab8, 2.0));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(2, 4, 5); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+  const buf = new Uint8Array(S * S * 4);
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), img = x.createImageData(S, S);
+  const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha(), prevTM = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  for (const w of WEAPONS) {
+    const name = 'weapon_' + w.id;
+    if (hasArt(name)) continue;
+    const m = itemModel(name); if (!m) continue;
+    // en diagonal y un poco de lado, como una pegatina
+    const g = new THREE.Group(); g.add(m); m.rotation.set(0.25, 0.7, 0);
+    const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    m.position.sub(ctr);
+    const wrap = new THREE.Group(); wrap.add(g); wrap.rotation.z = size.y > size.x ? -0.6 : 0.5; scene.add(wrap);
+    const r = Math.max(size.x, size.y, size.z) * 0.62;
+    cam.position.set(0, 0, r / Math.tan(THREE.MathUtils.degToRad(13))); cam.lookAt(0, 0, 0);
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf);
+    for (let rr = 0; rr < S; rr++) img.data.set(buf.subarray((S - 1 - rr) * S * 4, (S - rr) * S * 4), rr * S * 4);
+    x.putImageData(img, 0, 0);
+    setIconOverride(name, c.toDataURL('image/png'));
+    scene.remove(wrap);
+  }
+  renderer.setRenderTarget(null); renderer.setClearColor(prevColor, prevAlpha); renderer.toneMapping = prevTM;
   rt.dispose();
 }
