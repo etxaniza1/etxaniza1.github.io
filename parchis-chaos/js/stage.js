@@ -589,8 +589,9 @@ export function runBrawl(view, seats, opts = {}) {
       }
       return out;
     };
+    if (practice && humanF && humanF.s.car) { mountCar(humanF); humanF.carT = Infinity; }   // vuelves a la práctica con tu coche
     // prueba: ?cars=1 monta a todos en un vehículo desde el principio
-    if (/[?&]cars=/.test(location.search)) { const ids = ['motofutura', 'monster', 'neon', 'tanque', 'cojin', 'petardogt', 'taxi', 'tiburoneta', 'golf', 'cortacesped']; fighters.forEach((f, i) => { if (!f.s.car) f.s.car = { id: ids[(i + 1) % ids.length] }; mountCar(f); f.carT = 30; }); }
+    if (/[?&]cars=/.test(location.search)) { const qc = new URLSearchParams(location.search).get('car'), ids = qc ? qc.split(',') : ['motofutura', 'monster', 'neon', 'tanque', 'cojin', 'vespa', 'petardogt', 'taxi', 'tiburoneta', 'golf', 'cortacesped']; fighters.forEach((f, i) => { if (!f.s.car) f.s.car = { id: ids[(i + 1) % ids.length] }; mountCar(f); f.carT = 30; }); }
     const step = (f, ctl, dt) => {
       f.atkCd -= dt; f.dashCd -= dt; f.windT -= dt; f.slowT = (f.slowT || 0) - dt; f.emptyT = Math.max(0, (f.emptyT || 0) - dt); f.inv -= dt;
       if (f.maxAmmo && f.ammo < f.maxAmmo) f.ammo = Math.min(f.maxAmmo, f.ammo + dt / f.reload);
@@ -869,8 +870,8 @@ export function runBrawl(view, seats, opts = {}) {
       },
       setCar(id) {
         const f = humanF; if (!f) return;
-        dismount(f);
-        if (id) { f.s.car = { id }; mountCar(f); f.carT = Infinity; sfx('power'); }
+        dismount(f); f.s.car = id ? { id } : null;
+        if (id) { mountCar(f); f.carT = Infinity; sfx('power'); }
       },
       exit() { if (outro < 0) { outro = 0.01; order = fighters.map(f => f.i); } },
     });

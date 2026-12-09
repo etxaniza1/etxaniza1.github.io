@@ -53,12 +53,18 @@ async function introCard(def, fast, human) {
   el.classList.add('hidden');
 }
 // elige un minijuego (sin repetir los 2 últimos), presenta y juega. Devuelve el orden final.
-export async function playMinigame(view, seats, { fast = false, id = null, skipIntro = false } = {}) {
+export async function playMinigame(view, seats, { fast = false, id = null, skipIntro = false, noRoulette = false } = {}) {
   const pool = MINIS.filter(m => !lastIds.includes(m.id));
   const def = (id && byId(id)) || pool[Math.floor(Math.random() * pool.length)];
   lastIds = [def.id, ...lastIds].slice(0, 2);
   const human = seats.some(s => !s.bot);
-  if (!skipIntro) { await roulette(def, fast); await introCard(def, fast, human); }
+  if (!skipIntro) {
+    if (noRoulette) {   // Práctica: se va directo a la tarjeta del modo elegido
+      const el = $('#miniCard'); el.innerHTML = '<div class="mc-head"></div><div class="mc-wheel hidden"></div><div class="mc-body hidden"></div>';
+      el.classList.remove('hidden'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    } else await roulette(def, fast);
+    await introCard(def, fast, human);
+  }
   const order = def.legacy ? await def.legacy(view, seats, { fast }) : await runMini(view, seats, def, { fast });
   return { order, def };
 }

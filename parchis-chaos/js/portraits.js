@@ -1,6 +1,7 @@
 // Retratos de los personajes sacados de su modelo 3D (se usan como icono char_<key> si no hay arte en assets/ui/)
 import * as THREE from 'three';
-import { CHARACTERS, WEAPONS } from './data.js';
+import { CHARACTERS, WEAPONS, CARS } from './data.js';
+import { buildVehicle } from './vehicles.js';
 import { itemModel } from './items.js';
 import { Character } from './chars.js';
 import { setIconOverride, hasArt } from './icons.js';
@@ -55,15 +56,18 @@ export function renderItemIcons(renderer) {
   const x = c.getContext('2d'), img = x.createImageData(S, S);
   const prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha(), prevTM = renderer.toneMapping;
   renderer.toneMapping = THREE.NoToneMapping;
-  for (const w of WEAPONS) {
-    const name = 'weapon_' + w.id;
+  // armas: en diagonal y un poco de lado, como una pegatina · coches GLB: de tres cuartos, de frente
+  const jobs = [
+    ...WEAPONS.map(w => ['weapon_' + w.id, () => itemModel('weapon_' + w.id), [0.25, 0.7, 0], true]),
+    ...CARS.map(c => ['car_' + c.id, () => itemModel('car_' + c.id) && buildVehicle(c.id), [0.3, 0.75, 0], false]),
+  ];
+  for (const [name, make, rot, tilt] of jobs) {
     if (hasArt(name)) continue;
-    const m = itemModel(name); if (!m) continue;
-    // en diagonal y un poco de lado, como una pegatina
-    const g = new THREE.Group(); g.add(m); m.rotation.set(0.25, 0.7, 0);
+    const m = make(); if (!m) continue;
+    const g = new THREE.Group(); g.add(m); m.rotation.set(...rot);
     const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     m.position.sub(ctr);
-    const wrap = new THREE.Group(); wrap.add(g); wrap.rotation.z = size.y > size.x ? -0.6 : 0.5; scene.add(wrap);
+    const wrap = new THREE.Group(); wrap.add(g); if (tilt) wrap.rotation.z = size.y > size.x ? -0.6 : 0.5; scene.add(wrap);
     const r = Math.max(size.x, size.y, size.z) * 0.62;
     cam.position.set(0, 0, r / Math.tan(THREE.MathUtils.degToRad(13))); cam.lookAt(0, 0, 0);
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();

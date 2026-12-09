@@ -71,5 +71,49 @@
   "weapon_chicle": {
     "file": "weapons/chicle.glb",
     "auto": false
+  },
+  "car_petardogt": {
+    "file": "cars/petardogt.glb",
+    "auto": false,
+    "seat": [
+      0.5,
+      -0.18
+    ]
+  },
+  "car_monster": {
+    "file": "cars/monster.glb",
+    "auto": false,
+    "seat": [
+      0.86,
+      -0.14
+    ]
+  },
+  "car_neon": {
+    "file": "cars/neon.glb",
+    "auto": false,
+    "seat": [
+      0.39,
+      -0.09
+    ]
+  },
+  "car_motofutura": {
+    "file": "cars/motofutura.glb",
+    "auto": false,
+    "seat": [
+      0.78,
+      -0.38
+    ]
+  },
+  "car_cojin": {
+    "file": "cars/cojin.glb",
+    "auto": false,
+    "seat": [
+      0.8,
+      0.28
+    ]
+  },
+  "car_vespa": {
+    "file": "cars/vespa.glb",
+    "auto": false
   }
 }
