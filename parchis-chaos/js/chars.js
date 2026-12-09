@@ -183,25 +183,7 @@ export class Character {
     const st = this.state, busy = st === 'victory' || st === 'tumble';
     const h = this.height;
     if (this.hitT > 0 && b.spine) { this.hitT -= dt; const k = Math.max(0, this.hitT / 0.3); b.spine.rotateX(-0.5 * k); }
-    if (this.anim.sitting) {
-      if (b.spine && b.head) aimDir(b.spine, b.head, W(0, 1, 0.18 + Math.abs(this.anim.steer) * 0.05));
-      for (const [sd, sx] of [['L', 1], ['R', -1]]) {
-        const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
-        if (th && sh && ft) {
-          const tp = wpos(th, new THREE.Vector3()), fwd = W(0, 0, 1);
-          const foot = tp.clone().add(fwd.multiplyScalar(h * 0.34)).add(W(sx * h * 0.04, -h * 0.2, 0));
-          ik2(th, sh, ft, foot, W(sx * 0.2, 1, 0.6));
-        }
-        const ua = b['upperarm_' + sd], fa = b['forearm_' + sd], hd = b['hand_' + sd];
-        if (ua && fa && hd && !busy) {
-          const sp = wpos(b.spine || b.hips, new THREE.Vector3());
-          const st2 = this.anim.steer * 0.08 * h;
-          const grip = sp.add(W(sx * h * 0.13, h * 0.12 + sx * st2, h * 0.3));
-          ik2(ua, fa, hd, grip, W(sx * 0.9, -0.6, -0.2));
-        }
-      }
-      return;
-    }
+    if (this.anim.sitting) { this.poseRide(h, busy); return; }
     // voltereta al esquivar: el cuerpo gira entero hacia donde esquivas, alrededor de su centro
     const roll = this.rollT > 0;
     if (roll) {
@@ -277,6 +259,41 @@ export class Character {
     } else v.set(0.34, 0.5, 0.12).multiplyScalar(this.height);   // sin brazos: a un lado del cuerpo
     o.position.copy(v).add(this.holdOff);
   }
+  // montado en un vehículo (vehicles.js): el cuerpo va con la carrocería, manos al manillar/volante y pies a las estriberas/pedales
+  poseRide(h, busy) {
+    const b = this.bones, car = this.car, u = car && car.userData;
+    if (!u || !u.seatM) return;
+    const T = this._rt || (this._rt = { v: new THREE.Vector3(), v2: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), qh: new THREE.Quaternion() });
+    const pz = u.pose || {};
+    // 1) cuerpo orientado como el asiento y la cadera justo encima
+    this.root.updateMatrixWorld(true);
+    const qs = u.seatM.getWorldQuaternion(T.q), qr = this.root.getWorldQuaternion(T.q2).invert();
+    this.body.quaternion.copy(qr).multiply(qs);
+    this.body.updateMatrixWorld(true);
+    const want = u.seatM.getWorldPosition(T.v).add(new THREE.Vector3(0, h * (pz.hip ?? 0.06), 0).applyQuaternion(qs));
+    const hp = b.hips.getWorldPosition(T.v2);
+    this.root.worldToLocal(want); this.root.worldToLocal(hp);
+    this.body.position.add(want.sub(hp));
+    this.body.updateMatrixWorld(true);
+    const S = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(qs);   // dirección en ejes del asiento
+    // 2) espalda inclinada hacia delante (moto) o recta (coche); la cabeza sigue mirando al frente
+    if (b.spine && b.head) {
+      b.head.getWorldQuaternion(T.qh);
+      const l = (pz.lean ?? 0.2) + (u.pitch || 0) * 0.5;
+      aimDir(b.spine, b.head, S(0, Math.cos(l), Math.sin(l)));
+      const qp = b.head.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      b.head.quaternion.copy(qp.multiply(T.qh));
+      if (pz.lookUp) b.head.rotateX(-pz.lookUp);
+      b.head.updateMatrixWorld(true);
+    }
+    const kn = pz.knee || [0.2, 1, 0.6], el = pz.elbow || [0.9, -0.6, -0.2];
+    for (const [sd, sx, i] of [['L', 1, 0], ['R', -1, 1]]) {
+      const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
+      if (th && sh && ft && u.pegs) ik2(th, sh, ft, u.pegs[i].getWorldPosition(new THREE.Vector3()), S(sx * kn[0], kn[1], kn[2]));
+      const ua = b['upperarm_' + sd], fa = b['forearm_' + sd], hd = b['hand_' + sd];
+      if (ua && fa && hd && u.grips && !busy) ik2(ua, fa, hd, u.grips[i].getWorldPosition(new THREE.Vector3()), S(sx * el[0], el[1], el[2]));
+    }
+  }
   // sentarse en un coche (car: malla del coche ya añadida a root, s: su escala)
   sit(car, s = 0.8) {
     const seat = (car && car.userData.seat) || { y: SEAT_Y, z: 0 };
@@ -284,10 +301,11 @@ export class Character {
     this.body.position.set(0, seat.y * s - hip, seat.z * s);
     this.seatPos = this.body.position.clone();
     if (car) car.userData.rider = this;
+    this.car = car;
     if (this.anim) this.anim.sitting = true;
     if (this.mixer) this.play('Idle', 0.1);
   }
-  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } if (this.mixer) this.play('Idle', 0.15); }
+  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; this.car = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } if (this.mixer) this.play('Idle', 0.15); }
   // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
   squash(k = 0.35) { this.sqv -= k * 14; }
   update(dt) {

@@ -6,7 +6,7 @@ import { TEAMS, CHAR, CHARACTERS, WEAPON, ABILITIES, RARITIES, CAR } from './dat
 import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
-import { carMesh, spinCar, SEAT_Y } from './cars.js';
+import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { itemModel } from './items.js';
 import { buildMap, groundAt, collide, hitsBox } from './map.js';
 
@@ -31,6 +31,8 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3] };
 export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap'];   // se llevan apuntando
 const SPEED = 4.6;          // velocidad a pie en las peleas (antes 6,2)
+// conducción: velocidad máx., aceleración, freno, marcha atrás, giro, agarre normal y derrapando
+const DRIVE = { max: 12, acc: 12, brake: 26, rev: 5, turn: 2.5, grip: 11, slide: 1.8 };
 const SUPER_DMG = 55;       // daño que hay que hacer para cargar la habilidad
 
 // ---------- controles: joystick táctil + botones, o teclado ----------
@@ -235,7 +237,8 @@ export function runBrawl(view, seats, opts = {}) {
     if (input) { $('#btnJ').innerHTML = `${ico('ui_jump')}<small>Saltar</small>`; $('#btnJ').classList.remove('hidden'); }
     if (fps) { input.enableFps(world.renderer.domElement); $('#battleUI').classList.add('fps'); $('#feed').innerHTML = ''; }
     $('#battleUI').classList.toggle('watch', !human);
-    $('#bHelp').innerHTML = human ? `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · Clic derecho: mira (rifle)` : 'Pelea entre bots…';
+    const helpTxt = human ? `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · Clic derecho: mira (rifle)` : 'Pelea entre bots…';
+    $('#bHelp').innerHTML = helpTxt;
     const ts = opts.fast ? 1.4 : 1;
     // cámara
     world.cut();
@@ -483,10 +486,52 @@ export function runBrawl(view, seats, opts = {}) {
     };
     // coche del equipo: 5 s arrollando a todo lo que pilles (no puedes atacar)
     const mountCar = f => {
-      if (!f.car) { f.car = carMesh(f.s.car ? f.s.car.id : 'cortacesped'); f.car.scale.setScalar(0.8); f.ch.root.add(f.car); f.ch.sit(f.car, 0.8); f.wpn.visible = false; }
+      if (!f.car) {
+        f.car = carMesh(f.s.car ? f.s.car.id : 'cortacesped'); f.car.scale.setScalar(CAR_SCALE); f.ch.root.add(f.car); f.ch.sit(f.car, CAR_SCALE); f.wpn.visible = false;
+        f.drv = { vx: f.vx || 0, vz: f.vz || 0, vf: 0, drift: false, charge: 0, boost: 0, thr: 0, steer: 0 };
+        if (f === humanF) { $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Derrape</small>`; $('#bHelp').innerHTML = 'W: acelerar · S: frenar / atrás · A/D: girar · Shift: derrapar (suelta para turbo) · Espacio: saltar'; }
+      }
       f.carT = 5; f.carHit = new Map();
     };
-    const dismount = f => { if (!f.car) return; f.car.removeFromParent(); f.car = null; f.ch.stand(); f.wpn.visible = true; world.fx.dust(fxAt(f.x, f.z, 0.1), 10, 0xffffff); };
+    const dismount = f => {
+      if (!f.car) return; f.car.removeFromParent(); f.car = null; f.drv = null; f.ch.stand(); f.wpn.visible = true; world.fx.dust(fxAt(f.x, f.z, 0.1), 10, 0xffffff);
+      if (f === humanF) { $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Esquiva</small>`; $('#bHelp').innerHTML = helpTxt; }
+    };
+    // marcas de derrape en el suelo (se reciclan las más viejas)
+    const skidMax = 260, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), skidMax);
+    skids.count = 0; skids.frustumCulled = false; layer.add(skids); let skidI = 0;
+    const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s1 = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
+    const skid = (x, y, z, a) => { _q.setFromAxisAngle(_up, a); _m4.compose(_p.set(x, y + 0.015, z), _q, _s1); skids.setMatrixAt(skidI, _m4); skidI = (skidI + 1) % skidMax; skids.count = Math.max(skids.count, skidI === 0 ? skidMax : skidI); skids.instanceMatrix.needsUpdate = true; };
+    // física del vehículo: inercia, acelerar, frenar/marcha atrás, giro según la velocidad y derrape con turbo al soltar
+    const drive = (f, thr, steer, hb, dt) => {
+      const c = f.drv, spdMul = (f.slowT > 0 ? 0.55 : 1) * (f.windT > 0 ? 0.5 : 1);
+      let fx = Math.sin(f.face), fz = Math.cos(f.face);
+      let vf = c.vx * fx + c.vz * fz, vl = c.vx * -fz + c.vz * fx;
+      const max = DRIVE.max * (f.cls.spd || 1) * spdMul * (c.boost > 0 ? 1.45 : 1);
+      if (c.boost > 0) { c.boost -= dt; vf += 30 * dt; }
+      if (thr > 0.05) vf += (vf < -0.3 ? DRIVE.brake : DRIVE.acc * (1 - Math.max(0, vf) / max * 0.55)) * thr * dt;
+      else if (thr < -0.05) { vf -= (vf > 0.3 ? DRIVE.brake : DRIVE.acc * 0.6) * -thr * dt; vf = Math.max(vf, -DRIVE.rev); }
+      else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3.5 * dt);
+      if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt);
+      if (vf > max) vf += (max - vf) * Math.min(1, dt * 3);
+      const wx = fx * vf - fz * vl, wz = fz * vf + fx * vl;
+      // giro: hace falta moverse; marcha atrás invierte la dirección; derrapando se gira más
+      const k = Math.min(1, Math.abs(vf) / 3) * (1 - 0.3 * Math.min(1, Math.abs(vf) / DRIVE.max)) * Math.sign(vf || 1);
+      f.face -= steer * DRIVE.turn * k * (c.drift ? 1.45 : 1) * dt;
+      fx = Math.sin(f.face); fz = Math.cos(f.face);
+      const rx = -fz, rz = fx;
+      vf = wx * fx + wz * fz; vl = wx * rx + wz * rz;   // la velocidad sigue en el mundo: al girar aparece velocidad lateral
+      c.drift = (hb && Math.abs(vf) > 4) || (c.drift && Math.abs(vl) > 1.6 && Math.abs(vf) > 3);
+      vl *= Math.exp(-(c.drift ? DRIVE.slide : Math.abs(steer) > 0.8 && vf > max * 0.8 ? 6 : DRIVE.grip) * dt);
+      // mini turbo: derrapa girando y suelta
+      if (c.drift && Math.abs(steer) > 0.3) { c.charge += dt; if (c.charge > 0.8 && Math.random() < 0.5) world.fx.trail(fxAt(f.x - fx * 0.8, f.z - fz * 0.8, f.y + 0.2), c.charge > 1.6 ? 0xff4fd8 : 0x2ee6ff, 0.12); }
+      else if (!c.drift) {
+        if (c.charge > 0.8) { c.boost = Math.min(1.3, 0.5 + c.charge * 0.35); sfx('power', 0.4); world.fx.ring(fxAt(f.x, f.z, f.y + 0.1), 0x2ee6ff, 1.8); if (f === humanF) { view.floatWorld(fxAt(f.x, f.z, f.y + 2.3), '¡TURBO!', '#2ee6ff', true); world.punch(0.25); } }
+        c.charge = 0;
+      }
+      c.vx = fx * vf + rx * vl; c.vz = fz * vf + rz * vl; c.vf = vf; c.vl = vl; c.thr = thr; c.steer = steer;
+      return [c.vx, c.vz];
+    };
     const dash = (f, dx, dz) => {
       if (f.dashCd > 0) return;
       if (Math.hypot(dx, dz) < 0.2) { dx = Math.sin(f.face); dz = Math.cos(f.face); }
@@ -544,6 +589,8 @@ export function runBrawl(view, seats, opts = {}) {
       }
       return out;
     };
+    // prueba: ?cars=1 monta a todos en un vehículo desde el principio
+    if (/[?&]cars=/.test(location.search)) { const ids = ['motofutura', 'monster', 'neon', 'tanque', 'cojin', 'petardogt', 'taxi', 'tiburoneta', 'golf', 'cortacesped']; fighters.forEach((f, i) => { if (!f.s.car) f.s.car = { id: ids[(i + 1) % ids.length] }; mountCar(f); f.carT = 30; }); }
     const step = (f, ctl, dt) => {
       f.atkCd -= dt; f.dashCd -= dt; f.windT -= dt; f.slowT = (f.slowT || 0) - dt; f.emptyT = Math.max(0, (f.emptyT || 0) - dt); f.inv -= dt;
       if (f.maxAmmo && f.ammo < f.maxAmmo) f.ammo = Math.min(f.maxAmmo, f.ammo + dt / f.reload);
@@ -556,11 +603,12 @@ export function runBrawl(view, seats, opts = {}) {
         let vx = 0, vz = 0;
         if (f.stun <= 0) {
           if (ctl.a && !f.car) attack(f);
-          if (ctl.b) dash(f, ctl.mx, ctl.mz);
+          if (ctl.b && !f.car) dash(f, ctl.mx, ctl.mz);
           if (ctl.c) ability(f);
           const spd = (f.car ? 7.5 : SPEED) * (f.windT > 0 ? 0.35 : 1) * (f.slowT > 0 ? 0.55 : 1);   // con chicle vas más lento   // preparando un golpe vas más lento
           vx = ctl.mx * spd * f.cls.spd; vz = ctl.mz * spd * f.cls.spd;
         }
+        if (f.car) [vx, vz] = drive(f, f.stun > 0 ? 0 : ctl.thr || 0, f.stun > 0 ? 0 : ctl.steer || 0, f.stun <= 0 && !!ctl.hb, dt);
         if (f.dashT > 0) { f.dashT -= dt; vx = f.dvx * 12; vz = f.dvz * 12; }
         if (f.chargeT > 0) {
           f.chargeT -= dt; vx = Math.sin(f.face) * 14; vz = Math.cos(f.face) * 14;
@@ -577,6 +625,10 @@ export function runBrawl(view, seats, opts = {}) {
         collide(boxes, f, f.car ? 0.7 : 0.4);
         f.x = Math.max(C.x - H + 0.5, Math.min(C.x + H - 0.5, f.x)); f.z = Math.max(C.z - H + 0.5, Math.min(C.z + H - 0.5, f.z));
         const want = Math.hypot(vx, vz) * dt, got = Math.hypot(f.x - px, f.z - pz);
+        if (f.car && dt > 0) {   // choque con un muro: el coche pierde la velocidad que no ha podido hacer
+          const ax = (f.x - px) / dt - f.kx, az = (f.z - pz) / dt - f.kz, lost = Math.hypot(vx - ax, vz - az);
+          if (lost > 1) { f.drv.vx = ax * 0.9; f.drv.vz = az * 0.9; if (lost > 6) { sfx('punch', 0.25); world.fx.burst(fxAt(f.x + Math.sin(f.face) * 0.8, f.z + Math.cos(f.face) * 0.8, f.y + 0.4), 0xffffff, 8, 3, 0.08); if (f === humanF) world.punch(0.3); } }
+        }
         f.stuckT = want > 0.02 && got < want * 0.3 ? (f.stuckT || 0) + dt : 0;
         // salto y gravedad: se puede subir a cajas y plataformas
         const gnd = groundAt(boxes, f.x, f.z, f.y);
@@ -588,7 +640,8 @@ export function runBrawl(view, seats, opts = {}) {
         const sp = Math.hypot(vx, vz);
         // primera persona: miras donde apunta el ratón; si no, al rival fijado o hacia donde andas
         const L = f.lock && f.lock.alive && !f.lock.falling ? f.lock : null;
-        if (f.fpsHide && f.chargeT <= 0) f.face = yaw;
+        if (f.car) { /* el coche ya decide hacia dónde mira */ }
+        else if (f.fpsHide && f.chargeT <= 0) f.face = yaw;
         else if (f.chargeT <= 0 && f.dashT <= 0 && L && !f.car) f.face = Math.atan2(L.x - f.x, L.z - f.z);
         else if (sp > 0.5 && f.chargeT <= 0) f.face = Math.atan2(vx, vz);
         f.ch.air = air;
@@ -600,8 +653,16 @@ export function runBrawl(view, seats, opts = {}) {
       f.ch.root.rotation.y = lerpA(f.ch.root.rotation.y, f.face, Math.min(1, dt * 14));
       f.ch.ring.material.color.setHex(f.shield > 0 ? 0x67e8f9 : TEAMS[f.s.arm].hex);
       if (f.car) {
-        f.carT -= dt; spinCar(f.car, Math.hypot(f.vx || 0, f.vz || 0) + Math.hypot(f.kx, f.kz), dt, world.t);
-        if (f.alive && !f.falling) for (const o of enemies(f)) { const last = f.carHit.get(o) || -9; if (world.t - last > 0.6 && Math.hypot(o.x - f.x, o.z - f.z) < 1.3) { f.carHit.set(o, world.t); hurt(o, 14 * f.dmgMul, f.x, f.z, 14, f); world.fx.burst(fxAt(o.x, o.z, 0.8), 0xffd23f, 14, 6, 0.1); if (!f.s.bot || !o.s.bot) view.floatWorld(fxAt(o.x, o.z, 2.3), '¡ATROPELLO!', '#fde047', true); } }
+        f.carT -= dt; const d = f.drv;
+        spinCar(f.car, d.vf, dt, world.t, { steer: d.steer, throttle: d.thr, drift: d.drift, boost: d.boost > 0 });
+        // derrape: humo y marcas de las ruedas de atrás
+        if (d.drift && f.y <= groundAt(boxes, f.x, f.z, f.y) + 0.05) {
+          const bx = f.x - Math.sin(f.face) * 0.55, bz = f.z - Math.cos(f.face) * 0.55, sx = Math.cos(f.face) * 0.38, sz = -Math.sin(f.face) * 0.38;
+          skid(bx + sx, f.y, bz + sz, f.face); skid(bx - sx, f.y, bz - sz, f.face);
+          if (Math.random() < 0.6) world.fx.dust(fxAt(bx, bz, f.y + 0.15), 1, 0xf1f5f9);
+        }
+        const spd = Math.hypot(d.vx, d.vz);
+        if (f.alive && !f.falling && spd > 3) for (const o of enemies(f)) { const last = f.carHit.get(o) || -9; if (world.t - last > 0.6 && Math.hypot(o.x - f.x, o.z - f.z) < 1.3) { f.carHit.set(o, world.t); hurt(o, (6 + spd * 1.1) * f.dmgMul, f.x, f.z, 6 + spd, f); world.fx.burst(fxAt(o.x, o.z, 0.8), 0xffd23f, 14, 6, 0.1); if (!f.s.bot || !o.s.bot) view.floatWorld(fxAt(o.x, o.z, 2.3), '¡ATROPELLO!', '#fde047', true); } }
         if (f.carT <= 0 || !f.alive) dismount(f);
       }
       // animación del arma
@@ -699,6 +760,11 @@ export function runBrawl(view, seats, opts = {}) {
           const [jx, jy] = input.dir();
           const fx = Math.sin(yaw), fz = Math.cos(yaw);   // W adelante hacia donde miras, A/D de lado
           ctl = { mx: -fz * jx + fx * -jy, mz: fx * jx + fz * -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j') };
+          if (f.car) {   // conduciendo: W/S acelerar y frenar, A/D (o flechas) girar, Shift derrapar; la cámara se pone detrás sola
+            const ar = (k.has('arrowright') ? 1 : 0) - (k.has('arrowleft') ? 1 : 0);
+            ctl.thr = -jy; ctl.steer = Math.max(-1, Math.min(1, jx + ar)); ctl.hb = input.held('b');
+            yaw = lerpA(yaw, f.face, 1 - Math.exp(-rdt0 * 3.5)); pitch += (-0.12 - pitch) * (1 - Math.exp(-rdt0 * 2));
+          }
           input.take('a');
           // mira telescópica del rifle (clic derecho o mantener disparo en móvil no la usa)
           const wantScope = f.cls.wk === 'sniper' && input.scope && !f.car;
@@ -713,6 +779,16 @@ export function runBrawl(view, seats, opts = {}) {
           ctl = { mx, mz, j: f.s.dummy === 'run' && Math.random() < 0.004 };
           if (humanF) f.lock = humanF;
         } else ctl = f.alive && !f.falling ? ai(f, dt) : { mx: 0, mz: 0 };
+        if (f.car && f !== humanF) {   // bots al volante: giran hacia donde querían ir y aceleran
+          const m = Math.hypot(ctl.mx, ctl.mz);
+          if (m < 0.15) { ctl.thr = 0; ctl.steer = 0; }
+          else { const dA = lerpA(0, Math.atan2(ctl.mx, ctl.mz) - f.face, 1); ctl.steer = Math.max(-1, Math.min(1, -dA * 2)); ctl.thr = Math.cos(dA) > -0.4 ? 1 : 0.4; ctl.hb = Math.abs(dA) > 1.1 && f.drv && f.drv.vf > 6; }
+          // atascado o pegado al rival: marcha atrás un momento para coger carrerilla
+          const L = f.lock, close = L && Math.hypot(L.x - f.x, L.z - f.z) < 1.8;
+          if ((f.revT || 0) > 0) { f.revT -= dt; ctl.thr = -1; ctl.steer = -ctl.steer; ctl.hb = false; }
+          else if (f.drv && Math.abs(f.drv.vf) < 2 && (f.stuckT > 0.5 || close)) { f.revStuck = (f.revStuck || 0) + dt; if (f.revStuck > 0.6) { f.revT = 0.8; f.revStuck = 0; } }
+          else f.revStuck = 0;
+        }
         step(f, ctl, dt);
       }
       for (let i = lobs.length - 1; i >= 0; i--) {
