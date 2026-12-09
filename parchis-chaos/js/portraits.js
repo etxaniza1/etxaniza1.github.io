@@ -21,6 +21,7 @@ export function renderPortraits(renderer) {
   renderer.toneMapping = THREE.NoToneMapping;
   for (const ch of CHARACTERS) {
     if (hasArt('char_' + ch.key)) continue;
+    if (ch.bs) { setIconOverride('char_' + ch.key, 'assets/bs/badges/' + ch.key + '.webp'); continue; }   // retrato ilustrado de Beast Strikers
     const pc = new Character(ch.key, 1, 1.55);
     pc.root.children.forEach(o => { if (o !== pc.body) o.visible = false; });
     pc.update(0.016);

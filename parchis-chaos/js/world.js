@@ -1,5 +1,6 @@
 // Mundo 3D: cielo de día, mar, nubes, luz de sol, calidad automática y director de cámara
 import * as THREE from 'three';
+import { syncOutline } from './bstoon.js';
 import { FX } from './fx.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
@@ -120,6 +121,7 @@ export class World {
     const w = innerWidth, h = innerHeight;
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
+    syncOutline(this.renderer);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   get portrait() { return this.camera.aspect < 0.8; }

@@ -24,7 +24,7 @@ if (qs.get('char')) profile.char = qs.get('char');
 if (qs.get('mode')) profile.mode = qs.get('mode');
 if (qs.get('q')) cfg.quality = { hd: 'alta', fast: 'baja' }[qs.get('q')] || qs.get('q');
 const save = () => { try { localStorage.setItem('parchisArena5', JSON.stringify({ botDuels: cfg.botDuels, quality: cfg.quality })); } catch (e) {} saveProfile(); };
-if (!CHAR[profile.char]) profile.char = 'chispa';
+if (!CHAR[profile.char]) profile.char = 'conazo';
 if (!owned('weapon', profile.weapon)) profile.weapon = 'petardos';
 if (profile.car && !owned('car', profile.car)) profile.car = null;
 if (!['normal', 'coleccion'].includes(profile.mode)) profile.mode = 'normal';
