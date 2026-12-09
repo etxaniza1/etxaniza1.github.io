@@ -1,8 +1,8 @@
 # BOUNCE COUNT
 
-Juego móvil 2D de habilidad: lanza la pelota y haz que rebote **exactamente** el número de veces indicado antes de entrar en la copa.
+Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el número de veces indicado antes de entrar en la copa.
 
-**Jugar online:** https://etxaniza1.github.io/bounce-count/ (se puede instalar en el móvil desde el navegador con "Añadir a pantalla de inicio" y funciona sin conexión).
+**Jugar online:** https://etxaniza1.github.io/bounce-count/ Se juega con el móvil en horizontal; si está en vertical, el juego pide girarlo. Se puede instalar en el móvil desde el navegador con "Añadir a pantalla de inicio" y funciona sin conexión.
 
 ## Modos de juego
 
@@ -59,7 +59,7 @@ También funciona abriendo `index.html` directamente, aunque así no se activa e
 ```
 bounce-count/
 ├── index.html            Pantallas: menú, niveles, colección, ajustes, HUD y ventanas
-├── style.css             Interfaz adaptable (móvil, táctil y escritorio)
+├── style.css             Interfaz adaptable: HUD arriba o en columnas laterales según la pantalla
 ├── manifest.webmanifest  Instalación como app (PWA)
 ├── sw.js                 Juego sin conexión
 ├── assets/               Iconos e imagen para compartir el enlace
@@ -94,25 +94,25 @@ La simulación avanza en pasos de 1/240 s, así que la pelota no puede atravesar
 
 ## Añadir o editar niveles
 
-Añade un objeto a `LEVELS` en `js/levels.js`. El mundo mide 720 × 1280 y los rectángulos se definen por su centro.
+Añade un objeto a `LEVELS` en `js/levels.js`. El escenario es horizontal, mide 1280 × 720 y los rectángulos se definen por su centro. El suelo estándar (`FLOOR`) tiene su parte superior en y = 660, así que una copa apoyada en él tiene la boca en y = 576.
 
 ```js
 {
   name: 'Mi nivel',
   bounces: 3,
   hint: 'Texto opcional al empezar',
-  ball: { x: 120, y: 800 },
-  target: { x: 560, y: 1096 },                        // copa: centro y línea de la boca
+  ball: { x: 200, y: 420 },
+  target: { x: 1000, y: 576 },                        // copa: centro y línea de la boca
   platforms: [
-    { x: 360, y: 1200, w: 720, h: 40 },                                  // suelo
-    { x: 300, y: 700, w: 200, h: 24, angle: 15 },                        // inclinada
-    { x: 500, y: 1160, w: 140, h: 20, type: 'bouncy' },                  // elástica
-    { x: 360, y: 900, w: 160, h: 22, move: { x: 120, period: 2.5 } },    // vaivén
-    { x: 360, y: 600, w: 220, h: 22, spin: 60 },                         // gira 60°/s
-    { x: 250, y: 800, w: 180, h: 20, type: 'glass' },                    // cristal
+    FLOOR,                                                               // suelo
+    { x: 500, y: 380, w: 300, h: 24, angle: 12 },                        // inclinada
+    { x: 800, y: 640, w: 200, h: 20, type: 'bouncy' },                   // elástica
+    { x: 640, y: 480, w: 240, h: 22, move: { x: 180, period: 2.5 } },    // vaivén
+    { x: 640, y: 260, w: 320, h: 22, spin: 60 },                         // gira 60°/s
+    { x: 400, y: 520, w: 280, h: 20, type: 'glass' },                    // cristal
   ],
-  hazards: [{ x: 400, y: 1000, w: 40, h: 300 }],
-  portals: [{ a: { x: 200, y: 900 }, b: { x: 560, y: 300 } }],          // entrada → salida
+  hazards: [{ x: 720, y: 560, w: 40, h: 180 }],
+  portals: [{ a: { x: 350, y: 500 }, b: { x: 1000, y: 160 } }],         // entrada → salida
 }
 ```
 

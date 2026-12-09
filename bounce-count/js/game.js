@@ -588,8 +588,19 @@
     root.requestAnimationFrame(frame);
   }
 
+  // Disposición del HUD: arriba o en columnas laterales, la que deje el escenario más grande
+  const SIDE = 92;
   function resize() {
-    R.resize(G.screen === 'play' ? UI.hudHeight() + 4 : 0);
+    if (G.screen !== 'play') {
+      R.resize({ top: 0, left: 0, right: 0 });
+      return;
+    }
+    const sideRs = { top: 0, left: SIDE, right: SIDE * 0.75 };
+    document.body.classList.remove('hud-side');
+    const topRs = { top: UI.hudHeight() + 2, left: 0, right: 0 };
+    const side = R.scaleFor(sideRs) > R.scaleFor(topRs) * 1.04;
+    document.body.classList.toggle('hud-side', side);
+    R.resize(side ? sideRs : topRs);
   }
 
   function start() {
@@ -658,6 +669,36 @@
         restartAttempt();
       }
     });
+    // ── Horizontal: pantalla completa y bloqueo de orientación donde se pueda ──
+    const de = document.documentElement;
+    const canFull = !!(de.requestFullscreen || de.webkitRequestFullscreen);
+    const goFull = () => {
+      const req = de.requestFullscreen || de.webkitRequestFullscreen;
+      if (!req || document.fullscreenElement) return;
+      Promise.resolve(req.call(de))
+        .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+        .catch(() => {});
+    };
+    const coarse = root.matchMedia && root.matchMedia('(pointer: coarse)').matches;
+    document.getElementById('btnFull').classList.toggle('show', canFull && coarse);
+    document.getElementById('btnFullscreen').classList.toggle('show', canFull);
+    document.getElementById('btnFull').addEventListener('click', () => {
+      Audio.click();
+      goFull();
+    });
+    document.getElementById('btnFullscreen').addEventListener('click', goFull);
+    // Si se gira a vertical en plena partida, se pausa
+    if (root.matchMedia) {
+      const mq = root.matchMedia('(orientation: portrait) and (pointer: coarse)');
+      const onRot = () => {
+        if (mq.matches && G.screen === 'play' && G.sim && G.sim.state === 'flying') pause();
+        Input.cancel();
+        setTimeout(resize, 150);
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onRot);
+      else if (mq.addListener) mq.addListener(onRot);
+    }
+
     // Primera visita: directamente al nivel 1 con el tutorial (sin menús)
     if (!Storage.tutorialDone && !Storage.getStars(1)) loadLevel(0);
     else goMenu();

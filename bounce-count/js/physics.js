@@ -18,8 +18,8 @@
   const C = BC.Collisions;
 
   const PHYS = {
-    W: 720, // ancho del mundo (unidades lógicas)
-    H: 1280, // alto del mundo
+    W: 1280, // ancho del mundo (unidades lógicas, escenario horizontal)
+    H: 720, // alto del mundo
     GRAVITY: 1500,
     BALL_R: 20,
     MAX_SPEED: 1350, // potencia máxima de lanzamiento
