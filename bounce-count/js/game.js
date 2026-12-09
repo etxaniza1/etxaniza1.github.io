@@ -55,8 +55,17 @@
     const idx = nextLevelIdx();
     const stats = Storage.stats();
     const today = Storage.dailyToday();
+    const date = Storage.today();
+    const cfg = dailyTarget(date);
+    const diffNames = ['Fácil', 'Fácil', 'Medio', 'Medio', 'Difícil', 'Difícil', 'Experto'];
+    const [yy, mm, dd] = date.split('-').map(Number);
+    const wd = (new Date(yy, mm - 1, dd).getDay() + 6) % 7;
+    void cfg;
     UI.updateMenu({
-      playLabel: idx >= 0 ? 'Nivel ' + (idx + 1) : '¡Todos completados!',
+      done: LEVELS.filter((l) => Storage.getStars(l.id) > 0).length,
+      dailyDiff: diffNames[wd],
+      dailyWorld: Generator.hashString('bounce-count-daily-' + date) % 10,
+      playLabel: idx >= 0 ? 'Nivel ' + (idx + 1) + ' · ' + BC.WORLDS[LEVELS[idx].world].name : '¡Todos completados!',
       dailyDone: !!(today && today.won),
       streak: Storage.currentStreak(),
       endlessBest: Storage.endlessBest,
@@ -96,7 +105,12 @@
   function goMenu() {
     setScreen('menu');
     refreshMenu();
-    startDemo();
+    UI.updateDailyTimer();
+    clearInterval(G.timer);
+    G.timer = setInterval(() => {
+      if (G.screen === 'menu') UI.updateDailyTimer();
+      else clearInterval(G.timer);
+    }, 1000);
   }
 
   function goLevels() {
@@ -104,7 +118,7 @@
     refreshMenu();
     UI.keepWorld = false;
     UI.renderLevels(G.mode === 'levels' && G.level ? G.level.id : Storage.unlocked, (idx) => loadLevel(idx));
-    if (!G.demo) startDemo();
+
   }
 
   function goCollection() {
@@ -119,12 +133,12 @@
     };
     UI.viewSkin = Storage.skin;
     UI.renderCollection(pick);
-    if (!G.demo) startDemo();
+
   }
 
   function goSettings() {
     setScreen('settings');
-    if (!G.demo) startDemo();
+
   }
 
   function play() {
@@ -586,8 +600,7 @@
         slowmo: (1 - G.timeScale) / 0.7,
       });
     } else {
-      stepDemo(dt);
-      R.render(dt, G.demo ? G.demo.sim : null, { ghost: false });
+      R.renderScene(dt);
     }
     root.requestAnimationFrame(frame);
   }
@@ -657,6 +670,10 @@
     // El audio del navegador solo se activa tras un gesto del usuario
     root.addEventListener('pointerdown', () => Audio.unlock(), { passive: true });
     root.addEventListener('resize', resize);
+    // Paralaje del menú con el puntero (escritorio)
+    root.addEventListener('pointermove', (e) => {
+      if (G.screen !== 'play') R.setMenuPointer((e.clientX / root.innerWidth) * 2 - 1);
+    }, { passive: true });
     root.addEventListener('orientationchange', () => setTimeout(resize, 200));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

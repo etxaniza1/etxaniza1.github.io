@@ -77,23 +77,54 @@
       toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2400);
     },
 
-    /** info = {playLabel, dailyDone, streak, endlessBest, stars, maxStars, skins, skinsTotal, newSkin, worlds} */
+    /** info = {playLabel, dailyDone, streak, endlessBest, stars, maxStars, skins, skinsTotal, newSkin, worlds, levels, done, dailyDiff, dailyWorld} */
     updateMenu(info) {
       $('playSub').textContent = info.playLabel;
       $('menuStars').textContent = info.stars;
       $('menuStarsMax').textContent = info.maxStars;
       $('levelsStars').textContent = info.stars + ' / ' + info.maxStars;
       $('collStars').textContent = info.stars;
+      $('eyebrowLevels').textContent = info.levels;
+      $('streakNum').textContent = info.streak;
+      $('chipStreak').classList.toggle('zero', !info.streak);
+      $('chipStreak').title = 'Racha del desafío diario';
+      // Progreso
+      $('progBar').style.width = Math.round((info.done / info.levels) * 100) + '%';
+      $('progTxt').textContent = info.done + ' de ' + info.levels + ' niveles';
+      // Tarjeta del desafío diario
       $('rowDaily').classList.toggle('done', info.dailyDone);
-      $('dailySub').textContent = info.dailyDone
-        ? 'Completado hoy' + (info.streak ? ' · racha ' + info.streak : '')
-        : info.streak
-        ? 'Racha de ' + info.streak + (info.streak === 1 ? ' día' : ' días')
-        : '¡Nuevo hoy!';
-      $('endlessSub').textContent = 'Récord: ' + info.endlessBest + (info.endlessBest === 1 ? ' fase' : ' fases');
-      $('levelsSub').textContent = info.worlds + ' mundos · ' + info.levels + ' niveles';
-      $('collSub').textContent = info.skins + ' de ' + info.skinsTotal + ' bolas';
+      const badge = $('dailyBadgeMenu');
+      badge.textContent = info.dailyDone ? 'COMPLETADO' : 'HOY';
+      badge.classList.toggle('done', info.dailyDone);
+      $('dailyDiff').textContent = info.dailyDiff;
+      $('dailyStreak').textContent = info.streak;
+      $('dailySub').textContent = info.dailyDone ? '¡Hecho! Vuelve mañana para el siguiente' : 'Un nivel nuevo cada día, el mismo para todos';
+      if (BC.Scenery && UI._thumbWorld !== info.dailyWorld) {
+        UI._thumbWorld = info.dailyWorld;
+        const cv = $('dailyThumb');
+        const dpr = Math.min(root.devicePixelRatio || 1, 2);
+        const th = BC.Scenery.thumbnail(info.dailyWorld, 420, 150, dpr);
+        cv.width = th.width;
+        cv.height = th.height;
+        cv.getContext('2d').drawImage(th, 0, 0);
+      }
+      // Dock
+      $('endlessSub').textContent = 'Récord: ' + info.endlessBest;
+      $('levelsSub').textContent = '★ ' + info.stars + ' / ' + info.maxStars;
+      $('collSub').textContent = info.skins + ' de ' + info.skinsTotal;
       $('collDot').classList.toggle('on', !!info.newSkin);
+    },
+
+    /** Cuenta atrás hasta el próximo desafío (medianoche local) */
+    updateDailyTimer() {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      let sec = Math.max(0, Math.floor((next - now) / 1000));
+      const h = Math.floor(sec / 3600);
+      sec -= h * 3600;
+      const m = Math.floor(sec / 60);
+      const ss = sec - m * 60;
+      $('dailyTimer').textContent = 'Nuevo en ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
     },
 
     setHud(label, attemptText) {
@@ -216,7 +247,7 @@
         b.setAttribute('aria-selected', wi === UI.selWorld ? 'true' : 'false');
         b.setAttribute('aria-label', 'Mundo ' + (wi + 1) + ': ' + w.name + (open ? '' : ' (bloqueado)'));
         if (BC.Art) {
-          const th = BC.Art.thumbnail(wi, 220, 138, dpr);
+          const th = BC.Scenery.thumbnail(wi, 220, 138, dpr);
           const cv = document.createElement('canvas');
           cv.width = th.width;
           cv.height = th.height;

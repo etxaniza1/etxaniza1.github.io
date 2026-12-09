@@ -68,7 +68,8 @@ bounce-count/
 ├── js/
 │   ├── collisions.js     Colisiones: círculo contra rectángulo orientado y geometría de la copa
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
-│   ├── art.js            Arte procedural: fondos de los 8 mundos, materiales, lava, láseres y copa
+│   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
+│   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
 │   ├── levels.js         Los 50 niveles y los 10 mundos, como datos
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
@@ -83,7 +84,7 @@ bounce-count/
     └── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
 ```
 
-No usa bibliotecas ni imágenes externas: los 10 escenarios (pradera, desierto, costa, ciudad, fábrica, hielo, espacio, jungla, cielo y arcade) se dibujan por código y se prerenderizan para ir fluidos en móvil. Las físicas son propias y deterministas, así que el juego, el generador y la herramienta de verificación ejecutan exactamente el mismo código.
+No usa bibliotecas ni imágenes externas: los 10 escenarios (pradera, desierto, costa, ciudad, fábrica, hielo, espacio, jungla, cielo y arcade) se dibujan por código en cuatro capas con perspectiva atmosférica, desenfoque y paralaje, y se componen en una sola imagen que solo se recompone cuando la cámara se mueve, para ir fluidos en móvil. Las físicas son propias y deterministas, así que el juego, el generador y la herramienta de verificación ejecutan exactamente el mismo código.
 
 ### Contador de rebotes
 
