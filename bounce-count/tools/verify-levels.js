@@ -1,68 +1,54 @@
 #!/usr/bin/env node
 /* Verifica que todos los niveles sean resolubles con las físicas reales del juego.
  * Barre ángulos y potencias, simula cada lanzamiento y cuenta cuántos ganan.
- * Uso:  node tools/verify-levels.js [nivel] [--json salida.json]
+ * Usa todos los núcleos del procesador (worker_threads).
+ *
+ * Uso:
+ *   node tools/verify-levels.js                 todos los niveles
+ *   node tools/verify-levels.js 7               solo el nivel 7
+ *   node tools/verify-levels.js 21-40           un rango
+ *   node tools/verify-levels.js --write         además, regenera js/solutions.js (pistas)
+ *   node tools/verify-levels.js --json out.json guarda los resultados
  */
 'use strict';
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 const js = (f) => path.join(__dirname, '..', 'js', f);
-require(js('collisions.js'));
-require(js('physics.js'));
-require(js('levels.js'));
-const BC = globalThis.BC;
 
-const args = process.argv.slice(2);
-const only = args.find((a) => /^\d+$/.test(a));
-const jsonIdx = args.indexOf('--json');
-const jsonOut = jsonIdx >= 0 ? args[jsonIdx + 1] : null;
-const traceOut = args.includes('--trace');
+function load() {
+  require(js('collisions.js'));
+  require(js('physics.js'));
+  require(js('levels.js'));
+  return globalThis.BC;
+}
 
 const ANGLE_STEP = 0.5; // grados
 const POWER_STEP = 0.01;
-const minPower = BC.PHYS.MIN_DRAG / BC.PHYS.MAX_DRAG;
 
-function trace(level, angle, power) {
-  const sim = new BC.Simulation(level);
-  const v = BC.shotVelocity(angle, power);
-  sim.launch(v.vx, v.vy);
-  const pts = [];
-  const ev = [];
-  for (let i = 0; i < 4000 && sim.state === 'flying'; i++) {
-    ev.length = 0;
-    sim.step(ev);
-    if (i % 4 === 0) pts.push([Math.round(sim.ball.x), Math.round(sim.ball.y)]);
-  }
-  pts.push([Math.round(sim.ball.x), Math.round(sim.ball.y)]);
-  return pts;
-}
-
-const results = [];
-let allOk = true;
-BC.LEVELS.forEach((level, idx) => {
-  const n = idx + 1;
-  if (only && Number(only) !== n) return;
+function analyse(BC, n) {
+  const level = BC.LEVELS[n - 1];
+  const minPower = BC.PHYS.MIN_DRAG / BC.PHYS.MAX_DRAG;
   const angles = [];
   for (let a = -180; a < 180; a += ANGLE_STEP) angles.push(a);
   const powers = [];
   for (let p = minPower; p <= 1.00001; p += POWER_STEP) powers.push(Math.min(1, p));
   const grid = angles.map(() => new Uint8Array(powers.length));
   let wins = 0;
-  const reasons = {};
   angles.forEach((a, i) => {
     powers.forEach((p, j) => {
       const v = BC.shotVelocity(a, p);
-      const r = BC.Simulation.simulate(level, v.vx, v.vy);
-      if (r.win) {
+      if (BC.Simulation.simulate(level, v.vx, v.vy).win) {
         wins++;
         grid[i][j] = 1;
-      } else reasons[r.reason] = (reasons[r.reason] || 0) + 1;
+      }
     });
   });
-  // Lanzamiento más "robusto": el que tiene más vecinos ganadores (±1° y ±2% de potencia)
+  // Lanzamiento más fiable: el que tiene más vecinos ganadores (±1° y ±2% de potencia)
   let best = null;
-  let bestScore = -1;
-  for (let i = 0; i < angles.length; i++) {
+  let score = -1;
+  for (let i = 0; i < angles.length; i++)
     for (let j = 0; j < powers.length; j++) {
       if (!grid[i][j]) continue;
       let s = 0;
@@ -72,26 +58,72 @@ BC.LEVELS.forEach((level, idx) => {
           const jj = j + dj;
           if (jj >= 0 && jj < powers.length && grid[ii][jj]) s++;
         }
-      if (s > bestScore) {
-        bestScore = s;
+      if (s > score) {
+        score = s;
         best = { angle: angles[i], power: +powers[j].toFixed(3) };
       }
     }
-  }
-  const total = angles.length * powers.length;
-  const ok = wins > 0;
-  if (!ok) allOk = false;
-  const line =
-    `Nivel ${String(n).padStart(2)} (${level.bounces} reb) "${level.name}": ` +
-    `${wins} lanzamientos ganadores de ${total} (${((wins / total) * 100).toFixed(2)}%)` +
-    (best ? ` · mejor: ${best.angle}° @ ${(best.power * 100).toFixed(0)}% (robustez ${bestScore}/25)` : ' · ¡SIN SOLUCIÓN!');
-  console.log(line);
-  const entry = { level: n, wins, total, best, robustness: bestScore };
-  if (traceOut && best) entry.trace = trace(level, best.angle, best.power);
-  if (!only) entry.reasons = reasons;
-  results.push(entry);
-});
+  return { level: n, name: level.name, bounces: level.bounces, wins, total: angles.length * powers.length, best, robustness: score };
+}
 
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results, null, 1));
-console.log(allOk ? '\nOK: todos los niveles tienen solución.' : '\nERROR: hay niveles sin solución.');
-process.exit(allOk ? 0 : 1);
+if (!isMainThread) {
+  const BC = load();
+  for (const n of workerData.levels) parentPort.postMessage(analyse(BC, n));
+  process.exit(0);
+}
+
+const BC = load();
+const args = process.argv.slice(2);
+let levels = BC.LEVELS.map((_, i) => i + 1);
+const sel = args.find((a) => /^\d+(-\d+)?$/.test(a));
+if (sel) {
+  const [a, b] = sel.split('-').map(Number);
+  levels = levels.filter((n) => n >= a && n <= (b || a));
+}
+const jsonIdx = args.indexOf('--json');
+const jsonOut = jsonIdx >= 0 ? args[jsonIdx + 1] : null;
+const write = args.includes('--write');
+
+const jobs = Math.max(1, Math.min(levels.length, os.cpus().length));
+const buckets = Array.from({ length: jobs }, () => []);
+levels.forEach((n, i) => buckets[i % jobs].push(n));
+const results = [];
+let pending = jobs;
+for (const b of buckets) {
+  const w = new Worker(__filename, { workerData: { levels: b } });
+  w.on('message', (r) => results.push(r));
+  w.on('error', (e) => {
+    console.error(e);
+    process.exit(2);
+  });
+  w.on('exit', () => {
+    if (--pending === 0) done();
+  });
+}
+
+function done() {
+  results.sort((a, b) => a.level - b.level);
+  let ok = true;
+  for (const r of results) {
+    if (!r.wins) ok = false;
+    console.log(
+      `Nivel ${String(r.level).padStart(2)} (${r.bounces} reb) "${r.name}": ` +
+        `${r.wins} lanzamientos ganadores de ${r.total} (${((r.wins / r.total) * 100).toFixed(2)}%)` +
+        (r.best ? ` · mejor: ${r.best.angle}° @ ${(r.best.power * 100).toFixed(0)}% (fiabilidad ${r.robustness}/25)` : ' · ¡SIN SOLUCIÓN!')
+    );
+  }
+  if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results, null, 1));
+  if (write && ok && results.length === BC.LEVELS.length) {
+    const sol = {};
+    for (const r of results) sol[r.name] = r.best;
+    const out =
+      '/* BOUNCE COUNT — Soluciones para las pistas.\n * GENERADO por tools/verify-levels.js --write: no editar a mano.\n */\n' +
+      '(function (root) {\n  (root.BC = root.BC || {}).SOLUTIONS = ' +
+      JSON.stringify(sol, null, 2).replace(/\n/g, '\n  ') +
+      ';\n})(typeof window !== "undefined" ? window : globalThis);\n';
+    fs.writeFileSync(js('solutions.js'), out);
+    console.log('\njs/solutions.js actualizado.');
+  }
+  console.log(ok ? '\nOK: todos los niveles tienen solución.' : '\nERROR: hay niveles sin solución.');
+  process.exit(ok ? 0 : 1);
+}

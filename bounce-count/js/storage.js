@@ -7,7 +7,12 @@
   const defaults = () => ({
     unlocked: 1, // nivel más alto desbloqueado
     stars: {}, // { "3": 2, ... } mejores estrellas por nivel
-    settings: { sound: true, aim: true, vibrate: true },
+    settings: { sound: true, music: true, aim: true, vibrate: true },
+    skin: 'classic',
+    seenSkins: ['classic'], // para avisar de bolas nuevas
+    tutorialDone: false,
+    daily: { streak: 0, bestStreak: 0, lastWin: null, history: {} }, // history[fecha] = {attempts, won, fails}
+    endless: { best: 0 },
   });
 
   let data = defaults();
@@ -16,13 +21,16 @@
     try {
       const raw = root.localStorage && root.localStorage.getItem(KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const p = JSON.parse(raw);
         const d = defaults();
-        data = {
-          unlocked: Math.max(1, parseInt(parsed.unlocked, 10) || 1),
-          stars: parsed.stars && typeof parsed.stars === 'object' ? parsed.stars : {},
-          settings: Object.assign(d.settings, parsed.settings || {}),
-        };
+        data = Object.assign(d, p);
+        data.unlocked = Math.max(1, parseInt(p.unlocked, 10) || 1);
+        data.stars = p.stars && typeof p.stars === 'object' ? p.stars : {};
+        data.settings = Object.assign(defaults().settings, p.settings || {});
+        data.daily = Object.assign(defaults().daily, p.daily || {});
+        data.endless = Object.assign(defaults().endless, p.endless || {});
+        // Quien ya jugó a la versión anterior no necesita el tutorial
+        if (p.tutorialDone == null && Object.keys(data.stars).length) data.tutorialDone = true;
       }
     } catch (e) {
       data = defaults();
@@ -38,9 +46,21 @@
     }
   }
 
+  /** Fecha local AAAA-MM-DD */
+  function today(d) {
+    const x = d || new Date();
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  }
+  function dayBefore(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return today(new Date(y, m - 1, d - 1));
+  }
+
   const Storage = {
     load,
     save,
+    today,
+    data: () => data,
     get unlocked() {
       return data.unlocked;
     },
@@ -58,10 +78,78 @@
       data.settings[k] = v;
       save();
     },
+    get skin() {
+      return data.skin;
+    },
+    setSkin(id) {
+      data.skin = id;
+      save();
+    },
+    stats: () => ({ stars: Storage.totalStars(), bestStreak: data.daily.bestStreak, endlessBest: data.endless.best }),
+    /** Devuelve las bolas recién desbloqueadas (y las marca como vistas) */
+    newSkins() {
+      const ids = BC.Skins.unlockedIds(Storage.stats()).filter((id) => data.seenSkins.indexOf(id) < 0);
+      if (ids.length) {
+        data.seenSkins = data.seenSkins.concat(ids);
+        save();
+      }
+      return ids;
+    },
+    get tutorialDone() {
+      return data.tutorialDone;
+    },
+    setTutorialDone() {
+      data.tutorialDone = true;
+      save();
+    },
+
+    // ── Desafío diario ──
+    dailyToday() {
+      return data.daily.history[today()] || null;
+    },
+    /** Racha vigente (se pierde si ayer no se completó) */
+    currentStreak() {
+      const t = today();
+      const last = data.daily.lastWin;
+      if (last === t || last === dayBefore(t)) return data.daily.streak;
+      return 0;
+    },
+    dailyAttempt(won) {
+      const t = today();
+      const h = data.daily.history[t] || { attempts: 0, won: false, fails: 0 };
+      if (h.won) return h;
+      h.attempts++;
+      if (won) {
+        h.won = true;
+        const last = data.daily.lastWin;
+        data.daily.streak = last === dayBefore(t) ? data.daily.streak + 1 : 1;
+        data.daily.lastWin = t;
+        data.daily.bestStreak = Math.max(data.daily.bestStreak, data.daily.streak);
+      } else h.fails++;
+      data.daily.history[t] = h;
+      // Solo se guardan los últimos 60 días
+      const keys = Object.keys(data.daily.history).sort();
+      while (keys.length > 60) delete data.daily.history[keys.shift()];
+      save();
+      return h;
+    },
+
+    // ── Supervivencia ──
+    get endlessBest() {
+      return data.endless.best;
+    },
+    endlessScore(score) {
+      const rec = score > data.endless.best;
+      if (rec) {
+        data.endless.best = score;
+        save();
+      }
+      return rec;
+    },
+
     resetProgress() {
-      const settings = data.settings;
-      data = defaults();
-      data.settings = settings;
+      const keep = { settings: data.settings, tutorialDone: true };
+      data = Object.assign(defaults(), keep);
       save();
     },
   };

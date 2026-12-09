@@ -1,7 +1,16 @@
 /* BOUNCE COUNT — Sistema de físicas y contador de rebotes
  * Simulación determinista con paso fijo (1/240 s). La pelota nunca recorre
  * más de ~6 px por paso, así que no puede atravesar plataformas (grosor ≥ 16).
- * La misma clase la usa el juego y la herramienta que verifica los niveles.
+ * La misma clase la usan el juego, el generador de desafíos y la herramienta
+ * que verifica los niveles.
+ *
+ * Elementos:
+ *  - plataformas: normal | bouncy | soft | glass (se rompe tras el primer rebote)
+ *    · move: {x, y, period, phase}  vaivén (amplitudes en unidades de mundo)
+ *    · spin: grados/segundo        giro continuo
+ *    Las plataformas móviles arrancan al lanzar (t = 0 mientras se apunta).
+ *  - hazards: tocar = perder
+ *  - portals: [{a:{x,y}, b:{x,y}}] entrada a → salida b, sin contar rebote
  */
 (function (root) {
   'use strict';
@@ -18,7 +27,7 @@
     MIN_DRAG: 22, // por debajo, el lanzamiento se cancela
     DT: 1 / 240,
     // Pérdida de energía por rebote (coeficiente de restitución) según el tipo de superficie
-    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42 },
+    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62 },
     TANGENT_KEEP: 0.9, // velocidad tangencial conservada en cada rebote
     ROLL_FRICTION: 1.6, // frenado al rodar (por segundo)
     MIN_BOUNCE_SPEED: 110, // velocidad normal mínima para que un impacto sea un rebote
@@ -27,6 +36,7 @@
     REST_SPEED: 28,
     REST_TIME: 0.45,
     MAX_TIME: 14,
+    PORTAL_R: 34,
   };
 
   const LOSE_REASONS = {
@@ -38,51 +48,71 @@
     timeout: 'Se acabó el tiempo',
   };
 
+  function makeBody(id, kind, def, opts) {
+    const rect = C.makeRect(def);
+    const move = def.move || null;
+    const spin = def.spin ? (def.spin * Math.PI) / 180 : 0;
+    return Object.assign(
+      {
+        id: id,
+        kind: kind,
+        type: def.type || 'normal',
+        def: def,
+        rect: rect,
+        base: { x: rect.cx, y: rect.cy, angle: rect.angle },
+        move: move,
+        spin: spin,
+        dynamic: !!(move || spin),
+        vx: 0,
+        vy: 0,
+        w: 0,
+        counts: true,
+        restitution: PHYS.RESTITUTION[def.type || 'normal'] || 0.72,
+        lastTouch: -1,
+        flash: 0,
+        broken: false,
+      },
+      opts || {}
+    );
+  }
+
+  /** Coloca una pieza móvil en el instante t (desde el lanzamiento). */
+  function placeBody(b, t) {
+    if (!b.dynamic) return;
+    const r = b.rect;
+    if (b.move) {
+      const m = b.move;
+      const om = (2 * Math.PI) / (m.period || 2);
+      const s = Math.sin(om * t + (m.phase || 0));
+      const c = Math.cos(om * t + (m.phase || 0));
+      r.cx = b.base.x + (m.x || 0) * s;
+      r.cy = b.base.y + (m.y || 0) * s;
+      b.vx = (m.x || 0) * om * c;
+      b.vy = (m.y || 0) * om * c;
+    }
+    if (b.spin) {
+      r.angle = b.base.angle + b.spin * t;
+      r.cos = Math.cos(r.angle);
+      r.sin = Math.sin(r.angle);
+      b.w = b.spin;
+    }
+  }
+
   class Simulation {
     constructor(level) {
       this.level = level;
       this.required = level.bounces;
       this.bodies = [];
       let id = 0;
-      for (const p of level.platforms || []) {
-        this.bodies.push({
-          id: id++,
-          kind: 'platform',
-          type: p.type || 'normal',
-          def: p,
-          rect: C.makeRect(p),
-          counts: true,
-          restitution: PHYS.RESTITUTION[p.type || 'normal'],
-          lastTouch: -1,
-          flash: 0,
-        });
-      }
-      for (const h of level.hazards || []) {
-        this.bodies.push({
-          id: id++,
-          kind: 'hazard',
-          type: 'hazard',
-          def: h,
-          rect: C.makeRect(h),
-          counts: false,
-          restitution: 0.5,
-          lastTouch: -1,
-          flash: 0,
-        });
-      }
+      for (const p of level.platforms || []) this.bodies.push(makeBody(id++, 'platform', p));
+      for (const h of level.hazards || [])
+        this.bodies.push(makeBody(id++, 'hazard', h, { type: 'hazard', counts: false, restitution: 0.5 }));
       this.cup = C.cupGeometry(level.target);
       for (const r of this.cup.walls) {
-        this.bodies.push({
-          id: id++,
-          kind: 'cup',
-          type: 'cup',
-          rect: r,
-          counts: false, // las paredes del objetivo no cuentan como rebote
-          restitution: 0.55,
-          lastTouch: -1,
-          flash: 0,
-        });
+        const b = makeBody(id++, 'cup', { x: r.cx, y: r.cy, w: r.hw * 2, h: r.hh * 2 }, { type: 'cup', counts: false, restitution: 0.55 });
+        this.bodies.push(b); // las paredes del objetivo no cuentan como rebote
       }
+      this.portals = (level.portals || []).map((p) => ({ a: p.a, b: p.b }));
       this.reset();
     }
 
@@ -96,7 +126,15 @@
       this.lastCountT = -1;
       this.restT = 0;
       this.inCup = false;
-      for (const b of this.bodies) b.lastTouch = -1;
+      this.portalLock = null;
+      this.nearMiss = 0; // distancia mínima a la boca de la copa (para el "¡Casi!")
+      this.nearMissD = Infinity;
+      this.cupTouched = false;
+      for (const b of this.bodies) {
+        b.lastTouch = -1;
+        b.broken = false;
+        placeBody(b, 0);
+      }
     }
 
     launch(vx, vy) {
@@ -120,19 +158,27 @@
       const R = PHYS.BALL_R;
       const live = this.state === 'flying';
       this.t += dt;
+      for (const body of this.bodies) if (body.dynamic) placeBody(body, this.t);
 
       b.vy += PHYS.GRAVITY * dt;
       const prevY = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
+      // Portales
+      if (this.portals.length) this._portals(events);
+
       let touching = false;
+      let ridingDynamic = false;
       // Dos pasadas para resolver bien las esquinas
       for (let pass = 0; pass < 2; pass++) {
         for (const body of this.bodies) {
+          if (body.broken) continue;
           const hit = C.circleRect(b.x, b.y, R, body.rect);
           if (!hit) continue;
           touching = true;
+          if (body.dynamic) ridingDynamic = true;
+          if (body.kind === 'cup') this.cupTouched = true;
 
           if (body.kind === 'hazard' && live) {
             this._finish(false, 'hazard', events);
@@ -143,22 +189,32 @@
 
           b.x += hit.nx * hit.pen;
           b.y += hit.ny * hit.pen;
-          const vn = b.vx * hit.nx + b.vy * hit.ny;
+          // Velocidad del punto de contacto de la plataforma (si se mueve o gira)
+          let pvx = 0;
+          let pvy = 0;
+          if (body.dynamic) {
+            const px = b.x - hit.nx * R;
+            const py = b.y - hit.ny * R;
+            pvx = body.vx - body.w * (py - body.rect.cy);
+            pvy = body.vy + body.w * (px - body.rect.cx);
+          }
+          const rvx = b.vx - pvx;
+          const rvy = b.vy - pvy;
+          const vn = rvx * hit.nx + rvy * hit.ny;
           if (vn >= 0) {
             if (pass === 0) body.lastTouch = this.t;
             continue;
           }
           const impact = -vn;
-          const tx = b.vx - vn * hit.nx;
-          const ty = b.vy - vn * hit.ny;
-          const isNewContact =
-            body.lastTouch < 0 || this.t - body.lastTouch > PHYS.CONTACT_GAP;
+          const tx = rvx - vn * hit.nx;
+          const ty = rvy - vn * hit.ny;
+          const isNewContact = body.lastTouch < 0 || this.t - body.lastTouch > PHYS.CONTACT_GAP;
           body.lastTouch = this.t;
 
           if (impact >= PHYS.MIN_BOUNCE_SPEED) {
             const e = body.restitution;
-            b.vx = tx * PHYS.TANGENT_KEEP + e * impact * hit.nx;
-            b.vy = ty * PHYS.TANGENT_KEEP + e * impact * hit.ny;
+            b.vx = pvx + tx * PHYS.TANGENT_KEEP + e * impact * hit.nx;
+            b.vy = pvy + ty * PHYS.TANGENT_KEEP + e * impact * hit.ny;
             body.flash = 1;
 
             if (live && body.counts && isNewContact && this.t - this.lastCountT >= PHYS.COUNT_COOLDOWN) {
@@ -180,11 +236,15 @@
             } else if (impact > 200) {
               events.push({ type: 'tap', x: b.x, y: b.y, speed: impact, kind: body.kind });
             }
+            if (body.type === 'glass' && !body.broken) {
+              body.broken = true;
+              events.push({ type: 'break', bodyId: body.id, x: body.rect.cx, y: body.rect.cy });
+            }
           } else {
             // Contacto suave: la pelota se apoya y rueda (no cuenta como rebote)
             const k = Math.max(0, 1 - PHYS.ROLL_FRICTION * dt);
-            b.vx = tx * k;
-            b.vy = ty * k;
+            b.vx = pvx + tx * k;
+            b.vy = pvy + ty * k;
           }
         }
       }
@@ -196,6 +256,9 @@
 
       // Entrada en el objetivo: el centro cruza la boca bajando, entre las paredes
       const m = this.cup.mouth;
+      const mx = (m.x1 + m.x2) / 2;
+      const dMouth = Math.hypot(b.x - mx, b.y - m.y);
+      if (dMouth < this.nearMissD) this.nearMissD = dMouth;
       if (prevY < m.y && b.y >= m.y && b.vy > 0 && b.x > m.x1 && b.x < m.x2) {
         this.inCup = true;
         events.push({ type: 'enter', x: b.x, y: m.y });
@@ -212,10 +275,30 @@
 
       // Pelota parada o tiempo agotado
       const sp = Math.hypot(b.vx, b.vy);
-      if (touching && sp < PHYS.REST_SPEED) this.restT += dt;
+      if (touching && !ridingDynamic && sp < PHYS.REST_SPEED) this.restT += dt;
       else this.restT = 0;
       if (this.restT > PHYS.REST_TIME) this._finish(false, 'stopped', events);
       else if (this.t > PHYS.MAX_TIME) this._finish(false, 'timeout', events);
+    }
+
+    _portals(events) {
+      const b = this.ball;
+      const PR = PHYS.PORTAL_R;
+      if (this.portalLock) {
+        // No se vuelve a teletransportar hasta salir del portal de llegada
+        if (Math.hypot(b.x - this.portalLock.x, b.y - this.portalLock.y) > PR + PHYS.BALL_R) this.portalLock = null;
+        else return;
+      }
+      // Portales de un solo sentido: entrada (a) → salida (b)
+      for (const p of this.portals) {
+        if (Math.hypot(b.x - p.a.x, b.y - p.a.y) < PR * 0.95) {
+          events.push({ type: 'portal', fx: p.a.x, fy: p.a.y, tx: p.b.x, ty: p.b.y });
+          b.x = p.b.x;
+          b.y = p.b.y;
+          this.portalLock = p.b;
+          return;
+        }
+      }
     }
 
     _keepInCup() {
@@ -232,11 +315,29 @@
     _finish(win, reason, events) {
       if (this.state !== 'flying') return;
       this.state = 'done';
-      this.result = { win: win, reason: reason, bounces: this.bounces, required: this.required };
-      events.push({ type: win ? 'win' : 'lose', reason: reason });
+      // "¡Casi!": pasó rozando la copa o tocó su borde sin entrar bien
+      const near = !win && reason !== 'too_few' && reason !== 'too_many' && (this.cupTouched || this.nearMissD < 70);
+      this.result = { win: win, reason: reason, bounces: this.bounces, required: this.required, near: near };
+      events.push({ type: win ? 'win' : 'lose', reason: reason, near: near });
     }
 
-    /** Simula un lanzamiento completo sin dibujar (herramienta de verificación / ayudas). */
+    /** ¿Va camino de ganar? (para la cámara lenta del final) */
+    approachingWin() {
+      if (this.state !== 'flying' || this.bounces !== this.required) return false;
+      const b = this.ball;
+      const m = this.cup.mouth;
+      const mx = (m.x1 + m.x2) / 2;
+      if (b.vy <= 0 || b.y > m.y) return false;
+      // Predicción balística simple hasta la línea de la boca
+      const dy = m.y - b.y;
+      const disc = b.vy * b.vy + 2 * PHYS.GRAVITY * dy;
+      const tt = (-b.vy + Math.sqrt(disc)) / PHYS.GRAVITY;
+      if (tt > 0.35) return false;
+      const xAt = b.x + b.vx * tt;
+      return Math.abs(xAt - mx) < (m.x2 - m.x1) / 2 - 4;
+    }
+
+    /** Simula un lanzamiento completo sin dibujar (verificación, pistas, generador). */
     static simulate(level, vx, vy, maxSteps) {
       const sim = new Simulation(level);
       sim.launch(vx, vy);
@@ -261,4 +362,5 @@
   BC.LOSE_REASONS = LOSE_REASONS;
   BC.Simulation = Simulation;
   BC.shotVelocity = shotVelocity;
+  BC.placeBody = placeBody;
 })(typeof window !== 'undefined' ? window : globalThis);

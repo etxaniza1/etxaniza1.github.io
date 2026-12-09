@@ -64,10 +64,103 @@
     src.start(t0);
   }
 
+  // ── Música de fondo procedural (arpegios suaves, sin archivos) ──
+  const music = { on: false, wanted: false, timer: null, next: 0, step: 0, gain: null };
+  const CHORDS = [
+    [261.63, 329.63, 392.0, 493.88], // Cmaj7
+    [220.0, 261.63, 329.63, 392.0], // Am7
+    [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    [196.0, 246.94, 293.66, 349.23], // G7
+  ];
+  const BEAT = 60 / 96 / 2; // corcheas a 96 bpm
+  function mNote(freq, t, dur, type, vol) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(music.gain);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+  function scheduleMusic() {
+    if (!ctx) return;
+    while (music.next < ctx.currentTime + 0.25) {
+      const s = music.step;
+      const chord = CHORDS[Math.floor(s / 16) % CHORDS.length];
+      const t = music.next;
+      const pattern = [0, 2, 1, 3, 2, 1, 3, 2];
+      const n = chord[pattern[s % 8]] * (s % 16 >= 8 ? 2 : 1);
+      if (s % 2 === 0 || s % 7 === 3) mNote(n, t, 0.32, 'triangle', 0.05);
+      if (s % 8 === 0) mNote(chord[0] / 2, t, BEAT * 7, 'sine', 0.09);
+      if (s % 4 === 2) mNote(chord[2] * 2, t, 0.12, 'sine', 0.018);
+      music.next += BEAT;
+      music.step++;
+    }
+  }
+  function startMusic() {
+    if (!enabled || !music.wanted || music.on || !ensure()) return;
+    music.on = true;
+    if (!music.gain) {
+      music.gain = ctx.createGain();
+      music.gain.connect(master);
+    }
+    music.gain.gain.cancelScheduledValues(ctx.currentTime);
+    music.gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    music.gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.5);
+    music.next = ctx.currentTime + 0.1;
+    music.timer = setInterval(scheduleMusic, 90);
+  }
+  function stopMusic() {
+    if (!music.on) return;
+    music.on = false;
+    clearInterval(music.timer);
+    if (music.gain && ctx) {
+      music.gain.gain.cancelScheduledValues(ctx.currentTime);
+      music.gain.gain.setValueAtTime(music.gain.gain.value, ctx.currentTime);
+      music.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
+    }
+  }
+
   const Audio = {
-    unlock: ensure,
+    unlock() {
+      ensure();
+      if (music.wanted) startMusic();
+    },
     setEnabled(v) {
       enabled = !!v;
+      if (!enabled) stopMusic();
+      else if (music.wanted && ctx) startMusic();
+    },
+    setMusic(v) {
+      music.wanted = !!v;
+      if (music.wanted) {
+        if (ctx) startMusic();
+      } else stopMusic();
+    },
+    pauseMusic() {
+      stopMusic();
+    },
+    resumeMusic() {
+      if (music.wanted && ctx) startMusic();
+    },
+    portal() {
+      tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.2 });
+      tone(600, 0.2, { type: 'triangle', to: 150, vol: 0.1, delay: 0.08 });
+    },
+    glass() {
+      noise(0.25, { from: 6000, to: 2500, vol: 0.28, filter: 'highpass' });
+      [2200, 2900, 3700].forEach((f, i) => tone(f, 0.12, { type: 'sine', vol: 0.07, delay: i * 0.03 }));
+    },
+    near() {
+      tone(440, 0.12, { type: 'triangle', vol: 0.14 });
+      tone(415, 0.25, { type: 'triangle', vol: 0.14, delay: 0.12 });
+    },
+    unlockSkin() {
+      [659, 880, 1175].forEach((f, i) => tone(f, 0.25, { type: 'sine', vol: 0.18, delay: i * 0.08 }));
     },
     get enabled() {
       return enabled;

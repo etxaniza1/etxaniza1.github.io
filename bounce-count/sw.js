@@ -1,0 +1,36 @@
+/* BOUNCE COUNT — Service worker: permite jugar sin conexión.
+ * Estrategia "red primero": siempre intenta la versión más reciente y, si no
+ * hay conexión, usa la copia guardada. Así las actualizaciones llegan solas.
+ */
+const CACHE = 'bounce-count-v2';
+const FILES = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest',
+  'js/collisions.js', 'js/physics.js', 'js/levels.js', 'js/solutions.js', 'js/generator.js', 'js/skins.js',
+  'js/storage.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/game.js',
+  'assets/icon-192.png', 'assets/icon-512.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res.ok && new URL(e.request.url).origin === location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
+  );
+});

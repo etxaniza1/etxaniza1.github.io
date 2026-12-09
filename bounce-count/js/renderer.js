@@ -8,20 +8,24 @@
   const P = BC.PHYS;
   const C = BC.Collisions;
 
+  // Un tema visual por mundo
   const THEMES = [
     { top: '#5b7cfa', bottom: '#a46cf5', panel: 'rgba(255,255,255,0.07)', plat: '#f4f6ff', platShade: '#c9d0ff', bokeh: '#ffffff' },
     { top: '#ff7a9c', bottom: '#ffb36b', panel: 'rgba(255,255,255,0.08)', plat: '#fff8f2', platShade: '#ffd2b8', bokeh: '#fff3c4' },
     { top: '#15b8a6', bottom: '#2563c9', panel: 'rgba(255,255,255,0.07)', plat: '#effffb', platShade: '#a9e6dc', bokeh: '#c7fff4' },
     { top: '#23164f', bottom: '#7b2a7d', panel: 'rgba(255,255,255,0.06)', plat: '#f2ecff', platShade: '#b9a6e8', bokeh: '#ffd6ff' },
+    { top: '#f59e0b', bottom: '#ef4444', panel: 'rgba(255,255,255,0.08)', plat: '#fffaf0', platShade: '#ffd9a8', bokeh: '#fff1c2' },
+    { top: '#0ea5e9', bottom: '#a5f3fc', panel: 'rgba(255,255,255,0.10)', plat: '#f0fbff', platShade: '#bfe6f5', bokeh: '#ffffff' },
+    { top: '#0f172a', bottom: '#4338ca', panel: 'rgba(255,255,255,0.06)', plat: '#eef2ff', platShade: '#a5b4fc', bokeh: '#93c5fd' },
+    { top: '#14532d', bottom: '#0d9488', panel: 'rgba(255,255,255,0.07)', plat: '#f0fdf4', platShade: '#a7e8c3', bokeh: '#d9f99d' },
   ];
   const COLORS = {
     bouncy: ['#7df3ff', '#19b6e0'],
     soft: ['#c79bff', '#7b42d6'],
     hazard: ['#ff6b81', '#e11d48'],
     cup: ['#ffe27a', '#f5a524'],
-    ballCore: '#fff3b0',
-    ballMid: '#ffb627',
-    ballRim: '#f26a1b',
+    portalIn: '#ff8a1f',
+    portalOut: '#38bdf8',
     ok: '#3ddc84',
     bad: '#ff4d6d',
   };
@@ -39,10 +43,11 @@
     theme: THEMES[0],
     time: 0,
     fx: null,
+    skin: null,
   };
 
   function newFx() {
-    return { particles: [], rings: [], floaters: [], trail: [], ghost: [], shot: [], shake: 0, cupGlow: 0, cupColor: COLORS.ok, squash: 0, sqx: 0, sqy: 1, confetti: [] };
+    return { particles: [], rings: [], floaters: [], trail: [], ghost: [], shot: [], shake: 0, cupGlow: 0, cupColor: COLORS.ok, squash: 0, sqx: 0, sqy: 1, confetti: [], shards: [], banner: null, spin: 0 };
   }
 
   R.init = function (canvas) {
@@ -87,13 +92,16 @@
   };
 
   R.setLevel = function (level) {
-    R.theme = THEMES[level.world % THEMES.length];
+    R.theme = THEMES[(level.world || 0) % THEMES.length];
     const ghost = R.fx ? R.fx.ghost : [];
-    const keepGhost = R.fx && R.fx.levelId === level.id;
+    const keepGhost = R.fx && R.fx.levelKey === levelKey(level);
     R.fx = newFx();
-    R.fx.levelId = level.id;
+    R.fx.levelKey = levelKey(level);
     if (keepGhost) R.fx.ghost = ghost;
   };
+  function levelKey(l) {
+    return l.generated ? 'g' + l.seed : 'l' + l.id;
+  }
 
   /** Reinicia efectos de un intento (conserva la trayectoria anterior como guía) */
   R.resetAttempt = function () {
@@ -105,8 +113,10 @@
     f.rings = [];
     f.floaters = [];
     f.confetti = [];
+    f.shards = [];
     f.cupGlow = 0;
     f.shake = 0;
+    f.banner = null;
   };
 
   // ───────────── efectos ─────────────
@@ -116,8 +126,7 @@
     const over = ev.count > ev.required;
     const col = over ? COLORS.bad : exact ? COLORS.ok : '#ffffff';
     f.rings.push({ x: ev.x, y: ev.y, t: 0, col: col });
-    const n = 10;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < 10; i++) {
       const a = Math.atan2(ev.ny, ev.nx) + (Math.random() - 0.5) * 2.2;
       const sp = 120 + Math.random() * 260;
       f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.3, t: 0, col: col, r: 3 + Math.random() * 4 });
@@ -145,6 +154,30 @@
       f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7, t: 0, col: COLORS.hazard[1], r: 4 + Math.random() * 5 });
     }
   };
+  R.fxBreak = function (body) {
+    const r = body.rect;
+    for (let i = 0; i < 22; i++) {
+      const u = (Math.random() - 0.5) * 2 * r.hw;
+      const v = (Math.random() - 0.5) * 2 * r.hh;
+      R.fx.shards.push({
+        x: r.cx + u * r.cos - v * r.sin,
+        y: r.cy + u * r.sin + v * r.cos,
+        vx: (Math.random() - 0.5) * 380,
+        vy: -Math.random() * 300,
+        rot: Math.random() * 6,
+        vr: (Math.random() - 0.5) * 16,
+        s: 5 + Math.random() * 10,
+        t: 0,
+      });
+    }
+    R.fx.shake = 8;
+  };
+  R.fxPortal = function (ev) {
+    const f = R.fx;
+    f.rings.push({ x: ev.fx, y: ev.fy, t: 0, col: COLORS.portalIn });
+    f.rings.push({ x: ev.tx, y: ev.ty, t: 0, col: COLORS.portalOut });
+    f.trail = [];
+  };
   R.fxConfetti = function (x, y) {
     const cols = ['#ffd23f', '#3ddc84', '#4cc9f0', '#ff5d8f', '#ffffff', '#b388ff'];
     for (let i = 0; i < 90; i++) {
@@ -152,6 +185,10 @@
       const sp = 400 + Math.random() * 700;
       R.fx.confetti.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, t: 0, life: 2 + Math.random(), col: cols[i % cols.length], w: 8 + Math.random() * 8, h: 5 + Math.random() * 5 });
     }
+  };
+  /** Texto grande en el centro del escenario: "¡PERFECTO!", "¡CASI!"… */
+  R.banner = function (text, color) {
+    R.fx.banner = { text: text, col: color || '#ffffff', t: 0 };
   };
 
   // ───────────── dibujo ─────────────
@@ -173,7 +210,6 @@
     g.addColorStop(1, t.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, R.cw, R.ch);
-    // Círculos suaves de fondo (parallax lento)
     ctx.save();
     ctx.translate(R.ox, R.oy);
     ctx.scale(R.scale, R.scale);
@@ -196,7 +232,46 @@
     ctx.restore();
   }
 
+  /** Raíles de las plataformas móviles y ejes de las giratorias */
+  function drawRails(ctx, body) {
+    if (!body.dynamic || body.broken) return;
+    ctx.save();
+    if (body.move) {
+      const m = body.move;
+      const x0 = body.base.x - (m.x || 0);
+      const y0 = body.base.y - (m.y || 0);
+      const x1 = body.base.x + (m.x || 0);
+      const y1 = body.base.y + (m.y || 0);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([2, 10]);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      for (const [x, y] of [[x0, y0], [x1, y1]]) {
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (body.spin) {
+      const rr = Math.hypot(body.rect.hw, body.rect.hh);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 10]);
+      ctx.beginPath();
+      ctx.arc(body.base.x, body.base.y, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawBody(ctx, body) {
+    if (body.broken) return;
     const r = body.rect;
     const flash = body.flash || 0;
     ctx.save();
@@ -226,6 +301,46 @@
         ctx.moveTo(x, r.hh);
         ctx.lineTo(x + h, -r.hh);
         ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+    if (body.type === 'glass') {
+      // Cristal: translúcido, con reflejos y grietas
+      ctx.fillStyle = 'rgba(200,238,255,0.55)';
+      roundRectPath(ctx, -r.hw, -r.hh, w, h, rad);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,80,130,0.75)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = 1.5;
+      roundRectPath(ctx, -r.hw + 2.5, -r.hh + 2.5, w - 5, h - 5, Math.max(1, rad - 2));
+      ctx.stroke();
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 3;
+      const sx = ((R.time * 120 + body.id * 50) % (w + 200)) - r.hw - 100;
+      ctx.beginPath();
+      ctx.moveTo(sx, r.hh);
+      ctx.lineTo(sx + 14, -r.hh);
+      ctx.moveTo(sx + 16, r.hh);
+      ctx.lineTo(sx + 22, -r.hh);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-r.hw * 0.3, -r.hh);
+      ctx.lineTo(-r.hw * 0.2, 0);
+      ctx.lineTo(-r.hw * 0.35, r.hh);
+      ctx.moveTo(-r.hw * 0.2, 0);
+      ctx.lineTo(0, r.hh * 0.4);
+      ctx.stroke();
+      if (flash > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,' + flash * 0.8 + ')';
+        ctx.fillRect(-r.hw, -r.hh, w, h);
       }
       ctx.restore();
       ctx.restore();
@@ -268,6 +383,15 @@
         ctx.fill();
       }
     }
+    if (body.dynamic) {
+      // Marca de pieza móvil: pequeñas flechas
+      ctx.fillStyle = 'rgba(30,20,70,0.25)';
+      for (let x = -r.hw + 14; x < r.hw - 6; x += 30) {
+        ctx.beginPath();
+        ctx.arc(x, 0, Math.min(3.5, r.hh * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     // Brillo superior + destello deslizante
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillRect(-r.hw, -r.hh, w, Math.min(4, h * 0.2));
@@ -284,6 +408,56 @@
     }
     ctx.restore();
     ctx.restore();
+    if (body.spin) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(r.cx, r.cy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(30,20,70,0.5)';
+      ctx.beginPath();
+      ctx.arc(r.cx, r.cy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawPortals(ctx, sim) {
+    for (const p of sim.portals) {
+      // Línea de conexión discreta
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.setLineDash([3, 12]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.a.x, p.a.y);
+      ctx.lineTo(p.b.x, p.b.y);
+      ctx.stroke();
+      ctx.restore();
+      drawPortal(ctx, p.a, COLORS.portalIn, 1);
+      drawPortal(ctx, p.b, COLORS.portalOut, -1);
+    }
+  }
+  function drawPortal(ctx, pt, col, dir) {
+    const PR = P.PORTAL_R;
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, PR + 14);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.35, col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, PR + 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(R.time * 3 * dir);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.arc(0, 0, PR - 6, 0, 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawCup(ctx, sim, back) {
@@ -296,7 +470,6 @@
     const y0 = cup.mouth.y;
     const y1 = y0 + inn.depth;
     if (back) {
-      // Interior y zona de entrada
       ctx.fillStyle = 'rgba(30,15,70,0.28)';
       roundRectPath(ctx, x0 + T, y0, inn.half * 2, inn.depth - T, 6);
       ctx.fill();
@@ -321,7 +494,6 @@
     g.addColorStop(0.5, COLORS.cup[0]);
     g.addColorStop(1, COLORS.cup[1]);
     ctx.fillStyle = g;
-    // Forma en U
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x0 + T, y0);
@@ -336,13 +508,11 @@
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    // Remates de la boca
     ctx.fillStyle = '#fff6c9';
     ctx.beginPath();
     ctx.arc(x0 + T / 2, y0, T / 2 + 1, 0, Math.PI * 2);
     ctx.arc(x1 - T / 2, y0, T / 2 + 1, 0, Math.PI * 2);
     ctx.fill();
-    // Línea de entrada discontinua
     ctx.save();
     ctx.setLineDash([8, 8]);
     ctx.lineDashOffset = -R.time * 30;
@@ -353,7 +523,12 @@
     ctx.lineTo(x1 - T, y0);
     ctx.stroke();
     ctx.restore();
-    // Flecha indicadora mientras se apunta
+    // Número de rebotes pedido, grabado en la copa
+    ctx.fillStyle = 'rgba(120,60,0,0.55)';
+    ctx.font = '900 30px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(sim.required), inn.x, y0 + (inn.depth - T) / 2 + 2);
     if (sim.state === 'aim') {
       const by = y0 - 46 + Math.sin(R.time * 4) * 7;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -366,44 +541,176 @@
     }
   }
 
-  function drawBall(ctx, x, y, alpha) {
-    const f = R.fx;
-    const r = P.BALL_R;
+  function drawPattern(ctx, skin, r) {
     ctx.save();
-    ctx.globalAlpha = alpha == null ? 1 : alpha;
-    // Sombra suave
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+    switch (skin.pattern) {
+      case 'seam':
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(-r * 1.25, 0, r * 0.95, -1.1, 1.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(r * 1.25, 0, r * 0.95, Math.PI - 1.1, Math.PI + 1.1);
+        ctx.stroke();
+        break;
+      case 'seeds':
+        ctx.fillStyle = '#2b2b2b';
+        for (const [x, y] of [[-6, -6], [6, -2], [-2, 6], [8, 8], [-9, 4]]) {
+          ctx.beginPath();
+          ctx.ellipse(x, y, 1.8, 3, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#86efac';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'waves':
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 2;
+        for (let y = -10; y <= 10; y += 8) {
+          ctx.beginPath();
+          for (let x = -r; x <= r; x += 2) ctx.lineTo(x, y + Math.sin(x * 0.4) * 2.2);
+          ctx.stroke();
+        }
+        break;
+      case 'cracks':
+        ctx.strokeStyle = 'rgba(255,230,120,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-r, -3);
+        ctx.lineTo(-4, 1);
+        ctx.lineTo(3, -8);
+        ctx.lineTo(r, -4);
+        ctx.moveTo(-4, 1);
+        ctx.lineTo(2, r);
+        ctx.stroke();
+        break;
+      case 'face':
+        ctx.fillStyle = '#3b2400';
+        ctx.beginPath();
+        ctx.ellipse(-6, -4, 2.4, 3.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(6, -4, 2.4, 3.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#3b2400';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 2, 8, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        break;
+      case 'stars':
+        ctx.fillStyle = '#ffffff';
+        for (const [x, y, s] of [[-7, -6, 1.8], [6, -9, 1.2], [8, 5, 1.6], [-4, 8, 1.1], [1, -1, 2.2]]) {
+          ctx.beginPath();
+          ctx.arc(x, y, s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      case 'ring':
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'shine':
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.rotate(R.time * 2);
+        ctx.fillRect(-r, -3, r * 2, 6);
+        break;
+      case 'rainbow': {
+        const cols = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#60a5fa', '#a78bfa'];
+        cols.forEach((c, i) => {
+          ctx.fillStyle = c;
+          ctx.fillRect(-r, -r + (i * 2 * r) / cols.length, 2 * r, (2 * r) / cols.length + 1);
+        });
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-r * 0.3, -r * 0.35, r * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'flame':
+        ctx.fillStyle = 'rgba(255,240,180,0.7)';
+        ctx.beginPath();
+        ctx.moveTo(-6, 10);
+        ctx.quadraticCurveTo(-10, -2, 0, -12);
+        ctx.quadraticCurveTo(10, -2, 6, 10);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case 'cross':
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillRect(-2.5, -9, 5, 18);
+        ctx.fillRect(-9, -2.5, 18, 5);
+        break;
+      case 'eight':
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#171717';
+        ctx.font = '900 14px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('8', 0, 1);
+        break;
+    }
+    ctx.restore();
+  }
+
+  /** Bola con el aspecto elegido. Se usa también en la colección (canvas propio). */
+  function drawBallSkin(ctx, x, y, r, skin, rot, squash) {
+    ctx.save();
     ctx.fillStyle = 'rgba(20,10,60,0.25)';
     ctx.beginPath();
-    ctx.ellipse(x + 5, y + 8, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + r * 0.25, y + r * 0.4, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(x, y);
-    if (f.squash > 0) {
-      const a = Math.atan2(f.sqy, f.sqx);
+    if (squash && squash.k > 0) {
+      const a = Math.atan2(squash.ny, squash.nx);
       ctx.rotate(a);
-      ctx.scale(1 - f.squash * 0.22, 1 + f.squash * 0.16);
+      ctx.scale(1 - squash.k * 0.22, 1 + squash.k * 0.16);
       ctx.rotate(-a);
     }
     const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-    g.addColorStop(0, COLORS.ballCore);
-    g.addColorStop(0.45, COLORS.ballMid);
-    g.addColorStop(1, COLORS.ballRim);
+    g.addColorStop(0, skin.core);
+    g.addColorStop(0.45, skin.mid);
+    g.addColorStop(1, skin.rim);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120,40,0,0.35)';
+    ctx.save();
+    ctx.rotate(rot || 0);
+    ctx.scale(r / 20, r / 20);
+    drawPattern(ctx, skin, 20);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(40,20,0,0.3)';
     ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.beginPath();
     ctx.ellipse(-r * 0.38, -r * 0.45, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
+  R.drawBallSkin = drawBallSkin;
+
+  function currentSkin() {
+    return R.skin || (BC.Skins ? BC.Skins.get('classic') : { core: '#fff3b0', mid: '#ffb627', rim: '#f26a1b', trail: '255,220,120', pattern: 'none' });
+  }
 
   function drawAim(ctx, sim, aim, showGuide) {
     const b = sim.ball;
-    // Anillo de potencia alrededor de la pelota
     const p = aim.power;
     const col = p < 0.5 ? '#3ddc84' : p < 0.85 ? '#ffd23f' : '#ff5d6c';
     ctx.lineWidth = 6;
@@ -415,7 +722,12 @@
     ctx.beginPath();
     ctx.arc(b.x, b.y, P.BALL_R + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
     ctx.stroke();
-    // Goma elástica hacia el dedo
+    // Porcentaje de potencia
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '800 20px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(Math.round(p * 100) + '%', b.x, b.y - P.BALL_R - 34);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 3;
     ctx.setLineDash([4, 6]);
@@ -425,7 +737,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
     if (!aim.valid) return;
-    // Línea de dirección: inicio aproximado de la trayectoria (sin colisiones)
     const steps = showGuide ? 14 : 5;
     const dtp = showGuide ? 0.022 + 0.018 * p : 0.02;
     let x = b.x;
@@ -446,13 +757,98 @@
     }
   }
 
+  /** Dedo indicador (tutorial y pistas) */
+  function drawFinger(ctx, x, y, pressed) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.arc(0, 0, pressed ? 34 : 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(30,20,70,0.6)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHint(ctx, sim, hint) {
+    const b = sim.ball;
+    ctx.save();
+    // Trayectoria real del lanzamiento sugerido (primer tramo)
+    ctx.fillStyle = 'rgba(255,240,140,0.9)';
+    hint.path.forEach((pt, i) => {
+      if (i % 2) return;
+      ctx.globalAlpha = 0.9 - (i / hint.path.length) * 0.7;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    // Dónde soltar
+    ctx.strokeStyle = 'rgba(255,240,140,0.9)';
+    ctx.setLineDash([6, 8]);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(hint.dragX, hint.dragY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const k = (Math.sin(R.time * 4) + 1) / 2;
+    ctx.strokeStyle = 'rgba(255,240,140,' + (0.5 + k * 0.5) + ')';
+    ctx.beginPath();
+    ctx.arc(hint.dragX, hint.dragY, 22 + k * 8, 0, Math.PI * 2);
+    ctx.stroke();
+    drawFinger(ctx, hint.dragX, hint.dragY, false);
+    ctx.restore();
+  }
+
+  function drawTutorial(ctx, sim, tut) {
+    // El dedo se apoya en la pelota y arrastra hacia atrás, en bucle
+    const b = sim.ball;
+    const cyc = (R.time % 2.4) / 2.4;
+    const ease = (t) => t * t * (3 - 2 * t);
+    let k = 0;
+    if (cyc < 0.15) k = 0;
+    else if (cyc < 0.65) k = ease((cyc - 0.15) / 0.5);
+    else k = 1;
+    const x = b.x + tut.dx * k;
+    const y = b.y + tut.dy * k;
+    if (k > 0 && cyc < 0.8) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.setLineDash([4, 6]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Flecha de disparo (dirección contraria)
+      ctx.fillStyle = 'rgba(255,255,255,' + 0.8 * k + ')';
+      const len = Math.hypot(tut.dx, tut.dy);
+      const ux = -tut.dx / len;
+      const uy = -tut.dy / len;
+      for (let i = 1; i <= 5; i++) {
+        ctx.beginPath();
+        ctx.arc(b.x + ux * (40 + i * 26 * k), b.y + uy * (40 + i * 26 * k), 6 - i * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (cyc < 0.9) drawFinger(ctx, x, y, cyc > 0.1);
+  }
+
   R.render = function (dt, sim, opts) {
+    opts = opts || {};
     const ctx = R.ctx;
     const f = R.fx;
     R.time += dt;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     drawBackground(ctx);
     if (!sim) return;
+    const skin = currentSkin();
 
     // Actualizar efectos
     f.shake = Math.max(0, f.shake - dt * 40);
@@ -460,18 +856,18 @@
     f.cupGlow = sim.state === 'done' && sim.inCup ? Math.max(0.55, f.cupGlow - dt * 0.6) : Math.max(0, f.cupGlow - dt * 1.5);
     for (const body of sim.bodies) body.flash = Math.max(0, (body.flash || 0) - dt * 5);
     if (sim.state !== 'aim') {
+      f.spin += (sim.ball.vx / P.BALL_R) * dt;
       f.trail.push({ x: sim.ball.x, y: sim.ball.y });
       if (f.trail.length > 16) f.trail.shift();
-      if (sim.state === 'flying' && (!f.shot.length || Math.hypot(sim.ball.x - f.shot[f.shot.length - 1].x, sim.ball.y - f.shot[f.shot.length - 1].y) > 14))
-        f.shot.push({ x: sim.ball.x, y: sim.ball.y });
-    }
+      const last = f.shot[f.shot.length - 1];
+      if (sim.state === 'flying' && (!last || Math.hypot(sim.ball.x - last.x, sim.ball.y - last.y) > 14)) f.shot.push({ x: sim.ball.x, y: sim.ball.y });
+    } else f.spin = 0;
 
     const sx = (Math.random() - 0.5) * f.shake;
     const sy = (Math.random() - 0.5) * f.shake;
     ctx.save();
     ctx.translate(R.ox + sx, R.oy + sy);
     ctx.scale(R.scale, R.scale);
-    if (opts && opts.dim) ctx.globalAlpha = 0.9;
 
     // Marca de salida
     const s = sim.level.ball;
@@ -484,7 +880,7 @@
     ctx.setLineDash([]);
 
     // Trayectoria del intento anterior
-    if (f.ghost.length > 1 && (!opts || opts.ghost !== false)) {
+    if (f.ghost.length > 1 && opts.ghost !== false) {
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       for (const pt of f.ghost) {
         ctx.beginPath();
@@ -493,6 +889,8 @@
       }
     }
 
+    for (const body of sim.bodies) drawRails(ctx, body);
+    drawPortals(ctx, sim);
     drawCup(ctx, sim, true);
     for (const body of sim.bodies) if (body.kind !== 'cup') drawBody(ctx, body);
 
@@ -500,17 +898,22 @@
     for (let i = 0; i < f.trail.length; i++) {
       const p = f.trail[i];
       const a = i / f.trail.length;
-      ctx.fillStyle = 'rgba(255,220,120,' + (a * 0.35).toFixed(3) + ')';
+      const tc = skin.trail === 'rainbow' ? 'hsla(' + ((R.time * 300 + i * 20) % 360) + ',90%,65%,' : 'rgba(' + skin.trail + ',';
+      ctx.fillStyle = tc + (a * 0.38).toFixed(3) + ')';
       ctx.beginPath();
       ctx.arc(p.x, p.y, P.BALL_R * (0.35 + a * 0.55), 0, Math.PI * 2);
       ctx.fill();
     }
 
     const hidden = sim.result && sim.result.reason === 'hazard';
-    if (!hidden) drawBall(ctx, sim.ball.x, sim.ball.y);
+    if (!hidden) drawBallSkin(ctx, sim.ball.x, sim.ball.y, P.BALL_R, skin, f.spin, { k: f.squash, nx: f.sqx, ny: f.sqy });
     drawCup(ctx, sim, false);
 
-    if (opts && opts.aim && opts.aim.active && sim.state === 'aim') drawAim(ctx, sim, opts.aim, opts.guide !== false);
+    if (sim.state === 'aim') {
+      if (opts.hint) drawHint(ctx, sim, opts.hint);
+      if (opts.aim && opts.aim.active) drawAim(ctx, sim, opts.aim, opts.guide !== false);
+      else if (opts.tutorial) drawTutorial(ctx, sim, opts.tutorial);
+    }
 
     // Anillos de impacto
     f.rings = f.rings.filter((r) => (r.t += dt) < 0.45);
@@ -535,6 +938,26 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // Esquirlas de cristal
+    f.shards = f.shards.filter((p) => (p.t += dt) < 1.2);
+    for (const p of f.shards) {
+      p.vy += 1200 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = 1 - p.t / 1.2;
+      ctx.fillStyle = 'rgba(220,245,255,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(-p.s / 2, p.s / 3);
+      ctx.lineTo(0, -p.s / 2);
+      ctx.lineTo(p.s / 2, p.s / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
     // Números flotantes
@@ -572,7 +995,39 @@
       ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
+    // Cartel central
+    if (f.banner) {
+      const bn = f.banner;
+      bn.t += dt;
+      if (bn.t > 1.6) f.banner = null;
+      else {
+        const k = bn.t;
+        const sc = k < 0.18 ? 0.4 + (k / 0.18) * 0.8 : k < 0.3 ? 1.2 - ((k - 0.18) / 0.12) * 0.2 : 1;
+        ctx.save();
+        ctx.translate(P.W / 2, P.H * 0.36);
+        ctx.rotate(-0.06);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = k > 1.2 ? 1 - (k - 1.2) / 0.4 : 1;
+        ctx.font = '900 84px system-ui, -apple-system, "Segoe UI", sans-serif';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = 'rgba(30,15,70,0.6)';
+        ctx.strokeText(bn.text, 0, 0);
+        ctx.fillStyle = bn.col;
+        ctx.fillText(bn.text, 0, 0);
+        ctx.restore();
+      }
+    }
     ctx.restore();
+
+    // Viñeta de cámara lenta
+    if (opts.slowmo > 0.01) {
+      const g = ctx.createRadialGradient(R.cw / 2, R.ch / 2, Math.min(R.cw, R.ch) * 0.3, R.cw / 2, R.ch / 2, Math.max(R.cw, R.ch) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(10,5,30,' + (0.45 * opts.slowmo).toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, R.cw, R.ch);
+    }
 
     // Indicador si la pelota sale por arriba de la pantalla
     if (sim.state === 'flying' && sim.ball.y < -P.BALL_R) {
@@ -589,5 +1044,6 @@
   };
 
   R.COLORS = COLORS;
+  R.THEMES = THEMES;
   BC.Renderer = R;
 })(typeof window !== 'undefined' ? window : globalThis);
