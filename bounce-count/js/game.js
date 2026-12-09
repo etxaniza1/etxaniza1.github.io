@@ -64,7 +64,7 @@
     UI.updateMenu({
       done: LEVELS.filter((l) => Storage.getStars(l.id) > 0).length,
       dailyDiff: diffNames[wd],
-      dailyWorld: Generator.hashString('bounce-count-daily-' + date) % 10,
+      dailyWorld: Generator.hashString('bounce-count-daily-' + date) % BC.WORLDS.length,
       playLabel: idx >= 0 ? 'Nivel ' + (idx + 1) + ' · ' + BC.WORLDS[LEVELS[idx].world].name : '¡Todos completados!',
       dailyDone: !!(today && today.won),
       streak: Storage.currentStreak(),
@@ -114,6 +114,10 @@
   }
 
   function goLevels() {
+    try {
+      localStorage.setItem('bouncecount.seenWorlds', '12');
+    } catch (e) {}
+    document.body.classList.add('seen-new');
     setScreen('levels');
     refreshMenu();
     UI.keepWorld = false;
@@ -655,6 +659,10 @@
         loadLevel(0);
       },
     });
+    UI.initSceneNav();
+    try {
+      if (localStorage.getItem('bouncecount.seenWorlds') === '12') document.body.classList.add('seen-new');
+    } catch (e) {}
     document.getElementById('btnPause').addEventListener('click', () => {
       Audio.click();
       pause();

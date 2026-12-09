@@ -217,6 +217,9 @@
     const diff = Math.max(0, Math.min(1, opts.difficulty || 0));
     const r = mulberry32(seed);
     const target = opts.targetBounces || Math.round(2 + diff * 2.4);
+    const nWorlds = (BC.WORLDS && BC.WORLDS.length) || 10;
+    const world = opts.world != null ? opts.world : seed % nWorlds;
+    const phys = (BC.WORLDS && BC.WORLDS[world] && BC.WORLDS[world].physics) || null;
     let candidate = null;
     let probe = null; // {L, i, counts:{k:[shots]}}
     let tries = 0;
@@ -231,6 +234,7 @@
             if (tries > 400) return finishFallback();
             candidate = layout(r, diff);
             if (!candidate) continue;
+            if (phys) Object.assign(candidate, phys);
             const L = Object.assign({ bounces: 99 }, candidate);
             probe = { L: L, i: 0, counts: {} };
           }
@@ -291,7 +295,7 @@
           solution: res.solution,
           generated: true,
           seed: seed,
-          world: opts.world != null ? opts.world : seed % 10,
+          world: world,
         });
         if (!lv.hazards.length) delete lv.hazards;
         if (!lv.portals.length) delete lv.portals;

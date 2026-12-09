@@ -202,6 +202,46 @@
     "Leyenda": {
       "angle": 112.5,
       "power": 0.956
+    },
+    "Cinta": {
+      "angle": -10,
+      "power": 0.636
+    },
+    "Contracorriente": {
+      "angle": -180,
+      "power": 0.966
+    },
+    "Vagoneta": {
+      "angle": -0.5,
+      "power": 0.346
+    },
+    "Trituradora": {
+      "angle": 51.5,
+      "power": 0.646
+    },
+    "Galería": {
+      "angle": 30,
+      "power": 0.936
+    },
+    "Inmersión": {
+      "angle": 8,
+      "power": 0.726
+    },
+    "Burbujas": {
+      "angle": -156,
+      "power": 0.976
+    },
+    "Medusas": {
+      "angle": -175,
+      "power": 0.916
+    },
+    "Arrecife": {
+      "angle": -27,
+      "power": 0.896
+    },
+    "Abismo": {
+      "angle": 129,
+      "power": 0.986
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);
