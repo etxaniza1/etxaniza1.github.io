@@ -108,16 +108,16 @@
     "file": "cars/motofutura.glb",
     "auto": false,
     "seat": [
-      0.13,
-      -0.18
+      0.78,
+      -0.38
     ]
   },
   "car_cojin": {
     "file": "cars/cojin.glb",
     "auto": false,
     "seat": [
-      -0.04,
-      0.12
+      0.8,
+      0.28
     ]
   }
 }

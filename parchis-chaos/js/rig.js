@@ -292,7 +292,10 @@ export class Animator {
     // sentado al volante: muslos adelante, rodillas dobladas y manos al frente
     if (this.sitting) {
       p.legLX = p.legRX = -1.45; p.kneeLX = p.kneeRX = 1.45; p.legLZ = 0.12; p.legRZ = -0.12;
-      p.hipsX = 0; p.hipsY = 0; p.hipsZ = 0; p.lift = 0; p.armLX = -0.45; p.armRX = -0.45; p.elbowLX = p.elbowRX = -0.45;
+      // manos al volante: brazos adelante y girando un poco con la dirección
+      const sv = this.steer || 0;
+      p.hipsX = 0; p.hipsY = 0; p.hipsZ = 0; p.lift = 0; p.spineX = 0.12; p.chestY = sv * 0.18; p.headZ = -sv * 0.1;
+      p.armLX = -0.95 + sv * 0.22; p.armRX = -0.95 - sv * 0.22; p.elbowLX = p.elbowRX = -0.7;
       if (st === 'victory') { p.armLZ = this.armRest[0] + 1.1; p.armRZ = this.armRest[1] - 1.1; }
     }
     return p;
@@ -314,7 +317,7 @@ export class Animator {
     b.kneeL.rotation.x = p.kneeLX; b.kneeR.rotation.x = p.kneeRX;
     if (b.armL) {
       // los brazos casi no se mueven: el auto-rig no da para más sin estirar la ropa y el torso
-      const cl = v => Math.max(-0.45, Math.min(0.45, v));
+      const lo = this.sitting ? -1.0 : -0.45, cl = v => Math.max(lo, Math.min(0.45, v));
       b.armL.rotation.set(cl(p.armLX), 0, this.armRest[0]); b.armR.rotation.set(cl(p.armRX), 0, this.armRest[1]);
       b.elbowL.rotation.x = cl(p.elbowLX) * 0.5; b.elbowR.rotation.x = cl(p.elbowRX) * 0.5;
     }

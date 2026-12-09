@@ -83,7 +83,26 @@ export function carMesh(id) {
 }
 // anima ruedas (y llamas/cuchillas) según la velocidad
 export function spinCar(car, speed, dt, t = 0) {
-  for (const w of car.userData.wheels) w.rotation.x += speed * dt * 3.5;
+  const u = car.userData;
+  if (u.wheels) for (const w of u.wheels) w.rotation.x += speed * dt * 3.5;
+  // conducción: se inclina en las curvas, cabecea al acelerar y bota con el motor
+  if (dt > 0) {
+    const yaw = car.parent ? car.parent.rotation.y : 0;
+    let dy = u.prevYaw === undefined ? 0 : yaw - u.prevYaw; dy = ((dy + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; u.prevYaw = yaw;
+    const sp = Math.abs(speed), turn = dy / dt, f = Math.min(1, sp / 6);
+    u.roll = (u.roll || 0) + (Math.max(-0.2, Math.min(0.2, -turn * 0.07 * f)) - (u.roll || 0)) * Math.min(1, dt * 7);
+    const acc = (sp - (u.prevSp ?? sp)) / dt; u.prevSp = sp;
+    u.pitch = (u.pitch || 0) + (Math.max(-0.07, Math.min(0.07, -acc * 0.006)) - (u.pitch || 0)) * Math.min(1, dt * 5);
+    u.steer = (u.steer || 0) + (Math.max(-1, Math.min(1, turn * 0.5)) - (u.steer || 0)) * Math.min(1, dt * 8);
+    const bob = sp > 0.5 ? Math.abs(Math.sin(t * 11 + (u.ph || 0))) * 0.035 * f + Math.sin(t * 37) * 0.006 : Math.sin(t * 34) * 0.005;
+    car.rotation.z = u.roll; car.rotation.x = u.pitch; car.position.y = bob;
+    const r = u.rider;
+    if (r && r.seatPos) {
+      r.body.position.set(r.seatPos.x, r.seatPos.y + bob, r.seatPos.z);
+      r.body.rotation.z = u.roll * 1.4; r.body.rotation.x = u.pitch * 0.6;
+      if (r.anim) r.anim.steer = u.steer;
+    }
+  }
   if (car.userData.flame) car.userData.flame.scale.set(1, 1, 0.6 + Math.min(1.6, Math.abs(speed) * 0.15) + Math.sin(t * 40) * 0.2);
   if (car.userData.blade) car.userData.blade.rotation.y += dt * 30;
 }
