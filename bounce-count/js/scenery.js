@@ -97,6 +97,13 @@
     }
     return pts;
   }
+  /** Altura de una cresta en x (interpolada) */
+  function yAt(pts, x) {
+    const i = Math.max(0, Math.min(pts.length - 2, Math.floor((x - pts[0][0]) / (pts[1][0] - pts[0][0]))));
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    return y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+  }
   /** Casquetes de nieve en las cumbres (siguen la forma de cada pico) */
   function snowCaps(ctx, pts, base, depth, color) {
     ctx.save();
@@ -287,25 +294,37 @@
       fog(ctx, v, 520, 50, 'rgba(255,255,255,0.45)');
     },
     mid(ctx, v) {
-      hills(ctx, v, { y: 575, amp: 50, freq: 0.007, seed: 13, grad: ['#93d67c', '#5fae55'], rim: 'rgba(240,255,200,0.7)', speck: 'rgba(40,100,40,0.18)' });
-      // Molino y granja
+      const back = hills(ctx, v, { y: 575, amp: 50, freq: 0.007, seed: 13, grad: ['#93d67c', '#5fae55'], rim: 'rgba(240,255,200,0.7)', speck: 'rgba(40,100,40,0.18)' });
+      // Molino: la base se apoya en la colina
+      const mx = 900;
+      const mb = Math.min(yAt(back, mx - 20), yAt(back, mx + 20)) + 6;
       ctx.fillStyle = '#e9e3d6';
       ctx.beginPath();
-      ctx.moveTo(880, 555);
-      ctx.lineTo(892, 480);
-      ctx.lineTo(908, 480);
-      ctx.lineTo(920, 555);
+      ctx.moveTo(mx - 20, mb);
+      ctx.lineTo(mx - 8, mb - 75);
+      ctx.lineTo(mx + 8, mb - 75);
+      ctx.lineTo(mx + 20, mb);
       ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(mx + 4, mb);
+      ctx.lineTo(mx + 2, mb - 75);
+      ctx.lineTo(mx + 8, mb - 75);
+      ctx.lineTo(mx + 20, mb);
+      ctx.fill();
+      ctx.fillStyle = '#8a6a4a';
+      ctx.fillRect(mx - 4, mb - 16, 8, 16);
       ctx.fillStyle = '#b84a3c';
       ctx.beginPath();
-      ctx.moveTo(886, 482);
-      ctx.lineTo(900, 462);
-      ctx.lineTo(914, 482);
+      ctx.moveTo(mx - 14, mb - 73);
+      ctx.lineTo(mx, mb - 93);
+      ctx.lineTo(mx + 14, mb - 73);
       ctx.fill();
+      const hub = mb - 69;
       for (let i = 0; i < 4; i++) {
         const a = i * (Math.PI / 2) + 0.4;
         ctx.save();
-        ctx.translate(900, 486);
+        ctx.translate(mx, hub);
         ctx.rotate(a);
         ctx.strokeStyle = '#8a6a4a';
         ctx.lineWidth = 3;
@@ -327,38 +346,64 @@
       }
       ctx.fillStyle = '#5a3d2a';
       ctx.beginPath();
-      ctx.arc(900, 486, 4, 0, Math.PI * 2);
+      ctx.arc(mx, hub, 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Granja: apoyada en la colina, con su sombra
+      const hx = 326;
+      const hb = Math.max(yAt(back, hx - 30), yAt(back, hx + 30)) + 4;
+      ctx.fillStyle = 'rgba(40,90,30,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(hx + 6, hb, 40, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#c0533f';
-      ctx.fillRect(300, 548, 52, 34);
+      ctx.fillRect(hx - 26, hb - 34, 52, 34 + 10);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(hx + 8, hb - 34, 18, 44);
       ctx.fillStyle = '#8f3a2c';
       ctx.beginPath();
-      ctx.moveTo(294, 550);
-      ctx.lineTo(326, 526);
-      ctx.lineTo(358, 550);
+      ctx.moveTo(hx - 32, hb - 32);
+      ctx.lineTo(hx, hb - 56);
+      ctx.lineTo(hx + 32, hb - 32);
       ctx.fill();
       ctx.fillStyle = '#f3e6c8';
-      ctx.fillRect(318, 562, 16, 20);
+      ctx.fillRect(hx - 8, hb - 20, 16, 20);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(hx - 20, hb - 28, 8, 8);
+      // Silo junto a la granja
+      ctx.fillStyle = '#d9d2c4';
+      ctx.fillRect(hx + 34, hb - 52, 20, 56);
+      ctx.beginPath();
+      ctx.arc(hx + 44, hb - 52, 10, Math.PI, 0);
+      ctx.fill();
       const pts = hills(ctx, v, { y: 625, amp: 34, freq: 0.0095, seed: 14, grad: ['#7cc96a', '#4f9e45'], rim: 'rgba(230,255,190,0.8)', speck: 'rgba(30,80,30,0.2)' });
-      const r = rng(15);
-      for (let i = 0; i < 16; i++) {
-        const x = v.x0 + r() * (v.x1 - v.x0);
-        const idx = Math.max(0, Math.min(pts.length - 1, Math.round((x - pts[0][0]) / 6)));
-        tree(ctx, x, pts[idx][1] - 6, 0.55 + r() * 0.5, '#3f8f3e', '#6cc35a');
-      }
-      // Valla
-      ctx.strokeStyle = 'rgba(120,85,55,0.8)';
+      // Valla que sigue el terreno (antes que los árboles)
+      const f0 = 470;
+      const f1 = 800;
+      const posts = [];
+      for (let x = f0; x <= f1; x += 24) posts.push([x, yAt(pts, x) + 14]);
+      ctx.strokeStyle = '#8a6440';
       ctx.lineWidth = 3;
-      for (let x = 460; x < 820; x += 26) {
+      ctx.lineCap = 'round';
+      for (const [x, y] of posts) {
         ctx.beginPath();
-        ctx.moveTo(x, 632);
-        ctx.lineTo(x, 614);
+        ctx.moveTo(x, y + 4);
+        ctx.lineTo(x, y - 16);
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.moveTo(460, 620);
-      ctx.lineTo(820, 620);
-      ctx.stroke();
+      ctx.lineWidth = 2.2;
+      for (const off of [-12, -5]) {
+        ctx.beginPath();
+        posts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + off) : ctx.moveTo(x, y + off)));
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      const r = rng(15);
+      for (let i = 0; i < 16; i++) {
+        let x = v.x0 + r() * (v.x1 - v.x0);
+        const s0 = 0.55 + r() * 0.5;
+        if (x > f0 - 20 && x < f1 + 20) continue; // la valla queda despejada
+        tree(ctx, x, yAt(pts, x) - 2, s0, '#3f8f3e', '#6cc35a');
+      }
     },
     near(ctx, v) {
       grass(ctx, v.x0, v.x1, 700, '#3f8a39', 16, 22);
@@ -721,47 +766,81 @@
     },
     mid(ctx, v) {
       const r = rng(52);
-      let x = v.x0;
-      while (x < v.x1) {
-        const w = 130 + r() * 150;
-        const h = 110 + r() * 120;
+      const gears = [];
+      // Disposición fija (independiente del tamaño de pantalla) para que los engranajes animados encajen
+      let x = -460;
+      while (x < 1760) {
+        const w = 150 + r() * 150;
+        const h = 120 + r() * 110;
         const top = 660 - h;
+        // Chimenea (detrás del tejado)
+        const hasChim = r() < 0.6;
+        if (hasChim) {
+          const cx = x + w * 0.72;
+          ctx.fillStyle = '#5e3022';
+          ctx.fillRect(cx, top - 120, 22, 130);
+          ctx.fillStyle = '#d64535';
+          ctx.fillRect(cx, top - 120, 22, 8);
+          ctx.fillRect(cx, top - 92, 22, 6);
+          ctx.fillStyle = '#4a2418';
+          ctx.fillRect(cx - 3, top - 124, 28, 6);
+        }
+        // Nave
         ctx.fillStyle = vg(ctx, top, 660, ['#a0583c', '#6e3828']);
         ctx.fillRect(x, top, w, h + 60);
-        ctx.fillStyle = '#7d4430';
-        ctx.beginPath();
-        for (let sx = x; sx < x + w; sx += 36) {
-          ctx.moveTo(sx, top);
-          ctx.lineTo(sx + 36, top);
-          ctx.lineTo(sx + 36, top - 20);
-        }
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,214,140,0.7)';
-        for (let wx = x + 14; wx < x + w - 20; wx += 28) ctx.fillRect(wx, top + 26, 14, 20);
-        if (r() < 0.6) {
-          ctx.fillStyle = '#5e3022';
-          ctx.fillRect(x + w * 0.7, top - 130, 22, 130);
-          ctx.fillStyle = '#d64535';
-          ctx.fillRect(x + w * 0.7, top - 130, 22, 8);
-          ctx.fillRect(x + w * 0.7, top - 100, 22, 6);
-        }
-        // Depósito
-        if (r() < 0.4) {
-          const tx = x + w * 0.25;
-          ctx.fillStyle = vg(ctx, top - 50, top, ['#c7cfd6', '#7b8791']);
-          ctx.fillRect(tx, top - 50, 46, 50);
+        ctx.fillStyle = 'rgba(255,220,180,0.18)';
+        ctx.fillRect(x, top, 4, h);
+        // Tejado en diente de sierra: cara vertical acristalada y faldón inclinado, dentro del ancho
+        const n = Math.max(3, Math.round(w / 40));
+        const tw = w / n;
+        for (let i = 0; i < n; i++) {
+          const sx = x + i * tw;
+          ctx.fillStyle = '#7d4430';
           ctx.beginPath();
-          ctx.ellipse(tx + 23, top - 50, 23, 7, 0, 0, Math.PI * 2);
+          ctx.moveTo(sx, top);
+          ctx.lineTo(sx, top - 22);
+          ctx.lineTo(sx + tw, top);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,230,170,0.55)';
+          ctx.fillRect(sx + 1, top - 19, 4, 18);
+        }
+        ctx.fillStyle = '#5e3022';
+        ctx.fillRect(x - 3, top - 2, w + 6, 5);
+        // Ventanas
+        ctx.fillStyle = 'rgba(255,214,140,0.7)';
+        const nw = Math.floor((w - 24) / 28);
+        const wx0 = x + (w - (nw * 28 - 14)) / 2;
+        for (let i = 0; i < nw; i++) ctx.fillRect(wx0 + i * 28, top + 22, 14, 18);
+        // Engranaje montado en la fachada (lo anima la capa ambiental)
+        if (h > 150 && r() < 0.75) {
+          const gr = Math.min(32, w * 0.16);
+          const gx = x + w * (0.28 + r() * 0.44);
+          const gy = top + 58 + gr;
+          gears.push([gx, gy, gr]);
+          ctx.fillStyle = 'rgba(40,18,10,0.45)';
+          ctx.beginPath();
+          ctx.arc(gx + 3, gy + 4, gr + 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#5e3022';
+          ctx.beginPath();
+          ctx.arc(gx, gy, gr * 0.3, 0, Math.PI * 2);
           ctx.fill();
         }
-        x += w + 8 + r() * 30;
+        // Depósito sobre el tejado
+        if (r() < 0.4 && !hasChim) {
+          const tx = x + w * 0.3;
+          ctx.fillStyle = '#5e3022';
+          ctx.fillRect(tx + 6, top - 34, 4, 34);
+          ctx.fillRect(tx + 36, top - 34, 4, 34);
+          ctx.fillStyle = vg(ctx, top - 80, top - 30, ['#c7cfd6', '#7b8791']);
+          ctx.fillRect(tx, top - 80, 46, 48);
+          ctx.beginPath();
+          ctx.ellipse(tx + 23, top - 80, 23, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        x += w + 10 + r() * 30;
       }
-      ctx.strokeStyle = '#5e3022';
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(v.x0, 560);
-      ctx.lineTo(v.x1, 560);
-      ctx.stroke();
+      SC.factory.gearSpots = gears;
     },
     near(ctx, v) {
       ctx.fillStyle = '#3d2018';
@@ -1698,6 +1777,7 @@
       comp.q = q;
     }
     ctx.drawImage(comp.canvas, 0, 0, view.cw, view.ch);
+    BC.Scenery.midDx = -(q * 0.55) / (m / 46);
     if (ambientFn) ambientFn();
   }
 
@@ -1724,5 +1804,5 @@
     return c;
   }
 
-  BC.Scenery = { draw, bake, thumbnail, keys: Object.keys(SC) };
+  BC.Scenery = { draw, bake, thumbnail, keys: Object.keys(SC), gearSpots: () => SC.factory.gearSpots || [] };
 })(typeof window !== 'undefined' ? window : globalThis);

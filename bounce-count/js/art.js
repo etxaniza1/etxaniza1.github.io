@@ -215,16 +215,17 @@
         }
         break;
       case 'gears':
-        // Engranajes montados en las fachadas de las naves
-        for (let i = 0; i < 4; i++) {
-          const gx = [150, 470, 820, 1150][i];
-          const gy = [560, 590, 575, 600][i];
-          const gr = [46, 34, 40, 30][i];
-          drawGear(ctx, gx, gy, gr, t * (i % 2 ? -0.5 : 0.4), 'rgba(70,35,20,0.55)');
-          ctx.fillStyle = 'rgba(200,170,140,0.5)';
-          ctx.beginPath();
-          ctx.arc(gx, gy, gr * 0.18, 0, Math.PI * 2);
-          ctx.fill();
+        // Engranajes en las fachadas de las naves (posiciones del paisaje)
+        {
+          const spots = (BC.Scenery && BC.Scenery.gearSpots && BC.Scenery.gearSpots()) || [];
+          const dx = (BC.Scenery && BC.Scenery.midDx) || 0;
+          spots.forEach(([gx, gy, gr], i) => {
+            drawGear(ctx, gx + dx, gy, gr, t * (i % 2 ? -0.5 : 0.4) * (36 / gr), '#4a2418');
+            ctx.fillStyle = '#c9a27e';
+            ctx.beginPath();
+            ctx.arc(gx + dx, gy, gr * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+          });
         }
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         for (const p of amb.parts) {
