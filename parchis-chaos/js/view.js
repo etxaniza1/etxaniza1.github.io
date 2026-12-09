@@ -5,7 +5,7 @@ import { TEAMS, CELLS, TRACK, RARITIES } from './data.js';
 import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
-import { carMesh, spinCar, SEAT_Y } from './cars.js';
+import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { iconTexture } from './icons.js';
 
 export const TOP = 0.42;     // altura de la cara superior de las casillas
@@ -239,7 +239,7 @@ export class View {
     if (f.carId === carId) return;
     if (f.car) { f.car.removeFromParent(); f.car = null; f.ch.stand(); }
     f.carId = carId;
-    if (carId) { f.car = carMesh(carId); f.car.scale.setScalar(0.8); f.obj.add(f.car); f.ch.sit(f.car, 0.8); this.world.fx.ring(this.localToWorld(f.obj.position), 0xffd23f, 1.8); f.ch.squash(0.3); }
+    if (carId) { f.car = carMesh(carId); f.car.scale.setScalar(CAR_SCALE); f.obj.add(f.car); f.ch.sit(f.car, CAR_SCALE); this.world.fx.ring(this.localToWorld(f.obj.position), 0xffd23f, 1.8); f.ch.squash(0.3); }
   }
   // columna de luz del color de la rareza (cajas)
   rarityBeam(pi, rarity) {

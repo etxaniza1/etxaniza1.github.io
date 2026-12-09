@@ -52,6 +52,8 @@ Las armas se ven en la mano del personaje, así que tienen que leerse bien en pe
 
 ## Coches (8)
 
+> **Desde la actualización 17 los coches NO usan GLB.** Están hechos en código (`js/vehicles.js`) para poder animar ruedas, volante, manillar, suspensión y derrapes. Un GLB o una hoja de vistas (lado, frente, detrás, arriba) sirve ahora como **referencia** para que Claude lo construya igual en código.
+
 Todos son karts descapotables con un asiento vacío. El juego los pone mirando hacia delante. Si alguno sale al revés, se gira desde `items.json` sin tocar el GLB.
 
 | Archivo | Coche | Rareza | Prompt (añade el estilo común al final) |

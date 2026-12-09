@@ -60,11 +60,11 @@ OUTLINE_MAT.onBeforeCompile = (sh) => {
     .replace('#include <project_vertex>', `#include <project_vertex>
 	#ifdef USE_SKINNING
 		vec3 onrm = normalize( transformedNormal );
+		#ifdef FLIP_SIDED
+			onrm = - onrm;
+		#endif
 	#else
 		vec3 onrm = normalize( normalMatrix * oNormal );
-	#endif
-	#ifdef FLIP_SIDED
-		onrm = - onrm;
 	#endif
 	vec2 cn = ( projectionMatrix * vec4( onrm, 0.0 ) ).xy; float cl = length( cn );
 	float kd = clamp( uOutline.z / max( gl_Position.w, 0.01 ), uOutline.w, 1.0 );
