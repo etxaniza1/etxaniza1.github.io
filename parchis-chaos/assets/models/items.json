@@ -43,5 +43,17 @@
   "weapon_guitarra": {
     "file": "weapons/guitarra.glb",
     "auto": false
+  },
+  "weapon_puno": {
+    "file": "weapons/puno.glb",
+    "auto": false
+  },
+  "weapon_hoz": {
+    "file": "weapons/hoz.glb",
+    "auto": false
+  },
+  "weapon_hacha": {
+    "file": "weapons/hacha.glb",
+    "auto": false
   }
 }

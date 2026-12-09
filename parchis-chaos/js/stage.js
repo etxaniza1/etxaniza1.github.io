@@ -315,6 +315,30 @@ export function runBrawl(view, seats, opts = {}) {
         const hx = f.x + Math.sin(f.face) * 0.9, hz = f.z + Math.cos(f.face) * 0.9;
         world.fx.ring(fxAt(hx, hz, 0.7), 0x2ee6ff, 1.3, 0.18);
         for (const o of enemies(f)) if (Math.hypot(o.x - hx, o.z - hz) < 1.2) hurt(o, 9 * pw(f), f.x, f.z, 6, f);
+      } else if (id === 'axe') {        // hacha: se prepara y da un hachazo en abanico ancho
+        f.atkCd = 1.1; f.windT = 0.4; f.ch.set('cast'); f.actT = 0.4;
+        const hx = f.x + Math.sin(f.face) * 1.0, hz = f.z + Math.cos(f.face) * 1.0;
+        tele(hx, hz, 1.7, 400 / ts);
+        setTimeout(() => {
+          if (!f.alive || f.falling) return;
+          f.ch.set('punch'); f.actT = 0.3; f.swing = 1; sfx('bigHit'); world.punch(0.45);
+          world.fx.ring(fxAt(hx, hz, 0.6), 0xffd23f, 2.2, 0.25);
+          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, dd = Math.hypot(dx, dz); if (dd < 2.2 && (dx * Math.sin(f.face) + dz * Math.cos(f.face)) / (dd || 1) > 0.1) hurt(o, 20 * pw(f), f.x, f.z, 10, f); }
+        }, 400 / ts);
+      } else if (id === 'scythe') {     // hoz: giro completo alrededor
+        f.atkCd = 0.95; f.windT = 0.25; f.actT = 0.5;
+        tele(f.x, f.z, 1.9, 250 / ts, 0x7dd3fc);
+        setTimeout(() => {
+          if (!f.alive || f.falling) return;
+          f.spinT = 0.4; f.ch.set('punch'); sfx('punch');
+          world.fx.ring(fxAt(f.x, f.z, 0.7), 0x7dd3fc, 2.4, 0.3);
+          for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 1.9) hurt(o, 12 * pw(f), f.x, f.z, 7, f);
+        }, 250 / ts);
+      } else if (id === 'spring') {     // puño muelle: golpe largo en línea que empuja mucho
+        f.atkCd = 0.85; f.ch.set('punch'); f.actT = 0.3; f.swing = 1; sfx('punch');
+        const L = 2.8;
+        world.fx.trail(fxAt(f.x + Math.sin(f.face) * L, f.z + Math.cos(f.face) * L, 0.9), 0xef4444, 0.4);
+        for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(f.face) + dz * Math.cos(f.face), perp = Math.abs(dx * Math.cos(f.face) - dz * Math.sin(f.face)); if (along > 0 && along < L && perp < 0.8) hurt(o, 12 * pw(f), f.x, f.z, 16, f); }
       } else if (id === 'flame') {      // chorro de fuego en cono corto
         f.atkCd = 0.14; f.ch.set('shoot'); f.actT = 0.2; sfx('dash', 0.12);
         for (let k = 0; k < 4; k++) { const a = f.face + rnd(-0.35, 0.35), sp = rnd(7, 10); world.fx.add('glow', { x: f.x + Math.sin(f.face) * 0.7, y: 0.9 + Y0, z: f.z + Math.cos(f.face) * 0.7, vx: Math.sin(a) * sp, vy: rnd(0, 1), vz: Math.cos(a) * sp, g: 2, life: 0.32, max: 0.32, size: rnd(0.15, 0.28), color: [0xff6a00, 0xffb020, 0xff3d00][k % 3], drag: 2 }); }
@@ -405,7 +429,7 @@ export function runBrawl(view, seats, opts = {}) {
     const ai = (f, dt) => {
       const [t, d] = nearest(f); f.lock = t;
       if (!t) return { mx: 0, mz: 0 };
-      f.aiT -= dt; if (f.aiT <= 0) { f.aiT = rnd(0.5, 1.3); if (Math.random() < 0.4) f.aiDir *= -1; f.aiRush = Math.random() < (['hammer', 'sword', 'flame', 'wave'].includes(f.cls.wk) ? 0.7 : 0.3); }
+      f.aiT -= dt; if (f.aiT <= 0) { f.aiT = rnd(0.5, 1.3); if (Math.random() < 0.4) f.aiDir *= -1; f.aiRush = Math.random() < (['hammer', 'sword', 'flame', 'wave', 'axe', 'scythe', 'spring'].includes(f.cls.wk) ? 0.7 : 0.3); }
       const dx = t.x - f.x, dz = t.z - f.z;
       const want = f.car ? 0 : f.aiRush ? 1.2 : 3.5;
       let mx = -dz / d * f.aiDir * 0.8, mz = dx / d * f.aiDir * 0.8;
@@ -483,7 +507,9 @@ export function runBrawl(view, seats, opts = {}) {
       // animación del arma
       f.swing = Math.max(0, f.swing - dt * 4);
       const sw = Math.sin(f.swing * Math.PI);
-      if (f.cls.wk === 'hammer' || f.cls.wk === 'sword') { f.wpn.rotation.x = -sw * 2.2 + 0.2; f.wpn.position.set(0.5, 0.65 + sw * 0.3, 0.15); }
+      if (f.spinT > 0) { f.spinT -= dt; f.ch.root.rotation.y = f.face + (1 - f.spinT / 0.4) * Math.PI * 2; }
+      if (f.cls.wk === 'spring') { f.wpn.position.set(0.45, 0.85, 0.2 + sw * 1.2); }
+      else if (['hammer', 'sword', 'axe', 'scythe'].includes(f.cls.wk)) { f.wpn.rotation.x = -sw * 2.2 + 0.2; f.wpn.position.set(0.5, 0.65 + sw * 0.3, 0.15); }
       else if (['rocket', 'spread', 'laser', 'flame'].includes(f.cls.wk)) { f.wpn.position.set(0.45, 0.9, 0.2 - sw * 0.25); }
       else { f.wpn.rotation.x = sw * 1.2; f.wpn.userData.star && (f.wpn.userData.star.rotation.y += dt * 4); }
       if (f.boomer) {

@@ -11,7 +11,7 @@ import { playMinigame } from './mini/index.js';
 import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
 import { profile, saveProfile, owned, collectionCount } from './profile.js';
 import { ico, loadIcons, hasArt, iconURL } from './icons.js';
-import { renderPortraits } from './portraits.js';
+import { renderPortraits, renderItemIcons } from './portraits.js';
 
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
@@ -66,6 +66,7 @@ async function boot() {
   view = new View(world);
   window.__world = world; window.__view = view;
   try { renderPortraits(world.renderer); } catch (e) { console.warn('retratos', e); }
+  try { renderItemIcons(world.renderer); } catch (e) { console.warn('iconos de armas', e); }
   if (hasArt('logo')) document.querySelectorAll('.logo').forEach(l => { l.innerHTML = `<img src="${iconURL('logo')}" alt="Parchís Arena">`; l.classList.add('img'); });
   // vista previa: tu personaje en la plaza, delante del trofeo
   const preview = { players: [{ key: profile.char, arm: 1, cell: 0, level: 1 }] };
@@ -204,7 +205,8 @@ function randRarity(w) { let r = Math.random() * w.reduce((a, b) => a + b), k = 
 function randomKit() {
   const wr = randRarity([55, 30, 12, 3]);
   const weapon = pick(WEAPONS.filter(w => w.rarity === wr)).id;
-  const car = Math.random() < 0.5 ? pick(CARS.filter(c => c.rarity === randRarity([60, 30, 10, 0]))).id : null;
+  const cr = randRarity([60, 30, 10, 0]);   // una sola tirada (antes se tiraba por cada coche y a veces no salía ninguno)
+  const car = Math.random() < 0.5 ? pick(CARS.filter(c => c.rarity === cr)).id : null;
   return { weapon, car };
 }
 function matchedKit(weaponId, carId) {
@@ -243,6 +245,7 @@ async function start() {
   if (test) {
     game.sync(); view.placedOnce = true;
     const seatsT = game.players.map((p, i) => game.seat(i));
+    if (qs.get('wpn')) qs.get('wpn').split(',').forEach((w, i) => { if (seatsT[i]) seatsT[i].weapon = { id: w, lvl: 1 }; });   // ?wpn=hacha,hoz: armas fijas para probar
     hud.setMode('battle');
     let r;
     if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await enterArena(view, () => runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO', wipe: true })); }
