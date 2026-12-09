@@ -13,7 +13,7 @@ export async function runPractice(view, profile) {
     { key: profile.char, arm: 1, bot: false, name: 'Tú', weapon: { id: profile.weapon || 'petardos', lvl: 1 }, car: null, level: 1 },
     { key: pickC(0), arm: 0, bot: true, dummy: 'still', name: 'Muñeco quieto', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
     { key: pickC(3), arm: 2, bot: true, dummy: 'move', name: 'Muñeco que se mueve', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
-    { key: pickC(6), arm: 3, bot: true, dummy: 'fight', name: 'Sparring', weapon: { id: 'martillo', lvl: 1 }, dmg: 0.35, bonusHp: 60 },
+    { key: pickC(6), arm: 3, bot: true, dummy: 'run', name: 'Muñeco que corre', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
   ];
   const api = {};
   // panel de la izquierda: armas, coches y salir
@@ -40,7 +40,7 @@ export async function runPractice(view, profile) {
   panel.querySelector('.pr-exit').onclick = () => { sfx('pick'); api.exit && api.exit(); };
   const key = e => {
     const k = e.key.toLowerCase();
-    if (k === 'q') setW(wi - 1); else if (k === 'e') setW(wi + 1); else if (k === 'c') setC(ci + 1); else if (k === 'escape') api.exit && api.exit();
+    if (k === 'q') setW(wi - 1); else if (k === 'e') setW(wi + 1); else if (k === 'c') setC(ci + 1);
   };
   addEventListener('keydown', key);
   mark();

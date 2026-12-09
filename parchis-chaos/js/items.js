@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { addOutline } from './toon.js';
 
 const models = {};
 // tamaño final: armas, el lado largo mide 0,85 y apunta a +Z · coches, largo 1,9 mirando a +Z y ruedas en y=0
@@ -37,6 +38,13 @@ function normalize(scene, kind, cfg, id) {
     inner.position.multiplyScalar(m);
     inner.position.y += s.y * m * 0.38;
   }
+  // contorno negro de dibujo animado (como los personajes de los juegos cartoon)
+  const root = new THREE.Group(); root.add(inner); root.updateMatrixWorld(true);
+  const ws = new THREE.Vector3(), meshes = [];
+  inner.traverse(o => { if (o.isMesh && !o.userData.outline) meshes.push(o); });
+  for (const o of meshes) { o.getWorldScale(ws); addOutline(o, (kind === 'weapon' ? 0.011 : 0.022) / ((ws.x + ws.y + ws.z) / 3)); }
+  root.remove(inner);
+  if (cfg.seat) inner.userData.seat = { y: cfg.seat[0], z: cfg.seat[1] };   // asiento del coche (en unidades del coche: largo 1,9)
   return inner;
 }
 
@@ -66,5 +74,6 @@ export function itemModel(name) {
   if (!m) return null;
   const g = new THREE.Group(); g.add(m.clone(true));
   g.userData.glb = true; g.userData.wheels = [];
+  if (m.userData.seat) g.userData.seat = m.userData.seat;
   return g;
 }

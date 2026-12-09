@@ -146,7 +146,7 @@ export class View {
     for (const c of [...old.root.children]) if (c === f.tag || c === f.car || c.userData.keep) ch.root.add(c);
     old.dispose(); this.boardRoot.add(ch.root);
     f.ch = ch; f.obj = ch.root;
-    if (f.car) ch.body.position.y = SEAT_Y * 0.8 - 0.1;
+    if (f.car) ch.sit(f.car, 0.8);
     ch.squash(0.5); this.world.fx.burst(this.localToWorld(pos).setY(1.2), 0xffd23f, 24, 5, 0.12);
     return ch;
   }
@@ -237,9 +237,9 @@ export class View {
   setCar(pi, carId) {
     const f = this.pieces[pi];
     if (f.carId === carId) return;
-    if (f.car) { f.car.removeFromParent(); f.car = null; f.ch.body.position.y = 0; }
+    if (f.car) { f.car.removeFromParent(); f.car = null; f.ch.stand(); }
     f.carId = carId;
-    if (carId) { f.car = carMesh(carId); f.car.scale.setScalar(0.8); f.obj.add(f.car); f.ch.body.position.y = SEAT_Y * 0.8 - 0.1; this.world.fx.ring(this.localToWorld(f.obj.position), 0xffd23f, 1.8); f.ch.squash(0.3); }
+    if (carId) { f.car = carMesh(carId); f.car.scale.setScalar(0.8); f.obj.add(f.car); f.ch.sit(f.car, 0.8); this.world.fx.ring(this.localToWorld(f.obj.position), 0xffd23f, 1.8); f.ch.squash(0.3); }
   }
   // columna de luz del color de la rareza (cajas)
   rarityBeam(pi, rarity) {

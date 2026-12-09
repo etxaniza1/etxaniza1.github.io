@@ -383,7 +383,7 @@ export const COCHES = {
       const cid = p.s.car ? p.s.car.id : ['cortacesped', 'golf', 'taxi', 'tiburoneta'][p.i % 4];
       p.carDef = CAR[cid];
       const car = carMesh(cid); p.ch.root.add(car); p.car = car;
-      p.ch.body.position.y = SEAT_Y - 0.1; p.ch.ring.visible = false;
+      p.ch.sit(car, 1); p.ch.ring.visible = false;
       p.heading = Math.atan2(STAGE.x - p.x, STAGE.z - p.z); p.face = p.heading; p.speed = 0; p.turbo = 0;
     }
   },
