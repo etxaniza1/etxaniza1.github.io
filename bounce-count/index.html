@@ -6,10 +6,19 @@
 <meta name="theme-color" content="#5b7cfa">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bounce Count">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar.">
+<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 40 niveles, desafío diario y modo supervivencia.">
+<meta property="og:title" content="BOUNCE COUNT">
+<meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 40 niveles, desafío diario y supervivencia.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://etxaniza1.github.io/bounce-count/">
+<meta property="og:image" content="https://etxaniza1.github.io/bounce-count/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <title>BOUNCE COUNT</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23ffb627'/%3E%3Ccircle cx='24' cy='22' r='7' fill='%23fff3b0'/%3E%3C/svg%3E">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-screen="menu">
@@ -22,40 +31,53 @@
     <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
   </button>
   <div class="hud-center">
-    <div class="hud-level">NIVEL <span id="hudLevel">1</span> · <span id="hudAttempt">Intento 1</span></div>
+    <div class="hud-level"><span id="hudLevel">NIVEL 1</span> · <span id="hudAttempt">Intento 1</span></div>
     <div id="counter" class="counter">
       <span class="c-label">REBOTES</span>
       <span class="c-num"><span id="cNow">0</span><span class="c-sep">/</span><span id="cReq">1</span></span>
     </div>
     <div id="pips" class="pips"></div>
   </div>
-  <button class="icon-btn" id="btnRestart" aria-label="Reiniciar intento">
-    <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
+  <div class="hud-right">
+    <button class="icon-btn" id="btnRestart" aria-label="Reiniciar intento">
+      <svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="icon-btn hint-btn" id="btnHint" aria-label="Ver pista">
+      <svg viewBox="0 0 24 24"><path d="M12 2.5a6.5 6.5 0 0 0-3.9 11.7c.6.5.9 1.1.9 1.8v.5h6v-.5c0-.7.3-1.3.9-1.8A6.5 6.5 0 0 0 12 2.5zM9.5 18h5v1.2a1.8 1.8 0 0 1-1.8 1.8h-1.4a1.8 1.8 0 0 1-1.8-1.8z"/></svg>
+    </button>
+  </div>
 </div>
 
 <!-- Presentación de cada nivel -->
 <div id="intro" class="intro">
+  <div class="intro-world" id="introWorld"></div>
   <div class="intro-level" id="introLevel">NIVEL 1</div>
   <div class="intro-bounces"><b id="introNum">1</b> <span id="introWord">REBOTE</span></div>
   <div class="intro-name" id="introName"></div>
   <div class="intro-hint" id="introHint"></div>
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
 <!-- ───── MENÚ PRINCIPAL ───── -->
 <section id="screen-menu" class="screen">
+  <button class="icon-btn menu-gear" data-action="settings" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+  </button>
   <div class="logo" aria-label="BOUNCE COUNT">
     <div class="logo-row">B<span class="logo-ball"><i></i></span>UNCE</div>
     <div class="logo-row count">COUNT</div>
-    <div class="logo-shadow"></div>
   </div>
   <p class="tagline">Rebota el número <b>exacto</b> de veces.</p>
   <nav class="menu-buttons">
-    <button class="btn primary" data-action="play">JUGAR</button>
-    <button class="btn" data-action="levels">NIVELES</button>
-    <button class="btn" data-action="settings">AJUSTES</button>
+    <button class="btn primary big" data-action="play">JUGAR <small id="playSub">Nivel 1</small></button>
+    <div class="menu-grid">
+      <button class="tile" data-action="daily"><span class="tile-ico">📅</span><span class="tile-t">DESAFÍO DIARIO</span><span class="tile-s" id="dailySub">¡Nuevo hoy!</span></button>
+      <button class="tile" data-action="endless"><span class="tile-ico">❤️</span><span class="tile-t">SUPERVIVENCIA</span><span class="tile-s" id="endlessSub">Récord: 0</span></button>
+      <button class="tile" data-action="levels"><span class="tile-ico">⭐</span><span class="tile-t">NIVELES</span><span class="tile-s"><span id="menuStars">0</span> / <span id="menuStarsMax">120</span></span></button>
+      <button class="tile" data-action="collection"><span class="tile-ico">🎨</span><span class="tile-t">COLECCIÓN</span><span class="tile-s" id="collSub">1 / 15</span><i class="dot" id="collDot"></i></button>
+    </div>
   </nav>
-  <div class="menu-stars"><span class="star-icon">★</span> <span id="menuStars">0</span> / <span id="menuStarsMax">60</span></div>
 </section>
 
 <!-- ───── SELECTOR DE NIVELES ───── -->
@@ -67,7 +89,20 @@
     <h2>NIVELES</h2>
     <div class="head-stars"><span class="star-icon">★</span> <span id="levelsStars">0</span></div>
   </header>
-  <div id="levelGrid" class="level-grid"></div>
+  <div id="levelGrid" class="level-list"></div>
+</section>
+
+<!-- ───── COLECCIÓN ───── -->
+<section id="screen-collection" class="screen panel-screen">
+  <header class="screen-head">
+    <button class="icon-btn" data-action="menu" aria-label="Volver">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <h2>COLECCIÓN</h2>
+    <div class="head-stars"><span class="star-icon">★</span> <span id="collStars">0</span></div>
+  </header>
+  <p class="screen-note">Consigue estrellas, completa desafíos diarios seguidos y aguanta en supervivencia para desbloquear bolas.</p>
+  <div id="skinGrid" class="skin-grid"></div>
 </section>
 
 <!-- ───── AJUSTES ───── -->
@@ -80,11 +115,13 @@
     <div></div>
   </header>
   <div class="settings-list">
-    <label class="setting"><span>Sonido</span><input type="checkbox" id="setSound"><i class="switch"></i></label>
+    <label class="setting"><span>Efectos de sonido</span><input type="checkbox" id="setSound"><i class="switch"></i></label>
+    <label class="setting"><span>Música</span><input type="checkbox" id="setMusic"><i class="switch"></i></label>
     <label class="setting"><span>Guía de apuntado</span><input type="checkbox" id="setAim"><i class="switch"></i></label>
     <label class="setting"><span>Vibración</span><input type="checkbox" id="setVibrate"><i class="switch"></i></label>
+    <button class="btn" data-action="tutorial">VER TUTORIAL</button>
     <button class="btn danger" id="btnReset">BORRAR PROGRESO</button>
-    <p class="settings-note">Cómo jugar: pulsa en el escenario, arrastra hacia atrás y suelta. La pelota debe rebotar en plataformas y paredes <b>exactamente</b> las veces indicadas antes de entrar en la copa. La copa no cuenta como rebote y las zonas rojas hacen perder.</p>
+    <p class="settings-note">Cómo jugar: pulsa en el escenario, arrastra hacia atrás y suelta. La pelota debe rebotar en plataformas y paredes <b>exactamente</b> las veces indicadas antes de entrar en la copa. La copa y los portales no cuentan como rebote, el cristal se rompe al primer golpe y las zonas rojas hacen perder. Si te atascas, tras 3 intentos aparece la bombilla de pista.</p>
   </div>
 </section>
 
@@ -94,24 +131,27 @@
     <h2>PAUSA</h2>
     <button class="btn primary" data-action="resume">CONTINUAR</button>
     <button class="btn" data-action="restart">REINICIAR</button>
-    <button class="btn" data-action="levels">NIVELES</button>
     <button class="btn ghost" data-action="menu">MENÚ</button>
   </div>
 </div>
 
 <!-- ───── VICTORIA ───── -->
 <div id="overlay-win" class="overlay">
-  <div class="card win">
+  <div class="card win" id="winCard" data-mode="levels">
     <div class="stars" id="winStars">
       <svg class="star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/></svg>
       <svg class="star big" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/></svg>
       <svg class="star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/></svg>
     </div>
-    <h2>¡NIVEL COMPLETADO!</h2>
+    <div class="daily-badge" id="dailyBadge"></div>
+    <h2 id="winTitle">¡NIVEL COMPLETADO!</h2>
     <p class="result-info" id="winInfo"></p>
-    <button class="btn primary" data-action="next" id="btnNext">SIGUIENTE NIVEL</button>
-    <button class="btn" data-action="replay">REPETIR</button>
-    <button class="btn ghost" data-action="levels">NIVELES</button>
+    <p class="result-sub" id="winSub"></p>
+    <button class="btn primary" data-action="next" id="btnNext" data-only="levels">SIGUIENTE NIVEL</button>
+    <button class="btn primary" data-action="share" data-only="daily">COMPARTIR RESULTADO</button>
+    <button class="btn" data-action="replay" data-only="levels">REPETIR</button>
+    <button class="btn ghost" data-action="levels" data-only="levels">NIVELES</button>
+    <button class="btn ghost" data-action="menu" data-only="daily">MENÚ</button>
   </div>
 </div>
 
@@ -119,11 +159,34 @@
 <div id="overlay-lose" class="overlay">
   <div class="card lose">
     <div class="lose-icon"><span></span></div>
-    <h2>INTÉNTALO DE NUEVO</h2>
+    <h2 id="loseTitle">INTÉNTALO DE NUEVO</h2>
     <p class="result-info" id="loseReason"></p>
     <p class="result-sub" id="loseInfo"></p>
-    <button class="btn primary" data-action="retry">REINTENTAR</button>
+    <button class="btn primary" data-action="retry" id="btnRetry">REINTENTAR</button>
+    <button class="btn hint" data-action="hint" id="btnLoseHint">💡 VER PISTA</button>
     <button class="btn ghost" data-action="menu">VOLVER AL MENÚ</button>
+  </div>
+</div>
+
+<!-- ───── FIN DE SUPERVIVENCIA ───── -->
+<div id="overlay-gameover" class="overlay">
+  <div class="card">
+    <div class="go-score"><span id="goScore">0</span><small>fases</small></div>
+    <h2 id="goTitle">FIN DE LA PARTIDA</h2>
+    <p class="result-info" id="goInfo"></p>
+    <button class="btn primary" data-action="endless">JUGAR OTRA VEZ</button>
+    <button class="btn" data-action="shareEndless">COMPARTIR</button>
+    <button class="btn ghost" data-action="menu">MENÚ</button>
+  </div>
+</div>
+
+<!-- ───── GENERANDO NIVEL ───── -->
+<div id="overlay-loading" class="overlay">
+  <div class="card loading">
+    <div class="loader"><i></i></div>
+    <h2 id="loadTitle">PREPARANDO…</h2>
+    <div class="bar"><i id="loadBar"></i></div>
+    <p class="result-sub" id="loadSub">Buscando un nivel que se pueda resolver</p>
   </div>
 </div>
 
@@ -132,11 +195,20 @@
 <script src="js/collisions.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/levels.js"></script>
+<script src="js/solutions.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/skins.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
+<script>
+  // Funciona sin conexión cuando se sirve por http(s) (no con file://)
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+</script>
 </body>
 </html>
