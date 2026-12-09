@@ -380,7 +380,7 @@ export const COCHES = {
   },
   afterSpawn(ctx) {
     for (const p of ctx.players) {
-      const cid = p.s.car ? p.s.car.id : ['cortacesped', 'golf', 'taxi', 'tiburoneta'][p.i % 4];
+      const cid = p.s.car ? p.s.car.id : ['motofutura', 'monster', 'neon', 'monster'][p.i % 4];
       p.carDef = CAR[cid];
       const car = carMesh(cid); p.ch.root.add(car); p.car = car;
       p.ch.sit(car, 1); p.ch.ring.visible = false;

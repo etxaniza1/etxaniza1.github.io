@@ -14,7 +14,7 @@ export const STAGE = new THREE.Vector3(140, 0, 0);   // las arenas están lejos 
 // equipo de combate de un asiento: personaje + arma (rareza y nivel) + habilidad
 export function kitOf(s) {
   const c = CHAR[s.key] || CHARACTERS[0];
-  const w = WEAPON[s.weapon && s.weapon.id] || WEAPON.petardos, lvl = (s.weapon && s.weapon.lvl) || 1;
+  const w = WEAPON[s.weapon && s.weapon.id] || WEAPON.dinamita, lvl = (s.weapon && s.weapon.lvl) || 1;
   const ab = ABILITIES[c.ability];
   const car = s.car && CAR[s.car.id];
   return {
@@ -28,8 +28,10 @@ export function kitOf(s) {
 const $ = s => document.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 // munición de las armas a distancia: [cargas, segundos por carga]. Las de golpe no gastan munición pero tienen preparación.
-const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3] };
-export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap'];   // se llevan apuntando
+const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9] };
+// habilidad secundaria de cada arma (botón E / clic derecho): segundos de recarga
+export const ALT_CD = { shotgun: 7, scythe: 8, harpoon: 8, axe: 6, plasma: 9, runic: 6, sniper: 8, dragon: 10 };
+export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap', 'harpoon', 'plasma', 'dragon'];   // se llevan apuntando
 const SPEED = 4.6;          // velocidad a pie en las peleas (antes 6,2)
 // conducción: velocidad máx., aceleración, freno, marcha atrás, giro, agarre normal y derrapando
 const DRIVE = { max: 12, acc: 12, brake: 26, rev: 5, turn: 2.5, grip: 11, slide: 1.8 };
@@ -39,11 +41,11 @@ const SUPER_DMG = 55;       // daño que hay que hacer para cargar la habilidad
 export class Input {
   constructor(labels) {
     this.keys = new Set(); this.joy = { x: 0, y: 0, id: null };
-    this.btn = { a: false, b: false, c: false, j: false }; this.pressed = { a: false, b: false, c: false, j: false };
+    this.btn = { a: false, b: false, c: false, j: false, e: false }; this.pressed = { a: false, b: false, c: false, j: false, e: false };
     this.fps = false; this.look = { x: 0, y: 0 }; this.mouseA = false; this.scope = false;
     this.onKey = e => {
       const k = e.key.toLowerCase();
-      if (e.type === 'keydown') { if (!this.keys.has(k)) { if (k === ' ' && (this.fps || this.top || this.spaceJ)) this.pressed.j = true; else if (k === 'j' || k === ' ') this.pressed.a = true; if (k === 'l' || k === 'shift') this.pressed.b = true; if (k === 'k') this.pressed.c = true; } this.keys.add(k); }
+      if (e.type === 'keydown') { if (!this.keys.has(k)) { if (k === ' ' && (this.fps || this.top || this.spaceJ)) this.pressed.j = true; else if (k === 'j' || k === ' ') this.pressed.a = true; if (k === 'l' || k === 'shift') this.pressed.b = true; if (k === 'k') this.pressed.c = true; if (k === 'e') this.pressed.e = true; } this.keys.add(k); }
       else this.keys.delete(k);
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     };
@@ -65,7 +67,7 @@ export class Input {
     };
     zone.onpointermove = e => { if (e.pointerId === this.joy.id) move(e); };
     zone.onpointerup = zone.onpointercancel = e => { if (e.pointerId !== this.joy.id) return; this.joy = { x: 0, y: 0, id: null }; knob.style.transform = ''; joy.classList.remove('on'); };
-    for (const [id, key] of [['#btnA', 'a'], ['#btnB', 'b'], ['#btnC', 'c'], ['#btnJ', 'j']]) {
+    for (const [id, key] of [['#btnA', 'a'], ['#btnB', 'b'], ['#btnC', 'c'], ['#btnJ', 'j'], ['#btnE', 'e']]) {
       const el = $(id);
       el.innerHTML = labels[key] || '';
       el.classList.toggle('hidden', !labels[key]);
@@ -100,7 +102,7 @@ export class Input {
       if (e.target !== canvas) return;
       if (!this.locked && canvas.requestPointerLock && matchMedia('(hover: hover)').matches) { try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch (_) {} }
       if (e.button === 0) { this.mouseA = true; this.pressed.a = true; }
-      if (e.button === 2) this.scope = true;
+      if (e.button === 2) { if (this.rightAlt) this.pressed.e = true; else this.scope = true; }   // clic derecho: mira del rifle o habilidad del arma
       this.drag = !this.locked; this.lx = e.clientX; this.ly = e.clientY;
     };
     this.onMouseUp = e => { if (e.button === 0) this.mouseA = false; if (e.button === 2) this.scope = false; this.drag = false; };
@@ -120,7 +122,7 @@ export class Input {
   // vista desde arriba (estilo Brawl Stars): el ratón apunta sobre el suelo y el clic dispara; en móvil, arrastrar el botón de disparo
   enableTop(canvas) {
     this.top = true; this.canvas = canvas; this.mouse = null;
-    this.onMouseDown = e => { if (e.target !== canvas) return; if (e.button === 0) { this.mouseA = true; this.pressed.a = true; } this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    this.onMouseDown = e => { if (e.target !== canvas) return; if (e.button === 0) { this.mouseA = true; this.pressed.a = true; } if (e.button === 2) this.pressed.e = true; this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
     this.onMouseUp = e => { if (e.button === 0) this.mouseA = false; };
     this.onMouseMove = e => { if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) return; this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
     this.onCtx = e => e.preventDefault();
@@ -136,10 +138,10 @@ export class Input {
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     return [x, y];
   }
-  held(k) { return this.btn[k] || (k === 'a' && (this.mouseA || (!this.fps && !this.top && !this.spaceJ && this.keys.has(' ')) || this.keys.has('j'))) || (k === 'b' && (this.keys.has('shift') || this.keys.has('l'))) || (k === 'c' && this.keys.has('k')); }
+  held(k) { return this.btn[k] || (k === 'a' && (this.mouseA || (!this.fps && !this.top && !this.spaceJ && this.keys.has(' ')) || this.keys.has('j'))) || (k === 'b' && (this.keys.has('shift') || this.keys.has('l'))) || (k === 'c' && this.keys.has('k')) || (k === 'e' && this.keys.has('e')); }
   take(k) { const v = this.pressed[k]; this.pressed[k] = false; return v; }
   dispose() {
-    removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); for (const k of ['a', 'b', 'c', 'j']) this.btn[k] = false;
+    removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); for (const k of ['a', 'b', 'c', 'j', 'e']) this.btn[k] = false;
     if (this.top) { removeEventListener('mousedown', this.onMouseDown); removeEventListener('mouseup', this.onMouseUp); removeEventListener('mousemove', this.onMouseMove); this.canvas.removeEventListener('contextmenu', this.onCtx); $('#battleUI').classList.remove('top'); }
     if (this.fps) {
       document.removeEventListener('pointerlockchange', this.onLockChange);
@@ -172,6 +174,7 @@ export class BattleHud {
         [...pips.children].forEach((p, k) => p.firstChild.style.width = Math.max(0, Math.min(1, me.ammo - k)) * 100 + '%');
       }
       if (c) { c.style.setProperty('--sup', Math.round(me.sup * 100) + '%'); c.classList.toggle('ready', me.sup >= 1); }
+      const e = $('#btnE'); if (e && me.altMax) { const k = 1 - Math.max(0, me.altCd) / me.altMax; e.style.setProperty('--cd', Math.round(k * 100) + '%'); e.classList.toggle('ready', k >= 1); }
     }
     this.timerEl.textContent = isFinite(time) ? Math.max(0, Math.ceil(time)) : '∞';
     this.fighters.forEach((f, i) => {
@@ -229,7 +232,7 @@ export function runBrawl(view, seats, opts = {}) {
       ch.root.position.set(x, 0, z); layer.add(ch.root);
       const wpn = weaponMesh(cls.wk, TEAMS[s.arm].hex, cls.rarity); wpn.scale.setScalar(1.1); ch.hold(wpn, GUNS.includes(cls.wk));
       const maxHp = cls.hp + (s.bonusHp || 0);
-      return { i, s, cls, ch, wpn, swing: 0, x, y: 0, z, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, hp: maxHp, maxHp, alive: true, ammo: AMMO[cls.wk] ? AMMO[cls.wk][0] : 0, maxAmmo: AMMO[cls.wk] ? AMMO[cls.wk][0] : 0, reload: AMMO[cls.wk] ? AMMO[cls.wk][1] : 0, sup: 0.35, lock: null, windT: 0, atkCd: 0.5, dashCd: 0, abCd: 2, dashT: 0, chargeT: 0, inv: 0, shield: 0, stun: 0, dmgMul: (s.dmg || 1) * cls.wdmg, armor: cls.armor, power: 0, face: 0, aiT: 0, aiDir: Math.random() < 0.5 ? 1 : -1, mines: 0, falling: false, elimAt: null, hits: 0, actT: 0 };
+      return { i, s, cls, ch, wpn, swing: 0, x, y: 0, z, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, hp: maxHp, maxHp, alive: true, ammo: AMMO[cls.wk] ? AMMO[cls.wk][0] : 0, maxAmmo: AMMO[cls.wk] ? AMMO[cls.wk][0] : 0, reload: AMMO[cls.wk] ? AMMO[cls.wk][1] : 0, sup: 0.35, lock: null, windT: 0, atkCd: 0.5, dashCd: 0, abCd: 2, dashT: 0, chargeT: 0, inv: 0, shield: 0, stun: 0, dmgMul: (s.dmg || 1) * cls.wdmg, armor: cls.armor, power: 0, face: 0, aiT: 0, aiDir: Math.random() < 0.5 ? 1 : -1, mines: 0, falling: false, elimAt: null, hits: 0, actT: 0, altCd: 2.5, altMax: ALT_CD[cls.wk] || 0, recoil: 0, glowK: 0, wpnS: wpn.scale.x };
     });
     for (const f of fighters) { f.ch.root.position.set(f.x, 0, f.z); f.face = Math.atan2(C.x - f.x, C.z - f.z); f.ch.root.rotation.y = f.face; }
     if (practice) for (const f of fighters) if (f.s.bot) { f.face = Math.PI; f.hx = f.x; f.hz = f.z; }   // los muñecos te miran
@@ -244,7 +247,8 @@ export function runBrawl(view, seats, opts = {}) {
       world.baseFov = 62;
     }
     const hud = new BattleHud(view, fighters, opts.title || (ffa ? 'TODOS CONTRA TODOS' : 'DUELO')); hud.y0 = Y0;
-    const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
+    const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '', e: humanF && humanF.altMax ? altLabel(humanF) : '' }) : null;
+    if (input && humanF) input.rightAlt = humanF.cls.wk !== 'sniper';
     if (input) { $('#btnJ').innerHTML = `${ico('ui_jump')}<small>Saltar</small>`; $('#btnJ').classList.remove('hidden'); }
     if (fps) { input.enableFps(world.renderer.domElement); $('#battleUI').classList.add('fps'); $('#feed').innerHTML = ''; }
     if (top) world.baseFov = 32;   // lejos y con poco ángulo: las torres no se deforman tanto
@@ -255,7 +259,7 @@ export function runBrawl(view, seats, opts = {}) {
     reticle.rotation.x = -Math.PI / 2; reticle.visible = false; layer.add(reticle);
     const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
     $('#battleUI').classList.toggle('watch', !human);
-    const helpTxt = !human ? 'Pelea entre bots…' : top ? 'WASD: moverte · Ratón: apuntar · Clic: disparar (sin ratón apunta solo) · Espacio: saltar · Shift: esquivar · K: súper' : `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · Clic derecho: mira (rifle)`;
+    const helpTxt = !human ? 'Pelea entre bots…' : top ? 'WASD: moverte · Ratón: apuntar · Clic: disparar (sin ratón apunta solo) · E o clic derecho: habilidad del arma · Espacio: saltar · Shift: esquivar · K: súper' : `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · E o clic derecho: habilidad del arma (con el rifle, clic derecho = mira)`;
     $('#bHelp').innerHTML = helpTxt;
     const ts = opts.fast ? 1.4 : 1;
     // cámara
@@ -284,7 +288,9 @@ export function runBrawl(view, seats, opts = {}) {
         const rx = -Math.cos(yaw), rz = Math.sin(yaw), side = 0.7;
         const px = humanF.x + rx * side, py = e + 0.25, pz = humanF.z + rz * side;
         const full = world.portrait ? 4.2 : 3.4; let back = full;
-        for (let k = 1; k <= 8; k++) { const t = full * k / 8; if (hitsBox(boxes, px - fx * t, pz - fz * t, py - fy * t)) { back = Math.max(0.8, t - 0.4); break; } }
+        // con margen: si la cámara queda pegada a una caja, se ve el contorno por dentro y la pantalla sale negra
+        const near = (x, z, y, m = 0.45) => boxes.some(b => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m && y < b.top + m);
+        for (let k = 1; k <= 12; k++) { const t = full * k / 12; if (near(px - fx * t, pz - fz * t, py - fy * t)) { back = Math.max(0.15, t - 0.45); break; } }
         // pegado a un muro: la cámara sube para seguir viendo por encima de tu personaje
         const pos = new THREE.Vector3(px - fx * back, Math.max(0.4, py - fy * back) + (full - back) * 0.45, pz - fz * back);
         camRay.o.copy(pos); camRay.d.set(fx, fy, fz);
@@ -329,6 +335,43 @@ export function runBrawl(view, seats, opts = {}) {
       m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); m.scale.setScalar(0.2); layer.add(m);
       teles.push({ m, t: 0, T: ms / 1000 });
     };
+    // ---- armas nuevas: temporizadores, efectos que viven varios frames y utilidades ----
+    const later = [], specials = [];
+    const after = (sec, fn) => later.push({ t: sec, fn });
+    const addSpecial = o => { specials.push(o); return o; };
+    const dirOf = a => [Math.sin(a), Math.cos(a)];
+    const muzzle = (f, k = 0.85, up = 1.0) => fxAt(f.x + Math.sin(f.face) * k, f.z + Math.cos(f.face) * k, f.y + up);
+    // hacia dónde apuntas: rival fijado, mira del ratón / cámara, o al frente
+    const aimAt = (f, t) => {
+      let ax = null, az = null;
+      if (t) { ax = t.x; az = t.z; }
+      else if (f.topAim) { ax = f.topAim.x; az = f.topAim.z; }
+      else if (f.fpsHide) { let k = 30; for (let i = 2; i <= 30; i++) { const q = camRay.o.clone().addScaledVector(camRay.d, i); if (q.y < 0 || hitsBox(boxes, q.x, q.z, q.y)) { k = i; break; } } const q = camRay.o.clone().addScaledVector(camRay.d, k); ax = q.x; az = q.z; }
+      else { ax = f.x + Math.sin(f.face) * 5; az = f.z + Math.cos(f.face) * 5; }
+      const a = Math.atan2(ax - f.x, az - f.z) + (f.s.bot ? rnd(-0.08, 0.08) : 0);
+      const ay = t ? t.y + 0.8 : f.fpsHide && !f.topAim ? camRay.o.y + camRay.d.y * Math.hypot(ax - camRay.o.x, az - camRay.o.z) : f.y + 0.95;
+      return { a, x: ax, z: az, y: ay, d: Math.hypot(ax - f.x, az - f.z) };
+    };
+    const GEO = { ball: new THREE.SphereGeometry(1, 12, 8), spike: new THREE.ConeGeometry(0.07, 0.34, 6).rotateX(Math.PI / 2), bolt: new THREE.CapsuleGeometry(0.09, 0.42, 3, 8).rotateX(Math.PI / 2), rope: new THREE.CylinderGeometry(0.022, 0.022, 1, 5).rotateX(Math.PI / 2).translate(0, 0, 0.5) };
+    const glowMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, blending: o < 1 ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: o >= 1 });
+    // bala con dirección (a = ángulo de cara: x = sin, z = cos)
+    const bullet = (f, a, o) => {
+      const m = new THREE.Mesh(o.geo || GEO.ball, glowMat(o.col)); if (!o.geo) m.scale.setScalar(o.size || 0.12); else if (o.size) m.scale.setScalar(o.size);
+      m.rotation.y = a; layer.add(m);
+      const [dx, dz] = dirOf(a), sp = o.speed || 16, y = o.y ?? f.y + 0.95;
+      const b = { m, y, vy: o.A ? (o.A.y - y) / Math.max(0.5, o.A.d) * sp : 0, x: o.x ?? f.x + dx * 0.7, z: o.z ?? f.z + dz * 0.7, vx: dx * sp, vz: dz * sp, owner: f, dmg: (o.dmg || 8) * pw(f), life: o.life || 1.2, col: o.col, kb: o.kb, kind: o.kind, trailK: o.trailK };
+      b.m.position.set(b.x, b.y, b.z); bullets.push(b); return b;
+    };
+    // tajo: media luna que brilla un instante delante del personaje
+    const slashFx = (f, r, arc, col, tilt = 0, life = 0.2, ofs = 0) => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.45, r, 28, 1, -arc / 2, arc), glowMat(col, 0.9));
+      m.material.side = THREE.DoubleSide;
+      const g = new THREE.Group(); g.add(m); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 2;   // el arco apunta a +Z
+      g.position.set(f.x, f.y + 0.9, f.z); g.rotation.set(0, f.face + ofs, 0); g.rotateZ(tilt); layer.add(g);
+      let t = 0;
+      addSpecial({ update(dt) { t += dt; const k = t / life; m.material.opacity = 0.9 * (1 - k); g.scale.setScalar(0.85 + 0.3 * k); return k < 1; }, dispose() { g.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } });
+    };
+    const inCone = (f, o, R, cos) => { const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz); return d < R && (d < 0.6 || (dx * Math.sin(f.face) + dz * Math.cos(f.face)) / d > cos); };
     const target = f => {
       if (f.topAim) return [null, 1e9];   // apuntando a mano (ratón o arrastrando el disparo)
       if (f.fpsHide) { const t = aimAssist(f); return [t, t ? Math.hypot(t.x - f.x, t.z - f.z) : 1e9]; }
@@ -387,8 +430,9 @@ export function runBrawl(view, seats, opts = {}) {
     // arma única de cada personaje
     const pw = f => f.dmgMul * (f.power > 0 ? 1.6 : 1) * (f.cls.perk === 'furia' && f.hp < f.maxHp / 2 ? 1.3 : 1);
     const attack = f => {
-      if (f.atkCd > 0 || f.windT > 0) return;
+      if (f.atkCd > 0 || f.windT > 0 || f.breathT > 0 || f.whirlT > 0) return;
       const [t, d] = target(f); const id = f.cls.wk;
+      if ((id === 'axe' && f.boomer) || (id === 'harpoon' && f.hook)) return;   // el hacha está volando / el arpón aún no ha vuelto
       if (f.maxAmmo) {
         const cost = id === 'flame' ? 0.12 : id === 'minigun' ? 0.1 : 1;
         if (f.ammo < cost) { if (!f.s.bot && !f.emptyT) { sfx('click'); f.emptyT = 0.4; view.floatWorld(fxAt(f.x, f.z, 2.3), 'Recargando…', '#cbd5e1'); } return; }
@@ -482,6 +526,62 @@ export function runBrawl(view, seats, opts = {}) {
           for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(f.face) + dz * Math.cos(f.face), perp = Math.abs(dx * Math.cos(f.face) - dz * Math.sin(f.face)); if (along > 0 && along < L && perp < 0.7) hurt(o, 24 * pw(f), f.x, f.z, 9, f); }
           world.punch(0.4);
         }, 500 / ts);
+      } else if (id === 'harpoon') {    // pez globo: arpón con cuerda que engancha al rival y lo trae
+        const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.5; f.ch.set('shoot'); f.actT = 0.3; f.ch.kick && f.ch.kick(); f.recoil = 1; sfx('shoot');
+        world.fx.burst(muzzle(f), 0xffb020, 8, 3, 0.07);
+        const tip = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 6).rotateX(Math.PI / 2).translate(0, 0, 0.15), toon(0x9ca3af)); tip.add(cone); addOutline(cone, 0.02);
+        const rope = new THREE.Mesh(GEO.rope, toon(0xf5e1b8)); layer.add(tip, rope);
+        const [dx, dz] = dirOf(A.a), H0 = { x: f.x + dx * 0.9, z: f.z + dz * 0.9, y: f.y + 0.95, t: 0, back: false, caught: null };
+        f.hook = addSpecial({
+          update(dt) {
+            H0.t += dt;
+            if (!H0.back) {
+              H0.x += dx * 21 * dt; H0.z += dz * 21 * dt;
+              if (H0.t > 0.45 || hitsBox(boxes, H0.x, H0.z, H0.y)) { H0.back = true; if (H0.t <= 0.45) world.fx.burst(fxAt(H0.x, H0.z, H0.y), 0xffffff, 6, 3, 0.06); }
+              else for (const o of enemies(f)) if (Math.hypot(o.x - H0.x, o.z - H0.z) < 0.75 && H0.y > o.y - 0.1 && H0.y < o.y + 1.7) {
+                hurt(o, 10 * pw(f), H0.x, H0.z, 0, f); H0.caught = o; H0.back = true; o.stun = Math.max(o.stun, 0.6);
+                world.fx.burst(fxAt(o.x, o.z, o.y + 1), 0xffd23f, 16, 5, 0.1); sfx('punch'); if (!o.s.bot || !f.s.bot) view.floatWorld(fxAt(o.x, o.z, o.y + 2.4), '¡ENGANCHADO!', '#fde047', true);
+                break;
+              }
+            } else {
+              const bx = f.x - H0.x, bz = f.z - H0.z, l = Math.hypot(bx, bz);
+              if (l < 1.1 || !f.alive || H0.t > 2) return false;
+              const sp = Math.min(l, (H0.caught ? 15 : 24) * dt); H0.x += bx / l * sp; H0.z += bz / l * sp;
+              const o = H0.caught;
+              if (o && o.alive && !o.falling) { o.x = H0.x; o.z = H0.z; o.kx = o.kz = 0; collide(boxes, o, 0.4); H0.x = o.x; H0.z = o.z; o.stun = Math.max(o.stun, 0.1); if (Math.random() < 0.5) world.fx.dust(fxAt(o.x, o.z, o.y + 0.05), 1); }
+            }
+            tip.position.set(H0.x, H0.y, H0.z); tip.rotation.y = Math.atan2(H0.x - f.x, H0.z - f.z) + (H0.back && !H0.caught ? Math.PI : 0);
+            const m0 = muzzle(f, 0.75, 0.95); rope.position.copy(m0); rope.scale.set(1, 1, m0.distanceTo(tip.position)); rope.lookAt(tip.position);
+            return true;
+          },
+          dispose() { tip.removeFromParent(); rope.removeFromParent(); cone.geometry.dispose(); f.hook = null; },
+        });
+      } else if (id === 'plasma') {     // rifle de plasma: ráfaga de 3 bolas muy rápidas
+        const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.55; f.ch.set('shoot'); f.actT = 0.35;
+        for (let k = 0; k < 3; k++) after(k * 0.08, () => {
+          if (!f.alive || f.falling) return;
+          const a = (t || f.topAim || f.fpsHide ? aimAt(f, t).a : f.face) + rnd(-0.03, 0.03);
+          const A2 = aimAt(f, t); bullet(f, a, { A: A2, geo: GEO.bolt, col: k === 1 ? 0xb45cff : 0x2ee6ff, speed: 30, dmg: 6, life: 0.8, kb: 3, kind: 'plasma' });
+          f.recoil = 0.7; f.glowK = Math.max(f.glowK, 0.8); f.ch.kick && f.ch.kick(); sfx('shoot', 0.05);
+          world.fx.burst(muzzle(f), 0x2ee6ff, 6, 2.5, 0.07);
+        });
+      } else if (id === 'dragon') {     // cañón dragón: bola de fuego que explota y deja el suelo ardiendo
+        const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.9; f.ch.set('shoot'); f.actT = 0.4; f.recoil = 1.4; f.ch.kick && f.ch.kick(); sfx('boom', 0.06); f.glowK = 1;
+        const b = bullet(f, A.a, { A, col: 0xff6a00, size: 0.26, speed: 17, dmg: 13, life: 1.1, kb: 8, kind: 'fire', trailK: 1 });
+        const core = new THREE.Mesh(GEO.ball, glowMat(0xfff1a8)); core.scale.setScalar(0.55); b.m.add(core);
+        world.fx.burst(muzzle(f), 0xff6a00, 14, 4, 0.12); world.fx.dust(muzzle(f, 0.9, 1.1), 3, 0x555555);
+        f.kx -= Math.sin(f.face) * 3; f.kz -= Math.cos(f.face) * 3; if (!f.s.bot) world.punch(0.35);
+      } else if (id === 'runic') {      // espada rúnica: combo de 3 tajos
+        f.combo = (f.comboT > 0 ? (f.combo || 0) + 1 : 0) % 3; f.comboT = 0.95;
+        const c = f.combo, last = c === 2;
+        if (t && d < 3) f.face = Math.atan2(t.x - f.x, t.z - f.z);
+        f.atkCd = last ? 0.75 : 0.3; f.ch.set('punch'); f.actT = 0.28; f.swing = 1; f.swingDir = c; sfx(last ? 'bigHit' : 'punch', 0.1);
+        f.kx += Math.sin(f.face) * (last ? 6 : 3); f.kz += Math.cos(f.face) * (last ? 6 : 3);   // da un pasito al cortar
+        if (last) { f.spinT = 0.4; f.glowK = 1; }
+        const R0 = last ? 2.3 : 1.7, cos = last ? -0.2 : 0.25;
+        slashFx(f, R0, last ? Math.PI * 1.6 : Math.PI * 0.9, last ? 0x7df9ff : 0x2ee6ff, c === 1 ? 0.5 : c === 0 ? -0.5 : 0, last ? 0.28 : 0.18);
+        for (const o of enemies(f)) if (inCone(f, o, R0, cos) && Math.abs(o.y - f.y) < 1.6) { hurt(o, (last ? 17 : 9) * pw(f), f.x, f.z, last ? 11 : 4, f); world.fx.burst(fxAt(o.x, o.z, o.y + 1), 0x2ee6ff, 10, 4, 0.08); }
+        if (last) { world.fx.ring(fxAt(f.x, f.z, f.y + 0.15), 0x2ee6ff, 2.4, 0.3); if (!f.s.bot) world.punch(0.3); }
       } else if (id === 'wave') {       // 🎸 onda sónica alrededor
         f.atkCd = 1.3; f.windT = 0.5; f.ch.set('cast'); f.actT = 0.5;
         tele(f.x, f.z, 3.4, 500 / ts, 0xff3d9a);
@@ -511,7 +611,7 @@ export function runBrawl(view, seats, opts = {}) {
     // coche del equipo: 5 s arrollando a todo lo que pilles (no puedes atacar)
     const mountCar = f => {
       if (!f.car) {
-        f.car = carMesh(f.s.car ? f.s.car.id : 'cortacesped'); f.car.scale.setScalar(CAR_SCALE); f.ch.root.add(f.car); f.ch.sit(f.car, CAR_SCALE); f.wpn.visible = false;
+        f.car = carMesh(f.s.car && CAR[f.s.car.id] ? f.s.car.id : 'monster'); f.car.scale.setScalar(CAR_SCALE); f.ch.root.add(f.car); f.ch.sit(f.car, CAR_SCALE); f.wpn.visible = false;
         f.drv = { vx: f.vx || 0, vz: f.vz || 0, vf: 0, drift: false, charge: 0, boost: 0, thr: 0, steer: 0 };
         if (f === humanF) { $('#btnA').innerHTML = `${ico('ui_shield')}<small>Frenar</small>`; $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Derrape</small>`; $('#bHelp').innerHTML = top ? 'WASD: hacia donde quieres ir · Clic o X: frenar · Shift: derrapar (suelta para turbo) · Espacio: saltar' : 'W: acelerar · S o X: frenar / atrás · A/D: girar · Shift: derrapar (suelta para turbo) · Espacio: saltar'; }
       }
@@ -563,6 +663,98 @@ export function runBrawl(view, seats, opts = {}) {
       f.dashT = 0.26; f.dashCd = 1.3; f.inv = 0.3; f.ch.rollDir = Math.atan2(f.dvx, f.dvz) - f.face; f.ch.set('dash'); f.actT = 0.34; sfx('dash');
       world.fx.dust(fxAt(f.x, f.z, 0.1), 8);
     };
+    // ---- habilidad secundaria del arma (botón E / clic derecho) ----
+    const fireField = (x, z, y, owner, T = 2.6, r = 1.25) => {   // suelo ardiendo
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), glowMat(0xff6a00, 0.45)); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.04, z); layer.add(m);
+      let t = 0, tick = 0;
+      addSpecial({ update(dt) {
+        t += dt; tick -= dt; m.material.opacity = 0.45 * Math.min(1, (T - t) * 2) * (0.8 + 0.2 * Math.sin(world.t * 20));
+        if (Math.random() < 0.7) { const a = rnd(0, 6.28), rr = rnd(0, r); world.fx.add('glow', { x: x + Math.cos(a) * rr, y: y + 0.1 + Y0, z: z + Math.sin(a) * rr, vx: 0, vy: rnd(1.2, 2.4), vz: 0, g: 0, life: 0.45, max: 0.45, size: rnd(0.12, 0.22), color: [0xff6a00, 0xffb020, 0xff3d00][Math.floor(Math.random() * 3)], drag: 1 }); }
+        if (tick <= 0) { tick = 0.4; for (const o of enemies(owner)) if (Math.hypot(o.x - x, o.z - z) < r && o.y < y + 0.6) hurt(o, 3 * pw(owner), x, z, 1, owner); }
+        return t < T;
+      }, dispose() { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } });
+    };
+    const altAttack = f => {
+      if (!f.altMax || f.altCd > 0 || f.windT > 0 || f.breathT > 0 || f.whirlT > 0 || f.falling) return;
+      const id = f.cls.wk, [t] = target(f), A = aimAt(f, t);
+      const w = WEAPON[f.cls.wid];
+      f.altCd = f.altMax; f.face = A.a;
+      if (!f.s.bot || Math.random() < 0.5) view.floatWorld(fxAt(f.x, f.z, f.y + 2.5), '¡' + (w.alt || '').replace(/[¡!]/g, '').toUpperCase() + '!', '#7df9ff', true);
+      if (id === 'harpoon') {          // ¡Hínchate!: el pez se hincha y suelta pinchos en círculo
+        f.puffT = 0.5; f.ch.set('cast'); f.actT = 0.5; f.windT = 0.45; sfx('power');
+        after(0.45, () => {
+          if (!f.alive || f.falling) return;
+          f.puffT = -0.35; sfx('boom', 0.08); world.fx.ring(fxAt(f.x, f.z, f.y + 0.9), 0xffb020, 2.6, 0.3); world.fx.burst(muzzle(f, 0.5), 0xffd23f, 20, 6, 0.1);
+          for (let k = 0; k < 14; k++) bullet(f, f.face + k / 14 * Math.PI * 2, { geo: GEO.spike, col: 0xffc04a, size: 1.3, speed: 15, dmg: 7, life: 0.55, kb: 7 });
+        });
+      } else if (id === 'plasma') {    // orbe de plasma: carga, sale lento, electrocuta y explota
+        f.windT = 0.6; f.ch.set('cast'); f.actT = 0.6; f.chargeK = 0; sfx('power');
+        after(0.6, () => {
+          f.chargeK = null;
+          if (!f.alive || f.falling) return;
+          f.ch.set('shoot'); f.actT = 0.3; f.recoil = 1.6; f.glowK = 1; sfx('boom', 0.06); if (!f.s.bot) world.punch(0.4);
+          const a = aimAt(f, target(f)[0]).a, [dx, dz] = dirOf(a);
+          const g = new THREE.Group(), outer = new THREE.Mesh(GEO.ball, glowMat(0x2ee6ff, 0.55)), inner = new THREE.Mesh(GEO.ball, glowMat(0xffffff));
+          outer.scale.setScalar(0.5); inner.scale.setScalar(0.22); g.add(outer, inner); layer.add(g);
+          const O = { x: f.x + dx, z: f.z + dz, y: f.y + 1.0, t: 0, tick: 0 };
+          const boom = () => {
+            world.fx.burst(fxAt(O.x, O.z, O.y), 0x2ee6ff, 40, 9, 0.16); world.fx.ring(fxAt(O.x, O.z, O.y - 0.8), 0xb45cff, 3.2, 0.4); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.35);
+            for (const o of enemies(f)) if (Math.hypot(o.x - O.x, o.z - O.z) < 2.5) hurt(o, 18 * pw(f), O.x, O.z, 11, f);
+          };
+          addSpecial({ update(dt) {
+            O.t += dt; O.tick -= dt; O.x += dx * 5.5 * dt; O.z += dz * 5.5 * dt;
+            g.position.set(O.x, O.y + Math.sin(O.t * 6) * 0.08, O.z); outer.scale.setScalar(0.5 + Math.sin(O.t * 18) * 0.06); inner.rotation.y += dt * 9;
+            if (Math.random() < 0.8) world.fx.trail(g.position, Math.random() < 0.5 ? 0x2ee6ff : 0xb45cff, 0.18);
+            if (O.tick <= 0) { O.tick = 0.22; for (const o of enemies(f)) if (Math.hypot(o.x - O.x, o.z - O.z) < 2.7) { zap(O.x, O.z, o.x, o.z, 0x2ee6ff); hurt(o, 3.5 * pw(f), O.x, O.z, 1.5, f); o.slowT = Math.max(o.slowT || 0, 0.4); } }
+            if (O.t > 2.4 || hitsBox(boxes, O.x, O.z, O.y)) { boom(); return false; }
+            for (const o of enemies(f)) if (Math.hypot(o.x - O.x, o.z - O.z) < 0.6) { boom(); return false; }
+            return true;
+          }, dispose() { g.removeFromParent(); outer.material.dispose(); inner.material.dispose(); } });
+        });
+      } else if (id === 'dragon') {    // aliento de dragón: chorro de fuego 1,2 s
+        f.breathT = 1.2; f.breathTick = 0; f.ch.set('shoot'); f.actT = 1.2; sfx('dash', 0.2); f.glowK = 1;
+      } else if (id === 'runic') {     // tajo rúnico: media luna de energía que atraviesa
+        f.ch.set('punch'); f.actT = 0.35; f.swing = 1; f.swingDir = 2; f.glowK = 1; sfx('bigHit', 0.1);
+        const arc = Math.PI * 0.85, m = new THREE.Mesh(new THREE.RingGeometry(0.55, 1.15, 28, 1, -arc / 2, arc), glowMat(0x7df9ff, 0.9)); m.material.side = THREE.DoubleSide;
+        const g = new THREE.Group(); g.add(m); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI / 2; layer.add(g);
+        const [dx, dz] = dirOf(A.a), S = { x: f.x, z: f.z, y: f.y + 0.9, t: 0, hit: new Set() };
+        addSpecial({ update(dt) {
+          S.t += dt; S.x += dx * 15 * dt; S.z += dz * 15 * dt;
+          g.position.set(S.x, S.y, S.z); g.rotation.y = A.a; g.scale.setScalar(1 + S.t * 0.8); m.material.opacity = 0.9 * Math.min(1, (0.75 - S.t) * 4);
+          if (Math.random() < 0.9) world.fx.trail(fxAt(S.x + rnd(-0.5, 0.5), S.z + rnd(-0.5, 0.5), S.y), 0x2ee6ff, 0.14);
+          for (const o of enemies(f)) if (!S.hit.has(o) && Math.hypot(o.x - S.x, o.z - S.z) < 1.2 * (1 + S.t * 0.8) && Math.abs(o.y - f.y) < 1.8) { S.hit.add(o); hurt(o, 16 * pw(f), S.x - dx, S.z - dz, 8, f); world.fx.burst(fxAt(o.x, o.z, o.y + 1), 0x7df9ff, 14, 5, 0.1); }
+          return S.t < 0.75 && !hitsBox(boxes, S.x, S.z, S.y);
+        }, dispose() { g.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } });
+      } else if (id === 'axe') {       // hacha voladora: va girando, golpea a todos y vuelve
+        if (f.boomer) { f.altCd = 0; return; }
+        f.atkCd = 0.4; f.ch.set('shoot'); f.actT = 0.3; f.wpn.visible = false; sfx('dash');
+        const m = weaponMesh('axe', TEAMS[f.s.arm].hex); m.scale.setScalar(1.25); const g = new THREE.Group(); g.add(m); m.rotation.z = Math.PI / 2; layer.add(g);
+        g.updateMatrixWorld(true); const c0 = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.sub(c0.sub(g.position));   // gira por el centro, no por el mango
+        const ang = Math.atan2(Math.cos(A.a), Math.sin(A.a));
+        f.boomer = { m: g, x: f.x, z: f.z, dx: Math.cos(ang), dz: Math.sin(ang), t: 0, hit: new Set(), dmg: 14, axe: true };
+      } else if (id === 'scythe') {    // torbellino lunar: 1,5 s girando mientras te mueves
+        f.whirlT = 1.5; f.whirlTick = 0; f.ch.set('punch'); f.actT = 1.5; sfx('dash');
+      } else if (id === 'shotgun') {   // cartucho de dinamita en parábola: explosión grande
+        f.ch.set('shoot'); f.actT = 0.3; sfx('jump');
+        const g = new THREE.Group(), stick = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 10), toon(0xdc2626)); stick.rotation.z = Math.PI / 2; g.add(stick); addOutline(stick, 0.025);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.08, 10), toon(0xffd23f)); band.rotation.z = Math.PI / 2; g.add(band);
+        layer.add(g);
+        const dd = Math.min(9, Math.max(3, A.d)), x1 = f.x + Math.sin(A.a) * dd, z1 = f.z + Math.cos(A.a) * dd;
+        tele(x1, z1, 2.6, 1100 / ts, 0xff3d3d);
+        lobs.push({ m: g, f, x0: f.x, z0: f.z, x1, z1, t: 0, T: 1.1, big: true });
+      } else if (id === 'sniper') {    // bala perforante: carga con láser de mira y atraviesa a todos
+        f.windT = 0.6; f.ch.set('shoot'); f.actT = 0.7; sfx('power');
+        const L = 26, aim = new THREE.Mesh(new THREE.PlaneGeometry(0.1, L), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.55, depthWrite: false }));
+        aim.rotation.x = -Math.PI / 2; layer.add(aim); f.aim = aim; f.aimL = L / 2;
+        after(0.6, () => {
+          aim.removeFromParent(); aim.geometry.dispose(); f.aim = null;
+          if (!f.alive || f.falling) return;
+          const a = f.face, ex = f.x + Math.sin(a) * L, ez = f.z + Math.cos(a) * L;
+          zap(f.x, f.z, ex, ez, 0xffd23f, true); f.recoil = 1.8; sfx('bigHit'); world.shake = Math.max(world.shake, 0.3); if (!f.s.bot) world.punch(0.6);
+          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), perp = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < L && perp < 0.65) hurt(o, 30 * pw(f), f.x, f.z, 10, f); }
+        });
+      }
+    };
     const ability = f => {
       if (f.sup < 1) return;
       const [t] = target(f); const id = f.cls.id;
@@ -607,6 +799,7 @@ export function runBrawl(view, seats, opts = {}) {
         const bx = f.x - b.x, bz = f.z - b.z, bd = Math.hypot(bx, bz);
         if (bd < 2 && (b.vx * bx + b.vz * bz) > 0 && Math.random() < 0.12) { if (Math.random() < 0.4) out.j = true; else { out.b = true; out.mx = -b.vz; out.mz = b.vx; } }
       }
+      if (f.altCd <= 0 && f.altMax && !f.car) out.e = Math.random() < 0.04 && (['scythe', 'harpoon', 'dragon'].includes(f.cls.wk) ? d < 3.4 : f.cls.wk === 'shotgun' ? d > 3 && d < 9 : d < 12);
       if (f.sup >= 1) {
         const id = f.cls.id;
         out.c = id === 'nube' ? f.hp < f.maxHp * 0.7 : id === 'toro' ? d < 4 : Math.random() < 0.04;
@@ -615,12 +808,13 @@ export function runBrawl(view, seats, opts = {}) {
     };
     if (practice && humanF && humanF.s.car) { mountCar(humanF); humanF.carT = Infinity; }   // vuelves a la práctica con tu coche
     // prueba: ?cars=1 monta a todos en un vehículo desde el principio
-    if (/[?&]cars=/.test(location.search)) { const qc = new URLSearchParams(location.search).get('car'), ids = qc ? qc.split(',') : ['motofutura', 'monster', 'neon', 'tanque', 'cojin', 'vespa', 'petardogt', 'taxi', 'tiburoneta', 'golf', 'cortacesped']; fighters.forEach((f, i) => { if (!f.s.car) f.s.car = { id: ids[(i + 1) % ids.length] }; mountCar(f); f.carT = 30; }); }
+    if (/[?&]cars=/.test(location.search)) { const qc = new URLSearchParams(location.search).get('car'), ids = qc ? qc.split(',') : ['motofutura', 'monster', 'neon']; fighters.forEach((f, i) => { if (!f.s.car) f.s.car = { id: ids[(i + 1) % ids.length] }; mountCar(f); f.carT = 30; }); }
     const step = (f, ctl, dt) => {
       f.atkCd -= dt; f.dashCd -= dt; f.windT -= dt; f.slowT = (f.slowT || 0) - dt; f.emptyT = Math.max(0, (f.emptyT || 0) - dt); f.inv -= dt;
       if (f.maxAmmo && f.ammo < f.maxAmmo) f.ammo = Math.min(f.maxAmmo, f.ammo + dt / f.reload);
       if (f.alive) f.sup = Math.min(1, f.sup + dt / (practice ? 4 : 30));
-      if (f.aim) { f.aim.position.set(f.x + Math.sin(f.face) * 6, 0.06, f.z + Math.cos(f.face) * 6); f.aim.rotation.z = f.face; f.aim.material.opacity = 0.3 + 0.3 * Math.sin(world.t * 30); } f.shield -= dt; f.stun -= dt; f.power -= dt; f.actT -= dt;
+      f.altCd -= dt; f.comboT = (f.comboT || 0) - dt; f.recoil = Math.max(0, f.recoil - dt * 6); f.glowK = Math.max(0, f.glowK - dt * 1.8);
+      if (f.aim) { const al = f.aimL || 6; f.aim.position.set(f.x + Math.sin(f.face) * al, f.y + 0.06, f.z + Math.cos(f.face) * al); f.aim.rotation.z = f.face; f.aim.material.opacity = 0.3 + 0.3 * Math.sin(world.t * 30); } f.shield -= dt; f.stun -= dt; f.power -= dt; f.actT -= dt;
       if (!f.alive) {
         f.vy -= 25 * dt; f.x += f.kx * dt; f.z += f.kz * dt; f.kx *= Math.pow(0.1, dt); f.kz *= Math.pow(0.1, dt);
         collide(boxes, f, 0.4); f.y = Math.max(groundAt(boxes, f.x, f.z, f.y), f.y + f.vy * dt);
@@ -630,7 +824,8 @@ export function runBrawl(view, seats, opts = {}) {
           if (ctl.a && !f.car) attack(f);
           if (ctl.b && !f.car) dash(f, ctl.mx, ctl.mz);
           if (ctl.c) ability(f);
-          const spd = (f.car ? 7.5 : SPEED) * (f.windT > 0 ? 0.35 : 1) * (f.slowT > 0 ? 0.55 : 1);   // con chicle vas más lento   // preparando un golpe vas más lento
+          if (ctl.e && !f.car) altAttack(f);
+          const spd = (f.car ? 7.5 : SPEED) * (f.windT > 0 ? 0.35 : 1) * (f.slowT > 0 ? 0.55 : 1) * (f.breathT > 0 ? 0.5 : 1);   // con chicle vas más lento   // preparando un golpe vas más lento
           vx = ctl.mx * spd * f.cls.spd; vz = ctl.mz * spd * f.cls.spd;
         }
         if (f.car) [vx, vz] = drive(f, f.stun > 0 ? 0 : ctl.thr || 0, f.stun > 0 ? 0 : ctl.steer || 0, f.stun <= 0 && !!ctl.hb, dt);
@@ -691,16 +886,48 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.alive && !f.falling && spd > 3) for (const o of enemies(f)) { const last = f.carHit.get(o) || -9; if (world.t - last > 0.6 && Math.hypot(o.x - f.x, o.z - f.z) < 1.3) { f.carHit.set(o, world.t); hurt(o, (6 + spd * 1.1) * f.dmgMul, f.x, f.z, 6 + spd, f); world.fx.burst(fxAt(o.x, o.z, 0.8), 0xffd23f, 14, 6, 0.1); if (!f.s.bot || !o.s.bot) view.floatWorld(fxAt(o.x, o.z, 2.3), '¡ATROPELLO!', '#fde047', true); } }
         if (f.carT <= 0 || !f.alive) dismount(f);
       }
+      // habilidades de arma que duran: aliento de dragón, torbellino, carga del orbe
+      if (f.breathT > 0) {
+        f.breathT -= dt; f.breathTick -= dt; f.glowK = 1; if (!f.alive || f.falling || f.stun > 0) f.breathT = 0;
+        const m0 = muzzle(f, 0.95, 1.0);
+        for (let k = 0; k < 3; k++) { const a = f.face + rnd(-0.32, 0.32), sp = rnd(8, 11); world.fx.add('glow', { x: m0.x, y: m0.y, z: m0.z, vx: Math.sin(a) * sp, vy: rnd(-0.3, 1.2), vz: Math.cos(a) * sp, g: 2, life: 0.38, max: 0.38, size: rnd(0.18, 0.34), color: [0xff6a00, 0xffb020, 0xff3d00, 0xfff1a8][k % 4], drag: 2 }); }
+        if (Math.random() < 0.3) world.fx.dust(m0, 1, 0x444444);
+        if (f.breathTick <= 0) { f.breathTick = 0.15; sfx('dash', 0.05); for (const o of enemies(f)) if (inCone(f, o, 3.6, 0.8) && Math.abs(o.y - f.y) < 1.6) hurt(o, 4 * pw(f), f.x, f.z, 2.5, f); }
+        if (f === humanF) world.shake = Math.max(world.shake, 0.12);
+      }
+      if (f.whirlT > 0) {
+        f.whirlT -= dt; f.whirlTick -= dt; if (!f.alive || f.falling) f.whirlT = 0;
+        f.ch.root.rotation.y = f.face + world.t * 17;
+        if (Math.random() < 0.8) { const a = world.t * 17 + rnd(-0.3, 0.3); world.fx.trail(fxAt(f.x + Math.sin(a) * 1.5, f.z + Math.cos(a) * 1.5, f.y + 0.8), 0x7dd3fc, 0.2); }
+        if (f.whirlTick <= 0) { f.whirlTick = 0.25; sfx('punch', 0.1); world.fx.ring(fxAt(f.x, f.z, f.y + 0.6), 0x7dd3fc, 2.0, 0.2); for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 1.9 && Math.abs(o.y - f.y) < 1.6) hurt(o, 6 * pw(f), f.x, f.z, 5, f); }
+      }
+      if (f.chargeK != null) {
+        f.chargeK = Math.min(1, f.chargeK + dt / 0.6); f.glowK = f.chargeK;
+        const m0 = muzzle(f, 0.9, 1.0);
+        for (let k = 0; k < 2; k++) { const a = rnd(0, 6.28), e = rnd(-1, 1), r = 0.9; world.fx.add('glow', { x: m0.x + Math.cos(a) * r, y: m0.y + e * 0.6, z: m0.z + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -e * 1.8, vz: -Math.sin(a) * r * 3, g: 0, life: 0.3, max: 0.3, size: 0.09, color: Math.random() < 0.5 ? 0x2ee6ff : 0xb45cff, drag: 0 }); }
+      }
       // animación del arma
       f.swing = Math.max(0, f.swing - dt * 4);
       const sw = Math.sin(f.swing * Math.PI);
       if (f.spinT > 0) { f.spinT -= dt; f.ch.root.rotation.y = f.face + (1 - f.spinT / 0.4) * Math.PI * 2; }
       // el arma va en la mano (Character.hold); aquí solo se añade el golpe o el retroceso
       const ho = f.ch.holdOff;
-      if (f.cls.wk === 'spring') ho.set(0, 0, sw * 1.2);
-      else if (['hammer', 'sword', 'axe', 'scythe'].includes(f.cls.wk)) { f.wpn.rotation.x = -sw * 2.2 + 0.2; ho.set(0, sw * 0.3, 0); }
-      else if (GUNS.includes(f.cls.wk)) { ho.set(0, sw * 0.05, -sw * 0.25); f.wpn.rotation.x = -sw * 0.35; }
+      const wk = f.cls.wk, rc = f.recoil, shake = (f.chargeK != null ? f.chargeK * 0.05 : 0) + (f.breathT > 0 ? 0.035 : 0);
+      if (wk === 'spring') ho.set(0, 0, sw * 1.2);
+      else if (wk === 'runic') {   // tres tajos distintos: de arriba abajo, de lado y en giro
+        const d = f.swingDir || 0;
+        f.wpn.rotation.set(d === 0 ? -sw * 2.4 + 0.2 : 0.2 - sw * 0.6, 0, d === 1 ? (sw - 0.5) * 2.6 * sw : d === 2 ? -sw * 1.4 : 0);
+        ho.set(d === 1 ? -sw * 0.25 : 0, sw * 0.3, sw * 0.15);
+      }
+      else if (['hammer', 'sword', 'axe', 'scythe'].includes(wk)) { f.wpn.rotation.x = -sw * 2.2 + 0.2; ho.set(0, sw * 0.3, 0); }
+      else if (GUNS.includes(wk)) { ho.set(rnd(-shake, shake), sw * 0.05 + rnd(-shake, shake), -sw * 0.25 - rc * 0.16); f.wpn.rotation.x = -sw * 0.35 - rc * 0.28; }
       else { ho.set(0, 0, 0); f.wpn.rotation.x = sw * 1.2; f.wpn.userData.star && (f.wpn.userData.star.rotation.y += dt * 4); }
+      // pez globo hinchándose / deshinchándose
+      if (f.puffT > 0) { f.puffT -= dt; const k = 1 - f.puffT / 0.5; f.wpn.scale.setScalar(f.wpnS * (1 + 0.9 * k + Math.sin(world.t * 40) * 0.06 * k)); }
+      else if (f.puffT < 0) { f.puffT = Math.min(0, f.puffT + dt); f.wpn.scale.setScalar(f.wpnS * (1 + 1.8 * -f.puffT)); }
+      // brillo del arma (plasma cargando, runas, boca del dragón)
+      const mats = f.wpn.userData.mats;
+      if (mats) { const g = f.glowK * (0.75 + 0.25 * Math.sin(world.t * 22)); for (const m of mats) m.emissiveIntensity = g * 1.3; }
       if (f.boomer) {
         const B = f.boomer; B.t += dt;
         const out = B.t < 0.62;
@@ -708,7 +935,8 @@ export function runBrawl(view, seats, opts = {}) {
         B.wasOut = out;
         if (f.boomer) {
           B.m.position.set(B.x, f.y + 1.0, B.z); B.m.rotation.y += dt * 25;
-          for (const o of enemies(f)) if (!B.hit.has(o) && Math.hypot(o.x - B.x, o.z - B.z) < 0.8) { B.hit.add(o); hurt(o, 9 * pw(f), B.x, B.z, 6, f); }
+          for (const o of enemies(f)) if (!B.hit.has(o) && Math.hypot(o.x - B.x, o.z - B.z) < (B.axe ? 1.1 : 0.8)) { B.hit.add(o); hurt(o, (B.dmg || 9) * pw(f), B.x, B.z, B.axe ? 9 : 6, f); }
+          if (B.axe && Math.random() < 0.6) world.fx.trail(fxAt(B.x, B.z, f.y + 1.0), 0xb45cff, 0.16);
           if (hitsBox(boxes, B.x, B.z, 1.0)) B.t = Math.max(B.t, 0.62);
         }
       }
@@ -727,6 +955,7 @@ export function runBrawl(view, seats, opts = {}) {
       for (const f of fighters) if (f.boomer) f.boomer.m.removeFromParent();
       for (const z of zaps) { z.m.removeFromParent(); z.m2.removeFromParent(); }
       for (const L of lobs) L.m.removeFromParent();
+      for (const S of specials) S.dispose && S.dispose(); specials.length = 0; later.length = 0;
       for (const m of mines) m.m.removeFromParent();
       for (const p of pickups) p.m.removeFromParent();
       for (const T of teles) T.m.removeFromParent();
@@ -777,7 +1006,7 @@ export function runBrawl(view, seats, opts = {}) {
         if (f === humanF && top) {
           // desde arriba: WASD en ejes de la pantalla (arriba = +Z, derecha = -X); apunta el ratón o arrastrar el disparo
           const [jx, jy] = input.dir();
-          ctl = { mx: -jx, mz: -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j') };
+          ctl = { mx: -jx, mz: -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j'), e: input.take('e') };
           input.take('a');
           f.topAim = null; f.lock = null;
           const st = input.aimStick, ms = input.mouse;
@@ -802,7 +1031,7 @@ export function runBrawl(view, seats, opts = {}) {
           f.lock = null;
           const [jx, jy] = input.dir();
           const fx = Math.sin(yaw), fz = Math.cos(yaw);   // W adelante hacia donde miras, A/D de lado
-          ctl = { mx: -fz * jx + fx * -jy, mz: fx * jx + fz * -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j') };
+          ctl = { mx: -fz * jx + fx * -jy, mz: fx * jx + fz * -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j'), e: input.take('e') };
           if (f.car) {   // conduciendo: W/S acelerar y frenar, A/D (o flechas) girar, Shift derrapar; la cámara se pone detrás sola
             const ar = (k.has('arrowright') ? 1 : 0) - (k.has('arrowleft') ? 1 : 0);
             ctl.thr = -jy; ctl.steer = Math.max(-1, Math.min(1, jx + ar)); ctl.hb = input.held('b'); ctl.brake = input.held('a') || k.has('x');
@@ -835,10 +1064,19 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.car && ctl.brake) { ctl.thr = f.drv && f.drv.vf > 0.5 ? -1 : 0; }   // botón de frenar
         step(f, ctl, dt);
       }
+      for (let i = later.length - 1; i >= 0; i--) { const T = later[i]; T.t -= dt; if (T.t <= 0) { later.splice(i, 1); T.fn(); } }
+      for (let i = specials.length - 1; i >= 0; i--) { const S = specials[i]; if (!S.update(dt)) { S.dispose && S.dispose(); specials.splice(i, 1); } }
       for (let i = lobs.length - 1; i >= 0; i--) {
         const L = lobs[i]; L.t += dt; const k = Math.min(1, L.t / L.T);
         L.m.position.set(L.x0 + (L.x1 - L.x0) * k, 0.8 + Math.sin(k * Math.PI) * 2.6, L.z0 + (L.z1 - L.z0) * k); L.m.rotation.x += dt * 10; L.m.rotation.z += dt * 7;
+        if (L.big) world.fx.trail(L.m.position, Math.random() < 0.5 ? 0xffd23f : 0xff6a00, 0.12);
         if (k >= 1) {
+          if (L.big) {   // cartucho de dinamita
+            world.fx.burst(fxAt(L.x1, L.z1, 0.5), 0xff6a00, 50, 10, 0.18); world.fx.burst(fxAt(L.x1, L.z1, 0.8), 0xfff1a8, 20, 6, 0.12); world.fx.ring(fxAt(L.x1, L.z1, 0.1), 0xff3d00, 3.4, 0.45); world.fx.dust(fxAt(L.x1, L.z1, 0.1), 14, 0x666666);
+            sfx('boom'); world.shake = Math.max(world.shake, 0.6); if (!L.f.s.bot) world.punch(0.6);
+            for (const o of enemies(L.f)) if (Math.hypot(o.x - L.x1, o.z - L.z1) < 2.6) hurt(o, 28 * pw(L.f), L.x1, L.z1, 15, L.f);
+            L.m.removeFromParent(); lobs.splice(i, 1); continue;
+          }
           const n = L.dice ? 1 + Math.floor(Math.random() * 6) : 0, dmg = (L.dice ? n * 5 : 15) * pw(L.f);
           world.fx.burst(fxAt(L.x1, L.z1, 0.4), L.dice ? 0xffffff : 0xff6a00, 30, 8, 0.15); world.fx.ring(fxAt(L.x1, L.z1, 0.1), 0xffaa00, 2.6); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.35);
           if (L.dice) view.floatWorld(fxAt(L.x1, L.z1, 2), `${ico('ui_dice')} ` + n, n >= 5 ? '#fde047' : '#fff', n >= 5);
@@ -853,7 +1091,7 @@ export function runBrawl(view, seats, opts = {}) {
         const b = bullets[i];
         b.x += b.vx * dt; b.z += b.vz * dt; b.y += (b.vy || 0) * dt; b.life -= dt;
         b.m.position.set(b.x, b.y, b.z);
-        if (Math.random() < 0.6) world.fx.trail(b.m.position, b.col, 0.1);
+        if (Math.random() < 0.6 || b.trailK) world.fx.trail(b.m.position, b.col, b.trailK ? 0.26 : 0.1);
         let dead = b.life <= 0;
         if (b.y < 0.02 || hitsBox(boxes, b.x, b.z, b.y)) { dead = true; world.fx.burst(b.m.position, 0xffffff, 6, 3, 0.06); }
         // saltando se pueden esquivar las balas (comprueba también la altura)
@@ -862,6 +1100,12 @@ export function runBrawl(view, seats, opts = {}) {
           if (b.kind === 'gum') { o.slowT = 1.2; world.fx.burst(fxAt(o.x, o.z, 1), 0xff9ad5, 10, 3, 0.1); }
           dead = true; break;
         }
+        if (dead && b.kind === 'fire') {
+          world.fx.burst(b.m.position, 0xff6a00, 30, 7, 0.15); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xff3d00, 2.2); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.25);
+          for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 1.6) hurt(o, b.dmg * 0.45, b.x, b.z, 6, b.owner);
+          fireField(b.x, b.z, groundAt(boxes, b.x, b.z, b.y), b.owner);
+        }
+        if (dead && b.kind === 'plasma') world.fx.burst(b.m.position, 0x2ee6ff, 8, 3, 0.07);
         if (dead && b.kind === 'rocket') {
           world.fx.burst(b.m.position, 0xff6a00, 26, 7, 0.14); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xffaa00, 2.2); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.25);
           for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 1.5) hurt(o, b.dmg * 0.6, b.x, b.z, 7, b.owner);
@@ -906,9 +1150,12 @@ export function runBrawl(view, seats, opts = {}) {
         f.s.weapon = { id, lvl: 1 }; f.cls = kitOf(f.s); f.dmgMul = (f.s.dmg || 1) * f.cls.wdmg;
         const A = AMMO[f.cls.wk]; f.maxAmmo = f.ammo = A ? A[0] : 0; f.reload = A ? A[1] : 0; f.windT = 0; f.atkCd = 0.3;
         if (f.boomer) { f.boomer.m.removeFromParent(); f.boomer = null; }
-        f.wpn = weaponMesh(f.cls.wk, TEAMS[f.s.arm].hex, f.cls.rarity); f.wpn.scale.setScalar(1.1); f.ch.hold(f.wpn, GUNS.includes(f.cls.wk));
+        f.wpn = weaponMesh(f.cls.wk, TEAMS[f.s.arm].hex, f.cls.rarity); f.wpn.scale.setScalar(1.1); f.ch.hold(f.wpn, GUNS.includes(f.cls.wk)); f.wpnS = f.wpn.scale.x;
         if (f.car) f.wpn.visible = false;
+        f.altMax = ALT_CD[f.cls.wk] || 0; f.altCd = 0.5; f.puffT = 0; f.breathT = 0; f.whirlT = 0; f.chargeK = null;
+        if (f.hook) { f.hook.dispose(); specials.splice(specials.indexOf(f.hook), 1); }
         const a = $('#btnA'); a.innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`;
+        const e = $('#btnE'); e.innerHTML = f.altMax ? altLabel(f) : ''; e.classList.toggle('hidden', !f.altMax); input.rightAlt = f.cls.wk !== 'sniper';
         world.fx.ring(fxAt(f.x, f.z, 0.1), RARITIES[f.cls.rarity].hex, 2); sfx('pick');
       },
       setCar(id) {
@@ -922,6 +1169,8 @@ export function runBrawl(view, seats, opts = {}) {
   });
 }
 
+// botón de la habilidad del arma
+function altLabel(f) { const w = WEAPON[f.cls.wid]; return `${ico('ui_turbo_fire')}<small>${w.alt}</small>`; }
 function lerpA(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 
 // ---------- armas: modelo que lleva cada personaje ----------
@@ -929,6 +1178,10 @@ export function weaponMesh(id, hex, rarity) {
   // si hay GLB del arma (assets/models/items.json), se usa ese
   const w = Object.values(WEAPON).find(o => o.kind === id);
   const glb = w && itemModel('weapon_' + w.id);
+  if (glb && ['plasma', 'runic', 'dragon', 'harpoon'].includes(id)) {   // materiales propios para que el arma pueda brillar
+    const col = { plasma: 0x2ee6ff, runic: 0x38bdf8, dragon: 0xff5a1f, harpoon: 0xffb020 }[id]; glb.userData.mats = [];
+    glb.traverse(o => { if (o.isMesh && !o.userData.outline && o.material.emissive) { o.material = o.material.clone(); o.material.emissive.setHex(col); o.material.emissiveIntensity = 0; glb.userData.mats.push(o.material); } });
+  }
   if (glb) return glb;   // la rareza ya se ve en la carta y en el HUD (un aro flotando en la mano quedaba raro)
   const g = new THREE.Group();
   const ol = m => { addOutline(m, 0.025); m.castShadow = true; return m; };

@@ -625,3 +625,7 @@ body.practicing #bHelp { left: 256px; }
 #raceInfo .nitro i { position: absolute; left: 0; bottom: 0; height: 5px; background: #2ee6ff; }
 #raceSpeed { position: absolute; right: 20px; top: calc(70px + var(--safe-t, 0px)); color: #fff; font: 400 34px/1 "Lilita One", system-ui; text-shadow: 0 3px 0 #1b1035; pointer-events: none; }
 #raceSpeed small { font-size: 14px; margin-left: 4px; }
+/* habilidad del arma (botón E / clic derecho): se rellena mientras recarga */
+#btnE { right: 104px; bottom: 172px; width: 66px; height: 66px; background: conic-gradient(#ff8a00 var(--cd, 100%), #5a3510 0) !important; }
+#btnE.ready { box-shadow: 0 6px 0 var(--ink), 0 0 0 3px #7df9ff, 0 0 18px #7df9ff; }
+#btnE small { font-size: 9px !important; max-width: 62px; text-align: center; }

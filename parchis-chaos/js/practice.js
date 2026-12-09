@@ -15,17 +15,17 @@ export async function runPractice(view, profile) {
   const others = CHARACTERS.filter(c => c.key !== profile.char);
   const pickC = k => others[k % others.length].key;
   const seats = [
-    { key: profile.char, arm: 1, bot: false, name: 'Tú', weapon: { id: profile.weapon || 'petardos', lvl: 1 }, car: null, level: 1 },
-    { key: pickC(0), arm: 0, bot: true, dummy: 'still', name: 'Muñeco quieto', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
-    { key: pickC(3), arm: 2, bot: true, dummy: 'move', name: 'Muñeco que se mueve', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
-    { key: pickC(6), arm: 3, bot: true, dummy: 'run', name: 'Muñeco que corre', weapon: { id: 'petardos', lvl: 1 }, bonusHp: 120 },
+    { key: profile.char, arm: 1, bot: false, name: 'Tú', weapon: { id: WEAPONS.some(w => w.id === profile.weapon) ? profile.weapon : 'dinamita', lvl: 1 }, car: null, level: 1 },
+    { key: pickC(0), arm: 0, bot: true, dummy: 'still', name: 'Muñeco quieto', weapon: { id: 'dinamita', lvl: 1 }, bonusHp: 120 },
+    { key: pickC(3), arm: 2, bot: true, dummy: 'move', name: 'Muñeco que se mueve', weapon: { id: 'dinamita', lvl: 1 }, bonusHp: 120 },
+    { key: pickC(6), arm: 3, bot: true, dummy: 'run', name: 'Muñeco que corre', weapon: { id: 'dinamita', lvl: 1 }, bonusHp: 120 },
   ];
   const api = {};
   // panel de la izquierda: armas, coches y salir
   const panel = document.createElement('div'); panel.id = 'practice';
   const card = (type, x) => `<button class="pr-it" data-${type}="${x.id}" style="--rc:${RARITIES[x.rarity].color}" title="${x.name}">${x.icon}</button>`;
   panel.innerHTML = `<div class="pr-head"><button class="pr-exit">${ico('ui_close')} Salir</button><b>PRÁCTICA</b><button class="pr-tog">${ico('ui_settings')}</button></div><div class="pr-body">
-    <div class="pr-sub">Armas <small>Q / E</small></div><div class="pr-grid">${WEAPONS.map(w => card('w', w)).join('')}</div>
+    <div class="pr-sub">Armas <small>Q / R</small></div><div class="pr-grid">${WEAPONS.map(w => card('w', w)).join('')}</div>
     <div class="pr-sub">Coches <small>C</small></div><div class="pr-grid"><button class="pr-it sel" data-c="" title="A pie">${ico('ui_walk')}</button>${CARS.map(c => card('c', c)).join('')}</div>
     <div class="pr-sub">Practicar modos <small>contra bots</small></div><div class="pr-modes">${MODES.map(m => `<button class="pr-mode" data-m="${m.id}">${m.icon}<span>${m.title}</span></button>`).join('')}</div>
     </div><div class="pr-name"></div>`;
@@ -48,7 +48,7 @@ export async function runPractice(view, profile) {
   panel.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.currentTarget.blur(); sfx('pick'); nextMode = b.dataset.m; api.exit && api.exit(); });
   const key = e => {
     const k = e.key.toLowerCase();
-    if (k === 'q') setW(wi - 1); else if (k === 'e') setW(wi + 1); else if (k === 'c') setC(ci + 1);
+    if (k === 'q') setW(wi - 1); else if (k === 'r') setW(wi + 1); else if (k === 'c') setC(ci + 1);
   };
   addEventListener('keydown', key);
   mark();

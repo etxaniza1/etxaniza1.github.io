@@ -95,7 +95,7 @@ export class Hud {
       <div class="rv-ic">${it.def.icon}</div>
       <b class="rv-name">${it.def.name}</b>
       <div class="rv-type">${it.type === 'weapon' ? 'ARMA' : 'COCHE'}${isNew ? ' · <span class="rv-new">¡NUEVO EN TU COLECCIÓN!</span>' : ''}</div>
-      <p>${it.type === 'weapon' ? it.def.desc : 'Al tirar, el coche añade su propio dado. En los duelos te protege.'}</p>
+      <p>${it.type === 'weapon' ? it.def.desc + (it.def.alt ? ` <b>${it.def.alt}</b>: ${it.def.altDesc}` : '') : 'Al tirar, el coche añade su propio dado. En los duelos te protege.'}</p>
       <div class="rv-stat">${stat}</div>
       <div class="rv-out ${outcome.kind}">${outcome.text}</div>
       <small class="rv-tap">Toca para seguir</small></div>`;
