@@ -1,40 +1,64 @@
 /* BOUNCE COUNT — Colección de bolas (aspectos cosméticos)
- * Se desbloquean con estrellas, con la racha del desafío diario o en supervivencia.
- * No cambian las físicas: solo el aspecto y la estela.
+ * Se desbloquean con estrellas, completando mundos, con la racha del desafío
+ * diario o en supervivencia. No cambian las físicas: solo el aspecto y la estela.
+ * rarity: common | rare | epic | legend
  */
 (function (root) {
   'use strict';
   const BC = (root.BC = root.BC || {});
 
+  const S = (id, name, rarity, core, mid, rim, trail, pattern, unlock) => ({ id, name, rarity, core, mid, rim, trail, pattern, unlock });
+
   const SKINS = [
-    { id: 'classic', name: 'Clásica', core: '#fff3b0', mid: '#ffb627', rim: '#f26a1b', trail: '255,220,120', pattern: 'none', unlock: { stars: 0 } },
-    { id: 'mint', name: 'Menta', core: '#e9fff6', mid: '#5eead4', rim: '#0f9b8e', trail: '120,255,220', pattern: 'none', unlock: { stars: 6 } },
-    { id: 'tennis', name: 'Tenis', core: '#fbffc9', mid: '#d9f24a', rim: '#93b315', trail: '220,255,120', pattern: 'seam', unlock: { stars: 15 } },
-    { id: 'watermelon', name: 'Sandía', core: '#ffd1dc', mid: '#ff4d6d', rim: '#2f9e44', trail: '255,120,150', pattern: 'seeds', unlock: { stars: 25 } },
-    { id: 'ocean', name: 'Océano', core: '#d7f3ff', mid: '#38bdf8', rim: '#1d4ed8', trail: '120,200,255', pattern: 'waves', unlock: { stars: 36 } },
-    { id: 'lava', name: 'Lava', core: '#fff1a8', mid: '#ff5a1f', rim: '#7a0a0a', trail: '255,120,40', pattern: 'cracks', unlock: { stars: 48 } },
-    { id: 'smile', name: 'Sonrisa', core: '#fff8c4', mid: '#ffd23f', rim: '#e09400', trail: '255,230,120', pattern: 'face', unlock: { stars: 60 } },
-    { id: 'galaxy', name: 'Galaxia', core: '#e6d4ff', mid: '#7c3aed', rim: '#1e1b4b', trail: '190,140,255', pattern: 'stars', unlock: { stars: 75 } },
-    { id: 'neon', name: 'Neón', core: '#ffffff', mid: '#ff3df2', rim: '#5b21b6', trail: '255,90,240', pattern: 'ring', unlock: { stars: 90 } },
-    { id: 'gold', name: 'Oro', core: '#fffbe6', mid: '#facc15', rim: '#a16207', trail: '255,215,90', pattern: 'shine', unlock: { stars: 105 } },
-    { id: 'rainbow', name: 'Arcoíris', core: '#ffffff', mid: '#f472b6', rim: '#6366f1', trail: 'rainbow', pattern: 'rainbow', unlock: { stars: 120 } },
-    { id: 'calendar', name: 'Constante', core: '#ffe4e6', mid: '#fb7185', rim: '#9f1239', trail: '255,140,160', pattern: 'flame', unlock: { streak: 3 } },
-    { id: 'phoenix', name: 'Fénix', core: '#fff7ed', mid: '#fb923c', rim: '#9a3412', trail: '255,160,60', pattern: 'flame', unlock: { streak: 7 } },
-    { id: 'survivor', name: 'Superviviente', core: '#ecfccb', mid: '#84cc16', rim: '#365314', trail: '170,240,90', pattern: 'cross', unlock: { endless: 8 } },
-    { id: 'legend', name: 'Leyenda', core: '#f5f5f5', mid: '#a3a3a3', rim: '#171717', trail: '230,230,230', pattern: 'eight', unlock: { endless: 20 } },
+    S('classic', 'Clásica', 'common', '#fff3b0', '#ffb627', '#f26a1b', '255,220,120', 'none', { stars: 0 }),
+    S('mint', 'Menta', 'common', '#e9fff6', '#5eead4', '#0f9b8e', '120,255,220', 'none', { stars: 6 }),
+    S('tennis', 'Tenis', 'common', '#fbffc9', '#d9f24a', '#93b315', '220,255,120', 'seam', { stars: 12 }),
+    S('basket', 'Baloncesto', 'common', '#ffd2a1', '#f2842a', '#b4480b', '255,160,80', 'basket', { stars: 18 }),
+    S('watermelon', 'Sandía', 'rare', '#ffd1dc', '#ff4d6d', '#2f9e44', '255,120,150', 'seeds', { stars: 25 }),
+    S('soccer', 'Fútbol', 'common', '#ffffff', '#f1f1f1', '#b9b9b9', '240,240,240', 'soccer', { stars: 30 }),
+    S('beach', 'Playa', 'common', '#ffffff', '#ffffff', '#d9d9d9', '255,210,120', 'beach', { stars: 36 }),
+    S('ocean', 'Océano', 'rare', '#d7f3ff', '#38bdf8', '#1d4ed8', '120,200,255', 'waves', { stars: 42 }),
+    S('lava', 'Lava', 'rare', '#fff1a8', '#ff5a1f', '#7a0a0a', '255,120,40', 'cracks', { stars: 50 }),
+    S('cookie', 'Galleta', 'rare', '#f6d7a7', '#d9a45c', '#9a6327', '230,190,130', 'cookie', { stars: 56 }),
+    S('smile', 'Sonrisa', 'rare', '#fff8c4', '#ffd23f', '#e09400', '255,230,120', 'face', { stars: 62 }),
+    S('moon', 'Luna', 'rare', '#f4f4f8', '#c9cbd6', '#7d8194', '220,220,240', 'moon', { stars: 70 }),
+    S('pixel', 'Píxel', 'rare', '#7cf29a', '#2ecc71', '#1b7a43', '120,255,160', 'pixel', { stars: 78 }),
+    S('galaxy', 'Galaxia', 'epic', '#e6d4ff', '#7c3aed', '#1e1b4b', '190,140,255', 'stars', { stars: 86 }),
+    S('zebra', 'Cebra', 'rare', '#ffffff', '#f4f4f4', '#cfcfcf', '230,230,230', 'zebra', { stars: 94 }),
+    S('neon', 'Neón', 'epic', '#ffffff', '#ff3df2', '#5b21b6', '255,90,240', 'ring', { stars: 100 }),
+    S('eye', 'Ojo', 'epic', '#ffffff', '#f6f6f6', '#d6c9c9', '255,120,120', 'eye', { stars: 108 }),
+    S('planet', 'Planeta', 'epic', '#ffd6a5', '#e86a92', '#5b2a86', '240,150,200', 'planet', { stars: 116 }),
+    S('disco', 'Disco', 'epic', '#ffffff', '#c9d6e8', '#6b7a99', 'rainbow', 'disco', { stars: 124 }),
+    S('gold', 'Oro', 'legend', '#fffbe6', '#facc15', '#a16207', '255,215,90', 'shine', { stars: 132 }),
+    S('circuit', 'Circuito', 'epic', '#6ee7b7', '#047857', '#022c22', '80,255,180', 'circuit', { stars: 140 }),
+    S('rainbow', 'Arcoíris', 'legend', '#ffffff', '#f472b6', '#6366f1', 'rainbow', 'rainbow', { stars: 150 }),
+    S('donut', 'Dónut', 'rare', '#ffe0ec', '#ff8fc0', '#c2185b', '255,150,200', 'donut', { world: 1 }),
+    S('snowball', 'Bola de nieve', 'rare', '#ffffff', '#e8f6ff', '#a8cfe8', '220,240,255', 'snow', { world: 6 }),
+    S('bubble', 'Burbuja', 'epic', 'rgba(255,255,255,0.5)', 'rgba(170,220,255,0.35)', 'rgba(120,160,255,0.6)', '200,230,255', 'bubble', { world: 9 }),
+    S('diamond', 'Diamante', 'legend', '#ffffff', '#9be8ff', '#2a7fbf', '160,230,255', 'diamond', { world: 10 }),
+    S('calendar', 'Constante', 'rare', '#ffe4e6', '#fb7185', '#9f1239', '255,140,160', 'flame', { streak: 3 }),
+    S('phoenix', 'Fénix', 'epic', '#fff7ed', '#fb923c', '#9a3412', '255,160,60', 'flame', { streak: 7 }),
+    S('survivor', 'Superviviente', 'epic', '#ecfccb', '#84cc16', '#365314', '170,240,90', 'cross', { endless: 8 }),
+    S('legend', 'Leyenda', 'legend', '#f5f5f5', '#a3a3a3', '#171717', '230,230,230', 'eight', { endless: 20 }),
   ];
 
   function unlockText(s) {
-    if (s.unlock.stars != null) return s.unlock.stars ? s.unlock.stars + ' ★' : 'Inicial';
-    if (s.unlock.streak) return 'Racha diaria de ' + s.unlock.streak;
-    if (s.unlock.endless) return 'Supervivencia: fase ' + s.unlock.endless;
+    const u = s.unlock;
+    if (u.stars != null) return u.stars ? u.stars + ' ★' : 'Inicial';
+    if (u.world) {
+      const w = BC.WORLDS && BC.WORLDS[u.world - 1];
+      return 'completar el mundo ' + u.world + (w ? ' (' + w.name + ')' : '');
+    }
+    if (u.streak) return 'racha diaria de ' + u.streak;
+    if (u.endless) return 'fase ' + u.endless + ' en supervivencia';
     return '';
   }
 
-  /** stats = {stars, bestStreak, endlessBest} */
+  /** stats = {stars, bestStreak, endlessBest, worldsDone: [bool…]} */
   function isUnlocked(s, stats) {
     const u = s.unlock;
     if (u.stars != null) return stats.stars >= u.stars;
+    if (u.world) return !!(stats.worldsDone && stats.worldsDone[u.world - 1]);
     if (u.streak) return stats.bestStreak >= u.streak;
     if (u.endless) return stats.endlessBest >= u.endless;
     return false;

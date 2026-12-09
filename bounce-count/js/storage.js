@@ -85,7 +85,16 @@
       data.skin = id;
       save();
     },
-    stats: () => ({ stars: Storage.totalStars(), bestStreak: data.daily.bestStreak, endlessBest: data.endless.best }),
+    stats: () => ({
+      stars: Storage.totalStars(),
+      bestStreak: data.daily.bestStreak,
+      endlessBest: data.endless.best,
+      // Mundos con todos sus niveles completados
+      worldsDone: (BC.WORLDS || []).map((_, wi) => {
+        const ls = (BC.LEVELS || []).filter((l) => l.world === wi);
+        return ls.length > 0 && ls.every((l) => (data.stars[l.id] || 0) > 0);
+      }),
+    }),
     /** Devuelve las bolas recién desbloqueadas (y las marca como vistas) */
     newSkins() {
       const ids = BC.Skins.unlockedIds(Storage.stats()).filter((id) => data.seenSkins.indexOf(id) < 0);

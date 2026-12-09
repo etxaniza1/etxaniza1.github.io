@@ -77,22 +77,22 @@
       toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2400);
     },
 
-    /** info = {playLabel, dailyDone, streak, endlessBest, stars, maxStars, skins, skinsTotal, newSkin} */
+    /** info = {playLabel, dailyDone, streak, endlessBest, stars, maxStars, skins, skinsTotal, newSkin, worlds} */
     updateMenu(info) {
       $('playSub').textContent = info.playLabel;
       $('menuStars').textContent = info.stars;
       $('menuStarsMax').textContent = info.maxStars;
       $('levelsStars').textContent = info.stars + ' / ' + info.maxStars;
       $('collStars').textContent = info.stars;
-      const dTile = document.querySelector('[data-action="daily"].tile');
-      dTile.classList.toggle('done', info.dailyDone);
+      $('rowDaily').classList.toggle('done', info.dailyDone);
       $('dailySub').textContent = info.dailyDone
-        ? '✓ Hecho' + (info.streak ? ' · 🔥 ' + info.streak : '')
+        ? 'Completado hoy' + (info.streak ? ' · racha ' + info.streak : '')
         : info.streak
-        ? '🔥 Racha: ' + info.streak
+        ? 'Racha de ' + info.streak + (info.streak === 1 ? ' día' : ' días')
         : '¡Nuevo hoy!';
-      $('endlessSub').textContent = 'Récord: ' + info.endlessBest;
-      $('collSub').textContent = info.skins + ' / ' + info.skinsTotal;
+      $('endlessSub').textContent = 'Récord: ' + info.endlessBest + (info.endlessBest === 1 ? ' fase' : ' fases');
+      $('levelsSub').textContent = info.worlds + ' mundos · ' + info.levels + ' niveles';
+      $('collSub').textContent = info.skins + ' de ' + info.skinsTotal + ' bolas';
       $('collDot').classList.toggle('on', !!info.newSkin);
     },
 
@@ -199,82 +199,151 @@
     },
 
     renderLevels(currentId, onPick) {
-      const list = $('levelGrid');
-      list.innerHTML = '';
-      let currentEl = null;
+      const strip = $('worldStrip');
+      strip.innerHTML = '';
+      const curWorld = (BC.LEVELS[Math.max(0, Math.min(BC.LEVELS.length, currentId) - 1)] || BC.LEVELS[0]).world;
+      UI.selWorld = UI.selWorld != null && UI.keepWorld ? UI.selWorld : curWorld;
+      UI.keepWorld = false;
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
       BC.WORLDS.forEach((w, wi) => {
         const lvls = BC.LEVELS.filter((l) => l.world === wi);
         if (!lvls.length) return;
-        const sec = document.createElement('section');
         const open = BC.Storage.isUnlocked(lvls[0].id);
         const stars = lvls.reduce((a, l) => a + BC.Storage.getStars(l.id), 0);
-        sec.className = 'world' + (open ? '' : ' locked');
-        const icons = ['🌳', '🌵', '⛵', '🌃', '⚙️', '❄️', '🪐', '🌿'];
+        const b = document.createElement('button');
+        b.className = 'world-card' + (open ? '' : ' locked') + (wi === UI.selWorld ? ' selected' : '');
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', wi === UI.selWorld ? 'true' : 'false');
+        b.setAttribute('aria-label', 'Mundo ' + (wi + 1) + ': ' + w.name + (open ? '' : ' (bloqueado)'));
         if (BC.Art) {
-          const aw = BC.Art.world(wi);
-          sec.style.setProperty('--wbg', 'linear-gradient(135deg,' + aw.sky[0] + ',' + aw.ui[1] + ')');
+          const th = BC.Art.thumbnail(wi, 220, 138, dpr);
+          const cv = document.createElement('canvas');
+          cv.width = th.width;
+          cv.height = th.height;
+          cv.getContext('2d').drawImage(th, 0, 0);
+          b.appendChild(cv);
         }
-        sec.innerHTML =
-          '<div class="world-head"><b><span class="wico">' + (icons[wi] || '') + '</span>' + (wi + 1) + '. ' + w.name.toUpperCase() + '</b><span>' + w.desc + ' · ★ ' + stars + '/' + lvls.length * 3 + '</span></div>';
-        const row = document.createElement('div');
-        row.className = 'world-row';
-        lvls.forEach((lv) => {
-          const b = document.createElement('button');
-          const unlocked = BC.Storage.isUnlocked(lv.id);
-          b.className = 'level-btn' + (unlocked ? '' : ' locked') + (lv.id === currentId ? ' current' : '');
-          b.setAttribute('aria-label', 'Nivel ' + lv.id + (unlocked ? '' : ' (bloqueado)'));
-          if (unlocked) {
-            const s = BC.Storage.getStars(lv.id);
-            b.innerHTML =
-              '<span class="num">' + lv.id + '</span>' +
-              '<span class="lb">' + lv.bounces + (lv.bounces === 1 ? ' REB.' : ' REB.') + '</span>' +
-              '<span class="st">' + '<b>★</b>'.repeat(s) + '★'.repeat(3 - s) + '</span>';
-            b.addEventListener('click', () => {
-              BC.Audio.click();
-              onPick(lv.id - 1);
-            });
-          } else {
-            b.innerHTML = LOCK_SVG + '<span class="lb">' + lv.id + '</span>';
-            b.disabled = true;
-          }
-          if (lv.id === currentId) currentEl = b;
-          row.appendChild(b);
+        b.insertAdjacentHTML(
+          'beforeend',
+          '<span class="wc-num">' + (wi + 1) + '</span><span class="wc-txt"><b>' + w.name + '</b><span class="wc-bar"><i style="width:' +
+            Math.round((stars / (lvls.length * 3)) * 100) + '%"></i></span></span>' +
+            (open ? '' : '<span class="wc-lock"><svg><use href="#i-lock"/></svg></span>')
+        );
+        b.addEventListener('click', () => {
+          BC.Audio.click();
+          UI.selWorld = wi;
+          UI.keepWorld = true;
+          UI.renderLevels(currentId, onPick);
         });
-        sec.appendChild(row);
-        list.appendChild(sec);
+        strip.appendChild(b);
       });
-      if (currentEl) setTimeout(() => currentEl.scrollIntoView({ block: 'center' }), 30);
+      // Niveles del mundo elegido
+      const wi = UI.selWorld;
+      const w = BC.WORLDS[wi];
+      const lvls = BC.LEVELS.filter((l) => l.world === wi);
+      const stars = lvls.reduce((a, l) => a + BC.Storage.getStars(l.id), 0);
+      $('wdName').textContent = (wi + 1) + '. ' + w.name;
+      $('wdDesc').textContent = w.desc;
+      $('wdStars').textContent = '★ ' + stars + ' / ' + lvls.length * 3;
+      const grid = $('levelGrid');
+      grid.innerHTML = '';
+      lvls.forEach((lv) => {
+        const b = document.createElement('button');
+        const unlocked = BC.Storage.isUnlocked(lv.id);
+        const s = BC.Storage.getStars(lv.id);
+        b.className = 'level-btn' + (unlocked ? '' : ' locked') + (lv.id === currentId ? ' current' : '') + (s ? ' done' : '');
+        b.setAttribute('aria-label', 'Nivel ' + lv.id + (unlocked ? ', ' + s + ' estrellas' : ' (bloqueado)'));
+        if (unlocked) {
+          let st = '';
+          for (let k = 0; k < 3; k++) st += '<svg class="' + (k < s ? 'on' : '') + '"><use href="#i-star"/></svg>';
+          b.innerHTML = '<span class="num">' + lv.id + '</span><span class="lb">' + lv.bounces + (lv.bounces === 1 ? ' rebote' : ' rebotes') + '</span><span class="st">' + st + '</span>';
+          b.addEventListener('click', () => {
+            BC.Audio.click();
+            onPick(lv.id - 1);
+          });
+        } else {
+          b.innerHTML = '<svg><use href="#i-lock"/></svg><span class="lb">' + lv.id + '</span>';
+          b.disabled = true;
+        }
+        grid.appendChild(b);
+      });
+      const sel = strip.querySelector('.world-card.selected');
+      if (sel) setTimeout(() => sel.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }), 30);
     },
 
-    renderCollection(onSelect) {
+    renderCollection(onSelect, viewId) {
       const grid = $('skinGrid');
       grid.innerHTML = '';
       const stats = BC.Storage.stats();
       const current = BC.Storage.skin;
+      UI.viewSkin = viewId || UI.viewSkin || current;
+      const RC = { common: '#d7dbe8', rare: '#4cc9f0', epic: '#a78bfa', legend: '#ffc93c' };
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
       BC.Skins.list.forEach((sk) => {
         const unlocked = BC.Skins.isUnlocked(sk, stats);
         const b = document.createElement('button');
-        b.className = 'skin' + (unlocked ? '' : ' locked') + (sk.id === current ? ' selected' : '');
+        b.className = 'skin' + (unlocked ? '' : ' locked') + (sk.id === current ? ' selected' : '') + (sk.id === UI.viewSkin ? ' viewing' : '');
+        b.style.setProperty('--rc', RC[sk.rarity] || 'transparent');
         const cv = document.createElement('canvas');
-        const dpr = Math.min(root.devicePixelRatio || 1, 2);
         cv.width = 64 * dpr;
         cv.height = 64 * dpr;
         const c = cv.getContext('2d');
         c.scale(dpr, dpr);
-        BC.Renderer.drawBallSkin(c, 30, 30, 24, sk, 0, null);
+        BC.Renderer.drawBallSkin(c, 32, 32, 26, sk, 0, null, true);
         b.appendChild(cv);
-        b.insertAdjacentHTML('beforeend', '<b>' + sk.name + '</b><small>' + (unlocked ? (sk.id === current ? 'En uso' : 'Elegir') : '🔒 ' + BC.Skins.unlockText(sk)) + '</small>');
+        b.insertAdjacentHTML('beforeend', '<small>' + sk.name + '</small>' + (unlocked ? '' : '<span class="lk"><svg><use href="#i-lock"/></svg></span>'));
         b.setAttribute('aria-label', sk.name + (unlocked ? '' : ' (bloqueada: ' + BC.Skins.unlockText(sk) + ')'));
         b.addEventListener('click', () => {
-          if (!unlocked) {
-            UI.toast('Se desbloquea con: ' + BC.Skins.unlockText(sk));
-            return;
-          }
           BC.Audio.click();
-          onSelect(sk.id);
+          UI.viewSkin = sk.id;
+          UI.renderCollection(onSelect);
         });
         grid.appendChild(b);
       });
+      // Vista previa
+      const sk = BC.Skins.get(UI.viewSkin);
+      const unlocked = BC.Skins.isUnlocked(sk, stats);
+      const rn = { common: 'Común', rare: 'Rara', epic: 'Épica', legend: 'Legendaria' };
+      $('skinName').textContent = sk.name;
+      const rEl = $('skinRarity');
+      rEl.textContent = rn[sk.rarity] || 'Común';
+      rEl.className = 'rarity r-' + (sk.rarity || 'common');
+      $('skinUnlock').textContent = unlocked ? (sk.id === current ? 'En uso' : 'Desbloqueada') : 'Se desbloquea con: ' + BC.Skins.unlockText(sk);
+      const use = $('btnUseSkin');
+      use.style.display = unlocked && sk.id !== current ? '' : 'none';
+      use.onclick = () => {
+        BC.Audio.click();
+        onSelect(sk.id);
+      };
+      UI.startPreview(sk, !unlocked);
+    },
+
+    /** Bola girando en la vista previa de la colección */
+    startPreview(sk, locked) {
+      const cv = $('skinPreview');
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      cv.width = 200 * dpr;
+      cv.height = 200 * dpr;
+      const c = cv.getContext('2d');
+      cancelAnimationFrame(UI._pv);
+      const t0 = performance.now();
+      const loop = (now) => {
+        if (document.body.dataset.screen !== 'collection') return;
+        const t = (now - t0) / 1000;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, 200, 200);
+        const y = 92 - Math.abs(Math.sin(t * 2.4)) * 22;
+        const sq = Math.max(0, 1 - Math.abs(Math.sin(t * 2.4)) * 6);
+        c.fillStyle = 'rgba(10,5,30,' + (0.35 - (92 - y) / 140).toFixed(3) + ')';
+        c.beginPath();
+        c.ellipse(100, 168, 46 - (92 - y) * 0.5, 9, 0, 0, Math.PI * 2);
+        c.fill();
+        if (locked) c.filter = 'grayscale(1) brightness(0.6)';
+        BC.Renderer.drawBallSkin(c, 100, y + 30, 56, sk, t * 1.6, { k: sq * 0.5, nx: 0, ny: 1 }, true);
+        c.filter = 'none';
+        UI._pv = requestAnimationFrame(loop);
+      };
+      UI._pv = requestAnimationFrame(loop);
     },
 
     hudHeight() {

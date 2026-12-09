@@ -162,6 +162,46 @@
     "Gran maestro": {
       "angle": 9,
       "power": 0.976
+    },
+    "Brisa": {
+      "angle": 32.5,
+      "power": 0.366
+    },
+    "Corriente": {
+      "angle": 151,
+      "power": 0.746
+    },
+    "Ascenso": {
+      "angle": 54,
+      "power": 0.456
+    },
+    "Contraviento": {
+      "angle": 58.5,
+      "power": 0.886
+    },
+    "Tornado": {
+      "angle": -4,
+      "power": 0.496
+    },
+    "Bumper": {
+      "angle": -60.5,
+      "power": 0.806
+    },
+    "Triángulo": {
+      "angle": -55,
+      "power": 0.896
+    },
+    "Máquina": {
+      "angle": -127,
+      "power": 0.496
+    },
+    "Carambola": {
+      "angle": 66,
+      "power": 0.846
+    },
+    "Leyenda": {
+      "angle": 112.5,
+      "power": 0.956
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);
