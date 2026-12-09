@@ -9,19 +9,44 @@ export const TEAMS = [
   { name: 'Amarillo', hex: 0xfacc15, css: '#facc15', dark: '#713f12', light: '#fef08a' },
 ];
 
-// Personajes (cada uno es un GLB de assets/models/models.json).
+// Personajes: ver CHARACTERS más abajo.
 // hp: vida en los duelos · spd: velocidad en peleas · ability: habilidad (botón K) · perk: ventaja pasiva
+// ventajas pasivas (perk) de los personajes
+const PERKS = {
+  mecha: { perkName: 'Mecha corta', perkDesc: '+20 % de daño con armas explosivas.' },
+  piernas: { perkName: 'Piernas turbo', perkDesc: 'Avanza +1 casilla en cada tirada.' },
+  furia: { perkName: 'Furia', perkDesc: '+30 % de daño con menos de la mitad de vida.' },
+  mordisco: { perkName: 'Mordisco', perkDesc: 'Al ganar un duelo roba el doble de monedas.' },
+  blindaje: { perkName: 'Blindaje', perkDesc: 'Recibe un 20 % menos de daño.' },
+  tanque: { perkName: 'Tanque', perkDesc: 'Mucha vida, pero lento.' },
+  pinchos: { perkName: 'Pinchos', perkDesc: 'Las trampas no le afectan.' },
+  suerte: { perkName: 'Suerte de lagarto', perkDesc: 'Las cajas le dan mejores rarezas.' },
+  magia: { perkName: 'Magia', perkDesc: 'Empieza la partida con un arma Rara.' },
+};
+// Personajes: los de Beast Strikers (GLB con esqueleto y animaciones en assets/bs/<clave>_anim.glb, bs: true)
 export const CHARACTERS = [
-  { key: 'chispa', name: 'Chispa', hp: 95, spd: 1.05, ability: 'tirador', perk: 'mecha', perkName: 'Mecha corta', perkDesc: '+20 % de daño con armas explosivas.' },
-  { key: 'sprint', name: 'Sprint', hp: 90, spd: 1.15, ability: 'toro', perk: 'piernas', perkName: 'Piernas turbo', perkDesc: 'Avanza +1 casilla en cada tirada.' },
-  { key: 'oni', name: 'Oni', hp: 105, spd: 1.0, ability: 'toro', perk: 'furia', perkName: 'Furia', perkDesc: '+30 % de daño con menos de la mitad de vida.' },
-  { key: 'tibu', name: 'Tibu', hp: 110, spd: 1.0, ability: 'toro', perk: 'mordisco', perkName: 'Mordisco', perkDesc: 'Al ganar un duelo roba el doble de monedas.' },
-  { key: 'robi', name: 'Robi', hp: 100, spd: 0.95, ability: 'nube', perk: 'blindaje', perkName: 'Blindaje', perkDesc: 'Recibe un 20 % menos de daño.' },
-  { key: 'bloque', name: 'Bloque', hp: 135, spd: 0.85, ability: 'toro', perk: 'tanque', perkName: 'Tanque', perkDesc: 'Mucha vida, pero lento.' },
-  { key: 'pincho', name: 'Pincho', hp: 95, spd: 1.05, ability: 'zarza', perk: 'pinchos', perkName: 'Pinchos', perkDesc: 'Las trampas no le afectan.' },
-  { key: 'gecko', name: 'Gecko', hp: 90, spd: 1.1, ability: 'zarza', perk: 'suerte', perkName: 'Suerte de lagarto', perkDesc: 'Las cajas le dan mejores rarezas.' },
-  { key: 'merlin', name: 'Merlín', hp: 95, spd: 1.0, ability: 'nube', perk: 'magia', perkName: 'Magia', perkDesc: 'Empieza la partida con un arma Rara.' },
-];
+  ['conazo', 'Conazo', 100, 1.0, 'toro', 'furia'],
+  ['calcetrol', 'Calcetrol', 95, 1.1, 'tirador', 'piernas'],
+  ['buton', 'Butón', 125, 0.88, 'nube', 'tanque'],
+  ['gecko', 'Gecko', 90, 1.1, 'zarza', 'suerte'],
+  ['turtobola', 'Turtobola', 130, 0.85, 'nube', 'blindaje'],
+  ['conejo', 'Conejo Antena', 90, 1.15, 'tirador', 'piernas'],
+  ['carnero', 'DJ Carnero', 105, 1.0, 'toro', 'mecha'],
+  ['pepi', 'Pepi', 95, 1.05, 'zarza', 'pinchos'],
+  ['mofeta', 'Badger Mofeta', 100, 1.0, 'zarza', 'furia'],
+  ['pantera', 'Pantera', 95, 1.15, 'toro', 'mordisco'],
+  ['murcielago', 'Murciélago', 90, 1.1, 'tirador', 'mordisco'],
+  ['ladri', 'Ladri', 120, 0.9, 'toro', 'tanque'],
+  ['tubi', 'Tubi', 100, 1.0, 'tirador', 'mecha'],
+  ['rubibot', 'Rubibot', 105, 0.95, 'nube', 'blindaje'],
+  ['frogetto', 'Frogetto', 95, 1.0, 'nube', 'magia'],
+  ['zora', 'Zora', 95, 1.1, 'tirador', 'furia'],
+  ['tiburon', 'Tiburón', 110, 1.0, 'toro', 'mordisco'],
+  ['mushom', 'Mushom', 95, 1.0, 'zarza', 'magia'],
+  ['cacutu', 'Cacutu', 100, 0.95, 'zarza', 'pinchos'],
+  ['kaledy', 'Kaledy', 100, 1.05, 'tirador', 'suerte'],
+  ['dante', 'Dante', 100, 1.05, 'toro', 'piernas'],
+].map(([key, name, hp, spd, ability, perk]) => ({ key, name, hp, spd, ability, perk, bs: true, ...PERKS[perk] }));
 export const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.key, c]));
 export const ABILITIES = {
   tirador: { name: 'Ráfaga' },

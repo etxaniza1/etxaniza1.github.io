@@ -8,8 +8,57 @@ import { TEAMS, CHARACTERS } from './data.js';
 import { autoRig, instantiate, Animator } from './rig.js';
 import { toToon, toon, addOutline } from './toon.js';
 import { SEAT_Y } from './cars.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { applyToon, ensureSmoothN } from './bstoon.js';
 
 const rigs = {};
+// personajes de Beast Strikers: GLB con esqueleto y animaciones reales (assets/bs/<clave>_anim.glb)
+const BS = {};
+export const hasBS = key => !!BS[key];
+const LOOPS = /^(Idle|Walk|Run|Dribble|GK_Idle|Celebrate)$/;
+// estado del juego -> animación del GLB (null = se queda la que hay y se mueve el brazo por código)
+const CLIP = { idle: 'Idle', run: 'Run', jump: 'GK_Jump', dash: 'Tackle', cast: 'Header', victory: 'Celebrate', tumble: 'GK_Dive_L', sad: 'Idle', shoot: null, punch: null, hit: null };
+async function loadBS(loader, keys, onProgress) {
+  let done = 0;
+  await Promise.all(keys.map(k => new Promise(res => {
+    loader.load('assets/bs/' + k + '_anim.glb?v=' + (window.__APP_V || 1), g => {
+      const sc = g.scene; sc.updateWorldMatrix(true, true);
+      const box = new THREE.Box3();
+      sc.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); const bb = o.boundingBox.clone(); bb.applyMatrix4(o.matrixWorld); box.union(bb); ensureSmoothN(o.geometry); } });   // caja con el esqueleto aplicado
+      let hipsY = (box.max.y - box.min.y) * 0.45;
+      sc.traverse(o => { if (o.isBone && o.name === 'hips') hipsY = o.getWorldPosition(new THREE.Vector3()).y - box.min.y; });
+      BS[k] = { gltf: g, height: box.max.y - box.min.y, minY: box.min.y, hipsY };
+      done++; onProgress && onProgress(done / keys.length); res();
+    }, undefined, err => { console.warn('GLB no cargado', k, err); done++; res(); });
+  })));
+}
+// --- ayudas de huesos (de Beast Riders): girar un hueso para que su hijo apunte a un sitio, e IK de 2 huesos
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+const wpos = (o, out) => o.getWorldPosition(out);
+function aim(bone, child, target) {
+  bone.updateWorldMatrix(true, true);
+  const p = wpos(bone, new THREE.Vector3()), c = wpos(child, new THREE.Vector3());
+  const cur = c.sub(p), des = target.clone().sub(p);
+  if (des.lengthSq() < 1e-10 || cur.lengthSq() < 1e-10) return;
+  _q1.setFromUnitVectors(cur.normalize(), des.normalize());
+  bone.getWorldQuaternion(_q2); _q2.premultiply(_q1);
+  bone.parent.getWorldQuaternion(_q3); _q3.invert();
+  bone.quaternion.copy(_q3.multiply(_q2));
+  bone.updateWorldMatrix(false, true);
+}
+function aimDir(bone, child, dir) { bone.updateWorldMatrix(true, true); aim(bone, child, wpos(bone, new THREE.Vector3()).add(dir)); }
+function ik2(a, b, c, target, hint) {
+  a.updateWorldMatrix(true, true);
+  const A = wpos(a, new THREE.Vector3()), B = wpos(b, new THREE.Vector3()), Cc = wpos(c, new THREE.Vector3());
+  const la = A.distanceTo(B), lb = B.distanceTo(Cc);
+  const dv = target.clone().sub(A); let d = dv.length(); const dir = dv.normalize();
+  d = Math.min(d, (la + lb) * 0.985); d = Math.max(d, Math.abs(la - lb) + 1e-3);
+  const cosA = (la * la + d * d - lb * lb) / (2 * la * d), sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const h = hint.clone().sub(dir.clone().multiplyScalar(hint.dot(dir))).normalize();
+  const knee = A.clone().add(dir.clone().multiplyScalar(la * cosA)).add(h.multiplyScalar(la * sinA));
+  aim(a, b, knee);
+  aim(b, c, A.clone().add(dir.multiplyScalar(d)));
+}
 
 export async function loadModels(onProgress) {
   let manifest = {};
@@ -20,16 +69,19 @@ export async function loadModels(onProgress) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const used = new Set(CHARACTERS.map(c => c.key));
-  const ids = Object.keys(manifest).filter(k => used.has(k));
+  const bsKeys = CHARACTERS.filter(c => c.bs).map(c => c.key);
+  const bsJob = loadBS(loader, bsKeys, p => onProgress && onProgress(p));
+  const ids = Object.keys(manifest).filter(k => used.has(k) && !bsKeys.includes(k));
   let done = 0;
   await Promise.all(ids.map(id => new Promise(res => {
     loader.load('assets/models/' + manifest[id] + '?v=' + (window.__APP_V || 1), g => {
       // se respeta el material original del GLB (sin toon ni contorno)
       try { rigs[id] = autoRig(g.scene); } catch (e) { console.warn('Auto-rig falló', id, e); }
-      done++; onProgress && onProgress(done / ids.length); res();
+      done++; res();
     }, undefined, err => { console.warn('GLB no cargado', id, err); done++; res(); });
   })));
-  return Object.keys(rigs);
+  await bsJob;
+  return Object.keys(rigs).concat(Object.keys(BS));
 }
 
 const mat = (color, extra = {}) => toon(color, extra);
@@ -60,7 +112,8 @@ export class Character {
     const blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; this.root.add(blob);
     const rig = rigs[key];
-    if (rig) {
+    if (BS[key]) this.buildBS(key, height);
+    else if (rig) {
       this.inst = instantiate(rig, height);
       this.body.add(this.inst.mesh);
       this.anim = new Animator(this.inst);
@@ -76,15 +129,95 @@ export class Character {
     this.flashT = 0; this.sq = 0; this.sqv = 0;
     this.state = 'idle';
   }
-  set(state, speed = 1) { this.state = state; if (this.anim) this.anim.set(state, speed); }
+  // ---- personaje de Beast Strikers ----
+  buildBS(key, height) {
+    const base = BS[key];
+    const model = SkeletonUtils.clone(base.gltf.scene);
+    const s = height / base.height; model.scale.setScalar(s); model.position.y = -base.minY * s;
+    this.meshes = applyToon(model);
+    this.body.add(model);
+    const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    this.bones = bones; this.model = model; this.hipsH = base.hipsY * s;
+    this.mixer = new THREE.AnimationMixer(model); this.actions = {};
+    for (const clip of base.gltf.animations) {
+      const a = this.mixer.clipAction(clip);
+      if (!LOOPS.test(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      this.actions[clip.name] = a;
+    }
+    this.anim = { sitting: false, aim: false, steer: 0 };   // banderas que usan coches y armas
+    this.cur = null; this.play('Idle', 0);
+    this.mixer.update(Math.random() * 2);
+    this.swingT = 0; this.hitT = 0;
+  }
+  play(name, fade = 0.15, restart = false, ts = 1) {
+    const next = this.actions && this.actions[name]; if (!next) return;
+    next.setEffectiveTimeScale(ts);
+    if (this.cur === name && !restart) return;
+    const prev = this.cur ? this.actions[this.cur] : null;
+    next.reset(); next.setEffectiveTimeScale(ts); next.setEffectiveWeight(1);
+    if (prev && prev !== next && fade > 0) { next.fadeIn(fade); prev.fadeOut(fade); } else if (prev && prev !== next) prev.stop();
+    next.play(); this.cur = name;
+  }
+  set(state, speed = 1) {
+    const changed = state !== this.state; this.state = state;
+    if (this.mixer) {
+      if (state === 'punch' && changed) this.swingT = 0.32;
+      if (state === 'hit' && changed) this.hitT = 0.3;
+      if (this.anim.sitting) { this.play('Idle', 0.2); return; }
+      const c = CLIP[state];
+      if (c === null) { if (this.cur !== 'Run' && this.cur !== 'Idle') this.play('Idle', 0.12); return; }
+      this.play(c, state === 'run' ? 0.18 : 0.12, changed && !LOOPS.test(c), state === 'sad' ? 0.45 : state === 'run' ? Math.max(0.7, speed) : 1);
+      return;
+    }
+    if (this.anim) this.anim.set(state, speed);
+  }
+  // por encima de la animación: brazo con el arma, golpe, sentado al volante
+  poseBS(dt) {
+    const b = this.bones; if (!b.hips) return;
+    this.root.updateMatrixWorld(true);
+    const q = this.root.getWorldQuaternion(new THREE.Quaternion());
+    const W = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q);
+    const st = this.state, busy = st === 'victory' || st === 'tumble' || st === 'dash';
+    if (this.hitT > 0 && b.spine) { this.hitT -= dt; const k = Math.max(0, this.hitT / 0.3); b.spine.rotateX(-0.5 * k); }
+    if (this.anim.sitting) {
+      const h = this.height;
+      if (b.spine && b.head) aimDir(b.spine, b.head, W(0, 1, 0.18 + Math.abs(this.anim.steer) * 0.05));
+      for (const [sd, sx] of [['L', 1], ['R', -1]]) {
+        const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
+        if (th && sh && ft) {
+          const tp = wpos(th, new THREE.Vector3()), fwd = W(0, 0, 1);
+          const foot = tp.clone().add(fwd.multiplyScalar(h * 0.34)).add(W(sx * h * 0.04, -h * 0.2, 0));
+          ik2(th, sh, ft, foot, W(sx * 0.2, 1, 0.6));
+        }
+        const ua = b['upperarm_' + sd], fa = b['forearm_' + sd], hd = b['hand_' + sd];
+        if (ua && fa && hd && !busy) {
+          const sp = wpos(b.spine || b.hips, new THREE.Vector3());
+          const st2 = this.anim.steer * 0.08 * h;
+          const grip = sp.add(W(sx * h * 0.13, h * 0.12 + sx * st2, h * 0.3));
+          ik2(ua, fa, hd, grip, W(sx * 0.9, -0.6, -0.2));
+        }
+      }
+      return;
+    }
+    const ua = b.upperarm_R, fa = b.forearm_R, hd = b.hand_R;
+    if (!ua || !fa || !hd || busy) return;
+    if (this.swingT > 0) {   // golpe con el arma: de arriba atrás a abajo delante
+      this.swingT -= dt; const k = 1 - Math.max(0, this.swingT) / 0.32, a = -1.9 + k * 3.2;
+      const d = W(-0.25, Math.cos(a) * 0.9, Math.sin(a) + 0.4);
+      aimDir(ua, fa, d); aimDir(fa, hd, d);
+    } else if (this.anim.aim) {   // arma de fuego: brazo derecho estirado al frente
+      const d = W(-0.12, -0.05, 1); aimDir(ua, fa, d); aimDir(fa, hd, d);
+    }
+  }
   // coge un objeto (arma) con la mano derecha: sigue a la mano en cada animación
   hold(obj, aim = false) {
     if (this.held && this.held !== obj) this.held.removeFromParent();
     this.held = obj; this.holdOff = this.holdOff || new THREE.Vector3();
     if (this.anim) this.anim.aim = !!(obj && aim);
     if (!obj) return;
+    if (this.mixer && !obj.userData.bsScaled) { obj.scale.multiplyScalar(0.72); obj.userData.bsScaled = true; }   // personajes más rechonchos: arma algo más pequeña
     this.root.add(obj);
-    if (this.handOff === undefined) {
+    if (this.handOff === undefined && !this.mixer) {
       const rig = this.inst && this.inst.rig, ai = rig && rig.armInfo;
       const e = ai && ai.hand && rig.defs.find(d => d[0] === 'elbowR');
       this.handOff = e ? new THREE.Vector3(ai.hand[1][0] - e[2][0], ai.hand[1][1] - e[2][1], ai.hand[1][2] - e[2][2]) : null;
@@ -94,7 +227,10 @@ export class Character {
   placeHeld() {
     const o = this.held; if (!o || !o.parent) return;
     const v = this._hv || (this._hv = new THREE.Vector3());
-    if (this.handOff && this.inst.bones.elbowR) {
+    if (this.bones && this.bones.hand_R) {
+      this.root.updateMatrixWorld(true);
+      this.bones.hand_R.getWorldPosition(v); this.root.worldToLocal(v);
+    } else if (this.handOff && this.inst.bones.elbowR) {
       this.root.updateMatrixWorld(true);
       v.copy(this.handOff); this.inst.bones.elbowR.localToWorld(v); this.root.worldToLocal(v);
     } else v.set(0.34, 0.5, 0.12).multiplyScalar(this.height);   // sin brazos: a un lado del cuerpo
@@ -103,17 +239,19 @@ export class Character {
   // sentarse en un coche (car: malla del coche ya añadida a root, s: su escala)
   sit(car, s = 0.8) {
     const seat = (car && car.userData.seat) || { y: SEAT_Y, z: 0 };
-    const hip = this.inst ? this.inst.rig.crotch * this.height : this.height * 0.3;
-    this.body.position.set(0, seat.y * s - hip * 0.8, seat.z * s);
+    const hip = this.mixer ? this.hipsH * 0.9 : this.inst ? this.inst.rig.crotch * this.height * 0.8 : this.height * 0.24;
+    this.body.position.set(0, seat.y * s - hip, seat.z * s);
     this.seatPos = this.body.position.clone();
     if (car) car.userData.rider = this;
     if (this.anim) this.anim.sitting = true;
+    if (this.mixer) this.play('Idle', 0.1);
   }
-  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } }
+  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } if (this.mixer) this.play('Idle', 0.15); }
   // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
   squash(k = 0.35) { this.sqv -= k * 14; }
   update(dt) {
-    if (this.anim) this.anim.update(dt);
+    if (this.mixer) { this.mixer.update(dt); this.poseBS(dt); }
+    else if (this.anim) this.anim.update(dt);
     if (this.sq !== 0 || this.sqv !== 0) {
       this.sqv += (-this.sq * 260 - this.sqv * 14) * Math.min(dt, 0.033); this.sq += this.sqv * Math.min(dt, 0.033);
       if (Math.abs(this.sq) < 0.002 && Math.abs(this.sqv) < 0.02) { this.sq = 0; this.sqv = 0; }
@@ -125,15 +263,22 @@ export class Character {
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0 && Math.floor(this.flashT * 30) % 2 === 0;
-      for (const m of this.meshes) if (m.material.emissive) { m.material.emissive.setHex(on ? 0xffffff : 0x000000); m.material.emissiveIntensity = on ? 1 : 1; }
+      for (const m of this.meshes) {
+        if (m.material.userData && m.material.userData.toonU) m.material.userData.toonU.uFlash.value = on ? 0.75 : 0;
+        else if (m.material.emissive) { m.material.emissive.setHex(on ? 0xffffff : 0x000000); m.material.emissiveIntensity = 1; }
+      }
     }
   }
   // parpadeo blanco al recibir daño (clona el material para no afectar a otros)
   flash(t = 0.25) {
-    if (!this.ownMat) { for (const m of this.meshes) m.material = m.material.clone(); this.ownMat = true; }
+    if (!this.ownMat && !this.mixer) { for (const m of this.meshes) m.material = m.material.clone(); this.ownMat = true; }
     this.flashT = t;
   }
-  dispose() { this.root.removeFromParent(); if (this.ownMat) for (const m of this.meshes) m.material.dispose(); }
+  dispose() {
+    this.root.removeFromParent();
+    if (this.mixer) { this.mixer.stopAllAction(); for (const m of this.meshes) m.material.dispose(); }
+    if (this.ownMat) for (const m of this.meshes) m.material.dispose();
+  }
 }
 
 function buildProcedural(body, ci, team, height) {

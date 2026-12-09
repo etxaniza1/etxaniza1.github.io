@@ -2,7 +2,7 @@
 import { WEAPONS, CARS } from './data.js';
 
 const KEY = 'parchisArenaProfile';
-const DEF = () => ({ weapons: WEAPONS.filter(w => w.rarity === 'comun').map(w => w.id), cars: ['cortacesped'], wins: 0, games: 0, char: 'chispa', weapon: 'petardos', car: null, goal: 2, mode: 'normal' });
+const DEF = () => ({ weapons: WEAPONS.filter(w => w.rarity === 'comun').map(w => w.id), cars: ['cortacesped'], wins: 0, games: 0, char: 'conazo', weapon: 'petardos', car: null, goal: 2, mode: 'normal' });
 
 export const profile = (() => {
   let p = DEF();
