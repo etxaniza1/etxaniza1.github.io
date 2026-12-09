@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonPatch, ensureSmoothN, OUTLINE_MAT } from './bstoon.js';
+import { itemModel } from './items.js';
 
 // ---- materiales: sombreado de 2 tonos como los personajes + brillo, reflejos y borde de luz según el tipo ----
 // tipos: paint (pintura brillante), metal (cromado con horizonte), plastic, rubber, glass (cristal), glow (luces)
@@ -756,9 +757,179 @@ const EXTRA = {
   },
 };
 
+// ================= vehículos con el GLB de Tripo cortado en piezas =================
+// El GLB es una sola malla: se reparte cada triángulo según dónde cae (ruedas, manillar, carrocería)
+// y así se ve igual que en Tripo pero con ruedas que giran, dirección, suspensión e inclinación.
+// Medidas en unidades del juego (largo 1,9, +Z delante, suelo y=0).
+const GLB = {
+  petardogt: { kind: 'car', wheels: [{ x: 0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: -0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: 0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }, { x: -0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }],
+    seat: [0, 0.5, -0.18], wheel: [0, 0.68, 0.18, 0.1], pedals: [0.36, 0.5], pose: { lean: 0.05 } },
+  monster: { kind: 'car', wheels: [{ x: 0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: -0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: 0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }, { x: -0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }],
+    seat: [0, 0.86, -0.14], wheel: [0, 1.12, 0.2, 0.12], pedals: [0.86, 0.35], pose: {} },
+  neon: { kind: 'car', wheels: [{ x: 0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: -0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: 0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }, { x: -0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }],
+    seat: [0, 0.39, -0.09], wheel: [0, 0.56, 0.24, 0.09], pedals: [0.28, 0.55], pose: { lean: 0 } },
+};
+const _v3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _m3 = new THREE.Matrix3();
+function glbVehicle(id) {
+  const cfg = GLB[id], src = cfg && itemModel('car_' + id);
+  if (!src) return null;
+  src.updateMatrixWorld(true);
+  const v = newVehicle(cfg.kind), u = v.userData, L = u.lean, B = u.body;
+  const parts = [];   // { test(c), node, o: origen del nodo en coordenadas del vehículo }
+  let head = null, st = null;
+  if (cfg.head) {   // moto: eje de dirección inclinado → horquilla, rueda delantera y manillar
+    const fw = cfg.wheels.find(w => w.front);
+    head = grp(L, ...cfg.head); const dz = fw.z - cfg.head[2], dy = fw.y - cfg.head[1];
+    head.rotation.x = -Math.asin(dz / Math.hypot(dz, dy));
+    st = grp(head); u.steer.push({ n: st, k: 0.5 }); head.updateWorldMatrix(true, false);
+  }
+  for (const w of cfg.wheels) {
+    let pivot;
+    if (w.front && st) {   // la rueda va dentro de la dirección, en su sitio y vertical
+      const local = head.worldToLocal(new THREE.Vector3(w.x, w.y, w.z));   // head aún sin padre con transformaciones
+      pivot = grp(st, local.x, local.y, local.z); pivot.rotation.x = -head.rotation.x;
+    } else pivot = grp(L, w.x, w.y, w.z);
+    const spin = grp(pivot);
+    u.wheels.push({ n: spin, r: w.r });
+    if (w.front && !st) u.steer.push({ n: pivot, k: 0.42 });
+    const hw = w.hw ?? w.w / 2;   // cubo más estrecho que el neumático: así el escape o la horquilla no giran
+    const inW = c => { const d = Math.hypot(c.y - w.y, c.z - w.z), dx = Math.abs(c.x - w.x); return d < w.r * (w.tol || 1.1) && (dx < hw || (dx < w.w / 2 && d > w.r * 0.6)); };
+    // los 3 vértices dentro: los triángulos grandes del guardabarros no giran
+    parts.push({ test: (c, T) => inW(c) && T.every(inW), node: spin, o: new THREE.Vector3(w.x, w.y, w.z) });
+  }
+  if (cfg.bars) {   // manillar: lo que está arriba y delante, a los lados
+    const b = cfg.bars, bar = grp(st); const hp = new THREE.Vector3(...cfg.head);
+    bar.rotation.x = -head.rotation.x;
+    parts.push({ test: c => c.y > b.y0 && c.z > b.z0 && c.z < b.z1 && Math.abs(c.x) > b.ax, node: bar, o: hp });
+    u.grips = cfg.grips.map(g => { const m = new THREE.Object3D(); m.position.set(g[0] - hp.x, g[1] - hp.y, g[2] - hp.z); bar.add(m); return m; });
+  }
+  parts.push({ test: () => true, node: B, o: new THREE.Vector3() });
+  // reparto de triángulos
+  const buckets = parts.map(() => new Map());   // material → { p: [], n: [], uv: [] }
+  src.traverse(mesh => {
+    if (!mesh.isMesh || mesh.userData.outline) return;
+    const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index;
+    const M = mesh.matrixWorld; _m3.getNormalMatrix(M);
+    const tri = idx ? idx.count / 3 : pos.count / 3, mat0 = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const vi = (t, k) => idx ? idx.getX(t * 3 + k) : t * 3 + k;
+    const P3 = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], c = new THREE.Vector3();
+    for (let t = 0; t < tri; t++) {
+      for (let k = 0; k < 3; k++) P3[k].fromBufferAttribute(pos, vi(t, k)).applyMatrix4(M);
+      c.copy(P3[0]).add(P3[1]).add(P3[2]).multiplyScalar(1 / 3);
+      const pi = parts.findIndex(p => p.test(c, P3)), part = parts[pi];
+      let b = buckets[pi].get(mat0); if (!b) { b = { p: [], n: [], uv: [] }; buckets[pi].set(mat0, b); }
+      for (let k = 0; k < 3; k++) {
+        const i = vi(t, k);
+        b.p.push(P3[k].x - part.o.x, P3[k].y - part.o.y, P3[k].z - part.o.z);
+        if (nor) { _n3.fromBufferAttribute(nor, i).applyMatrix3(_m3).normalize(); b.n.push(_n3.x, _n3.y, _n3.z); }
+        if (uv) b.uv.push(uv.getX(i), uv.getY(i));
+      }
+    }
+  });
+  buckets.forEach((bm, pi) => bm.forEach((b, m) => {
+    if (!b.p.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+    if (b.n.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); else g.computeVertexNormals();
+    if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    ensureSmoothN(g); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = true;
+    const ol = new THREE.Mesh(g, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; mesh.add(ol);
+    parts[pi].node.add(mesh);
+  }));
+  // piloto: asiento, manos (manillar o volante que gira) y pies
+  u.seatM = mark(B, ...cfg.seat);
+  if (cfg.wheel) {   // volante invisible que gira: las manos lo siguen
+    const [x, y, z, R] = cfg.wheel, base = grp(B, x, y, z); base.rotation.x = 0.55; const rot = grp(base);
+    u.wheelRot.push({ n: rot, k: 1.6 }); u.grips = [mark(rot, R, R * 0.1, 0), mark(rot, -R, R * 0.1, 0)];
+  }
+  if (cfg.pedals) pedals(u, B, cfg.pedals[0], cfg.pedals[1], 0.11);
+  if (cfg.pegs) u.pegs = cfg.pegs.map(p => mark(B, ...p));
+  u.pose = { ...CARPOSE, ...cfg.pose }; if (cfg.kind === 'bike') u.leanMax = 0.6;
+  u.glb = true;
+  return v;
+}
+
+// ---- GLB por piezas (Tripo con piezas sueltas) ----
+// Cada nodo se llama <rol>_<n>: w0, w1… = rueda (gira; delante si z > 0), h = manillar, s = horquilla/guardabarros
+// (giran con la dirección), b = carrocería. Lo prepara el script de separación: frente +Z, largo 1,9, suelo y=0.
+const PARTS = {
+  motofutura: { kind: 'bike', seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
+    pose: { lean: 0.85, knee: [0.6, 0.2, 1], elbow: [1, -0.4, -0.3], lookUp: 0.15 } },
+  fantasma: { kind: 'bike', seat: [0, 0.8, -0.3], pegs: [[0.28, 0.4, -0.12], [-0.28, 0.4, -0.12]],
+    pose: { lean: 0.35, knee: [0.6, 0.3, 1], elbow: [1, -0.4, -0.3], lookUp: 0.05 } },
+  vespa: { kind: 'bike', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
+    pose: { lean: 0.1, knee: [0.4, 0.8, 0.6], elbow: [1, -0.4, -0.3], lookUp: 0 } },
+  cojin: { kind: 'car', seat: [0, 0.9, 0.14], pedals: [0.5, 0.62], pose: { lean: 0.02 }, arms: [[0.4, 1.05, 0.25], [-0.4, 1.05, 0.25]],
+    flames: [[0, 0.97, -0.95, 0.09, 0.3], [0, 0.66, -0.95, 0.09, 0.3]] },
+};
+const _bx = new THREE.Box3(), _mw = new THREE.Matrix4();
+function partsBox(list) { const b = new THREE.Box3(); for (const m of list) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(_bx.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } return b; }
+function glbParts(id) {
+  const src = itemModel('car_' + id);
+  if (!src) return null;
+  src.updateMatrixWorld(true);
+  const groups = {};
+  src.traverse(o => { if (o.isMesh && !o.userData.outline) { const r = (o.name.match(/^(w\d|h|s|b)_/) || [])[1] || 'b'; (groups[r] = groups[r] || []).push(o); } });
+  const wk = Object.keys(groups).filter(k => k[0] === 'w').sort();
+  if (!wk.length) return null;   // GLB de una sola malla: se corta por triángulos (glbVehicle)
+  const cfg = PARTS[id] || { kind: 'car' };
+  const v = newVehicle(cfg.kind), u = v.userData, L = u.lean, B = u.body;
+  v.updateMatrixWorld(true);
+  const W = wk.map(k => { const b = partsBox(groups[k]), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); return { k, c, r: Math.max(s.y, s.z) / 2, front: c.z > 0 }; });
+  const place = (m, node) => {
+    node.updateWorldMatrix(true, false);
+    const c = new THREE.Mesh(m.geometry, m.material); c.name = m.name; c.castShadow = true;
+    _mw.copy(node.matrixWorld).invert().multiply(m.matrixWorld); _mw.decompose(c.position, c.quaternion, c.scale);
+    ensureSmoothN(c.geometry);
+    const ol = new THREE.Mesh(c.geometry, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; c.add(ol);
+    node.add(c); return c;
+  };
+  let head = null, st = null;
+  const fw = W.find(w => w.front);
+  if (cfg.kind === 'bike' && groups.h && fw) {   // eje de dirección: del centro del manillar al eje de la rueda delantera
+    const hp = partsBox(groups.h).getCenter(new THREE.Vector3()); hp.x = 0;
+    head = grp(L, hp.x, hp.y, hp.z); const dz = fw.c.z - hp.z, dy = fw.c.y - hp.y;
+    head.rotation.x = -Math.asin(dz / Math.hypot(dz, dy));
+    st = grp(head); u.steer.push({ n: st, k: 0.5 });
+  }
+  for (const w of W) {
+    let pivot;
+    if (w.front && st) { head.updateWorldMatrix(true, false); const p = head.worldToLocal(w.c.clone()); pivot = grp(st, p.x, p.y, p.z); pivot.rotation.x = -head.rotation.x; }
+    else pivot = grp(L, w.c.x, w.c.y, w.c.z);
+    const spin = grp(pivot);
+    u.wheels.push({ n: spin, r: w.r });
+    if (w.front && !st) u.steer.push({ n: pivot, k: 0.42 });
+    for (const m of groups[w.k]) place(m, spin);
+  }
+  for (const m of [...(groups.h || []), ...(groups.s || [])]) place(m, st || B);
+  for (const m of groups.b || []) place(m, B);
+  if (st && groups.h) {   // puños: los extremos del manillar
+    const ext = [new THREE.Vector3(-1e9), new THREE.Vector3(1e9)], p = new THREE.Vector3();
+    for (const m of groups.h) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.x > ext[0].x) ext[0].copy(p); if (p.x < ext[1].x) ext[1].copy(p); } }
+    st.updateWorldMatrix(true, false);
+    u.grips = ext.map(e => { e.x *= 0.9; return mark(st, ...st.worldToLocal(e).toArray()); });
+  }
+  u.seatM = mark(B, ...(cfg.seat || [0, 0.6, -0.1]));
+  if (cfg.wheel) {   // volante invisible que gira: las manos lo siguen
+    const [x, y, z, R] = cfg.wheel, base = grp(B, x, y, z); base.rotation.x = 0.55; const rot = grp(base);
+    u.wheelRot.push({ n: rot, k: 1.6 }); u.grips = [mark(rot, R, R * 0.1, 0), mark(rot, -R, R * 0.1, 0)];
+  }
+  if (cfg.pedals) pedals(u, B, cfg.pedals[0], cfg.pedals[1], 0.11);
+  if (cfg.pegs) u.pegs = cfg.pegs.map(p => mark(B, ...p));
+  for (const f of cfg.flames || []) flame(u, B, ...f);
+  if (cfg.arms) u.grips = cfg.arms.map(p => mark(B, ...p));   // trono: manos en los reposabrazos
+  finalize(v);
+  u.pose = { ...CARPOSE, ...cfg.pose }; if (cfg.kind === 'bike') u.leanMax = 0.6;
+  u.glb = true;
+  return v;
+}
+
 const BUILD = { motofutura, petardogt, monster, neon, tanque, cojin, cortacesped, golf, taxi, tiburoneta };
 export const VEHICLE_IDS = Object.keys(BUILD);
 export function buildVehicle(id) {
+  const g = !/[?&]proc=/.test(location.search) && (glbParts(id) || glbVehicle(id));   // ?proc=1 fuerza los hechos en código
+  if (g) { g.userData.id = id; const sm = g.userData.seatM; g.userData.seat = { y: sm.position.y, z: sm.position.z }; return g; }
   const fn = BUILD[id] || BUILD.motofutura;
   const v = fn(); v.userData.id = id;
   const ex = EXTRA[BUILD[id] ? id : 'motofutura']; if (ex) ex(v.userData);
