@@ -99,7 +99,6 @@ export const CARS = [
   { id: 'neon', name: 'Bólido Neón', rarity: 'legendaria', dice: 5, armor: 0.15, mesh: 6 },
   { id: 'motofutura', name: 'Moto Futura', rarity: 'epica', dice: 4, armor: 0.06, mesh: 6 },
   { id: 'vespa', name: 'Vespa Caramelo', rarity: 'rara', dice: 3, armor: 0.08, mesh: 1 },
-  { id: 'fantasma', name: 'Moto Fantasma', rarity: 'epica', dice: 4, armor: 0.08, mesh: 6 },
   { id: 'cojin', name: 'Cojín Cohete Real', rarity: 'legendaria', dice: 5, armor: 0.2, mesh: 5 },
   { id: 'tanque', name: 'Tanque Chispa', rarity: 'exclusiva', dice: 4, armor: 0.35, mesh: 7 },
 ];

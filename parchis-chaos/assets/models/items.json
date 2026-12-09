@@ -112,10 +112,6 @@
       0.28
     ]
   },
-  "car_fantasma": {
-    "file": "cars/fantasma.glb",
-    "auto": false
-  },
   "car_vespa": {
     "file": "cars/vespa.glb",
     "auto": false

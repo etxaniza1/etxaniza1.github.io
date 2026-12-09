@@ -897,24 +897,13 @@ function skinMat(map, sp) {
 const PARTS = {
   motofutura: { kind: 'bike', seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
     pose: { lean: 0.85, knee: [0.6, 0.2, 1], elbow: [1, -0.4, -0.3], lookUp: 0.15 } },
-  fantasma: { kind: 'bike', skin: 'fantasma', seat: [0, 0.8, -0.3], pegs: [[0.28, 0.4, -0.12], [-0.28, 0.4, -0.12]],
-    pose: { lean: 0.35, knee: [0.6, 0.3, 1], elbow: [1, -0.4, -0.3], lookUp: 0.05 } },
   vespa: { kind: 'bike', skin: 'vespa', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
     pose: { lean: 0.1, knee: [0.4, 0.8, 0.6], elbow: [1, -0.4, -0.3], lookUp: 0 } },
   cojin: { kind: 'car', seat: [0, 0.9, 0.14], pedals: [0.5, 0.62], pose: { lean: 0.02 }, arms: [[0.4, 1.05, 0.25], [-0.4, 1.05, 0.25]],
     flames: [[0, 0.97, -0.95, 0.09, 0.3], [0, 0.66, -0.95, 0.09, 0.3]] },
 };
 // pinturas: número de pieza → [oscuro, medio, claro, tipo]; '*' = el resto
-const HOT = ['#3a0020', '#ff2e88', '#ffd1e6'], ICE = ['#06222b', '#19c9e3', '#d8fcff', 'metal'];
-const ECTO = ['#0f3d33', '#3dffb0', '#eafff6'], NIGHT = ['#0b0916', '#352d52', '#b9adf0', 'metal'], GHOST = ['#170f3a', '#6fd3ff', '#dcf8ff'], PURP = ['#1d0b3a', '#8b4dff', '#e6d9ff'];
 const SKINS = {
-  fantasma: {   // Fantasma nocturno: cuerpo violeta noche con ojos y boca que brillan en cian, motor magenta, cromo cian
-    0: ['#62f4ff', '#3b1a7a', '#1f0d48'], 28: ['#62f4ff', '#3b1a7a', '#1f0d48'],   // rampa invertida: lo oscuro (cara) brilla
-    32: HOT, 37: HOT, 69: HOT, 70: HOT, 58: HOT, 59: HOT, 64: HOT, 66: HOT,
-    56: ICE, 57: ICE, 65: ICE, 68: ICE, 24: ICE, 72: ICE, 40: ICE, 41: ICE,
-    2: ['#07050d', '#1a1430', '#ff2e88', 'rubber'], 14: ['#07050d', '#1a1430', '#ff2e88', 'rubber'],   // neumático negro, llanta magenta
-    '*': ['#0a0814', '#2c2448', '#9d8cff', 'metal'],
-  },
   vespa: {
     10: ['#155e57', '#5fdcc0', '#effff8'], 12: ['#155e57', '#5fdcc0', '#effff8'],   // menta
     11: ['#6e2a45', '#ff8fbb', '#fff4ea'],   // nata y fresa (asiento y cola)
