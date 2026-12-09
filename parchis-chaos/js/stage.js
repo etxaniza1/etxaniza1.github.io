@@ -67,8 +67,25 @@ export class Input {
       const el = $(id);
       el.innerHTML = labels[key] || '';
       el.classList.toggle('hidden', !labels[key]);
-      el.onpointerdown = e => { e.preventDefault(); this.btn[key] = true; this.pressed[key] = true; el.classList.add('on'); };
-      el.onpointerup = el.onpointercancel = el.onpointerleave = () => { this.btn[key] = false; el.classList.remove('on'); };
+      // disparar y saltar son joysticks: al pulsar actúan y, arrastrando sin soltar, mueves la mira (primera persona)
+      const stick = key === 'a' || key === 'j';
+      let pid = null, sx = 0, sy = 0, lx = 0, ly = 0;
+      el.onpointerdown = e => {
+        e.preventDefault(); this.btn[key] = true; this.pressed[key] = true; el.classList.add('on');
+        if (stick) { pid = e.pointerId; sx = lx = e.clientX; sy = ly = e.clientY; try { el.setPointerCapture(pid); } catch (_) {} }
+      };
+      el.onpointermove = e => {
+        if (!stick || e.pointerId !== pid) return;
+        if (this.fps) { this.look.x += (e.clientX - lx) * 2.2; this.look.y += (e.clientY - ly) * 2.2; }
+        lx = e.clientX; ly = e.clientY;
+        let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), max = el.offsetWidth * 0.32;
+        if (l > max) { dx *= max / l; dy *= max / l; }
+        el.style.setProperty('--sx', dx + 'px'); el.style.setProperty('--sy', dy + 'px'); el.classList.toggle('drag', l > 4);
+      };
+      el.onpointerup = el.onpointercancel = el.onpointerleave = e => {
+        if (stick && e.type === 'pointerleave' && pid !== null) return;   // capturado: se sigue aunque el dedo salga del botón
+        this.btn[key] = false; el.classList.remove('on', 'drag'); pid = null; el.style.setProperty('--sx', '0px'); el.style.setProperty('--sy', '0px');
+      };
     }
   }
   // primera persona: ratón (con el puntero bloqueado) o arrastrar en la mitad derecha (móvil) para mirar
@@ -580,7 +597,7 @@ export function runBrawl(view, seats, opts = {}) {
       f.ch.root.rotation.y = lerpA(f.ch.root.rotation.y, f.face, Math.min(1, dt * 14));
       f.ch.ring.material.color.setHex(f.shield > 0 ? 0x67e8f9 : TEAMS[f.s.arm].hex);
       if (f.car) {
-        f.carT -= dt; spinCar(f.car, Math.hypot(f.kx, f.kz) + 8, dt, world.t);
+        f.carT -= dt; spinCar(f.car, Math.hypot(f.vx || 0, f.vz || 0) + Math.hypot(f.kx, f.kz), dt, world.t);
         if (f.alive && !f.falling) for (const o of enemies(f)) { const last = f.carHit.get(o) || -9; if (world.t - last > 0.6 && Math.hypot(o.x - f.x, o.z - f.z) < 1.3) { f.carHit.set(o, world.t); hurt(o, 14 * f.dmgMul, f.x, f.z, 14, f); world.fx.burst(fxAt(o.x, o.z, 0.8), 0xffd23f, 14, 6, 0.1); if (!f.s.bot || !o.s.bot) view.floatWorld(fxAt(o.x, o.z, 2.3), '¡ATROPELLO!', '#fde047', true); } }
         if (f.carT <= 0 || !f.alive) dismount(f);
       }

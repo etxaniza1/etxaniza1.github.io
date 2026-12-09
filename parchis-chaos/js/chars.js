@@ -65,6 +65,7 @@ export class Character {
       this.body.add(this.inst.mesh);
       this.anim = new Animator(this.inst);
       this.meshes = [this.inst.mesh];
+      addOutline(this.inst.mesh, 0.007);   // contorno negro fino, como las armas
     } else {
       this.proc = buildProcedural(this.body, ci, team, height);
       this.meshes = [];
@@ -104,9 +105,11 @@ export class Character {
     const seat = (car && car.userData.seat) || { y: SEAT_Y, z: 0 };
     const hip = this.inst ? this.inst.rig.crotch * this.height : this.height * 0.3;
     this.body.position.set(0, seat.y * s - hip * 0.8, seat.z * s);
+    this.seatPos = this.body.position.clone();
+    if (car) car.userData.rider = this;
     if (this.anim) this.anim.sitting = true;
   }
-  stand() { this.body.position.set(0, 0, 0); if (this.anim) this.anim.sitting = false; }
+  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } }
   // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
   squash(k = 0.35) { this.sqv -= k * 14; }
   update(dt) {
