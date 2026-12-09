@@ -1,4 +1,8 @@
 /* BOUNCE COUNT — Estilos de la interfaz */
+/* Fredoka (SIL Open Font License 1.1, ver assets/fonts/OFL-Fredoka.txt) */
+@font-face { font-family: 'Fredoka'; font-weight: 500; font-display: swap; src: url('assets/fonts/fredoka-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url('assets/fonts/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka'; font-weight: 700 900; font-display: swap; src: url('assets/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
 :root {
   --ink: #1e1446;
   --white: #ffffff;
@@ -13,7 +17,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Fredoka", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -603,3 +607,27 @@ body.hud-side .hud-right { position: absolute; top: calc(10px + var(--safe-top))
 }
 .menu-full { position: absolute; top: calc(12px + var(--safe-top)); right: 70px; display: none; }
 .menu-full.show { display: grid; }
+
+/* ═════════ Visuales v4 ═════════ */
+.logo-row { letter-spacing: 0.01em; text-shadow: 0 6px 0 rgba(30, 20, 70, 0.35), 0 14px 30px rgba(30, 20, 70, 0.35); }
+.logo-row.count { background: linear-gradient(180deg, #ffe27a 0%, #ffb627 55%, #ff7a3d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 5px 0 rgba(120, 40, 0, 0.35)); }
+.btn, .tile, .level-btn, .skin { font-weight: 700; }
+.btn.primary { background: linear-gradient(180deg, #ffd56a 0%, #ffa62b 60%, #ff8a2b 100%); }
+.tile { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.18); }
+.card { border: 2px solid rgba(255, 255, 255, 0.18); background: linear-gradient(180deg, rgba(48, 32, 110, 0.9), rgba(28, 18, 70, 0.92)); }
+.world { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 8px 20px rgba(20, 10, 50, 0.25); }
+.world::before { content: ""; position: absolute; inset: 0; background: var(--wbg, transparent); opacity: 0.9; z-index: -1; }
+.world { isolation: isolate; }
+.world-head b { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.world .wico { font-size: 18px; margin-right: 4px; }
+.counter { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border: 1px solid rgba(255, 255, 255, 0.16); }
+.c-num { font-weight: 700; }
+.intro-bounces { font-weight: 700; }
+/* Contraste del menú sobre fondos claros */
+#screen-menu { background: radial-gradient(ellipse at 50% 45%, rgba(30, 20, 70, 0.28), rgba(20, 12, 50, 0.62)); }
+.tile { background: rgba(30, 20, 70, 0.42); }
+.tile:hover { background: rgba(30, 20, 70, 0.55); }
+.tagline { text-shadow: 0 2px 6px rgba(20, 10, 50, 0.6); }
+.tile.done { background: rgba(30, 140, 90, 0.6); }
+.hud .icon-btn { background: rgba(30, 20, 70, 0.42); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.hud-level { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }

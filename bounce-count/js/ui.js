@@ -209,8 +209,13 @@
         const open = BC.Storage.isUnlocked(lvls[0].id);
         const stars = lvls.reduce((a, l) => a + BC.Storage.getStars(l.id), 0);
         sec.className = 'world' + (open ? '' : ' locked');
+        const icons = ['🌳', '🌵', '⛵', '🌃', '⚙️', '❄️', '🪐', '🌿'];
+        if (BC.Art) {
+          const aw = BC.Art.world(wi);
+          sec.style.setProperty('--wbg', 'linear-gradient(135deg,' + aw.sky[0] + ',' + aw.ui[1] + ')');
+        }
         sec.innerHTML =
-          '<div class="world-head"><b>' + (wi + 1) + '. ' + w.name.toUpperCase() + '</b><span>' + w.desc + ' · ★ ' + stars + '/' + lvls.length * 3 + '</span></div>';
+          '<div class="world-head"><b><span class="wico">' + (icons[wi] || '') + '</span>' + (wi + 1) + '. ' + w.name.toUpperCase() + '</b><span>' + w.desc + ' · ★ ' + stars + '/' + lvls.length * 3 + '</span></div>';
         const row = document.createElement('div');
         row.className = 'world-row';
         lvls.forEach((lv) => {
