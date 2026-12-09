@@ -115,6 +115,64 @@
       $('collDot').classList.toggle('on', !!info.newSkin);
     },
 
+    /** Indicador del mundo de fondo del menú: nombre, puntos y barra de tiempo */
+    initSceneNav() {
+      const dots = $('sceneDots');
+      if (!dots || !BC.Art) return;
+      dots.innerHTML = '';
+      BC.Art.WORLDS.forEach((w, i) => {
+        const b = document.createElement('button');
+        b.className = 'sdot';
+        b.setAttribute('aria-label', 'Ver ' + w.name);
+        b.style.setProperty('--c', w.ui ? w.ui[1] : '#fff');
+        b.innerHTML = '<i></i>';
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          BC.Audio.click();
+          BC.Renderer.menuGoto(i);
+        });
+        dots.appendChild(b);
+      });
+      let last = -1;
+      BC.Renderer.onMenuWorld = (w, k) => {
+        if (w !== last) {
+          last = w;
+          $('sceneName').textContent = BC.Art.WORLDS[w].name;
+          [...dots.children].forEach((d, i) => d.classList.toggle('on', i === w));
+          $('sceneNav').style.setProperty('--sc', BC.Art.WORLDS[w].ui ? BC.Art.WORLDS[w].ui[1] : '#fff');
+        }
+        const on = dots.children[w];
+        if (on) on.firstChild.style.transform = 'scaleX(' + k.toFixed(3) + ')';
+      };
+      // Pelota del logotipo
+      const lb = $('logoBall');
+      if (lb) {
+        const dpr = Math.min(root.devicePixelRatio || 1, 2);
+        const size = Math.max(40, Math.round(lb.parentNode.getBoundingClientRect().width || 60));
+        lb.width = size * dpr;
+        lb.height = size * dpr;
+        BC.Renderer.logoCtx = lb.getContext('2d');
+      }
+      // Inclinación 3D de las tarjetas siguiendo el puntero
+      if (root.matchMedia && root.matchMedia('(hover: hover)').matches) {
+        document.querySelectorAll('.feature, .dock-btn, .play-btn').forEach((el) => {
+          el.addEventListener('pointermove', (e) => {
+            const r = el.getBoundingClientRect();
+            const px = (e.clientX - r.left) / r.width - 0.5;
+            const py = (e.clientY - r.top) / r.height - 0.5;
+            el.style.setProperty('--ry', (px * 10).toFixed(2) + 'deg');
+            el.style.setProperty('--rx', (-py * 10).toFixed(2) + 'deg');
+            el.style.setProperty('--mx', ((px + 0.5) * 100).toFixed(1) + '%');
+            el.style.setProperty('--my', ((py + 0.5) * 100).toFixed(1) + '%');
+          });
+          el.addEventListener('pointerleave', () => {
+            el.style.setProperty('--ry', '0deg');
+            el.style.setProperty('--rx', '0deg');
+          });
+        });
+      }
+    },
+
     /** Cuenta atrás hasta el próximo desafío (medianoche local) */
     updateDailyTimer() {
       const now = new Date();
@@ -310,6 +368,7 @@
       UI.viewSkin = viewId || UI.viewSkin || current;
       const RC = { common: '#d7dbe8', rare: '#4cc9f0', epic: '#a78bfa', legend: '#ffc93c' };
       const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      UI._thumbs = [];
       BC.Skins.list.forEach((sk) => {
         const unlocked = BC.Skins.isUnlocked(sk, stats);
         const b = document.createElement('button');
@@ -321,8 +380,9 @@
         const c = cv.getContext('2d');
         c.scale(dpr, dpr);
         BC.Renderer.drawBallSkin(c, 32, 32, 26, sk, 0, null, true);
+        if (sk.anim && unlocked) UI._thumbs.push({ c: c, sk: sk });
         b.appendChild(cv);
-        b.insertAdjacentHTML('beforeend', '<small>' + sk.name + '</small>' + (unlocked ? '' : '<span class="lk"><svg><use href="#i-lock"/></svg></span>'));
+        b.insertAdjacentHTML('beforeend', '<small>' + sk.name + '</small>' + (sk.anim ? '<span class="an" title="Animada">✦</span>' : '') + (unlocked ? '' : '<span class="lk"><svg><use href="#i-lock"/></svg></span>'));
         b.setAttribute('aria-label', sk.name + (unlocked ? '' : ' (bloqueada: ' + BC.Skins.unlockText(sk) + ')'));
         b.addEventListener('click', () => {
           BC.Audio.click();
@@ -337,8 +397,8 @@
       const rn = { common: 'Común', rare: 'Rara', epic: 'Épica', legend: 'Legendaria' };
       $('skinName').textContent = sk.name;
       const rEl = $('skinRarity');
-      rEl.textContent = rn[sk.rarity] || 'Común';
-      rEl.className = 'rarity r-' + (sk.rarity || 'common');
+      rEl.textContent = (rn[sk.rarity] || 'Común') + (sk.anim ? ' · Animada' : '');
+      rEl.className = 'rarity r-' + (sk.rarity || 'common') + (sk.anim ? ' anim' : '');
       $('skinUnlock').textContent = unlocked ? (sk.id === current ? 'En uso' : 'Desbloqueada') : 'Se desbloquea con: ' + BC.Skins.unlockText(sk);
       const use = $('btnUseSkin');
       use.style.display = unlocked && sk.id !== current ? '' : 'none';
@@ -372,6 +432,12 @@
         if (locked) c.filter = 'grayscale(1) brightness(0.6)';
         BC.Renderer.drawBallSkin(c, 100, y + 30, 56, sk, t * 1.6, { k: sq * 0.5, nx: 0, ny: 1 }, true);
         c.filter = 'none';
+        // Las miniaturas animadas de la rejilla también se mueven
+        if (Math.floor(t * 30) % 2 === 0)
+          for (const th of UI._thumbs || []) {
+            th.c.clearRect(0, 0, 64, 64);
+            BC.Renderer.drawBallSkin(th.c, 32, 32, 26, th.sk, 0, null, true);
+          }
         UI._pv = requestAnimationFrame(loop);
       };
       UI._pv = requestAnimationFrame(loop);

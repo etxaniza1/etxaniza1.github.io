@@ -6,7 +6,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 50 niveles en 10 mundos de 5. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
+- **Niveles:** 60 niveles en 12 mundos de 5. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin, cada vez más difíciles, con 3 vidas. Guarda el récord.
 
@@ -26,6 +26,9 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 | Portal naranja → azul | No | Teletransporta y conserva la velocidad |
 | Bumper redondo | Sí | Lanza la pelota con fuerza (estilo pinball) |
 | Ventilador (zona azul con flechas) | No | Empuja la pelota en la dirección de las flechas |
+| Cinta transportadora (mina) | Sí | Arrastra la pelota en la dirección de las flechas amarillas |
+| Corriente de burbujas (océano) | No | Como el ventilador, pero bajo el agua |
+| Medusa (océano) | Sí | Igual que un bumper |
 | Copa | No | Sólida, pero no cuenta |
 | Zona roja | — | Tocarla hace perder |
 
@@ -40,7 +43,9 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - Esquirlas cuando se rompe el cristal y confeti al ganar.
 - Música procedural, que se puede desactivar.
 
-**Colección:** 30 bolas de cuatro rarezas (común, rara, épica y legendaria). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
+**Colección:** 36 bolas de cuatro rarezas (común, rara, épica y legendaria); 19 de ellas están animadas (lava que fluye, galaxia que gira, ojo que parpadea, plasma, agujero negro…). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
+
+**Mundo submarino:** el océano tiene gravedad reducida y frenado del agua (`gravity` y `drag` en el nivel).
 
 Teclado: `Esc` o `P` para pausar y `R` para reiniciar el intento.
 
@@ -70,7 +75,7 @@ bounce-count/
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
-│   ├── levels.js         Los 50 niveles y los 10 mundos, como datos
+│   ├── levels.js         Los 60 niveles y los 12 mundos, como datos
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
 │   ├── skins.js          Colección de bolas
@@ -119,6 +124,8 @@ Añade un objeto a `LEVELS` en `js/levels.js`. El escenario es horizontal, mide 
   portals: [{ a: { x: 350, y: 500 }, b: { x: 1000, y: 160 } }],         // entrada → salida
   bumpers: [{ x: 640, y: 300, r: 40 }],                                 // seta de pinball
   fans: [{ x: 900, y: 420, w: 150, h: 460, angle: -90, force: 2600 }],  // viento hacia arriba
+  // { x: 640, y: 680, w: 1280, h: 40, type: 'conveyor', speed: -220 }   // cinta (px/s, + hacia la derecha)
+  // gravity: 0.55, drag: 0.35                                           // agua: gravedad × 0,55 y frenado
 }
 ```
 

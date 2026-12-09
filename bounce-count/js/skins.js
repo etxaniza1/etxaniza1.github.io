@@ -40,7 +40,18 @@
     S('phoenix', 'Fénix', 'epic', '#fff7ed', '#fb923c', '#9a3412', '255,160,60', 'flame', { streak: 7 }),
     S('survivor', 'Superviviente', 'epic', '#ecfccb', '#84cc16', '#365314', '170,240,90', 'cross', { endless: 8 }),
     S('legend', 'Leyenda', 'legend', '#f5f5f5', '#a3a3a3', '#171717', '230,230,230', 'eight', { endless: 20 }),
+    // Animadas nuevas
+    S('nugget', 'Pepita', 'epic', '#fff4c2', '#f5b82e', '#8a5a0a', '255,200,80', 'nugget', { world: 11 }),
+    S('jelly', 'Medusa', 'epic', 'rgba(255,230,250,0.95)', '#ff8ce6', '#7b2fbf', '255,150,230', 'jelly', { world: 12 }),
+    S('heart', 'Latido', 'rare', '#ffe1ea', '#ff4d7d', '#a1123f', '255,110,150', 'heart', { stars: 158 }),
+    S('clock', 'Reloj', 'rare', '#ffffff', '#f1efe8', '#b8b2a0', '240,235,220', 'clock', { stars: 165 }),
+    S('plasma', 'Plasma', 'epic', '#e6fdff', '#38bdf8', '#1e1b6b', '140,240,255', 'plasma', { stars: 172 }),
+    S('blackhole', 'Agujero negro', 'legend', '#2a1a4a', '#120a26', '#000000', '255,170,90', 'blackhole', { stars: 180 }),
   ];
+
+  // Aspectos con animación propia
+  const ANIMATED = ['ocean', 'lava', 'galaxy', 'neon', 'eye', 'disco', 'gold', 'circuit', 'rainbow', 'bubble', 'diamond', 'calendar', 'phoenix', 'nugget', 'jelly', 'heart', 'clock', 'plasma', 'blackhole'];
+  for (const s of SKINS) s.anim = ANIMATED.includes(s.id);
 
   function unlockText(s) {
     const u = s.unlock;

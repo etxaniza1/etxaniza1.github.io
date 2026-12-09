@@ -98,7 +98,7 @@
     <div class="menu-hero">
       <span class="eyebrow" style="--i:0">Puzle de física · <span id="eyebrowLevels">50</span> niveles</span>
       <h1 class="logo" aria-label="BOUNCE COUNT" style="--i:1">
-        <span class="logo-1">B<span class="logo-ball"><i></i></span>UNCE</span>
+        <span class="logo-1">B<span class="logo-ball"><i><canvas id="logoBall" aria-hidden="true"></canvas></i></span>UNCE</span>
         <span class="logo-2">COUNT</span>
       </h1>
       <p class="tagline" style="--i:2">Haz que la pelota rebote el número <b>exacto</b> de veces.</p>
@@ -123,11 +123,15 @@
         </span>
       </button>
       <nav class="dock" style="--i:3">
-        <button class="dock-btn" data-action="levels"><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
+        <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
         <button class="dock-btn" data-action="endless"><span class="dock-ico ico-endless"><svg><use href="#i-heart"/></svg></span><b>Supervivencia</b><small id="endlessSub">Récord: 0</small></button>
         <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-ball"/></svg><i class="dot" id="collDot"></i></span><b>Colección</b><small id="collSub">1 / 30</small></button>
       </nav>
     </aside>
+  </div>
+  <div class="scene-nav" id="sceneNav" aria-label="Mundo de fondo">
+    <span class="scene-name"><small>MUNDO</small><b id="sceneName">Pradera</b></span>
+    <span class="scene-dots" id="sceneDots"></span>
   </div>
 </section>
 

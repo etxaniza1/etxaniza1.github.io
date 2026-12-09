@@ -13,6 +13,8 @@
  *  - portals: [{a:{x,y}, b:{x,y}}] entrada a → salida b, sin contar rebote
  *  - bumpers: [{x, y, r}] setas redondas de pinball: cuentan rebote y lanzan con fuerza
  *  - fans: [{x, y, w, h, angle, force}] zonas de viento: empujan sin contar rebote
+ *  - plataformas type 'conveyor' + speed: cinta transportadora (arrastra en su dirección)
+ *  - level.gravity (multiplicador) y level.drag (frenado por segundo): mundo submarino
  */
 (function (root) {
   'use strict';
@@ -29,7 +31,7 @@
     MIN_DRAG: 22, // por debajo, el lanzamiento se cancela
     DT: 1 / 240,
     // Pérdida de energía por rebote (coeficiente de restitución) según el tipo de superficie
-    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98 },
+    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98, conveyor: 0.62 },
     BUMPER_KICK: 460, // velocidad mínima de salida de un bumper
     TANGENT_KEEP: 0.9, // velocidad tangencial conservada en cada rebote
     ROLL_FRICTION: 1.6, // frenado al rodar (por segundo)
@@ -114,6 +116,9 @@
         this.bodies.push(
           makeBody(id++, 'platform', { x: u.x, y: u.y, w: u.r * 2, h: u.r * 2, type: 'bumper' }, { shape: 'circle', radius: u.r, restitution: PHYS.RESTITUTION.bumper })
         );
+      this.g = PHYS.GRAVITY * (level.gravity || 1);
+      this.drag = level.drag || 0;
+      for (const b of this.bodies) if (b.type === 'conveyor') b.belt = b.def.speed || 240;
       this.fans = (level.fans || []).map((f) => {
         const a = ((f.angle == null ? -90 : f.angle) * Math.PI) / 180;
         return { x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2, ax: Math.cos(a) * (f.force || 2600), ay: Math.sin(a) * (f.force || 2600), def: f };
@@ -171,7 +176,12 @@
       this.t += dt;
       for (const body of this.bodies) if (body.dynamic) placeBody(body, this.t);
 
-      b.vy += PHYS.GRAVITY * dt;
+      b.vy += this.g * dt;
+      if (this.drag) {
+        const k = Math.max(0, 1 - this.drag * dt);
+        b.vx *= k;
+        b.vy *= k;
+      }
       // Zonas de viento
       for (const f of this.fans) {
         if (b.x > f.x0 && b.x < f.x1 && b.y > f.y0 && b.y < f.y1) {
@@ -215,6 +225,11 @@
             const py = b.y - hit.ny * R;
             pvx = body.vx - body.w * (py - body.rect.cy);
             pvy = body.vy + body.w * (px - body.rect.cx);
+          }
+          if (body.belt) {
+            // La superficie de la cinta se mueve a lo largo de la plataforma
+            pvx += body.belt * body.rect.cos;
+            pvy += body.belt * body.rect.sin;
           }
           const rvx = b.vx - pvx;
           const rvy = b.vy - pvy;
@@ -349,8 +364,8 @@
       if (b.vy <= 0 || b.y > m.y) return false;
       // Predicción balística simple hasta la línea de la boca
       const dy = m.y - b.y;
-      const disc = b.vy * b.vy + 2 * PHYS.GRAVITY * dy;
-      const tt = (-b.vy + Math.sqrt(disc)) / PHYS.GRAVITY;
+      const disc = b.vy * b.vy + 2 * this.g * dy;
+      const tt = (-b.vy + Math.sqrt(disc)) / this.g;
       if (tt > 0.35) return false;
       const xAt = b.x + b.vx * tt;
       return Math.abs(xAt - mx) < (m.x2 - m.x1) / 2 - 4;
