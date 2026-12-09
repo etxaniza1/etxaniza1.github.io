@@ -43,7 +43,7 @@ export class Input {
     this.fps = false; this.look = { x: 0, y: 0 }; this.mouseA = false; this.scope = false;
     this.onKey = e => {
       const k = e.key.toLowerCase();
-      if (e.type === 'keydown') { if (!this.keys.has(k)) { if (k === ' ' && this.fps) this.pressed.j = true; else if (k === 'j' || k === ' ') this.pressed.a = true; if (k === 'l' || k === 'shift') this.pressed.b = true; if (k === 'k') this.pressed.c = true; } this.keys.add(k); }
+      if (e.type === 'keydown') { if (!this.keys.has(k)) { if (k === ' ' && (this.fps || this.top || this.spaceJ)) this.pressed.j = true; else if (k === 'j' || k === ' ') this.pressed.a = true; if (k === 'l' || k === 'shift') this.pressed.b = true; if (k === 'k') this.pressed.c = true; } this.keys.add(k); }
       else this.keys.delete(k);
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     };
@@ -83,10 +83,11 @@ export class Input {
         let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), max = el.offsetWidth * 0.32;
         if (l > max) { dx *= max / l; dy *= max / l; }
         el.style.setProperty('--sx', dx + 'px'); el.style.setProperty('--sy', dy + 'px'); el.classList.toggle('drag', l > 4);
+        if (key === 'a') this.aimStick = l > 8 ? { x: dx / max, y: dy / max } : null;   // vista desde arriba: arrastrar el disparo apunta
       };
       el.onpointerup = el.onpointercancel = el.onpointerleave = e => {
         if (stick && e.type === 'pointerleave' && pid !== null) return;   // capturado: se sigue aunque el dedo salga del botón
-        this.btn[key] = false; el.classList.remove('on', 'drag'); pid = null; el.style.setProperty('--sx', '0px'); el.style.setProperty('--sy', '0px');
+        this.btn[key] = false; if (key === 'a') this.aimStick = null; el.classList.remove('on', 'drag'); pid = null; el.style.setProperty('--sx', '0px'); el.style.setProperty('--sy', '0px');
       };
     }
   }
@@ -116,6 +117,15 @@ export class Input {
     zone.onpointermove = e => { if (e.pointerId !== id) return; this.look.x += (e.clientX - lx) * 2.2; this.look.y += (e.clientY - ly) * 2.2; lx = e.clientX; ly = e.clientY; };
     zone.onpointerup = zone.onpointercancel = e => { if (e.pointerId === id) id = null; };
   }
+  // vista desde arriba (estilo Brawl Stars): el ratón apunta sobre el suelo y el clic dispara; en móvil, arrastrar el botón de disparo
+  enableTop(canvas) {
+    this.top = true; this.canvas = canvas; this.mouse = null;
+    this.onMouseDown = e => { if (e.target !== canvas) return; if (e.button === 0) { this.mouseA = true; this.pressed.a = true; } this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    this.onMouseUp = e => { if (e.button === 0) this.mouseA = false; };
+    this.onMouseMove = e => { if (e.pointerType === 'touch' || matchMedia('(hover: none)').matches) return; this.mouse = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    this.onCtx = e => e.preventDefault();
+    addEventListener('mousedown', this.onMouseDown); addEventListener('mouseup', this.onMouseUp); addEventListener('mousemove', this.onMouseMove); canvas.addEventListener('contextmenu', this.onCtx);
+  }
   takeLook() { const l = this.look; this.look = { x: 0, y: 0 }; return l; }
   dir() {
     let x = this.joy.x, y = this.joy.y; const k = this.keys;
@@ -126,10 +136,11 @@ export class Input {
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     return [x, y];
   }
-  held(k) { return this.btn[k] || (k === 'a' && (this.mouseA || (!this.fps && this.keys.has(' ')) || this.keys.has('j'))) || (k === 'b' && (this.keys.has('shift') || this.keys.has('l'))) || (k === 'c' && this.keys.has('k')); }
+  held(k) { return this.btn[k] || (k === 'a' && (this.mouseA || (!this.fps && !this.top && !this.spaceJ && this.keys.has(' ')) || this.keys.has('j'))) || (k === 'b' && (this.keys.has('shift') || this.keys.has('l'))) || (k === 'c' && this.keys.has('k')); }
   take(k) { const v = this.pressed[k]; this.pressed[k] = false; return v; }
   dispose() {
     removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); for (const k of ['a', 'b', 'c', 'j']) this.btn[k] = false;
+    if (this.top) { removeEventListener('mousedown', this.onMouseDown); removeEventListener('mouseup', this.onMouseUp); removeEventListener('mousemove', this.onMouseMove); this.canvas.removeEventListener('contextmenu', this.onCtx); $('#battleUI').classList.remove('top'); }
     if (this.fps) {
       document.removeEventListener('pointerlockchange', this.onLockChange);
       removeEventListener('mousedown', this.onMouseDown); removeEventListener('mouseup', this.onMouseUp); removeEventListener('mousemove', this.onMouseMove); this.canvas.removeEventListener('contextmenu', this.onCtx);
@@ -201,7 +212,7 @@ export async function enterArena(view, start) {
 // devuelve el orden final (índices de seats, del 1º al último)
 export function runBrawl(view, seats, opts = {}) {
   const world = view.world;
-  const ffa = !!opts.ffa, practice = !!opts.practice;
+  const ffa = !!opts.ffa, practice = !!opts.practice, top = !!opts.top;
   const C = STAGE, Y0 = 0;   // siempre en su propia arena, lejos del tablero
   const TIME = practice ? Infinity : opts.time || (ffa ? 55 : 40);
   return new Promise(async resolve => {
@@ -224,7 +235,7 @@ export function runBrawl(view, seats, opts = {}) {
     if (practice) for (const f of fighters) if (f.s.bot) { f.face = Math.PI; f.hx = f.x; f.hz = f.z; }   // los muñecos te miran
     const humanF = fighters.find(f => !f.s.bot);
     // ---- controles de shooter (ratón / arrastrar) con cámara en tercera persona ----
-    const fps = !!humanF;
+    const fps = !!humanF && !top;
     let yaw = humanF ? humanF.face : 0, pitch = 0, scoped = false, bob = 0;
     const prevFov = world.baseFov;
     if (fps) {
@@ -236,16 +247,27 @@ export function runBrawl(view, seats, opts = {}) {
     const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
     if (input) { $('#btnJ').innerHTML = `${ico('ui_jump')}<small>Saltar</small>`; $('#btnJ').classList.remove('hidden'); }
     if (fps) { input.enableFps(world.renderer.domElement); $('#battleUI').classList.add('fps'); $('#feed').innerHTML = ''; }
+    if (top) world.baseFov = 32;   // lejos y con poco ángulo: las torres no se deforman tanto
+    if (top) arena.group.children.forEach(o => { if (o.isGroup) o.visible = false; });   // sin árboles por fuera: tapaban la vista desde arriba
+    if (top && input) { input.enableTop(world.renderer.domElement); $('#battleUI').classList.add('top'); }
+    // mira en el suelo (vista desde arriba con ratón)
+    const reticle = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.46, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+    reticle.rotation.x = -Math.PI / 2; reticle.visible = false; layer.add(reticle);
+    const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
     $('#battleUI').classList.toggle('watch', !human);
-    const helpTxt = human ? `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · Clic derecho: mira (rifle)` : 'Pelea entre bots…';
+    const helpTxt = !human ? 'Pelea entre bots…' : top ? 'WASD: moverte · Ratón: apuntar · Clic: disparar (sin ratón apunta solo) · Espacio: saltar · Shift: esquivar · K: súper' : `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · Clic derecho: mira (rifle)`;
     $('#bHelp').innerHTML = helpTxt;
     const ts = opts.fast ? 1.4 : 1;
     // cámara
     world.cut();
-    world.shotK = humanF ? 60 : 5;
+    world.shotK = humanF ? (top ? 9 : 60) : 5;
     const eye = () => humanF.y + 1.55;
     const camRay = { o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, 1) };
     world.shot = () => {
+      if (top && humanF) {   // desde arriba, inclinada, siempre mirando al norte (+Z arriba en pantalla)
+        const p = world.portrait, hgt = p ? 34 : 26, back = p ? 9 : 11.5;
+        return { pos: new THREE.Vector3(humanF.x, hgt + Y0, humanF.z - back), look: new THREE.Vector3(humanF.x, Y0, humanF.z + 1.2) };
+      }
       if (humanF && humanF.alive) {
         world.snap = true;
         const fx = Math.sin(yaw) * Math.cos(pitch), fz = Math.cos(yaw) * Math.cos(pitch), fy = Math.sin(pitch);
@@ -308,6 +330,7 @@ export function runBrawl(view, seats, opts = {}) {
       teles.push({ m, t: 0, T: ms / 1000 });
     };
     const target = f => {
+      if (f.topAim) return [null, 1e9];   // apuntando a mano (ratón o arrastrando el disparo)
       if (f.fpsHide) { const t = aimAssist(f); return [t, t ? Math.hypot(t.x - f.x, t.z - f.z) : 1e9]; }
       return (f.lock && f.lock.alive && !f.lock.falling) ? [f.lock, Math.hypot(f.lock.x - f.x, f.lock.z - f.z)] : nearest(f);
     };
@@ -344,6 +367,7 @@ export function runBrawl(view, seats, opts = {}) {
     const shoot = (f, target, off = 0, dmg = 8, speed = 15, size = 0.14) => {
       // tu personaje dispara hacia el punto de la mira (rayo de la cámara)
       let aimP = null;
+      if (f.topAim && !target) aimP = new THREE.Vector3(f.topAim.x, f.y + 0.95, f.topAim.z);
       if (f.fpsHide && !target) { let t = 30; for (let k = 2; k <= 30; k++) { const q = camRay.o.clone().addScaledVector(camRay.d, k); if (q.y < 0 || hitsBox(boxes, q.x, q.z, q.y)) { t = k; break; } } aimP = camRay.o.clone().addScaledVector(camRay.d, t); }
       const tx = target ? target.x : aimP ? aimP.x : f.x + Math.sin(f.face), tz = target ? target.z : aimP ? aimP.z : f.z + Math.cos(f.face);
       const ang = Math.atan2(tz - f.z, tx - f.x) + off + (f.s.bot ? rnd(-0.1, 0.1) : 0);
@@ -489,13 +513,13 @@ export function runBrawl(view, seats, opts = {}) {
       if (!f.car) {
         f.car = carMesh(f.s.car ? f.s.car.id : 'cortacesped'); f.car.scale.setScalar(CAR_SCALE); f.ch.root.add(f.car); f.ch.sit(f.car, CAR_SCALE); f.wpn.visible = false;
         f.drv = { vx: f.vx || 0, vz: f.vz || 0, vf: 0, drift: false, charge: 0, boost: 0, thr: 0, steer: 0 };
-        if (f === humanF) { $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Derrape</small>`; $('#bHelp').innerHTML = 'W: acelerar · S: frenar / atrás · A/D: girar · Shift: derrapar (suelta para turbo) · Espacio: saltar'; }
+        if (f === humanF) { $('#btnA').innerHTML = `${ico('ui_shield')}<small>Frenar</small>`; $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Derrape</small>`; $('#bHelp').innerHTML = top ? 'WASD: hacia donde quieres ir · Clic o X: frenar · Shift: derrapar (suelta para turbo) · Espacio: saltar' : 'W: acelerar · S o X: frenar / atrás · A/D: girar · Shift: derrapar (suelta para turbo) · Espacio: saltar'; }
       }
       f.carT = 5; f.carHit = new Map();
     };
     const dismount = f => {
       if (!f.car) return; f.car.removeFromParent(); f.car = null; f.drv = null; f.ch.stand(); f.wpn.visible = true; world.fx.dust(fxAt(f.x, f.z, 0.1), 10, 0xffffff);
-      if (f === humanF) { $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Esquiva</small>`; $('#bHelp').innerHTML = helpTxt; }
+      if (f === humanF) { $('#btnA').innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`; $('#btnB').innerHTML = `${ico('ui_dodge')}<small>Esquiva</small>`; $('#bHelp').innerHTML = helpTxt; }
     };
     // marcas de derrape en el suelo (se reciclan las más viejas)
     const skidMax = 260, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), skidMax);
@@ -643,6 +667,7 @@ export function runBrawl(view, seats, opts = {}) {
         const L = f.lock && f.lock.alive && !f.lock.falling ? f.lock : null;
         if (f.car) { /* el coche ya decide hacia dónde mira */ }
         else if (f.fpsHide && f.chargeT <= 0) f.face = yaw;
+        else if (f.topAim && f.chargeT <= 0 && f.dashT <= 0) f.face = Math.atan2(f.topAim.x - f.x, f.topAim.z - f.z);
         else if (f.chargeT <= 0 && f.dashT <= 0 && L && !f.car) f.face = Math.atan2(L.x - f.x, L.z - f.z);
         else if (sp > 0.5 && f.chargeT <= 0) f.face = Math.atan2(vx, vz);
         f.ch.air = air;
@@ -706,8 +731,8 @@ export function runBrawl(view, seats, opts = {}) {
       for (const p of pickups) p.m.removeFromParent();
       for (const T of teles) T.m.removeFromParent();
       for (const f of fighters) if (f.aim) f.aim.removeFromParent();
-      arena.dispose(); layer.removeFromParent();
-      if (fps) { world.baseFov = prevFov; world.camera.fov = prevFov; world.camera.updateProjectionMatrix(); }
+      reticle.geometry.dispose(); arena.dispose(); layer.removeFromParent();
+      if (fps || top) { world.baseFov = prevFov; world.camera.fov = prevFov; world.camera.updateProjectionMatrix(); }
       world.timeScale = 1;
       world.shot = prevShot; world.cut();
       view.boardShot();
@@ -749,7 +774,24 @@ export function runBrawl(view, seats, opts = {}) {
       }
       for (const f of fighters) {
         let ctl;
-        if (f === humanF) {
+        if (f === humanF && top) {
+          // desde arriba: WASD en ejes de la pantalla (arriba = +Z, derecha = -X); apunta el ratón o arrastrar el disparo
+          const [jx, jy] = input.dir();
+          ctl = { mx: -jx, mz: -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j') };
+          input.take('a');
+          f.topAim = null; f.lock = null;
+          const st = input.aimStick, ms = input.mouse;
+          if (st) f.topAim = { x: f.x - st.x * 6, z: f.z - st.y * 6 };
+          else if (ms && performance.now() - ms.t < 2500) {
+            const r = world.renderer.domElement.getBoundingClientRect();
+            _ndc.set((ms.x - r.left) / r.width * 2 - 1, -(ms.y - r.top) / r.height * 2 + 1); _ray.setFromCamera(_ndc, world.camera);
+            _pl.constant = -(f.y + 0.95 + Y0); if (_ray.ray.intersectPlane(_pl, _hit)) f.topAim = { x: _hit.x, z: _hit.z };
+          }
+          reticle.visible = !!f.topAim && f.alive && !f.car;
+          if (f.topAim) reticle.position.set(f.topAim.x, f.y + 0.06, f.topAim.z);
+          if (f.car) { ctl.hb = input.held('b'); if (input.held('a')) ctl.brake = true; }
+          if (!f.topAim && ctl.a) { const [t] = nearest(f); if (t) f.lock = t; }   // sin ratón: apunta solo al más cercano
+        } else if (f === humanF) {
           // primera persona: mirar con ratón / arrastrando, flechas para girar con teclado
           const lk = input.takeLook(), k = input.keys;
           const sens = (scoped ? 0.0009 : 0.0025);
@@ -763,7 +805,7 @@ export function runBrawl(view, seats, opts = {}) {
           ctl = { mx: -fz * jx + fx * -jy, mz: fx * jx + fz * -jy, a: input.held('a'), b: input.take('b'), c: input.take('c'), j: input.take('j') };
           if (f.car) {   // conduciendo: W/S acelerar y frenar, A/D (o flechas) girar, Shift derrapar; la cámara se pone detrás sola
             const ar = (k.has('arrowright') ? 1 : 0) - (k.has('arrowleft') ? 1 : 0);
-            ctl.thr = -jy; ctl.steer = Math.max(-1, Math.min(1, jx + ar)); ctl.hb = input.held('b');
+            ctl.thr = -jy; ctl.steer = Math.max(-1, Math.min(1, jx + ar)); ctl.hb = input.held('b'); ctl.brake = input.held('a') || k.has('x');
             yaw = lerpA(yaw, f.face, 1 - Math.exp(-rdt0 * 3.5)); pitch += (-0.12 - pitch) * (1 - Math.exp(-rdt0 * 2));
           }
           input.take('a');
@@ -780,16 +822,17 @@ export function runBrawl(view, seats, opts = {}) {
           ctl = { mx, mz, j: f.s.dummy === 'run' && Math.random() < 0.004 };
           if (humanF) f.lock = humanF;
         } else ctl = f.alive && !f.falling ? ai(f, dt) : { mx: 0, mz: 0 };
-        if (f.car && f !== humanF) {   // bots al volante: giran hacia donde querían ir y aceleran
+        if (f.car && (f !== humanF || top)) {   // bots (y tú desde arriba) al volante: giran hacia donde querían ir y aceleran
           const m = Math.hypot(ctl.mx, ctl.mz);
           if (m < 0.15) { ctl.thr = 0; ctl.steer = 0; }
           else { const dA = lerpA(0, Math.atan2(ctl.mx, ctl.mz) - f.face, 1); ctl.steer = Math.max(-1, Math.min(1, -dA * 2)); ctl.thr = Math.cos(dA) > -0.4 ? 1 : 0.4; ctl.hb = Math.abs(dA) > 1.1 && f.drv && f.drv.vf > 6; }
           // atascado o pegado al rival: marcha atrás un momento para coger carrerilla
-          const L = f.lock, close = L && Math.hypot(L.x - f.x, L.z - f.z) < 1.8;
+          const L = f.lock, close = f.s.bot && L && Math.hypot(L.x - f.x, L.z - f.z) < 1.8;
           if ((f.revT || 0) > 0) { f.revT -= dt; ctl.thr = -1; ctl.steer = -ctl.steer; ctl.hb = false; }
-          else if (f.drv && Math.abs(f.drv.vf) < 2 && (f.stuckT > 0.5 || close)) { f.revStuck = (f.revStuck || 0) + dt; if (f.revStuck > 0.6) { f.revT = 0.8; f.revStuck = 0; } }
+          else if (f.drv && f.s.bot && Math.abs(f.drv.vf) < 2 && (f.stuckT > 0.5 || close)) { f.revStuck = (f.revStuck || 0) + dt; if (f.revStuck > 0.6) { f.revT = 0.8; f.revStuck = 0; } }
           else f.revStuck = 0;
         }
+        if (f.car && ctl.brake) { ctl.thr = f.drv && f.drv.vf > 0.5 ? -1 : 0; }   // botón de frenar
         step(f, ctl, dt);
       }
       for (let i = lobs.length - 1; i >= 0; i--) {

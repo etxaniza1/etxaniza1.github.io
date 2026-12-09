@@ -4,6 +4,7 @@ import { runMini } from './common.js';
 import { HUNDIR, DADOS, BOMBA, CORONA, COCHES } from './games.js';
 import { runBrawl, enterArena } from '../stage.js';
 import { runRace } from '../race.js';
+import { runCityRace } from '../cityrace.js';
 import { sfx } from '../audio.js';
 
 const $ = s => document.querySelector(s);
@@ -11,6 +12,8 @@ const PUSH_HELP = 'Mueve con el joystick o WASD.';
 export const MINIS = [
   HUNDIR, DADOS, BOMBA, CORONA, COCHES,
   { id: 'carrera', title: 'CARRERA LOCA', get icon() { return ico('mini_carrera'); }, desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: `A los lados: A/D o joystick · ${ico('ui_jump')} Saltar: J/Espacio · ${ico('ui_dodge')} Turbo: L/Shift`, legacy: (v, s, o) => enterArena(v, () => runRace(v, s, { ...o, wipe: true })) },
+  { id: 'callejera', title: 'CARRERA CALLEJERA', get icon() { return ico('mini_coches'); }, desc: 'Los 4 al volante por las calles de la ciudad, con tráfico y curvas cerradas. Derrapa para cargar mini turbos y usa el turbo en las rectas. 2 vueltas: ¡el primero en cruzar la meta gana!', controls: `W/S o joystick: acelerar y frenar · A/D: girar · ${ico('ui_shield')} Frenar: X · ${ico('ui_dodge')} Derrape: Shift · ${ico('ui_turbo')} Turbo: Espacio`, legacy: (v, s, o) => enterArena(v, () => runCityRace(v, s, { ...o, wipe: true })) },
+  { id: 'arriba', title: 'BATALLA DESDE ARRIBA', get icon() { return ico('ui_duel'); }, desc: 'Los 4 en el castillo con la cámara desde arriba, como en Brawl Stars. Apunta con el ratón (o arrastra el botón de disparo) y esquiva las balas. ¡El último en pie gana!', controls: `WASD/joystick: mover · Ratón: apuntar · Clic: disparar · ${ico('ui_dodge')} Shift: esquivar · K: súper`, legacy: (v, s, o) => enterArena(v, () => runBrawl(v, s, { ffa: true, top: true, title: 'BATALLA DESDE ARRIBA', ...o, wipe: true })) },
   { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en el castillo con tus armas, en primera persona. Salta a las plataformas y cúbrete tras los muros. ¡El último en pie gana!', controls: `Ratón: mirar · WASD/joystick: mover · Clic: disparar · Espacio: saltar · ${ico('ui_dodge')} Shift: esquivar · K: súper`, legacy: (v, s, o) => enterArena(v, () => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o, wipe: true })) },
 ];
 for (const m of MINIS) if (!m.controls) m.controls = PUSH_HELP + ' ' + (m.help || '').replace(/^Muévete \(WASD\/joystick\)\. /, '');
