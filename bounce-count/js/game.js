@@ -528,9 +528,12 @@
   }
 
   // ───────────── demo del menú ─────────────
+  // Niveles sencillos de cada mundo para la demo del fondo del menú
+  const DEMO_LEVELS = [0, 5, 10, 15, 20, 25, 30, 35];
+  let demoN = 0;
   function startDemo() {
-    const lv = LEVELS[0];
-    G.demo = { sim: new Simulation(lv), wait: 0.8, acc: 0 };
+    const lv = LEVELS[DEMO_LEVELS[demoN++ % DEMO_LEVELS.length]] || LEVELS[0];
+    G.demo = { sim: new Simulation(lv), wait: 0.8, acc: 0, level: lv };
     R.setLevel(lv);
     R.resetAttempt();
   }
@@ -541,7 +544,7 @@
     if (d.sim.state === 'aim') {
       d.wait -= dt;
       if (d.wait <= 0) {
-        const s = solutionFor(LEVELS[0]) || { angle: -74.5, power: 0.52 };
+        const s = solutionFor(d.level) || { angle: -45, power: 0.5 };
         const v = BC.shotVelocity(s.angle, s.power);
         d.sim.launch(v.vx, v.vy);
       }
@@ -559,12 +562,7 @@
     }
     if (d.sim.state === 'done') {
       d.wait -= dt;
-      if (d.wait < -1.6) {
-        d.sim.reset();
-        R.resetAttempt();
-        R.fx.ghost = [];
-        d.wait = 0.8;
-      }
+      if (d.wait < -1.6) startDemo();
     }
   }
 

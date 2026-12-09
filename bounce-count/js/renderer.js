@@ -102,6 +102,7 @@
 
   R.setLevel = function (level) {
     R.theme = THEMES[(level.world || 0) % THEMES.length];
+    R.worldIdx = level.world || 0;
     const ghost = R.fx ? R.fx.ghost : [];
     const keepGhost = R.fx && R.fx.levelKey === levelKey(level);
     R.fx = newFx();
@@ -135,10 +136,12 @@
     const over = ev.count > ev.required;
     const col = over ? COLORS.bad : exact ? COLORS.ok : '#ffffff';
     f.rings.push({ x: ev.x, y: ev.y, t: 0, col: col });
-    for (let i = 0; i < 10; i++) {
-      const a = Math.atan2(ev.ny, ev.nx) + (Math.random() - 0.5) * 2.2;
-      const sp = 120 + Math.random() * 260;
-      f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.3, t: 0, col: col, r: 3 + Math.random() * 4 });
+    const dust = BC.Art ? BC.Art.dustColor(R.worldIdx || 0, ev.surface) : col;
+    for (let i = 0; i < 14; i++) {
+      const a = Math.atan2(ev.ny, ev.nx) + (Math.random() - 0.5) * 2.4;
+      const sp = 120 + Math.random() * 300;
+      const spark = i % 3 === 0;
+      f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35, t: 0, col: spark ? col : dust, r: spark ? 2 + Math.random() * 2 : 3 + Math.random() * 4, add: spark });
     }
     f.floaters.push({ x: ev.x + ev.nx * 50, y: ev.y + ev.ny * 50, text: String(ev.count), t: 0, col: col });
     f.shake = Math.min(10, 3 + ev.speed / 180);
@@ -213,32 +216,22 @@
   }
 
   function drawBackground(ctx) {
+    if (BC.Art) {
+      const bg = BC.Art.background(R.worldIdx || 0, { cw: R.cw, ch: R.ch, dpr: R.dpr, scale: R.scale, ox: R.ox, oy: R.oy });
+      ctx.drawImage(bg, 0, 0, R.cw, R.ch);
+      ctx.save();
+      ctx.translate(R.ox, R.oy);
+      ctx.scale(R.scale, R.scale);
+      BC.Art.ambient(ctx, R.worldIdx || 0, R.time);
+      ctx.restore();
+      return;
+    }
     const t = R.theme;
     const g = ctx.createLinearGradient(0, 0, 0, R.ch);
     g.addColorStop(0, t.top);
     g.addColorStop(1, t.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, R.cw, R.ch);
-    ctx.save();
-    ctx.translate(R.ox, R.oy);
-    ctx.scale(R.scale, R.scale);
-    ctx.globalAlpha = 0.09;
-    ctx.fillStyle = t.bokeh;
-    for (const b of R.bokeh) {
-      const y = ((b.y + R.time * 12 * b.s) % 1500) - 110;
-      ctx.beginPath();
-      ctx.arc(b.x + Math.sin(R.time * 0.3 + b.r) * 20, y, b.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    // Panel del escenario: marca los límites del mundo
-    ctx.fillStyle = t.panel;
-    roundRectPath(ctx, 0, 0, P.W, P.H, 28);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
   }
 
   /** Raíles de las plataformas móviles y ejes de las giratorias */
@@ -281,6 +274,14 @@
 
   function drawBody(ctx, body) {
     if (body.broken) return;
+    if (BC.Art && body.kind === 'hazard') {
+      BC.Art.drawHazard(ctx, body, R.time);
+      return;
+    }
+    if (BC.Art && body.type !== 'glass') {
+      drawBodySprite(ctx, body);
+      return;
+    }
     const r = body.rect;
     const flash = body.flash || 0;
     ctx.save();
@@ -317,10 +318,16 @@
     }
     if (body.type === 'glass') {
       // Cristal: translúcido, con reflejos y grietas
-      ctx.fillStyle = 'rgba(200,238,255,0.55)';
+      ctx.fillStyle = 'rgba(10,5,30,0.22)';
+      roundRectPath(ctx, -r.hw + 3, -r.hh + 6, w, h, rad);
+      ctx.fill();
+      const gg = ctx.createLinearGradient(0, -r.hh, 0, r.hh);
+      gg.addColorStop(0, 'rgba(235,250,255,0.85)');
+      gg.addColorStop(1, 'rgba(120,200,240,0.75)');
+      ctx.fillStyle = gg;
       roundRectPath(ctx, -r.hw, -r.hh, w, h, rad);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(20,80,130,0.75)';
+      ctx.strokeStyle = 'rgba(15,70,120,0.85)';
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.95)';
@@ -429,6 +436,37 @@
     }
   }
 
+  function drawBodySprite(ctx, body) {
+    const r = body.rect;
+    const flash = body.flash || 0;
+    const sp = BC.Art.platformSprite(body, R.worldIdx || 0, R.scale, R.dpr);
+    const w = r.hw * 2;
+    const h = r.hh * 2;
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(r.angle);
+    // Pequeño aplastamiento al recibir un rebote
+    if (flash > 0) ctx.scale(1 + flash * 0.02, 1 - flash * (body.type === 'bouncy' || body.type === 'soft' ? 0.22 : 0.08));
+    ctx.drawImage(sp.c, -r.hw - sp.pad, -r.hh - sp.pad, w + sp.pad * 2, h + sp.pad * 2);
+    if (flash > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.45).toFixed(3) + ')';
+      roundRectPath(ctx, -r.hw, -r.hh, w, h, Math.min(10, r.hh, r.hw));
+      ctx.fill();
+    }
+    ctx.restore();
+    if (body.spin) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(r.cx, r.cy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(30,20,70,0.6)';
+      ctx.beginPath();
+      ctx.arc(r.cx, r.cy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawPortals(ctx, sim) {
     for (const p of sim.portals) {
       // Línea de conexión discreta
@@ -478,6 +516,26 @@
     const x1 = inn.x + inn.half + T;
     const y0 = cup.mouth.y;
     const y1 = y0 + inn.depth;
+    if (BC.Art) {
+      if (back) BC.Art.drawCupBack(ctx, cup, f.cupGlow, f.cupColor, R.time, sim.state === 'aim');
+      else {
+        BC.Art.drawCupFront(ctx, cup, sim.required, R.time, f.cupGlow > 0.3 ? f.cupColor : null);
+        if (sim.state === 'aim') {
+          const by = y0 - 50 + Math.sin(R.time * 4) * 7;
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeStyle = 'rgba(30,20,70,0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(inn.x - 14, by);
+          ctx.lineTo(inn.x + 14, by);
+          ctx.lineTo(inn.x, by + 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      return;
+    }
     if (back) {
       ctx.fillStyle = 'rgba(30,15,70,0.28)';
       roundRectPath(ctx, x0 + T, y0, inn.half * 2, inn.depth - T, 6);
@@ -534,7 +592,7 @@
     ctx.restore();
     // Número de rebotes pedido, grabado en la copa
     ctx.fillStyle = 'rgba(120,60,0,0.55)';
-    ctx.font = '900 30px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '700 30px Fredoka, system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(sim.required), inn.x, y0 + (inn.depth - T) / 2 + 2);
@@ -675,14 +733,16 @@
   }
 
   /** Bola con el aspecto elegido. Se usa también en la colección (canvas propio). */
-  function drawBallSkin(ctx, x, y, r, skin, rot, squash) {
+  function drawBallSkin(ctx, x, y, r, skin, rot, squash, noShadow) {
     ctx.save();
-    ctx.fillStyle = 'rgba(20,10,60,0.25)';
-    ctx.beginPath();
-    ctx.ellipse(x + r * 0.25, y + r * 0.4, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!noShadow) {
+      ctx.fillStyle = 'rgba(20,10,60,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + r * 0.25, y + r * 0.4, r * 0.95, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.translate(x, y);
-    if (squash && squash.k > 0) {
+    if (squash && squash.k !== 0) {
       const a = Math.atan2(squash.ny, squash.nx);
       ctx.rotate(a);
       ctx.scale(1 - squash.k * 0.22, 1 + squash.k * 0.16);
@@ -701,14 +761,33 @@
     ctx.scale(r / 20, r / 20);
     drawPattern(ctx, skin, 20);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(40,20,0,0.3)';
+    // Sombra propia (oclusión) en la parte de abajo a la derecha
+    const ao = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.75, 0, 0, r * 1.02);
+    ao.addColorStop(0, 'rgba(0,0,0,0)');
+    ao.addColorStop(1, 'rgba(60,20,0,0.2)');
+    ctx.fillStyle = ao;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Luz de borde
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = r * 0.09;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.9, Math.PI * 1.05, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,20,0,0.35)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    // Brillo especular
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();
-    ctx.ellipse(-r * 0.38, -r * 0.45, r * 0.22, r * 0.14, -0.6, 0, Math.PI * 2);
+    ctx.ellipse(-r * 0.36, -r * 0.44, r * 0.24, r * 0.15, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.1, -r * 0.58, r * 0.06, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -733,7 +812,7 @@
     ctx.stroke();
     // Porcentaje de potencia
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.font = '800 20px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '600 20px Fredoka, system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(Math.round(p * 100) + '%', b.x, b.y - P.BALL_R - 34);
@@ -915,7 +994,27 @@
     }
 
     const hidden = sim.result && sim.result.reason === 'hazard';
-    if (!hidden) drawBallSkin(ctx, sim.ball.x, sim.ball.y, P.BALL_R, skin, f.spin, { k: f.squash, nx: f.sqx, ny: f.sqy });
+    if (!hidden) {
+      const bx = sim.ball.x;
+      const by = sim.ball.y;
+      // Sombra de contacto sobre la superficie que hay debajo
+      if (BC.Art) {
+        const sy = BC.Art.surfaceBelow(sim.bodies, bx, by);
+        const d = sy - by;
+        if (isFinite(sy) && d < 420) {
+          const k = Math.max(0, 1 - d / 420);
+          ctx.fillStyle = 'rgba(15,8,35,' + (0.35 * k).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.ellipse(bx, sy + 1, P.BALL_R * (0.5 + 0.6 * k), P.BALL_R * 0.22 * (0.5 + 0.5 * k), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Estiramiento por la velocidad
+      const sp = Math.hypot(sim.ball.vx, sim.ball.vy);
+      let sq = { k: f.squash, nx: f.sqx, ny: f.sqy };
+      if (f.squash < 0.05 && sp > 700 && sim.state !== 'aim') sq = { k: -Math.min(0.35, (sp - 700) / 2400), nx: sim.ball.vx / sp, ny: sim.ball.vy / sp };
+      drawBallSkin(ctx, bx, by, P.BALL_R, skin, f.spin, sq, !!BC.Art);
+    }
     drawCup(ctx, sim, false);
 
     if (sim.state === 'aim') {
@@ -926,6 +1025,7 @@
 
     // Anillos de impacto
     f.rings = f.rings.filter((r) => (r.t += dt) < 0.45);
+    ctx.globalCompositeOperation = 'lighter';
     for (const r of f.rings) {
       const k = r.t / 0.45;
       ctx.strokeStyle = r.col;
@@ -935,6 +1035,7 @@
       ctx.arc(r.x, r.y, 10 + k * 60, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     // Partículas
     f.particles = f.particles.filter((p) => (p.t += dt) < p.life);
@@ -943,11 +1044,13 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       ctx.globalAlpha = 1 - p.t / p.life;
+      ctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
       ctx.fillStyle = p.col;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalCompositeOperation = 'source-over';
     // Esquirlas de cristal
     f.shards = f.shards.filter((p) => (p.t += dt) < 1.2);
     for (const p of f.shards) {
@@ -980,7 +1083,7 @@
       ctx.translate(fl.x, fl.y - k * 50);
       ctx.scale(sc, sc);
       ctx.globalAlpha = 1 - Math.max(0, (k - 0.6) / 0.4);
-      ctx.font = '900 46px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.font = '700 48px Fredoka, system-ui, -apple-system, "Segoe UI", sans-serif';
       ctx.lineWidth = 8;
       ctx.strokeStyle = 'rgba(30,15,70,0.55)';
       ctx.strokeText(fl.text, 0, 0);
@@ -1018,7 +1121,7 @@
         ctx.rotate(-0.06);
         ctx.scale(sc, sc);
         ctx.globalAlpha = k > 1.2 ? 1 - (k - 1.2) / 0.4 : 1;
-        ctx.font = '900 84px system-ui, -apple-system, "Segoe UI", sans-serif';
+        ctx.font = '700 84px Fredoka, system-ui, -apple-system, "Segoe UI", sans-serif';
         ctx.lineWidth = 14;
         ctx.strokeStyle = 'rgba(30,15,70,0.6)';
         ctx.strokeText(bn.text, 0, 0);
