@@ -9,12 +9,100 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonPatch, ensureSmoothN, OUTLINE_MAT } from './bstoon.js';
 
-// ---- materiales: mismo sombreado que los personajes (2 tonos + contorno) ----
+// ---- materiales: sombreado de 2 tonos como los personajes + brillo, reflejos y borde de luz según el tipo ----
+// tipos: paint (pintura brillante), metal (cromado con horizonte), plastic, rubber, glass (cristal), glow (luces)
+const KIND = {
+  paint: { spec: 0.9, gloss: 70, env: 0.12, rim: 0.3, sh: 0.66 },
+  metal: { spec: 1, gloss: 28, env: 0.9, rim: 0.2, sh: 0.78 },
+  plastic: { spec: 0.4, gloss: 24, env: 0, rim: 0.14, sh: 0.7 },
+  rubber: { spec: 0.12, gloss: 10, env: 0, rim: 0.1, sh: 0.72 },
+  glass: { spec: 1, gloss: 90, env: 0.7, rim: 0.7, sh: 0.85 },
+};
+function vehPatch(m, k) {
+  m.toneMapped = false; m.userData.toon = true;
+  const u = { uSh: { value: k.sh }, uSpec: { value: k.spec }, uGloss: { value: k.gloss }, uEnv: { value: k.env }, uRim: { value: k.rim } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 oNormal;\nvarying vec3 vToonN;\nvarying vec3 vVP;\nvoid main() {')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvToonN = normalize( normalMatrix * oNormal );\n\tvVP = - mvPosition.xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nvarying vec3 vVP;\nuniform float uSh, uSpec, uGloss, uEnv, uRim;\nvoid main() {')
+      .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `vec3 outgoingLight = reflectedLight.indirectDiffuse;
+	vec3 tn = normalize( vToonN ); vec3 V = normalize( vVP );
+	if ( dot( tn, V ) < -0.2 ) tn = - tn;
+	vec3 Lt = normalize( vec3( -0.45, 0.62, 0.64 ) );
+	float nl = dot( tn, Lt ); float fw = max( fwidth( nl ), 0.02 );
+	float lit = smoothstep( 0.08 - fw, 0.08 + fw, nl );
+	vec3 base = outgoingLight;
+	outgoingLight *= mix( uSh, 1.0, lit ) * mix( 0.9, 1.0, smoothstep( 0.0, 0.35, tn.z ) );
+	vec3 rf = reflect( - V, tn ); float hz = smoothstep( -0.06, 0.06, rf.y );
+	outgoingLight = mix( outgoingLight, base * mix( vec3( 0.28, 0.25, 0.34 ), vec3( 1.3, 1.34, 1.42 ), hz ), uEnv );
+	vec3 H = normalize( Lt + V ); float sp = pow( max( dot( tn, H ), 0.0 ), uGloss ); float sw = max( fwidth( sp ), 0.01 );
+	outgoingLight = mix( outgoingLight, vec3( 1.0 ), smoothstep( 0.42 - sw, 0.42 + sw, sp ) * uSpec * 0.85 );
+	float fr = pow( 1.0 - clamp( dot( tn, V ), 0.0, 1.0 ), 3.0 );
+	outgoingLight += vec3( 0.5, 0.62, 0.8 ) * fr * uRim;`);
+  };
+  m.customProgramCacheKey = () => 'paVeh1';
+  return m;
+}
+// tipo según el color si no se dice: grises claros = cromado, muy oscuros = plástico, azules muy claros = cristal
+const GLASS = new Set([0xdbeafe, 0xbfe3ff, 0xcfe8ff, 0x7dd3fc]);
+function autoKind(c) {
+  if (GLASS.has(c)) return 'glass';
+  const r = (c >> 16 & 255) / 255, g = (c >> 8 & 255) / 255, b = (c & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx - mn < 0.1 && l > 0.55) return 'metal';
+  if (l < 0.2) return 'plastic';
+  return 'paint';
+}
+// texturas dibujadas en canvas (se cachean)
+const texs = new Map();
+function tex(name) {
+  if (texs.has(name)) return texs.get(name);
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  let rep = [1, 1];
+  if (name === 'tread') {   // dibujo del neumático: tacos en V
+    c.width = 64; c.height = 64; x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = '#6b6b78'; x.lineWidth = 0;
+    for (const [y0, y1] of [[14, 30], [34, 50]]) { x.beginPath(); x.moveTo(8, y0); x.lineTo(32, y0 + 8); x.lineTo(56, y0); x.lineTo(56, y0 + 6); x.lineTo(32, y0 + 14); x.lineTo(8, y0 + 6); x.fill(); }
+    x.fillRect(0, 0, 64, 4); x.fillRect(0, 60, 64, 4); rep = [1, 22];
+  } else if (name === 'carbon') {   // fibra de carbono
+    c.width = c.height = 32; x.fillStyle = '#9aa0b0'; x.fillRect(0, 0, 32, 32);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#c9ceda' : '#6f7586'; x.fillRect(i * 8, j * 8, 8, 4); x.fillStyle = (i + j) % 2 ? '#6f7586' : '#c9ceda'; x.fillRect(i * 8, j * 8 + 4, 8, 4); }
+    rep = [3, 3];
+  } else if (name === 'checker') {
+    c.width = 64; c.height = 16; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 8, j * 8, 8, 8); }
+  } else if (name === 'grille') {   // rejilla
+    c.width = c.height = 32; x.fillStyle = '#ddd'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#333'; for (let i = 0; i < 4; i++) x.fillRect(2, i * 8 + 2, 28, 4); rep = [1, 1];
+  } else if (name === 'stitch') {   // asiento acolchado con costuras
+    c.width = c.height = 64; x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64);
+    const g = x.createRadialGradient(32, 32, 4, 32, 32, 40); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#b8b8c4'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    x.strokeStyle = '#6a6a78'; x.setLineDash([3, 3]); x.lineWidth = 2; x.strokeRect(3, 3, 58, 58); rep = [2, 2];
+  } else if (name === 'disc') {   // disco de freno perforado
+    c.width = c.height = 64; x.fillStyle = '#e6e8ee'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#5b6070';
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++) { x.beginPath(); x.arc(i * 5.3 + 2.6 + j * 1.5, 18 + j * 10, 1.4, 0, 7); x.fill(); }
+  } else if (name.startsWith('num:')) {   // dorsal redondo con número
+    c.width = c.height = 64; x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#111'; x.stroke();
+    x.fillStyle = '#111'; x.font = 'bold 38px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name.slice(4), 32, 35);
+  } else if (name === 'plate') {   // matrícula
+    c.width = 128; c.height = 40; x.fillStyle = '#f8fafc'; x.fillRect(0, 0, 128, 40); x.fillStyle = '#1d4ed8'; x.fillRect(0, 0, 18, 40);
+    x.strokeStyle = '#111'; x.lineWidth = 4; x.strokeRect(2, 2, 124, 36); x.fillStyle = '#111'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PA 17', 72, 22);
+  } else if (name === 'screen') {   // pantalla del salpicadero
+    c.width = 64; c.height = 32; x.fillStyle = '#0b1020'; x.fillRect(0, 0, 64, 32); x.strokeStyle = '#2ee6ff'; x.lineWidth = 3; x.beginPath(); x.arc(20, 20, 11, PI, PI * 1.9); x.stroke();
+    x.fillStyle = '#ff4fd8'; for (let i = 0; i < 5; i++) x.fillRect(38 + i * 5, 24 - i * 3, 3, 4 + i * 3);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  texs.set(name, t); return t;
+}
 const mats = new Map();
-function mat(c, glow) {
-  const k = c + (glow ? 'g' : '');
+function mat(c, glow, kind, map) {
+  kind = glow ? 'glow' : kind || autoKind(c);
+  const k = c + kind + (map || '');
   let m = mats.get(k);
-  if (!m) { m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); if (glow) m.userData.glow = true; else toonPatch(m); mats.set(k, m); }
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, map: map ? tex(map) : null });
+    if (kind === 'glow') m.userData.glow = true;
+    else { vehPatch(m, KIND[kind]); if (kind === 'glass') { m.transparent = true; m.opacity = 0.6; m.depthWrite = false; } }
+    m.userData.kind = kind; mats.set(k, m);
+  }
   return m;
 }
 // ---- geometrías ----
@@ -57,10 +145,10 @@ function shape(pts) {
 }
 // pieza: malla con material de color; o = { glow, ol:false (sin contorno), rx, ry, rz, s:[sx,sy,sz] }
 function P(node, geo, color, x = 0, y = 0, z = 0, o = {}) {
-  const m = new THREE.Mesh(geo, mat(color, o.glow));
+  const m = new THREE.Mesh(geo, mat(color, o.glow, o.k, o.map));
   m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'XYZ');
   if (o.s) m.scale.set(...o.s);
-  m.userData.part = true; m.userData.ol = o.ol !== undefined ? o.ol : !o.glow;
+  m.userData.part = true; m.userData.ol = o.ol !== undefined ? o.ol : !o.glow && o.k !== 'glass' && !GLASS.has(color);
   node.add(m); return m;
 }
 // pieza por los dos lados (x y -x), con la rotación Y/Z reflejada
@@ -87,7 +175,8 @@ function finalize(root) {
     for (const list of by.values()) {
       const geos = list.map(p => {
         p.updateMatrix(); let g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry.clone();
-        for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
         g.clearGroups(); g.applyMatrix4(p.matrix); return g;
       });
       const g = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
@@ -99,17 +188,38 @@ function finalize(root) {
     }
   }
 }
-// rueda: pivote (dirección / suspensión) → giro (rota en X). o = { tire, rim, spokes, glow, hub, disc }
+// rueda: pivote (dirección / suspensión) → giro (rota en X).
+// Neumático con flancos redondeados y dibujo, llanta honda con radios, tuercas y tapacubos; disco y pinza de freno fijos.
+// o = { tire, rim, spokes, glow, hub, inner, disc:[lados], caliper, tt (grosor del flanco) }
+function tireGeo(r, w, tt) {
+  const t = r * tt, hw = w / 2, V2 = (a, b) => new THREE.Vector2(a, b);
+  const pts = [V2(r - t, hw * 0.78), V2(r - t * 0.5, hw * 0.98), V2(r - t * 0.12, hw * 0.92), V2(r, hw * 0.7), V2(r, -hw * 0.7), V2(r - t * 0.12, -hw * 0.92), V2(r - t * 0.5, -hw * 0.98), V2(r - t, -hw * 0.78)];
+  return new THREE.LatheGeometry(pts, 30).rotateZ(-PI / 2);
+}
 function wheel(u, parent, x, y, z, r, w, o = {}) {
   const pivot = grp(parent, x, y, z), spin = grp(pivot);
-  const t = r * (o.tt ?? 0.2), sx = w / (2 * t);
-  P(spin, G.tor(r - t, t, 10, 24).rotateY(PI / 2).scale(sx, 1, 1), o.tire ?? 0x24263a);
-  P(spin, G.cylX(r - t * 1.6, r - t * 1.6, w * 0.42, 20), o.inner ?? 0x2f3245, 0, 0, 0, { ol: false });
-  const n = o.spokes ?? 5, L = (r - t * 1.6);
-  for (let k = 0; k < n; k++) { const a = k / n * PI * 2; P(spin, G.box(w * 0.62, L, Math.max(0.035, r * 0.16), 0.01), o.rim ?? 0xd1d5db, 0, Math.cos(a) * L / 2, Math.sin(a) * L / 2, { rx: a, ol: false }); }
-  P(spin, G.cylX(r * 0.22, r * 0.22, w * 0.72, 12), o.hub ?? o.rim ?? 0xd1d5db);
-  if (o.glow) for (const s of [-1, 1]) P(spin, G.tor(r - t * 1.75, r * 0.045, 4, 28).rotateY(PI / 2), o.glow, s * w * 0.3, 0, 0, { glow: true });
-  if (o.disc) for (const s of o.disc) { P(pivot, G.cylX(r * 0.36, r * 0.36, 0.014, 20), 0xc0c6d0, s * w * 0.4, 0, 0, { ol: false }); P(pivot, G.box(0.05, 0.09, 0.08, 0.015), 0x3a3d4f, s * w * 0.46, r * 0.26, -r * 0.24); }
+  const tt = o.tt ?? 0.26, t = r * tt, rr = r - t;   // rr: radio de la llanta
+  const rimC = o.rim ?? 0xd1d5db;
+  P(spin, tireGeo(r, w, tt), o.tire ?? 0x24263a, 0, 0, 0, { k: 'rubber', map: 'tread' });
+  P(spin, G.cylX(rr * 1.01, rr * 1.01, w * 0.24, 24), o.tire ?? 0x24263a, 0, 0, 0, { k: 'rubber', map: 'tread' });   // fondo de la llanta
+  const n = o.spokes ?? 5;
+  for (const sd of [-1, 1]) {
+    const fx = sd * w * 0.3;
+    P(spin, G.tor(rr * 0.97, r * 0.045, 6, 28).rotateY(PI / 2), rimC, fx, 0, 0, { ol: false });   // labio de la llanta
+    for (let k = 0; k < n; k++) {   // radios con volumen, algo hundidos hacia el centro
+      const a = k / n * PI * 2 + (sd > 0 ? 0 : PI / n * 0), L = rr * 0.8;
+      P(spin, G.box(w * 0.14, L, Math.max(0.03, r * 0.15), 0.012), rimC, fx - sd * w * 0.08, Math.cos(a) * (L / 2 + rr * 0.1), Math.sin(a) * (L / 2 + rr * 0.1), { rx: a, ol: false });
+    }
+    P(spin, G.cylX(rr * 0.3, rr * 0.34, w * 0.08, 16), rimC, fx - sd * w * 0.08, 0, 0, { ol: false });   // buje
+    for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; P(spin, G.cylX(r * 0.028, r * 0.028, w * 0.08, 6), rimC, fx - sd * w * 0.04, Math.cos(a) * rr * 0.2, Math.sin(a) * rr * 0.2, { ol: false }); }
+    P(spin, G.cylX(rr * 0.11, rr * 0.11, w * 0.1, 12), o.hub ?? rimC, fx - sd * w * 0.02, 0, 0, { ol: false });   // tapacubos
+    if (o.glow) P(spin, G.tor(rr * 0.9, r * 0.03, 4, 32).rotateY(PI / 2), o.glow, fx - sd * w * 0.03, 0, 0, { glow: true });
+  }
+  // freno (no gira con la rueda): disco perforado y pinza
+  for (const sd of o.disc ?? [1, -1]) {
+    P(pivot, G.cylX(rr * 0.62, rr * 0.62, 0.012, 24), 0xc8ccd6, sd * w * 0.18, 0, 0, { ol: false, k: 'metal', map: 'disc' });
+    P(pivot, G.box(0.04, rr * 0.36, rr * 0.3, 0.012), o.caliper ?? 0xe11d48, sd * w * 0.2, rr * 0.42, -rr * 0.3, { rx: 0.6, ol: false });
+  }
   u.wheels.push({ n: spin, r });
   return pivot;
 }
@@ -248,7 +358,7 @@ function monster() {
     const g = grp(L, x, R, z);
     for (let k = 0; k < 5; k++) P(g, G.tor(0.07, 0.016, 5, 14).rotateX(PI / 2), 0xe5e7eb, 0, (k + 0.5) / 5, 0, { ol: false });
     P(g, G.cyl(0.03, 0.03, 1), 0x3a3d4f, 0, 0.5, 0, { ol: false });
-    springs.push(g);
+    g.scale.y = 0.5; springs.push(g);
   }
   const bodyY = 0.92;
   u.fx.push(u => { const top = bodyY + u.body.position.y - R; for (const g of springs) g.scale.y = top; });
@@ -309,8 +419,8 @@ function tanque() {
   const cleats = [];
   for (const s of [-1, 1]) {
     P(L, G.box(0.26, 0.36, 1.78, 0.16), NAV, s * 0.49, 0.2, 0);
-    for (const z of [-0.6, -0.2, 0.2, 0.6]) { const p = wheel(u, L, s * 0.62, 0.19, z, 0.13, 0.04, { tire: OR2, rim: OR, spokes: 3, inner: OR, tt: 0.25 }); }
-    const im = new THREE.InstancedMesh(G.box(0.28, 0.05, 0.08, 0.015), mat(0x121828), 24); im.position.x = s * 0.49; L.add(im); cleats.push(im);
+    for (const z of [-0.6, -0.2, 0.2, 0.6]) { const p = wheel(u, L, s * 0.62, 0.19, z, 0.13, 0.04, { tire: OR2, rim: OR, spokes: 3, inner: OR, tt: 0.25, disc: [] }); }
+    const im = new THREE.InstancedMesh(ensureSmoothN(G.box(0.28, 0.05, 0.08, 0.015)), mat(0x121828, false, 'rubber'), 24); im.position.x = s * 0.49; L.add(im); cleats.push(im);
   }
   const path = (d) => {   // contorno de la oruga (estadio) según la distancia recorrida
     const Lz = 1.46, r = 0.2, per = 2 * Lz + 2 * PI * r; d = ((d % per) + per) % per;
@@ -494,11 +604,164 @@ function tiburoneta() {
   return v;
 }
 
+// ================= detalles (faros con cristal, pilotos, retrovisores, matrículas, rejillas, costuras…) =================
+function headlight(n, x, y, z, r, o = {}) {   // mira a +Z (o.back: mira a -Z)
+  const d = o.back ? -1 : 1, rx = o.rx || 0;
+  P(n, G.cylZ(r * 1.18, r * 1.25, r * 0.5, 18), o.rim ?? 0xd9dde6, x, y, z - d * r * 0.1, { rx, ol: true });
+  P(n, G.cylZ(r * 0.98, r * 0.98, r * 0.4, 18), 0x1d2030, x, y, z - d * r * 0.02, { rx, ol: false, k: 'plastic' });
+  P(n, G.sph(r * 0.55, 1, 1, 0.5, 12, 8), o.color ?? 0xfff6c2, x, y, z + d * r * 0.12, { rx, glow: true });
+  P(n, G.sph(r, 1, 1, 0.45, 18, 10), 0xdbeafe, x, y, z + d * r * 0.18, { rx, k: 'glass' });
+}
+function taillight(n, x, y, z, w, h, o = {}) {
+  P(n, G.box(w * 1.2, h * 1.3, 0.04, 0.012), 0x1d2030, x, y, z, { ...o, k: 'plastic' });
+  P(n, G.box(w, h, 0.03, 0.01), o.color ?? 0xff3344, x, y, z - 0.02, { ...o, glow: true });
+}
+function mirror(n, x, y, z, sd, color, o = {}) {
+  P(n, G.cyl(0.012, 0.012, 0.14, 6), 0x2a2d3f, x - sd * 0.04, y - 0.05, z, { rz: sd * 0.9, ol: false, k: 'plastic' });
+  P(n, G.box(0.1, 0.06, 0.035, 0.015), color, x, y, z, { ry: sd * 0.2 });
+  P(n, G.box(0.085, 0.045, 0.01, 0.005), 0xe5e7eb, x, y, z - 0.02, { ry: sd * 0.2, ol: false, k: 'metal' });
+}
+function plate(n, x, y, z, o = {}) { P(n, G.box(0.22, 0.07, 0.012, 0.004), 0xffffff, x, y, z, { ...o, k: 'plastic', map: 'plate', ol: true }); }
+function exhaustTip(n, x, y, z, r, len, o = {}) {   // tubo cromado hacia -Z
+  P(n, G.cylZ(r, r * 1.1, len, 14), 0xd9dde6, x, y, z, { ...o, k: 'metal' });
+  P(n, G.cylZ(r * 0.7, r * 0.7, 0.02, 12), 0x0e0f14, x, y, z - len / 2 - 0.001, { ...o, ol: false, k: 'plastic' });
+}
+function seat(n, x, y, z, w, d, back, color, o = {}) {   // asiento acolchado con costuras
+  P(n, G.box(w, 0.09, d, 0.04), color, x, y, z, { map: 'stitch', k: 'plastic' });
+  if (back) P(n, G.box(w, back, 0.09, 0.04), color, x, y + back / 2, z - d / 2 + 0.02, { rx: o.recline ?? -0.12, map: 'stitch', k: 'plastic' });
+}
+function rivets(n, x0, x1, y, z, k, axis = 'x') {
+  for (let i = 0; i < k; i++) { const t = x0 + (x1 - x0) * i / (k - 1); P(n, G.sph(0.018, 1, 1, 1, 6, 4), 0xe5e7eb, axis === 'x' ? t : x0 === x1 ? x0 : y, axis === 'x' ? y : y, axis === 'x' ? z : t, { ol: false, k: 'metal' }); }
+}
+const EXTRA = {
+  motofutura(u) {
+    const B = u.body;
+    P(B, G.box(0.2, 0.2, 0.05, 0.02), 0x2a2d3f, 0, 0.6, 0.4, { rx: -0.3, map: 'grille', k: 'plastic' });   // radiador
+    for (const sd of [-1, 1]) {
+      for (let k = 0; k < 3; k++) P(B, G.box(0.012, 0.02, 0.12, 0.006), 0x1d1f2b, sd * 0.2, 0.5 + k * 0.045, 0.36 - k * 0.02, { rx: 0.5, ol: false, k: 'plastic' });   // rejillas del carenado
+      mirror(B, sd * 0.2, 1.1, 0.5, sd, 0x7c3aed);
+    }
+    P(B, G.box(0.16, 0.08, 0.02, 0.01), 0xffffff, 0, 1.07, 0.42, { rx: 0.9, map: 'screen', k: 'plastic' });   // salpicadero
+    P(B, G.box(0.12, 0.012, 0.24, 0.006), 0x1d1f2b, 0, 0.75, -0.72, { rx: 0.5, k: 'plastic' });   // portamatrículas
+    plate(B, 0, 0.66, -0.82, { rx: 0.25 });
+    exhaustTip(B, -0.19, 0.56, -0.83, 0.05, 0.06, { rx: -0.28 });
+    // corona y cadena (lado izquierdo de la rueda trasera)
+    const rw = u.wheels[0].n;
+    P(rw, G.tor(0.12, 0.012, 4, 24).rotateY(PI / 2), 0xd9dde6, 0.1, 0, 0, { ol: false, k: 'metal' });
+    P(B, G.box(0.015, 0.03, 0.62, 0.008), 0x3a3d4f, 0.1, 0.42, -0.36, { rx: 0.08, ol: false, k: 'plastic' });
+    P(B, G.box(0.015, 0.03, 0.62, 0.008), 0x3a3d4f, 0.1, 0.28, -0.36, { rx: -0.08, ol: false, k: 'plastic' });
+    // seat with stitching
+    P(B, G.box(0.25, 0.085, 0.5, 0.04), 0x1d1f2b, 0, 0.885, -0.2, { rx: -0.1, map: 'stitch', k: 'plastic' });
+  },
+  petardogt(u) {
+    const B = u.body;
+    for (const sd of [-1, 1]) {
+      P(B, G.cylX(0.1, 0.1, 0.01, 20), 0xffffff, sd * 0.295, 0.46, 0.15, { map: 'num:7', k: 'plastic', ol: false, rx: sd > 0 ? PI : 0 });
+      exhaustTip(B, sd * 0.3, 0.3, -0.73, 0.06, 0.06);
+      mirror(B, sd * 0.3, 0.68, 0.22, sd, 0xef3b2d);
+      P(B, G.box(0.05, 0.08, 0.2, 0.02), 0x1d1f2b, sd * 0.34, 0.42, 0.25, { map: 'grille', k: 'plastic' });
+    }
+    P(B, G.box(1.06, 0.052, 0.28, 0.02), 0x5a5f70, 0, 0.785, -0.76, { rx: 0.12, map: 'carbon', k: 'plastic' });
+    plate(B, 0, 0.52, -0.62, { ry: PI });
+    seat(B, 0, 0.5, -0.2, 0.32, 0.3, 0, 0x1d1f2b);
+    P(B, G.box(0.18, 0.07, 0.03, 0.01), 0xffffff, 0, 0.66, 0.32, { rx: -0.6, map: 'screen', k: 'plastic' });
+  },
+  monster(u) {
+    const B = u.body, L = u.lean;
+    // aletines sobre las ruedas, defensa cromada, barra de luces, estribos y escapes
+    for (const [x, z] of [[0.53, 0.56], [-0.53, 0.56], [0.53, -0.56], [-0.53, -0.56]]) P(B, G.tor(0.48, 0.05, 6, 16, 1.9).rotateZ(PI / 2 - 0.95).rotateY(PI / 2).scale(2.6, 1, 1), 0x7b2fd6, x, 0.42 - 0.0, z);
+    P(B, G.cylX(0.04, 0.04, 0.9, 10), 0xd9dde6, 0, 0.88, 0.88);
+    for (const sd of [-1, 1]) {
+      P(B, G.cyl(0.03, 0.03, 0.2, 8), 0xd9dde6, sd * 0.3, 0.92, 0.85, { rx: 0.4 });
+      headlight(B, sd * 0.36, 0.92, 0.9, 0.05);
+      P(B, G.box(0.08, 0.04, 0.5, 0.015), 0x2a2d3f, sd * 0.47, 0.8, 0, { k: 'plastic' });
+      exhaustTip(B, sd * 0.3, 1.2, -0.7, 0.035, 0.3, { rx: PI / 2 });
+      mirror(B, sd * 0.46, 1.28, 0.32, sd, 0xff2e7e);
+    }
+    for (let k = 0; k < 4; k++) P(B, G.sph(0.045, 1, 1, 0.7, 10, 8), 0xfff6c2, -0.24 + k * 0.16, 1.82, -0.3, { glow: true });
+    P(B, G.box(0.66, 0.06, 0.08, 0.02), 0x1d2030, 0, 1.81, -0.34, { k: 'plastic' });
+    for (const sd of [-1, 1]) taillight(B, sd * 0.32, 1.0, -0.79, 0.09, 0.08);
+    plate(B, 0, 0.98, -0.785, { ry: PI });
+    seat(B, 0, 1.06, -0.18, 0.42, 0.42, 0.42, 0x1fa2ff);
+  },
+  neon(u) {
+    const B = u.body;
+    P(B, G.box(0.5, 0.02, 1.4, 0.008), 0x5a5f70, 0, 0.15, -0.05, { map: 'carbon', k: 'plastic' });   // suelo de carbono
+    P(B, G.box(1.1, 0.037, 0.21, 0.012), 0x5a5f70, 0, 0.121, 0.86, { map: 'carbon', k: 'plastic' });
+    P(B, G.tor(0.17, 0.018, 6, 20, PI).rotateX(-0.2), 0x2a2d3f, 0, 0.62, 0.02, { k: 'plastic' });   // halo
+    P(B, G.cyl(0.015, 0.015, 0.2, 6), 0x2a2d3f, 0, 0.62, 0.17, { k: 'plastic', ol: false });
+    for (const sd of [-1, 1]) {
+      P(B, G.cylX(0.09, 0.09, 0.01, 20), 0xffffff, sd * 0.45, 0.32, -0.15, { map: 'num:9', k: 'plastic', ol: false, rx: sd > 0 ? PI : 0 });
+      mirror(B, sd * 0.3, 0.54, 0.25, sd, 0x7c3aed);
+      P(B, G.box(0.04, 0.1, 0.14, 0.02), 0x1d1f2b, sd * 0.44, 0.33, 0.24, { map: 'grille', k: 'plastic' });
+      taillight(B, sd * 0.13, 0.62, -0.84, 0.08, 0.04, { color: 0xff4fd8 });
+    }
+    P(B, G.box(0.18, 0.07, 0.03, 0.01), 0xffffff, 0, 0.55, 0.3, { rx: -0.8, map: 'screen', k: 'plastic' });
+    seat(B, 0, 0.44, -0.16, 0.3, 0.32, 0, 0x3b1a75);
+  },
+  tanque(u) {
+    const B = u.body;
+    for (const sd of [-1, 1]) { rivets(B, -0.7, 0.7, 0.62, sd * 0.42, 9, 'z'); P(B, G.box(0.06, 0.12, 1.7, 0.03), 0xe86f10, sd * 0.5, 0.42, 0); headlight(B, sd * 0.26, 0.56, 0.9, 0.06); }
+    for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) P(B, G.sph(0.018, 1, 1, 1, 6, 4), 0xe5e7eb, sd * 0.42, 0.62, -0.7 + k * 0.175, { ol: false, k: 'metal' });
+    P(B, G.box(0.24, 0.12, 0.2, 0.03), 0x7c5a2b, -0.25, 0.72, -0.68);   // caja de herramientas
+    const ant = grp(B, -0.22, 0.95, -0.15); P(ant, G.cyl(0.008, 0.012, 0.7, 6), 0x2a2d3f, 0, 0.35, 0, { ol: false, k: 'plastic' }); P(ant, G.sph(0.03, 1, 1, 1, 8, 6), 0xff3344, 0, 0.71, 0, { glow: true });
+    u.fx.push((u, sp, dt, t) => { ant.rotation.x = -(u.pitch || 0) * 4 + Math.sin(t * 7) * 0.05 * Math.min(1, Math.abs(sp)); ant.rotation.z = -(u.roll || 0) * 4 + (u.st || 0) * 0.15; });
+    taillight(B, 0.3, 0.55, -0.79, 0.08, 0.05); taillight(B, -0.3, 0.55, -0.79, 0.08, 0.05);
+  },
+  cojin(u) {
+    const B = u.body;
+    seat(B, 0, 0.66, -0.02, 0.6, 0.6, 0, 0xff2f6e);
+    P(B, G.box(0.66, 0.78, 0.26, 0.13), 0xff2f6e, 0, 1.0, -0.36, { rx: -0.1, map: 'stitch', k: 'plastic' });
+    for (const [x, y] of [[0, 1.3], [-0.2, 1.1], [0.2, 1.1]]) P(B, G.sph(0.045, 1, 1, 0.6, 12, 8), x ? 0x2ee6ff : 0x4ade80, x, y, -0.535, { ry: PI, k: 'glass' });   // joyas
+    for (const sd of [-1, 1]) { P(B, G.cylZ(0.02, 0.02, 1.36, 8), 0xf2a31b, sd * 0.39, 0.53, 0); headlight(B, sd * 0.25, 0.44, 0.69, 0.05, { rim: 0xf2a31b }); exhaustTip(B, sd * 0.2, 0.92, -0.92, 0.1, 0.06); }
+    plate(B, 0, 0.38, -0.69, { ry: PI });
+  },
+  cortacesped(u) {
+    const B = u.body;
+    P(B, G.box(0.36, 0.14, 0.03, 0.01), 0x2a2d3f, 0, 0.6, 0.6, { map: 'grille', k: 'plastic' });
+    for (const sd of [-1, 1]) { headlight(B, sd * 0.2, 0.74, 0.59, 0.045); P(B, G.box(0.03, 0.14, 0.12, 0.01), 0x1d1f2b, sd * 0.33, 0.25, -0.62, { k: 'rubber' }); }
+    exhaustTip(B, 0.22, 1.05, 0.2, 0.045, 0.06, { rx: -PI / 2 });
+    seat(B, 0, 0.66, -0.2, 0.42, 0.36, 0.36, 0xfacc15);
+    for (let k = 0; k < 4; k++) P(B, G.box(0.5, 0.012, 0.03, 0.005), 0x15803d, 0, 0.78 - k * 0.04, 0.3 + k * 0.03, { ol: false, rx: 0.12 });   // rejillas del capó
+  },
+  golf(u) {
+    const B = u.body;
+    seat(B, 0, 0.58, -0.14, 0.74, 0.4, 0.32, 0xe8d5a8);
+    for (let k = 0; k < 10; k++) P(B, G.cone(0.035, 0.07, 4).rotateX(PI), k % 2 ? 0xffffff : 0x34d399, -0.42 + k * 0.093, 1.75, 0.6, { ol: false });   // flecos del toldo
+    for (const sd of [-1, 1]) { headlight(B, sd * 0.28, 0.56, 0.78, 0.05); taillight(B, sd * 0.33, 0.4, -0.76, 0.07, 0.05); mirror(B, sd * 0.42, 1.0, 0.44, sd, 0xf4f1ff); }
+    plate(B, 0, 0.36, -0.755, { ry: PI });
+    P(B, G.box(0.6, 0.03, 0.03, 0.01), 0xd9dde6, 0, 0.32, 0.79, { k: 'metal' });
+  },
+  taxi(u) {
+    const B = u.body;
+    for (const sd of [-1, 1]) {
+      P(B, G.box(0.012, 0.07, 1.1, 0.004), 0xffffff, sd * 0.47, 0.46, -0.0, { map: 'checker', k: 'plastic', ol: false });
+      headlight(B, sd * 0.3, 0.44, 0.96, 0.07);
+      taillight(B, sd * 0.32, 0.46, -0.97, 0.12, 0.06, { ry: 0 });
+      mirror(B, sd * 0.5, 0.72, 0.3, sd, 0xfacc15);
+      P(B, G.box(0.012, 0.22, 0.012, 0.004), 0x9a7a06, sd * 0.47, 0.42, 0.25, { ol: false, k: 'plastic' });   // junta de la puerta
+      P(B, G.box(0.02, 0.025, 0.09, 0.008), 0xd9dde6, sd * 0.475, 0.52, 0.05, { ol: false, k: 'metal' });   // manilla
+    }
+    P(B, G.box(0.98, 0.08, 0.08, 0.03), 0xd9dde6, 0, 0.27, 0.98, { k: 'metal' });
+    P(B, G.box(0.98, 0.08, 0.08, 0.03), 0xd9dde6, 0, 0.27, -0.98, { k: 'metal' });
+    P(B, G.box(0.42, 0.12, 0.03, 0.01), 0x2a2d3f, 0, 0.38, 0.965, { map: 'grille', k: 'plastic' });
+    plate(B, 0, 0.36, -1.01, { ry: PI }); plate(B, 0, 0.18, 1.02);
+    seat(B, 0, 0.56, -0.18, 0.4, 0.4, 0.36, 0xb91c1c);
+  },
+  tiburoneta(u) {
+    const B = u.body;
+    for (const sd of [-1, 1]) { P(B, G.sph(0.075, 1, 1, 0.6, 14, 10), 0xdbeafe, sd * 0.3, 0.66, 0.635, { ry: sd * 0.6, k: 'glass' }); taillight(B, sd * 0.16, 0.5, -0.9, 0.08, 0.04); mirror(B, sd * 0.36, 0.86, 0.22, sd, 0x3b82f6); }
+    seat(B, 0, 0.7, -0.16, 0.36, 0.36, 0.32, 0x1e2a4a);
+    plate(B, 0, 0.36, -0.87, { ry: PI, rx: -0.3 });
+  },
+};
+
 const BUILD = { motofutura, petardogt, monster, neon, tanque, cojin, cortacesped, golf, taxi, tiburoneta };
 export const VEHICLE_IDS = Object.keys(BUILD);
 export function buildVehicle(id) {
   const fn = BUILD[id] || BUILD.motofutura;
   const v = fn(); v.userData.id = id;
+  const ex = EXTRA[BUILD[id] ? id : 'motofutura']; if (ex) ex(v.userData);
   finalize(v);
   const sm = v.userData.seatM; v.userData.seat = { y: sm.position.y, z: sm.position.z };   // para personajes sin esqueleto
   return v;

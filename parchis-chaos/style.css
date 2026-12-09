@@ -593,6 +593,11 @@ span.ico.flip { transform: scaleX(-1); }
 #practice .pr-it { aspect-ratio: 1; border-radius: 10px; border: 3px solid var(--rc, #fff); background: rgba(255,255,255,.1); padding: 2px; display: flex; align-items: center; justify-content: center; }
 #practice .pr-it .ico { width: 100%; height: 100%; }
 #practice .pr-it.sel { background: var(--rc, #fff); box-shadow: 0 0 0 2px #fff; }
+#practice .pr-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#practice .pr-mode { display: flex; align-items: center; gap: 4px; padding: 3px 5px; border-radius: 10px; border: 3px solid var(--ink); background: #ffd23f; color: var(--ink); font-family: "Lilita One"; font-size: 11px; line-height: 1; text-align: left; }
+#practice .pr-mode .ico { width: 22px; height: 22px; flex: none; }
+#practice .pr-mode:active { transform: translateY(2px); }
+#practice.hidden { display: none; }
 #practice .pr-name { margin-top: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 #practice .pr-name .ico { width: 18px; height: 18px; }
 #unlockAll { margin: 0 auto 10px; display: flex; align-items: center; gap: 6px; }
