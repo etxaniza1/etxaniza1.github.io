@@ -68,7 +68,7 @@
     const rs = R.reserve || { top: 0, left: 0, right: 0 };
     const w = root.innerWidth;
     const h = root.innerHeight;
-    R.dpr = Math.min(root.devicePixelRatio || 1, 2.5);
+    R.dpr = Math.min(root.devicePixelRatio || 1, 2);
     R.cw = w;
     R.ch = h;
     R.canvas.width = Math.round(w * R.dpr);
@@ -235,15 +235,16 @@
     ctx.closePath();
   }
 
-  function drawBackground(ctx) {
-    if (BC.Art) {
-      const bg = BC.Art.background(R.worldIdx || 0, { cw: R.cw, ch: R.ch, dpr: R.dpr, scale: R.scale, ox: R.ox, oy: R.oy });
-      ctx.drawImage(bg, 0, 0, R.cw, R.ch);
-      ctx.save();
-      ctx.translate(R.ox, R.oy);
-      ctx.scale(R.scale, R.scale);
-      BC.Art.ambient(ctx, R.worldIdx || 0, R.time);
-      ctx.restore();
+  function drawBackground(ctx, world) {
+    const w = world == null ? R.worldIdx || 0 : world;
+    if (BC.Scenery) {
+      BC.Scenery.draw(ctx, w, { cw: R.cw, ch: R.ch, dpr: R.dpr, scale: R.scale, ox: R.ox, oy: R.oy }, R.parallax || 0, () => {
+        ctx.save();
+        ctx.translate(R.ox - (R.parallax || 0) * 10 * R.scale, R.oy);
+        ctx.scale(R.scale, R.scale);
+        BC.Art.ambient(ctx, w, R.time);
+        ctx.restore();
+      });
       return;
     }
     const t = R.theme;
@@ -1195,6 +1196,10 @@
     const f = R.fx;
     R.time += dt;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
+    if (sim) {
+      const tx = Math.max(-1, Math.min(1, (sim.ball.x / P.W - 0.5) * 2)) * 0.8;
+      R.parallax = (R.parallax || 0) + (tx - (R.parallax || 0)) * Math.min(1, dt * 2.5);
+    }
     drawBackground(ctx);
     if (!sim) return;
     const skin = currentSkin();
@@ -1449,6 +1454,37 @@
       ctx.closePath();
       ctx.fill();
     }
+  };
+
+  /** Escena del menú: solo el paisaje, recorriendo los mundos */
+  R.menu = { world: 0, t: 0, fade: 1, px: 0, py: 0, tx: 0 };
+  R.renderScene = function (dt) {
+    const ctx = R.ctx;
+    const M = R.menu;
+    R.time += dt;
+    M.t += dt;
+    const SWAP = 9;
+    if (M.t > SWAP) {
+      M.t = 0;
+      M.world = (M.world + 1) % (BC.Art ? BC.Art.WORLDS.length : 1);
+      M.fade = 1;
+    }
+    M.fade = Math.max(0, M.fade - dt * 1.6);
+    const auto = Math.sin(R.time * 0.18) * 0.7;
+    M.px += (auto + M.tx * 0.5 - M.px) * Math.min(1, dt * 1.5);
+    R.parallax = M.px;
+    ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
+    drawBackground(ctx, M.world);
+    // Fundido al cambiar de mundo (entrada) y antes del cambio (salida)
+    const out = Math.max(0, (M.t - (SWAP - 0.6)) / 0.6);
+    const a = Math.max(M.fade, out);
+    if (a > 0.001) {
+      ctx.fillStyle = 'rgba(12,8,32,' + a.toFixed(3) + ')';
+      ctx.fillRect(0, 0, R.cw, R.ch);
+    }
+  };
+  R.setMenuPointer = function (x) {
+    R.menu.tx = x;
   };
 
   R.COLORS = COLORS;
