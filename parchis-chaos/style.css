@@ -613,3 +613,15 @@ body.practicing #bHelp { left: 256px; }
 .prac-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 @media (max-height: 520px) { .prac-btn { padding: 4px 10px 4px 6px; } .prac-btn .ico { width: 24px; height: 24px; } .prac-btn b { font-size: 14px; } .prac-btn small { display: none; } #practice .pr-head b { font-size: 15px; } }
 @media (max-height: 520px) { #battleUI.fps #bBars { width: 140px; gap: 3px; } #battleUI.fps .bb { font-size: 10px; padding: 1px 5px 2px; } #battleUI.fps .hp { height: 6px; } #fpsHp b { font-size: 38px; } }
+/* vista desde arriba (estilo Brawl Stars) y carrera por la ciudad: botón de saltar/turbo visible */
+#battleUI.top #btnJ, #battleUI.drive #btnJ { display: flex; right: 128px; bottom: 80px; width: 76px; height: 76px; background: #8cf03c; }
+#battleUI.top #btnA, #battleUI.drive #btnA { width: 112px; height: 112px; }
+#battleUI.top #btnB, #battleUI.drive #btnB { right: 128px; bottom: 0; } #battleUI.top #btnC { bottom: 124px; right: 20px; }
+#battleUI.drive #btnC { display: none; }
+#raceInfo { position: absolute; left: 50%; top: calc(64px + var(--safe-t, 0px)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+#raceInfo div { background: rgba(27,16,53,.85); color: #fff; font: 400 20px/1 "Lilita One", system-ui; padding: 8px 14px; border-radius: 12px; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+#raceInfo .pos { background: #ff3d7f; font-size: 28px; }
+#raceInfo .nitro { position: relative; overflow: hidden; min-width: 90px; }
+#raceInfo .nitro i { position: absolute; left: 0; bottom: 0; height: 5px; background: #2ee6ff; }
+#raceSpeed { position: absolute; right: 20px; top: calc(70px + var(--safe-t, 0px)); color: #fff; font: 400 34px/1 "Lilita One", system-ui; text-shadow: 0 3px 0 #1b1035; pointer-events: none; }
+#raceSpeed small { font-size: 14px; margin-left: 4px; }
