@@ -11,6 +11,8 @@
   --card: rgba(34, 22, 84, 0.82);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -379,27 +381,8 @@ body[data-screen="play"] .hud { display: flex; }
   .logo-ball i { animation-duration: 2.4s; }
 }
 
-/* Móvil en horizontal: el juego está pensado en vertical */
-.rotate-hint {
-  display: none;
-  position: fixed;
-  left: 50%;
-  bottom: calc(8px + var(--safe-bottom));
-  transform: translateX(-50%);
-  z-index: 4;
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: rgba(30, 20, 70, 0.5);
-  font-size: 13px;
-  font-weight: 700;
-  pointer-events: none;
-  white-space: nowrap;
-}
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  body[data-screen="play"] .rotate-hint { display: block; }
-}
 @media (max-height: 560px) {
-  .intro { top: 60%; }
+  .intro { top: 42%; }
   .intro-bounces { font-size: 32px; }
   .intro-level, .intro-name { font-size: 13px; }
   .intro-hint { font-size: 13px; margin-top: 4px; }
@@ -524,3 +507,99 @@ body[data-screen="play"] .hud { display: flex; }
   .tile { padding: 8px 6px; }
   .tile-ico { font-size: 18px; }
 }
+
+/* ═════════ Escenario horizontal ═════════ */
+
+/* HUD en columnas laterales (móviles apaisados, más alargados que 16:9) */
+body.hud-side .hud { display: none; }
+body.hud-side[data-screen="play"] .hud { display: block; inset: 0; padding: 0; }
+body.hud-side #btnPause { position: absolute; top: calc(10px + var(--safe-top)); left: calc(12px + var(--safe-left)); pointer-events: auto; }
+body.hud-side .hud-center {
+  position: absolute;
+  top: calc(66px + var(--safe-top));
+  left: calc(4px + var(--safe-left));
+  width: 80px;
+  gap: 6px;
+}
+body.hud-side .hud-level { white-space: normal; text-align: center; font-size: 11px; line-height: 1.3; }
+body.hud-side .counter { flex-direction: column; align-items: center; gap: 0; padding: 4px 6px 6px; width: 76px; }
+body.hud-side .c-label { font-size: 10px; letter-spacing: 0.08em; }
+body.hud-side .c-num { font-size: 26px; }
+body.hud-side .pips { flex-wrap: wrap; justify-content: center; height: auto; max-width: 76px; gap: 4px; }
+body.hud-side .pip { width: 10px; height: 10px; }
+body.hud-side .hud-right { position: absolute; top: calc(10px + var(--safe-top)); right: calc(10px + var(--safe-right)); }
+
+/* HUD arriba: los botones de la derecha en fila */
+.hud { padding-left: calc(10px + var(--safe-left)); padding-right: calc(10px + var(--safe-right)); }
+
+/* Menú en dos columnas cuando la pantalla es apaisada y baja */
+@media (orientation: landscape) and (max-height: 620px) {
+  #screen-menu { flex-direction: row; justify-content: center; align-items: center; gap: clamp(20px, 5vw, 60px); padding-left: calc(18px + var(--safe-left)); padding-right: calc(18px + var(--safe-right)); }
+  #screen-menu .menu-head { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .logo-row { font-size: clamp(44px, 10vh, 80px); }
+  .logo-row.count { font-size: clamp(34px, 8vh, 62px); }
+  .menu-buttons { width: min(380px, 46vw); gap: 8px; }
+  .btn.big { padding: 10px 16px 8px; }
+  .menu-grid { gap: 8px; }
+  .tile { padding: 7px 6px; }
+  .tile-ico { font-size: 17px; }
+}
+.menu-head { display: contents; }
+
+/* Niveles en dos columnas de mundos y colección más ancha */
+@media (min-width: 760px) {
+  .level-list { width: min(1100px, 100%); display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 12px; }
+  .skin-grid { width: min(900px, 100%); grid-template-columns: repeat(5, 1fr); }
+}
+.panel-screen { padding-left: calc(18px + var(--safe-left)); padding-right: calc(18px + var(--safe-right)); }
+
+/* Ventanas que siempre caben en móviles apaisados */
+.card { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 480px) {
+  .card { width: min(560px, 100%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; row-gap: 6px; padding: 10px 14px; }
+  .card > :not(.btn) { grid-column: 1 / -1; }
+  .card .btn.ghost { grid-column: 1 / -1; padding: 6px; }
+  .card h2 { margin: 0; }
+  .stars { height: 50px; }
+  .star { width: 34px; height: 34px; }
+  .star.big { width: 46px; height: 46px; margin-bottom: 4px; }
+  .lose-icon { height: 46px; }
+  .lose-icon span { width: 40px; height: 40px; }
+  .go-score { font-size: 46px; }
+  .card.loading { display: flex; }
+}
+
+/* Aviso para girar el móvil (el juego es horizontal) */
+.rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: linear-gradient(180deg, #5b7cfa, #a46cf5);
+}
+.rotate p { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 0.04em; }
+.rotate small { font-size: 15px; font-weight: 600; opacity: 0.9; max-width: 280px; }
+.rotate .btn { width: auto; padding: 12px 22px; display: none; }
+.rotate .btn.show { display: block; }
+.rotate-phone {
+  width: 62px;
+  height: 104px;
+  border: 5px solid #fff;
+  border-radius: 14px;
+  position: relative;
+  animation: turnPhone 2.2s ease-in-out infinite;
+}
+.rotate-phone::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 14px; height: 4px; margin-left: -7px; border-radius: 3px; background: #fff; }
+.rotate-phone i { position: absolute; left: 50%; top: 40%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff3b0 0 12%, #ffb627 46%, #f26a1b 100%); }
+@keyframes turnPhone { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate { display: flex; }
+}
+.menu-full { position: absolute; top: calc(12px + var(--safe-top)); right: 70px; display: none; }
+.menu-full.show { display: grid; }

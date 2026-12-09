@@ -120,12 +120,14 @@
     L.target = cup;
     // Espejo horizontal para variar
     if (r() < 0.5) mirror(L);
-    return L;
+    return toLandscape(L);
   }
+
+  const PW = 720; // el generador diseña en un lienzo vertical y luego lo convierte
 
   function mirror(L) {
     const fx = (o) => {
-      o.x = P.W - o.x;
+      o.x = PW - o.x;
       if (o.angle) o.angle = -o.angle;
       if (o.move && o.move.x) o.move = Object.assign({}, o.move, { x: -o.move.x });
       if (o.spin) o.spin = -o.spin;
@@ -133,11 +135,60 @@
     L.platforms.forEach(fx);
     L.hazards.forEach(fx);
     L.portals.forEach((p) => {
-      p.a.x = P.W - p.a.x;
-      p.b.x = P.W - p.b.x;
+      p.a.x = PW - p.a.x;
+      p.b.x = PW - p.b.x;
     });
-    L.ball.x = P.W - L.ball.x;
-    L.target.x = P.W - L.target.x;
+    L.ball.x = PW - L.ball.x;
+    L.target.x = PW - L.target.x;
+  }
+
+  /**
+   * Convierte un diseño vertical (720×1280) al escenario horizontal (1280×720):
+   * estira el ancho, comprime la altura y mantiene la copa y las plataformas
+   * apoyadas sobre sus superficies.
+   */
+  const SX = 1280 / 720;
+  const SY = 0.6;
+  const mapY = (y) => SY * y - 48;
+  function toLandscape(L) {
+    const rect = (r) => {
+      const o = {};
+      const horiz = r.w >= r.h;
+      if (horiz) {
+        o.w = Math.round(r.angle ? r.w * 1.45 : r.w * SX);
+        o.h = r.h;
+        o.x = Math.round(r.x * SX);
+        o.y = Math.round(mapY(r.y - r.h / 2) + r.h / 2);
+        if (r.angle) o.angle = Math.round((Math.atan(Math.tan((r.angle * Math.PI) / 180) * 0.75) * 180) / Math.PI);
+        if (r.w >= 700) {
+          o.x = 640;
+          o.w = 1280;
+        }
+      } else {
+        o.w = r.w;
+        o.h = Math.round(r.h * SY);
+        o.x = Math.round(r.x * SX);
+        o.y = Math.round(mapY(r.y));
+        if (r.x - r.w / 2 <= 1) o.x = r.w / 2;
+        if (r.x + r.w / 2 >= 719) o.x = 1280 - r.w / 2;
+      }
+      if (r.type) o.type = r.type;
+      if (r.move) {
+        o.move = { period: r.move.period };
+        if (r.move.x) o.move.x = Math.round(r.move.x * 1.5);
+        if (r.move.y) o.move.y = Math.round(r.move.y * SY);
+      }
+      if (r.spin) o.spin = r.spin;
+      return o;
+    };
+    const pt = (p) => ({ x: Math.round(p.x * SX), y: Math.round(mapY(p.y)) });
+    return {
+      ball: pt(L.ball),
+      target: { x: Math.round(L.target.x * SX), y: Math.round(mapY(L.target.y + 84) - 84) },
+      platforms: L.platforms.map(rect),
+      hazards: L.hazards.map(rect),
+      portals: L.portals.map((p) => ({ a: pt(p.a), b: pt(p.b) })),
+    };
   }
 
   const MAX_STEPS = Math.ceil(8 / P.DT); // el generador solo acepta soluciones de < 8 s

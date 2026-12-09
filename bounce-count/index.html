@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#5b7cfa">
+<meta name="screen-orientation" content="landscape">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bounce Count">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 40 niveles, desafío diario y modo supervivencia.">
+<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 40 niveles en horizontal, desafío diario y modo supervivencia.">
 <meta property="og:title" content="BOUNCE COUNT">
 <meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 40 niveles, desafío diario y supervivencia.">
 <meta property="og:type" content="website">
@@ -61,14 +62,19 @@
 
 <!-- ───── MENÚ PRINCIPAL ───── -->
 <section id="screen-menu" class="screen">
+  <button class="icon-btn menu-full" id="btnFull" aria-label="Pantalla completa">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
   <button class="icon-btn menu-gear" data-action="settings" aria-label="Ajustes">
     <svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
   </button>
+  <div class="menu-head">
   <div class="logo" aria-label="BOUNCE COUNT">
     <div class="logo-row">B<span class="logo-ball"><i></i></span>UNCE</div>
     <div class="logo-row count">COUNT</div>
   </div>
   <p class="tagline">Rebota el número <b>exacto</b> de veces.</p>
+  </div>
   <nav class="menu-buttons">
     <button class="btn primary big" data-action="play">JUGAR <small id="playSub">Nivel 1</small></button>
     <div class="menu-grid">
@@ -190,7 +196,12 @@
   </div>
 </div>
 
-<div class="rotate-hint">Gira el móvil: se juega mejor en vertical</div>
+<div id="rotate" class="rotate" role="alertdialog" aria-label="Gira el móvil">
+  <div class="rotate-phone"><i></i></div>
+  <p>GIRA EL MÓVIL</p>
+  <small>BOUNCE COUNT se juega en horizontal</small>
+  <button class="btn primary" id="btnFullscreen">PANTALLA COMPLETA EN HORIZONTAL</button>
+</div>
 
 <script src="js/collisions.js"></script>
 <script src="js/physics.js"></script>

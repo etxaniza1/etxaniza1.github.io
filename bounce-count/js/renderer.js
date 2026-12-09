@@ -39,7 +39,7 @@
     scale: 1,
     ox: 0,
     oy: 0,
-    topReserve: 0,
+    reserve: null,
     theme: THEMES[0],
     time: 0,
     fx: null,
@@ -62,8 +62,10 @@
     }));
   };
 
-  R.resize = function (topReserve) {
-    if (topReserve != null) R.topReserve = topReserve;
+  /** reserve = {top, left, right}: espacio (CSS px) que ocupa el HUD alrededor del escenario */
+  R.resize = function (reserve) {
+    if (reserve != null) R.reserve = typeof reserve === 'number' ? { top: reserve, left: 0, right: 0 } : reserve;
+    const rs = R.reserve || { top: 0, left: 0, right: 0 };
     const w = root.innerWidth;
     const h = root.innerHeight;
     R.dpr = Math.min(root.devicePixelRatio || 1, 2.5);
@@ -74,10 +76,17 @@
     R.canvas.style.width = w + 'px';
     R.canvas.style.height = h + 'px';
     const pad = 6;
-    const availH = h - R.topReserve - pad;
-    R.scale = Math.min((w - pad * 2) / P.W, availH / P.H);
-    R.ox = (w - P.W * R.scale) / 2;
-    R.oy = R.topReserve + (availH - P.H * R.scale) / 2;
+    const availW = w - rs.left - rs.right - pad * 2;
+    const availH = h - rs.top - pad * 2;
+    R.scale = Math.min(availW / P.W, availH / P.H);
+    R.ox = rs.left + pad + (availW - P.W * R.scale) / 2;
+    R.oy = rs.top + pad + (availH - P.H * R.scale) / 2;
+  };
+  /** Escala que tendría el escenario con un espacio reservado dado (para elegir la disposición del HUD) */
+  R.scaleFor = function (rs) {
+    const w = root.innerWidth;
+    const h = root.innerHeight;
+    return Math.min((w - rs.left - rs.right - 12) / P.W, (h - rs.top - 12) / P.H);
   };
 
   /** Coordenadas de pantalla (CSS px) → mundo */
