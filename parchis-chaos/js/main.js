@@ -1,5 +1,5 @@
 // Parchís Arena: arranque, menú principal (estilo lobby), modos y partida
-import { TEAMS, CHARACTERS, CHAR, ABILITIES, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR } from './data.js';
+import { TEAMS, CHARACTERS, CHAR, ABILITIES, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, ofRarity } from './data.js';
 import { World, isMobile } from './world.js';
 import { View } from './view.js';
 import { Hud } from './hud.js';
@@ -24,8 +24,11 @@ if (qs.get('char')) profile.char = qs.get('char');
 if (qs.get('mode')) profile.mode = qs.get('mode');
 if (qs.get('q')) cfg.quality = { hd: 'alta', fast: 'baja' }[qs.get('q')] || qs.get('q');
 const save = () => { try { localStorage.setItem('parchisArena5', JSON.stringify({ botDuels: cfg.botDuels, quality: cfg.quality })); } catch (e) {} saveProfile(); };
-if (!CHAR[profile.char]) profile.char = 'conazo';
-if (!owned('weapon', profile.weapon)) profile.weapon = 'petardos';
+// colección guardada: fuera lo que ya no existe (personajes, armas y coches quitados) y las comunes siempre
+profile.weapons = [...new Set([...profile.weapons.filter(id => WEAPON[id]), ...WEAPONS.filter(w => w.rarity === 'comun').map(w => w.id)])];
+profile.cars = profile.cars.filter(id => CAR[id]); if (!profile.cars.length) profile.cars = ['motofutura'];
+if (!CHAR[profile.char]) profile.char = 'pantera';
+if (!owned('weapon', profile.weapon)) profile.weapon = 'dinamita';
 if (profile.car && !owned('car', profile.car)) profile.car = null;
 if (!['normal', 'coleccion'].includes(profile.mode)) profile.mode = 'normal';
 
@@ -161,7 +164,7 @@ function showScreen(title, body) {
 const closeScreen = () => { $('#screen').classList.add('hidden'); drawLobby(); };
 function itemCard(type, x, sel, locked = false) {
   const R = RARITIES[x.rarity];
-  const info = type === 'weapon' ? x.desc : `${ico('ui_dice')} 1-${x.dice} · ${ico('ui_shield')} ${Math.round(x.armor * 100)} %`;
+  const info = type === 'weapon' ? x.desc + (x.alt ? `<br><i>E: ${x.alt}</i>` : '') : `${ico('ui_dice')} 1-${x.dice} · ${ico('ui_shield')} ${Math.round(x.armor * 100)} %`;
   return `<button class="card ${sel ? 'sel' : ''} ${locked ? 'locked' : ''} r-${x.rarity}" style="${rc(x.rarity)}" data-pick="${x.id}" ${locked ? 'disabled' : ''}>
     <span class="cd-rar">${R.icon}${R.name}</span><span class="cd-ic">${locked ? ico('ui_lock') : x.icon}</span><b>${locked ? '???' : x.name}</b><small>${locked ? (x.rarity === 'exclusiva' ? 'Solo en eventos' : 'Sale en cajas') : info}</small></button>`;
 }
@@ -213,23 +216,23 @@ const HOW = () => `
   <p><b>Modos.</b> ${ico('ui_mode_normal')} <b>Normal</b>: todos empiezan con equipo al azar. ${ico('ui_mode_coleccion')} <b>Colección</b>: eliges arma y coche de lo que hayas desbloqueado.</p>
   <p><b>Eventos.</b> ${ico('event_lluvia')} Lluvia de armas · ${ico('event_granpremio')} Gran Premio (coche exclusivo) · ${ico('event_mercado')} Mercado negro · ${ico('event_torneo')} Torneo del Caos (arma exclusiva).</p>
   <p><b>Niveles y duelos.</b> Ganas XP con duelos, minijuegos y vueltas. Cada nivel da más vida y daño, y en los niveles 4, 7 y 10 avanzas una casilla más. Si caes donde hay un rival, peleáis en directo: el ganador roba monedas y el perdedor retrocede 3 casillas. Cada 3 rondas hay un minijuego ${ico('ui_minigame')}.</p>
-  <p><b>Controles de las batallas.</b> En móvil: joystick a la izquierda y botones a la derecha. En ordenador: WASD o flechas, J/Espacio arma, L/Shift esquiva, K habilidad.</p>`;
+  <p><b>Controles de las batallas.</b> En móvil: joystick a la izquierda y botones a la derecha. En ordenador: WASD o flechas, J/Espacio o clic arma, E o clic derecho habilidad del arma, L/Shift esquiva, K habilidad del personaje.</p>`;
 
 // ---------- equipo inicial según el modo ----------
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function randRarity(w) { let r = Math.random() * w.reduce((a, b) => a + b), k = 0; while (r > w[k]) { r -= w[k]; k++; } return RARITY_KEYS[k]; }
 function randomKit() {
   const wr = randRarity([55, 30, 12, 3]);
-  const weapon = pick(WEAPONS.filter(w => w.rarity === wr)).id;
+  const weapon = pick(ofRarity(WEAPONS, wr)).id;
   const cr = randRarity([60, 30, 10, 0]);   // una sola tirada (antes se tiraba por cada coche y a veces no salía ninguno)
-  const car = Math.random() < 0.5 ? pick(CARS.filter(c => c.rarity === cr)).id : null;
+  const car = Math.random() < 0.5 ? pick(ofRarity(CARS, cr)).id : null;
   return { weapon, car };
 }
 function matchedKit(weaponId, carId) {
   const wr = WEAPON[weaponId].rarity === 'exclusiva' ? 'legendaria' : WEAPON[weaponId].rarity;
-  const weapon = pick(WEAPONS.filter(w => w.rarity === wr)).id;
+  const weapon = pick(ofRarity(WEAPONS, wr)).id;
   let car = null;
-  if (carId) { const cr = CAR[carId].rarity === 'exclusiva' ? 'legendaria' : CAR[carId].rarity; car = pick(CARS.filter(c => c.rarity === cr)).id; }
+  if (carId) { const cr = CAR[carId].rarity === 'exclusiva' ? 'legendaria' : CAR[carId].rarity; car = pick(ofRarity(CARS, cr)).id; }
   return { weapon, car };
 }
 

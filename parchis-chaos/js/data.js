@@ -25,27 +25,20 @@ const PERKS = {
 };
 // Personajes: los de Beast Strikers (GLB con esqueleto y animaciones en assets/bs/<clave>_anim.glb, bs: true)
 export const CHARACTERS = [
-  ['conazo', 'Conazo', 100, 1.0, 'toro', 'furia'],
   ['calcetrol', 'Calcetrol', 95, 1.1, 'tirador', 'piernas'],
-  ['buton', 'Butón', 125, 0.88, 'nube', 'tanque'],
   ['gecko', 'Gecko', 90, 1.1, 'zarza', 'suerte'],
-  ['turtobola', 'Turtobola', 130, 0.85, 'nube', 'blindaje'],
   ['conejo', 'Conejo Antena', 90, 1.15, 'tirador', 'piernas'],
   ['carnero', 'DJ Carnero', 105, 1.0, 'toro', 'mecha'],
   ['pepi', 'Pepi', 95, 1.05, 'zarza', 'pinchos'],
-  ['mofeta', 'Badger Mofeta', 100, 1.0, 'zarza', 'furia'],
   ['pantera', 'Pantera', 95, 1.15, 'toro', 'mordisco'],
   ['murcielago', 'Murciélago', 90, 1.1, 'tirador', 'mordisco'],
   ['ladri', 'Ladri', 120, 0.9, 'toro', 'tanque'],
   ['tubi', 'Tubi', 100, 1.0, 'tirador', 'mecha'],
-  ['rubibot', 'Rubibot', 105, 0.95, 'nube', 'blindaje'],
   ['frogetto', 'Frogetto', 95, 1.0, 'nube', 'magia'],
   ['zora', 'Zora', 95, 1.1, 'tirador', 'furia'],
   ['tiburon', 'Tiburón', 110, 1.0, 'toro', 'mordisco'],
   ['mushom', 'Mushom', 95, 1.0, 'zarza', 'magia'],
   ['cacutu', 'Cacutu', 100, 0.95, 'zarza', 'pinchos'],
-  ['kaledy', 'Kaledy', 100, 1.05, 'tirador', 'suerte'],
-  ['dante', 'Dante', 100, 1.05, 'toro', 'piernas'],
 ].map(([key, name, hp, spd, ability, perk]) => ({ key, name, hp, spd, ability, perk, bs: true, ...PERKS[perk] }));
 export const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.key, c]));
 export const ABILITIES = {
@@ -67,43 +60,31 @@ export const RARITY_KEYS = ['comun', 'rara', 'epica', 'legendaria'];   // las ex
 
 // Armas: kind = comportamiento en las peleas (js/stage.js)
 export const WEAPONS = [
-  { id: 'petardos', name: 'Lanzapetardos', kind: 'rocket', rarity: 'comun', boom: true, desc: 'Petardos que explotan en área.' },
-  { id: 'martillo', name: 'Martillo gigante', kind: 'hammer', rarity: 'comun', desc: 'Golpe lento con onda expansiva.' },
-  { id: 'bumeran', name: 'Bumerán de pinchos', kind: 'boomer', rarity: 'comun', desc: 'Va y vuelve: golpea dos veces.' },
-  { id: 'varita', name: 'Varita de rayos', kind: 'zap', rarity: 'rara', desc: 'Rayo que salta de un rival a otro.' },
-  { id: 'confeti', name: 'Escopeta de confeti', kind: 'spread', rarity: 'rara', desc: 'Abanico de 5 bolas de confeti.' },
-  { id: 'chicle', name: 'Blaster de chicle', kind: 'blaster', rarity: 'comun', desc: 'Burbujas de chicle que frenan al rival.' },
-  { id: 'dinamita', name: 'Escopeta dinamita', kind: 'shotgun', rarity: 'rara', desc: 'Seis perdigones de cerca. Empuja fuerte.' },
-  { id: 'puno', name: 'Puño muelle', kind: 'spring', rarity: 'comun', desc: 'Un guante en un muelle: golpe largo que empuja muy lejos.' },
-  { id: 'hoz', name: 'Hoz lunar', kind: 'scythe', rarity: 'rara', desc: 'Giro completo: corta a todos los que tengas alrededor.' },
-  { id: 'espada', name: 'Espada de neón', kind: 'sword', rarity: 'rara', desc: 'Tajos muy rápidos cuerpo a cuerpo.' },
-  { id: 'lanzallamas', name: 'Lanzallamas', kind: 'flame', rarity: 'epica', boom: true, desc: 'Chorro de fuego a corta distancia.' },
-  { id: 'fiesta', name: 'Ametralladora fiesta', kind: 'minigun', rarity: 'epica', desc: 'Ráfaga continua de confeti. Mantén pulsado.' },
-  { id: 'hacha', name: 'Hacha de gema', kind: 'axe', rarity: 'epica', desc: 'Hachazo lento en abanico ancho. Duele mucho.' },
-  { id: 'bomba', name: 'Bombas rebotonas', kind: 'bomb', rarity: 'epica', boom: true, desc: 'Lanza una bomba en parábola que explota.' },
-  { id: 'francotirador', name: 'Rifle pirata', kind: 'sniper', rarity: 'legendaria', desc: 'Un disparo, mucho daño y desde lejos. Con mira.' },
-  { id: 'laser', name: 'Cañón láser', kind: 'laser', rarity: 'legendaria', desc: 'Rayo que atraviesa todo.' },
-  { id: 'dado', name: 'Dado del Caos', kind: 'dice', rarity: 'exclusiva', boom: true, desc: 'Lanza un dado gigante: daño del 1 al 6 ×5.' },
-  { id: 'guitarra', name: 'Guitarra sónica', kind: 'wave', rarity: 'exclusiva', desc: 'Onda sónica que empuja a todos.' },
+  { id: 'dinamita', name: 'Escopeta dinamita', kind: 'shotgun', rarity: 'comun', desc: 'Seis perdigones de cerca. Empuja fuerte.', alt: 'Cartucho de dinamita', altDesc: 'Lanza un cartucho que rebota y explota a lo grande.' },
+  { id: 'hoz', name: 'Hoz lunar', kind: 'scythe', rarity: 'comun', desc: 'Giro completo: corta a todos los que tengas alrededor.', alt: 'Torbellino lunar', altDesc: 'Gira sin parar durante 1,5 s mientras te mueves.' },
+  { id: 'pezglobo', name: 'Pez globo arpón', kind: 'harpoon', rarity: 'rara', desc: 'Dispara un arpón que engancha al rival y lo trae hacia ti.', alt: '¡Hínchate!', altDesc: 'El pez se hincha y suelta 14 pinchos en todas direcciones.' },
+  { id: 'hacha', name: 'Hacha de gema', kind: 'axe', rarity: 'rara', desc: 'Hachazo lento en abanico ancho. Duele mucho.', alt: 'Hacha voladora', altDesc: 'Lanza el hacha girando: va, golpea a todos y vuelve.' },
+  { id: 'plasma', name: 'Rifle de plasma', kind: 'plasma', rarity: 'epica', desc: 'Ráfagas de tres bolas de plasma muy rápidas.', alt: 'Orbe de plasma', altDesc: 'Carga y suelta un orbe lento que electrocuta a quien pasa cerca y explota.' },
+  { id: 'runica', name: 'Espada rúnica', kind: 'runic', rarity: 'epica', desc: 'Combo de tres tajos: el tercero es más ancho y fuerte.', alt: 'Tajo rúnico', altDesc: 'Lanza una media luna de energía que atraviesa a todos.' },
+  { id: 'francotirador', name: 'Rifle pirata', kind: 'sniper', rarity: 'legendaria', desc: 'Un disparo, mucho daño y desde lejos. Con mira.', alt: 'Bala perforante', altDesc: 'Un disparo cargado que atraviesa a todos los rivales en línea.' },
+  { id: 'dragon', name: 'Cañón dragón', kind: 'dragon', rarity: 'legendaria', boom: true, desc: 'Bolas de fuego que explotan y dejan el suelo ardiendo.', alt: 'Aliento de dragón', altDesc: 'Un chorro de fuego de 1,2 s que quema todo lo de delante.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 
 // Coches: dice = dado extra máximo al tirar (1..dice) · armor = reduce daño en duelos
 export const CARS = [
-  { id: 'cortacesped', name: 'Cortacésped Turbo', rarity: 'comun', dice: 2, armor: 0.05, mesh: 2 },
-  { id: 'golf', name: 'Carrito de golf', rarity: 'comun', dice: 2, armor: 0.08, mesh: 4 },
-  { id: 'taxi', name: 'Taxi Rayo', rarity: 'rara', dice: 3, armor: 0.1, mesh: 3 },
-  { id: 'tiburoneta', name: 'Tiburoneta', rarity: 'rara', dice: 3, armor: 0.12, mesh: 1 },
-  { id: 'petardogt', name: 'Petardo GT', rarity: 'epica', dice: 4, armor: 0.1, mesh: 0 },
+  { id: 'motofutura', name: 'Moto Futura', rarity: 'rara', dice: 3, armor: 0.06, mesh: 6 },
   { id: 'monster', name: 'Monster Truck', rarity: 'epica', dice: 3, armor: 0.25, mesh: 5 },
   { id: 'neon', name: 'Bólido Neón', rarity: 'legendaria', dice: 5, armor: 0.15, mesh: 6 },
-  { id: 'motofutura', name: 'Moto Futura', rarity: 'epica', dice: 4, armor: 0.06, mesh: 6 },
-  { id: 'vespa', name: 'Vespa Caramelo', rarity: 'rara', dice: 3, armor: 0.08, mesh: 1 },
-  { id: 'cojin', name: 'Cojín Cohete Real', rarity: 'legendaria', dice: 5, armor: 0.2, mesh: 5 },
-  { id: 'tanque', name: 'Tanque Chispa', rarity: 'exclusiva', dice: 4, armor: 0.35, mesh: 7 },
 ];
 export const CAR = Object.fromEntries(CARS.map(c => [c.id, c]));
 export const MAX_ITEM_LVL = 3;
+// objetos de una rareza; si no hay ninguno de esa, los de la rareza más cercana (hay menos coches que rarezas)
+export function ofRarity(list, rarity) {
+  const R = ['comun', 'rara', 'epica', 'legendaria', 'exclusiva'], i = R.indexOf(rarity);
+  for (let d = 0; d < R.length; d++) for (const j of [i - d, i + d]) { const l = list.filter(x => x.rarity === R[j]); if (l.length) return l; }
+  return list;
+}
 
 // Tipos de casilla
 export const CELLS = {
@@ -130,9 +111,9 @@ export const TRACK = [
 
 export const EVENTS = {
   lluvia: { name: 'Lluvia de armas', desc: 'Caen armas del cielo: todos reciben una. Quien activó el evento, mínimo Épica.' },
-  granpremio: { name: 'Gran Premio', desc: 'Choque de coches para los 4. El ganador se lleva el coche exclusivo Tanque Chispa.' },
+  granpremio: { name: 'Gran Premio', desc: 'Choque de coches para los 4. El ganador se lleva el Bólido Neón (legendario).' },
   mercado: { name: 'Mercado negro', desc: 'Un arma o coche Épico o Legendario por 25 monedas.' },
-  torneo: { name: 'Torneo del Caos', desc: 'Todos contra todos. El ganador se lleva un arma exclusiva.' },
+  torneo: { name: 'Torneo del Caos', desc: 'Todos contra todos. El ganador se lleva un arma legendaria.' },
 };
 
 // Niveles: XP total necesaria para cada nivel (1..10)

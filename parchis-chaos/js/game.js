@@ -1,6 +1,6 @@
 import { ico } from './icons.js';
 // Parchís Arena: reglas del circuito (una ficha = un personaje por jugador)
-import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY } from './data.js';
+import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY, ofRarity } from './data.js';
 import { sleep, TOP, N_CELLS } from './view.js';
 import { runBrawl, vsSplash, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
@@ -22,7 +22,7 @@ function rollRarity(luck = 0, min = 0) {
   return RARITY_KEYS[Math.max(min, Math.min(3, k))];
 }
 function randomItem(type, rarity) {
-  const pool = (type === 'weapon' ? WEAPONS : CARS).filter(x => x.rarity === rarity);
+  const pool = ofRarity(type === 'weapon' ? WEAPONS : CARS, rarity);
   return itemOf(type, pick(pool).id);
 }
 
@@ -34,8 +34,8 @@ export class Game {
     this.botDuels = cfg.botDuels || 'fast';
     this.players = cfg.seats.map((s, i) => {
       const c = CHAR[s.key];
-      let weapon = { id: s.weapon || 'petardos', lvl: 1 };
-      if (c.perk === 'magia' && ord(WEAPON[weapon.id].rarity) < 1) weapon = { id: pick(WEAPONS.filter(w => w.rarity === 'rara')).id, lvl: 1 };
+      let weapon = { id: WEAPON[s.weapon] ? s.weapon : 'dinamita', lvl: 1 };
+      if (c.perk === 'magia' && ord(WEAPON[weapon.id].rarity) < 1) weapon = { id: pick(ofRarity(WEAPONS, 'rara')).id, lvl: 1 };
       return {
         idx: i, key: s.key, arm: s.arm, bot: !!s.bot, name: c.name + (s.bot ? '' : ' (tú)'), short: c.name,
         pos: 0, maxLap: 0, xp: 0, level: 1, coins: 10,
@@ -322,10 +322,10 @@ export class Game {
       else buy = await this.hud.offer(it, 25);
       if (buy) { await this.addCoins(pi, -25); await this.giveItem(pi, it, 'Mercado negro'); }
     } else {
-      // Gran Premio (coches) o Torneo (todos contra todos): premio exclusivo
+      // Gran Premio (coches) o Torneo (todos contra todos): premio legendario
       const order = await this.playMini(id === 'granpremio' ? 'coches' : 'pelea');
       const w = this.players[order[0]];
-      const it = id === 'granpremio' ? itemOf('car', 'tanque') : itemOf('weapon', pick(['dado', 'guitarra']));
+      const it = id === 'granpremio' ? itemOf('car', 'neon') : itemOf('weapon', pick(['dragon', 'francotirador']));
       this.view.follow(this.view.pieces[w.idx].obj);
       await this.giveItem(w.idx, it, E.name);
       await this.addXp(w.idx, 40);

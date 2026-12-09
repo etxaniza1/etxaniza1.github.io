@@ -9,7 +9,7 @@ export const SEAT_Y = 0.42;   // altura del asiento para personajes sin esquelet
 export const CAR_SCALE = 0.9; // escala con la que se monta junto a un personaje de ~1,45
 // El vehículo mira a +Z.
 export function carMesh(id) {
-  const key = typeof id === 'string' && CAR[id] ? id : BY_MESH[meshOf(id)] || 'cortacesped';
+  const key = typeof id === 'string' ? id : BY_MESH[meshOf(id)] || 'monster';   // por id también los de tráfico (taxi, golf…) que ya no son elegibles
   return buildVehicle(key);
 }
 // anima el vehículo: ruedas según la velocidad, dirección, suspensión e inclinación.
