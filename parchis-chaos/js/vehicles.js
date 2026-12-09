@@ -905,14 +905,15 @@ const PARTS = {
     flames: [[0, 0.97, -0.95, 0.09, 0.3], [0, 0.66, -0.95, 0.09, 0.3]] },
 };
 // pinturas: número de pieza → [oscuro, medio, claro, tipo]; '*' = el resto
+const HOT = ['#3a0020', '#ff2e88', '#ffd1e6'], ICE = ['#06222b', '#19c9e3', '#d8fcff', 'metal'];
 const ECTO = ['#0f3d33', '#3dffb0', '#eafff6'], NIGHT = ['#0b0916', '#352d52', '#b9adf0', 'metal'], GHOST = ['#170f3a', '#6fd3ff', '#dcf8ff'], PURP = ['#1d0b3a', '#8b4dff', '#e6d9ff'];
 const SKINS = {
-  fantasma: {
-    0: GHOST, 28: GHOST,   // el fantasma y el guardabarros: azul hielo con ojos de noche
-    32: ECTO, 37: ECTO, 69: ECTO, 70: ECTO, 58: ECTO, 59: ECTO, 64: ECTO, 66: ECTO,   // motor, puños y bujes en verde ectoplasma
-    56: PURP, 57: PURP, 65: PURP, 68: PURP, 24: PURP, 72: PURP,
-    2: ['#0c0a16', '#241d3c', '#3dffb0', 'rubber'], 14: ['#0c0a16', '#241d3c', '#3dffb0', 'rubber'],   // neumático negro, llanta verde
-    '*': NIGHT,
+  fantasma: {   // Fantasma nocturno: cuerpo violeta noche con ojos y boca que brillan en cian, motor magenta, cromo cian
+    0: ['#62f4ff', '#3b1a7a', '#1f0d48'], 28: ['#62f4ff', '#3b1a7a', '#1f0d48'],   // rampa invertida: lo oscuro (cara) brilla
+    32: HOT, 37: HOT, 69: HOT, 70: HOT, 58: HOT, 59: HOT, 64: HOT, 66: HOT,
+    56: ICE, 57: ICE, 65: ICE, 68: ICE, 24: ICE, 72: ICE, 40: ICE, 41: ICE,
+    2: ['#07050d', '#1a1430', '#ff2e88', 'rubber'], 14: ['#07050d', '#1a1430', '#ff2e88', 'rubber'],   // neumático negro, llanta magenta
+    '*': ['#0a0814', '#2c2448', '#9d8cff', 'metal'],
   },
   vespa: {
     10: ['#155e57', '#5fdcc0', '#effff8'], 12: ['#155e57', '#5fdcc0', '#effff8'],   // menta
