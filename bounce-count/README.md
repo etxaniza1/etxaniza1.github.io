@@ -41,7 +41,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - Cámara lenta en el último tramo de un lanzamiento ganador.
 - Carteles "¡PERFECTO!" y "¡CASI!".
 - Esquirlas cuando se rompe el cristal y confeti al ganar.
-- Música procedural, que se puede desactivar.
+- Música: «Puzzle Porch» (creada con MusicCreator.ai) en `assets/music/menu.mp3`, suena en bucle en el menú y en la partida; si falta el archivo se usa una música procedural. Se puede desactivar.
 
 **Colección:** 36 bolas de cuatro rarezas (común, rara, épica y legendaria); 19 de ellas están animadas (lava que fluye, galaxia que gira, ojo que parpadea, plasma, agujero negro…). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
 
@@ -80,7 +80,7 @@ bounce-count/
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
 │   ├── skins.js          Colección de bolas
 │   ├── storage.js        Guardado en localStorage: estrellas, racha, récord y ajustes
-│   ├── audio.js          Efectos y música sintetizados con Web Audio (sin archivos)
+│   ├── audio.js          Efectos sintetizados con Web Audio y reproductor de música
 │   ├── renderer.js       Render en Canvas 2D y efectos visuales
 │   ├── input.js          Arrastre y lanzamiento (ratón y táctil)
 │   ├── ui.js             Interfaz DOM

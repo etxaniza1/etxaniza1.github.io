@@ -64,8 +64,30 @@
     src.start(t0);
   }
 
-  // ── Música de fondo procedural (arpegios suaves, sin archivos) ──
-  const music = { on: false, wanted: false, timer: null, next: 0, step: 0, gain: null };
+  // ── Música de fondo: pista en archivo (menú y partida) con respaldo procedural ──
+  const TRACK = 'assets/music/menu.mp3';
+  const TRACK_VOL = 0.75;
+  const music = { on: false, wanted: false, timer: null, next: 0, step: 0, gain: null, el: null, src: null, synth: false, stopT: null };
+
+  function trackEl() {
+    if (music.el || music.synth) return music.el;
+    const el = new root.Audio();
+    el.src = TRACK;
+    el.loop = true;
+    el.preload = 'auto';
+    el.crossOrigin = 'anonymous';
+    el.addEventListener('error', () => {
+      // Sin archivo de música: se usa la música sintetizada
+      music.synth = true;
+      music.el = null;
+      if (music.on) {
+        music.on = false;
+        startMusic();
+      }
+    });
+    music.el = el;
+    return el;
+  }
   const CHORDS = [
     [261.63, 329.63, 392.0, 493.88], // Cmaj7
     [220.0, 261.63, 329.63, 392.0], // Am7
@@ -108,9 +130,23 @@
       music.gain = ctx.createGain();
       music.gain.connect(master);
     }
+    clearTimeout(music.stopT);
+    const el = trackEl();
+    const cur = Math.max(0.0001, music.gain.gain.value);
     music.gain.gain.cancelScheduledValues(ctx.currentTime);
-    music.gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    music.gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.5);
+    music.gain.gain.setValueAtTime(cur, ctx.currentTime);
+    music.gain.gain.exponentialRampToValueAtTime(el ? TRACK_VOL : 1, ctx.currentTime + 1.5);
+    if (el) {
+      if (!music.src) {
+        try {
+          music.src = ctx.createMediaElementSource(el);
+          music.src.connect(music.gain);
+        } catch (e) {}
+      }
+      const p = el.play();
+      if (p && p.catch) p.catch(() => {});
+      return;
+    }
     music.next = ctx.currentTime + 0.1;
     music.timer = setInterval(scheduleMusic, 90);
   }
@@ -122,6 +158,12 @@
       music.gain.gain.cancelScheduledValues(ctx.currentTime);
       music.gain.gain.setValueAtTime(music.gain.gain.value, ctx.currentTime);
       music.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
+    }
+    if (music.el) {
+      clearTimeout(music.stopT);
+      music.stopT = setTimeout(() => {
+        if (!music.on && music.el) music.el.pause();
+      }, 350);
     }
   }
 
@@ -140,6 +182,9 @@
       if (music.wanted) {
         if (ctx) startMusic();
       } else stopMusic();
+    },
+    musicState() {
+      return { on: music.on, synth: music.synth, file: !!music.el, playing: !!(music.el && !music.el.paused), t: music.el ? music.el.currentTime : 0 };
     },
     pauseMusic() {
       stopMusic();

@@ -2,7 +2,7 @@
  * Estrategia "red primero": siempre intenta la versión más reciente y, si no
  * hay conexión, usa la copia guardada. Así las actualizaciones llegan solas.
  */
-const CACHE = 'bounce-count-v7';
+const CACHE = 'bounce-count-v9';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/scenery.js', 'js/levels.js', 'js/solutions.js', 'js/generator.js', 'js/skins.js',
@@ -23,10 +23,12 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // La música se sirve por rangos: el navegador la gestiona sin la caché
+  if (e.request.headers.has('range') || /\.(mp3|ogg|m4a)$/.test(new URL(e.request.url).pathname)) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res.ok && new URL(e.request.url).origin === location.origin) {
+        if (res.status === 200 && new URL(e.request.url).origin === location.origin) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy));
         }
