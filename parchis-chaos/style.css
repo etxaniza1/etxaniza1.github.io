@@ -157,6 +157,43 @@ body[data-mode="start"] #hud, body[data-mode="battle"] #hud { display: none; }
 #bBtns button.on { transform: translateY(4px) scale(.94); box-shadow: 0 2px 0 var(--ink); }
 #battleUI.watch #joyZone, #battleUI.watch #bBtns { display: none; }
 @media (hover: hover) and (pointer: fine) { #joyZone { display: none; } #bBtns { opacity: .7; } }
+/* primera persona */
+#fpsHud, #lookZone, #btnJ { display: none; }
+#battleUI.fps #fpsHud { display: block; position: absolute; inset: 0; pointer-events: none; }
+#battleUI.fps #lookZone { display: block; position: absolute; right: 0; top: 0; width: 45%; height: 100%; pointer-events: auto; touch-action: none; }
+#battleUI.fps #joyZone { width: 50%; height: 100%; }
+#battleUI.fps #btnJ { display: flex; right: 116px; bottom: 90px; width: 72px; height: 72px; background: #8cf03c; }
+#battleUI.fps #btnB { right: 112px; bottom: 0; width: 64px; height: 64px; }
+#battleUI.fps #bBars { left: auto; right: 8px; top: calc(8px + var(--safe-t)); flex-direction: column; width: 190px; }
+#battleUI.fps .headbar { }
+#cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#cross i { position: absolute; background: #fff; box-shadow: 0 0 0 1.5px var(--ink); border-radius: 2px; }
+#cross i:nth-child(1), #cross i:nth-child(2) { width: 3px; height: 10px; left: -1.5px; }
+#cross i:nth-child(1) { top: -15px; } #cross i:nth-child(2) { top: 5px; }
+#cross i:nth-child(3), #cross i:nth-child(4) { height: 3px; width: 10px; top: -1.5px; }
+#cross i:nth-child(3) { left: -15px; } #cross i:nth-child(4) { left: 5px; }
+#cross.lock i { background: #ff3d7f; }
+#cross.hit { animation: crossHit .18s; }
+@keyframes crossHit { 50% { transform: scale(1.6) rotate(45deg); } }
+#fpsHp { position: absolute; left: 18px; bottom: calc(16px + var(--safe-b)); font-family: "Lilita One"; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; display: flex; align-items: baseline; gap: 6px; }
+#fpsHp b { font-size: 52px; line-height: 1; } #fpsHp small { font-size: 16px; }
+#fpsHp.low b { color: #ff5a5a; }
+#fpsAmmo { position: absolute; right: 24px; bottom: calc(16px + var(--safe-b)); font-family: "Lilita One"; font-size: 34px; color: #ffd23f; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+#feed { position: absolute; right: 12px; top: calc(150px + var(--safe-t)); display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+#feed div { background: rgba(27,16,53,.75); color: #fff; font-weight: 800; font-size: 13px; padding: 3px 10px; border-radius: 6px; animation: feedIn .25s; }
+#feed div b { color: #ffd23f; }
+@keyframes feedIn { from { transform: translateX(30px); opacity: 0; } }
+#scope { display: none; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 min(36vh, 36vw), #000 calc(min(36vh, 36vw) + 2px)); }
+#scope::before, #scope::after { content: ""; position: absolute; left: 50%; top: 50%; background: #000; }
+#scope::before { width: 2px; height: min(72vh, 72vw); transform: translate(-50%, -50%); }
+#scope::after { height: 2px; width: min(72vh, 72vw); transform: translate(-50%, -50%); }
+#battleUI.scoped #scope { display: block; } #battleUI.scoped #cross, #battleUI.scoped #bHelp, #battleUI.scoped #bBars { display: none; }
+#fpsHint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); background: rgba(27,16,53,.7); color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 8px; font-size: 14px; display: none; }
+@media (hover: hover) and (pointer: fine) {
+  #battleUI.fps #lookZone { display: none; } #battleUI.fps #bBtns { display: none; }
+  #battleUI.fps:not(.locked) #fpsHint { display: block; }
+}
+@media (hover: none) { #battleUI.fps #fpsAmmo { right: 50%; transform: translateX(50%); } }
 #bigBanner { position: fixed; z-index: 25; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.3) rotate(-12deg); opacity: 0; pointer-events: none; font-family: "Lilita One"; font-size: clamp(38px, 10vw, 76px); color: var(--yel); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 7px 0 var(--ink); text-align: center; transition: .24s cubic-bezier(.2,1.7,.4,1); white-space: nowrap; }
 #bigBanner small { display: block; font-size: 19px; color: #fff; -webkit-text-stroke: 2px var(--ink); text-shadow: 0 3px 0 var(--ink); }
 #bigBanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
@@ -561,3 +598,4 @@ body.practicing #bHelp { left: 256px; }
 .prac-btn small { font-size: 11px; font-weight: 700; opacity: .9; }
 .prac-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 @media (max-height: 520px) { .prac-btn { padding: 4px 10px 4px 6px; } .prac-btn .ico { width: 24px; height: 24px; } .prac-btn b { font-size: 14px; } .prac-btn small { display: none; } #practice .pr-head b { font-size: 15px; } }
+@media (max-height: 520px) { #battleUI.fps #bBars { width: 140px; gap: 3px; } #battleUI.fps .bb { font-size: 10px; padding: 1px 5px 2px; } #battleUI.fps .hp { height: 6px; } #fpsHp b { font-size: 38px; } }

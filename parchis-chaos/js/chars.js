@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { TEAMS, CHARACTERS } from './data.js';
 import { autoRig, instantiate, Animator } from './rig.js';
 import { toToon, toon, addOutline } from './toon.js';
+import { SEAT_Y } from './cars.js';
 
 const rigs = {};
 
@@ -75,6 +76,37 @@ export class Character {
     this.state = 'idle';
   }
   set(state, speed = 1) { this.state = state; if (this.anim) this.anim.set(state, speed); }
+  // coge un objeto (arma) con la mano derecha: sigue a la mano en cada animación
+  hold(obj, aim = false) {
+    if (this.held && this.held !== obj) this.held.removeFromParent();
+    this.held = obj; this.holdOff = this.holdOff || new THREE.Vector3();
+    if (this.anim) this.anim.aim = !!(obj && aim);
+    if (!obj) return;
+    this.root.add(obj);
+    if (this.handOff === undefined) {
+      const rig = this.inst && this.inst.rig, ai = rig && rig.armInfo;
+      const e = ai && ai.hand && rig.defs.find(d => d[0] === 'elbowR');
+      this.handOff = e ? new THREE.Vector3(ai.hand[1][0] - e[2][0], ai.hand[1][1] - e[2][1], ai.hand[1][2] - e[2][2]) : null;
+    }
+    this.placeHeld();
+  }
+  placeHeld() {
+    const o = this.held; if (!o || !o.parent) return;
+    const v = this._hv || (this._hv = new THREE.Vector3());
+    if (this.handOff && this.inst.bones.elbowR) {
+      this.root.updateMatrixWorld(true);
+      v.copy(this.handOff); this.inst.bones.elbowR.localToWorld(v); this.root.worldToLocal(v);
+    } else v.set(0.34, 0.5, 0.12).multiplyScalar(this.height);   // sin brazos: a un lado del cuerpo
+    o.position.copy(v).add(this.holdOff);
+  }
+  // sentarse en un coche (car: malla del coche ya añadida a root, s: su escala)
+  sit(car, s = 0.8) {
+    const seat = (car && car.userData.seat) || { y: SEAT_Y, z: 0 };
+    const hip = this.inst ? this.inst.rig.crotch * this.height : this.height * 0.3;
+    this.body.position.set(0, seat.y * s - hip * 0.8, seat.z * s);
+    if (this.anim) this.anim.sitting = true;
+  }
+  stand() { this.body.position.set(0, 0, 0); if (this.anim) this.anim.sitting = false; }
   // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
   squash(k = 0.35) { this.sqv -= k * 14; }
   update(dt) {
@@ -86,6 +118,7 @@ export class Character {
       this.body.scale.set(1 - k * 0.6, 1 + k, 1 - k * 0.6);
     }
     else if (this.proc) this.proc(dt, this.state);
+    this.placeHeld();
     if (this.flashT > 0) {
       this.flashT -= dt;
       const on = this.flashT > 0 && Math.floor(this.flashT * 30) % 2 === 0;

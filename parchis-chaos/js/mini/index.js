@@ -11,7 +11,7 @@ const PUSH_HELP = 'Mueve con el joystick o WASD.';
 export const MINIS = [
   HUNDIR, DADOS, BOMBA, CORONA, COCHES,
   { id: 'carrera', title: 'CARRERA LOCA', get icon() { return ico('mini_carrera'); }, desc: 'Una pista sobre el mar con barridos, huecos y muros. Corres solo: esquiva, salta y usa el turbo. ¡El primero en cruzar la meta gana!', controls: `A los lados: A/D o joystick · ${ico('ui_jump')} Saltar: J/Espacio · ${ico('ui_dodge')} Turbo: L/Shift`, legacy: (v, s, o) => enterArena(v, () => runRace(v, s, { ...o, wipe: true })) },
-  { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en una plataforma con tus armas. Cuanto más daño llevas, más lejos sales volando. ¡El último en pie gana!', controls: `Mover: WASD/joystick · ${ico('ui_punch')} Atacar: J · ${ico('ui_dodge')} Esquivar: L · Habilidad: K`, legacy: (v, s, o) => enterArena(v, () => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o, wipe: true })) },
+  { id: 'pelea', title: 'TODOS CONTRA TODOS', get icon() { return ico('mini_pelea'); }, desc: 'Los 4 en el castillo con tus armas, en primera persona. Salta a las plataformas y cúbrete tras los muros. ¡El último en pie gana!', controls: `Ratón: mirar · WASD/joystick: mover · Clic: disparar · Espacio: saltar · ${ico('ui_dodge')} Shift: esquivar · K: súper`, legacy: (v, s, o) => enterArena(v, () => runBrawl(v, s, { ffa: true, title: 'TODOS CONTRA TODOS', ...o, wipe: true })) },
 ];
 for (const m of MINIS) if (!m.controls) m.controls = PUSH_HELP + ' ' + (m.help || '').replace(/^Muévete \(WASD\/joystick\)\. /, '');
 export const byId = id => MINIS.find(m => m.id === id);

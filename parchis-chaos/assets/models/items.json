@@ -55,5 +55,69 @@
   "weapon_hacha": {
     "file": "weapons/hacha.glb",
     "auto": false
+  },
+  "weapon_dinamita": {
+    "file": "weapons/dinamita.glb",
+    "auto": false
+  },
+  "weapon_francotirador": {
+    "file": "weapons/francotirador.glb",
+    "auto": false
+  },
+  "weapon_fiesta": {
+    "file": "weapons/fiesta.glb",
+    "auto": false
+  },
+  "weapon_chicle": {
+    "file": "weapons/chicle.glb",
+    "auto": false
+  },
+  "car_petardogt": {
+    "file": "cars/petardogt.glb",
+    "auto": false,
+    "seat": [
+      0.5,
+      -0.18
+    ]
+  },
+  "car_monster": {
+    "file": "cars/monster.glb",
+    "auto": false,
+    "seat": [
+      0.86,
+      -0.14
+    ]
+  },
+  "car_neon": {
+    "file": "cars/neon.glb",
+    "auto": false,
+    "seat": [
+      0.39,
+      -0.09
+    ]
+  },
+  "car_tanque": {
+    "file": "cars/tanque.glb",
+    "auto": false,
+    "seat": [
+      0.64,
+      -0.6
+    ]
+  },
+  "car_motofutura": {
+    "file": "cars/motofutura.glb",
+    "auto": false,
+    "seat": [
+      0.13,
+      -0.18
+    ]
+  },
+  "car_cojin": {
+    "file": "cars/cojin.glb",
+    "auto": false,
+    "seat": [
+      -0.04,
+      0.12
+    ]
   }
 }

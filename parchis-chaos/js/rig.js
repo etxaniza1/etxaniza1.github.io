@@ -151,7 +151,8 @@ export function autoRig(scene) {
       defs.push(['armL', 3, sh[0]], ['elbowL', 9, sh[0].map((v, k) => v + dirs[0].getComponent(k) * len * 0.5)]);
       defs.push(['armR', 3, sh[1]], ['elbowR', 11, sh[1].map((v, k) => v + dirs[1].getComponent(k) * len * 0.5)]);
       // ángulo del brazo respecto a la vertical (para bajarlo en reposo)
-      armInfo = { tw, shoulderY, len, angle: [Math.atan2(Math.abs(dirs[0].x), -dirs[0].y), Math.atan2(Math.abs(dirs[1].x), -dirs[1].y)] };
+      armInfo = { tw, shoulderY, len, angle: [Math.atan2(Math.abs(dirs[0].x), -dirs[0].y), Math.atan2(Math.abs(dirs[1].x), -dirs[1].y)],
+        hand: sh.map((p, s) => p.map((v, k) => v + dirs[s].getComponent(k) * len * 0.92)) };   // punta de cada brazo: ahí se coge el arma
     }
   }
   const idx = name => defs.findIndex(d => d[0] === name);
@@ -285,6 +286,14 @@ export class Animator {
       p.hipsX = Math.sin(t * 20) * 0.4; p.armLZ = this.armRest[0] + 0.8; p.armRZ = this.armRest[1] - 0.8; p.legLX = -0.8; p.legRX = 0.6; p.headX = 0.4;
     } else if (st === 'sad') {
       p.headX = 0.5; p.spineX = 0.25; p.armLZ = this.armRest[0] * 0.3; p.armRZ = this.armRest[1] * 0.3; p.squash = 0.96;
+    }
+    // con un arma de fuego en la mano: el brazo derecho un poco adelantado, apuntando
+    if (this.aim && st !== 'victory' && st !== 'tumble') { p.armRX = Math.min(p.armRX, -0.45); p.elbowRX = -0.45; }
+    // sentado al volante: muslos adelante, rodillas dobladas y manos al frente
+    if (this.sitting) {
+      p.legLX = p.legRX = -1.45; p.kneeLX = p.kneeRX = 1.45; p.legLZ = 0.12; p.legRZ = -0.12;
+      p.hipsX = 0; p.hipsY = 0; p.hipsZ = 0; p.lift = 0; p.armLX = -0.45; p.armRX = -0.45; p.elbowLX = p.elbowRX = -0.45;
+      if (st === 'victory') { p.armLZ = this.armRest[0] + 1.1; p.armRZ = this.armRest[1] - 1.1; }
     }
     return p;
   }

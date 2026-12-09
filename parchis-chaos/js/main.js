@@ -6,7 +6,7 @@ import { Hud } from './hud.js';
 import { Game } from './game.js';
 import { loadModels } from './chars.js';
 import { loadItems } from './items.js';
-import { runBrawl, vsSplash, weaponMesh, enterArena } from './stage.js';
+import { runBrawl, vsSplash, weaponMesh, enterArena, GUNS } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
 import { profile, saveProfile, owned, collectionCount, unlockAll } from './profile.js';
@@ -99,12 +99,12 @@ function menuCamera() {
 }
 function dressPreview() {
   const f = view.pieces[0];
-  if (menuWpn) menuWpn.removeFromParent();
+  if (menuWpn) { menuWpn.removeFromParent(); f.ch.hold(null); }
   menuWpn = null;
   if (profile.mode === 'coleccion') {
     const w = WEAPON[profile.weapon];
-    menuWpn = weaponMesh(w.kind, TEAMS[1].hex, w.rarity); menuWpn.position.set(0.5, 0.75, 0.15); menuWpn.scale.setScalar(1.1);
-    f.ch.body.add(menuWpn);
+    menuWpn = weaponMesh(w.kind, TEAMS[1].hex, w.rarity); menuWpn.scale.setScalar(1.1);
+    f.ch.hold(menuWpn, GUNS.includes(w.kind));
   }
   view.setCar(0, profile.mode === 'coleccion' ? profile.car : null);
   f.ch.set('victory'); setTimeout(() => f.ch.set('idle'), 900);
