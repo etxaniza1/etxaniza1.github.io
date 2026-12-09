@@ -291,7 +291,7 @@
           solution: res.solution,
           generated: true,
           seed: seed,
-          world: opts.world != null ? opts.world : seed % 8,
+          world: opts.world != null ? opts.world : seed % 10,
         });
         if (!lv.hazards.length) delete lv.hazards;
         if (!lv.portals.length) delete lv.portals;

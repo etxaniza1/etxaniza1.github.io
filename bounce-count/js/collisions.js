@@ -64,6 +64,17 @@
     };
   }
 
+  /** Colisión círculo–círculo (bumpers). Devuelve null o {nx, ny, pen}. */
+  function circleCircle(px, py, r, cx, cy, cr) {
+    const dx = px - cx;
+    const dy = py - cy;
+    const d2 = dx * dx + dy * dy;
+    const rs = r + cr;
+    if (d2 >= rs * rs) return null;
+    const d = Math.sqrt(d2) || 1e-6;
+    return { nx: dx / d, ny: dy / d, pen: rs - d };
+  }
+
   /** Esquinas del rectángulo en coordenadas de mundo (para dibujar). */
   function rectCorners(rect) {
     const pts = [
@@ -102,5 +113,5 @@
     };
   }
 
-  BC.Collisions = { makeRect, circleRect, rectCorners, cupGeometry, CUP };
+  BC.Collisions = { makeRect, circleRect, circleCircle, rectCorners, cupGeometry, CUP };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 40 niveles en 8 mundos de 5. Cada mundo presenta una mecánica nueva. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
+- **Niveles:** 50 niveles en 10 mundos de 5. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin, cada vez más difíciles, con 3 vidas. Guarda el récord.
 
@@ -24,6 +24,8 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 | Cristal | Sí | Se rompe tras el primer golpe |
 | Plataforma con raíl o eje | Sí | Se mueve o gira en cuanto lanzas |
 | Portal naranja → azul | No | Teletransporta y conserva la velocidad |
+| Bumper redondo | Sí | Lanza la pelota con fuerza (estilo pinball) |
+| Ventilador (zona azul con flechas) | No | Empuja la pelota en la dirección de las flechas |
 | Copa | No | Sólida, pero no cuenta |
 | Zona roja | — | Tocarla hace perder |
 
@@ -38,7 +40,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - Esquirlas cuando se rompe el cristal y confeti al ganar.
 - Música procedural, que se puede desactivar.
 
-**Colección:** 15 bolas. Se desbloquean con estrellas, con la racha del desafío diario o en supervivencia.
+**Colección:** 30 bolas de cuatro rarezas (común, rara, épica y legendaria). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
 
 Teclado: `Esc` o `P` para pausar y `R` para reiniciar el intento.
 
@@ -67,7 +69,7 @@ bounce-count/
 │   ├── collisions.js     Colisiones: círculo contra rectángulo orientado y geometría de la copa
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
 │   ├── art.js            Arte procedural: fondos de los 8 mundos, materiales, lava, láseres y copa
-│   ├── levels.js         Los 40 niveles y los 8 mundos, como datos
+│   ├── levels.js         Los 50 niveles y los 10 mundos, como datos
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
 │   ├── skins.js          Colección de bolas
@@ -81,7 +83,7 @@ bounce-count/
     └── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
 ```
 
-No usa bibliotecas ni imágenes externas: los 8 escenarios (pradera, desierto, costa, ciudad, fábrica, hielo, espacio y jungla) se dibujan por código y se prerenderizan para ir fluidos en móvil. Las físicas son propias y deterministas, así que el juego, el generador y la herramienta de verificación ejecutan exactamente el mismo código.
+No usa bibliotecas ni imágenes externas: los 10 escenarios (pradera, desierto, costa, ciudad, fábrica, hielo, espacio, jungla, cielo y arcade) se dibujan por código y se prerenderizan para ir fluidos en móvil. Las físicas son propias y deterministas, así que el juego, el generador y la herramienta de verificación ejecutan exactamente el mismo código.
 
 ### Contador de rebotes
 
@@ -114,6 +116,8 @@ Añade un objeto a `LEVELS` en `js/levels.js`. El escenario es horizontal, mide 
   ],
   hazards: [{ x: 720, y: 560, w: 40, h: 180 }],
   portals: [{ a: { x: 350, y: 500 }, b: { x: 1000, y: 160 } }],         // entrada → salida
+  bumpers: [{ x: 640, y: 300, r: 40 }],                                 // seta de pinball
+  fans: [{ x: 900, y: 420, w: 150, h: 460, angle: -90, force: 2600 }],  // viento hacia arriba
 }
 ```
 

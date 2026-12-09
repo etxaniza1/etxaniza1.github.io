@@ -11,6 +11,8 @@
  *    Las plataformas móviles arrancan al lanzar (t = 0 mientras se apunta).
  *  - hazards: tocar = perder
  *  - portals: [{a:{x,y}, b:{x,y}}] entrada a → salida b, sin contar rebote
+ *  - bumpers: [{x, y, r}] setas redondas de pinball: cuentan rebote y lanzan con fuerza
+ *  - fans: [{x, y, w, h, angle, force}] zonas de viento: empujan sin contar rebote
  */
 (function (root) {
   'use strict';
@@ -27,7 +29,8 @@
     MIN_DRAG: 22, // por debajo, el lanzamiento se cancela
     DT: 1 / 240,
     // Pérdida de energía por rebote (coeficiente de restitución) según el tipo de superficie
-    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62 },
+    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98 },
+    BUMPER_KICK: 460, // velocidad mínima de salida de un bumper
     TANGENT_KEEP: 0.9, // velocidad tangencial conservada en cada rebote
     ROLL_FRICTION: 1.6, // frenado al rodar (por segundo)
     MIN_BOUNCE_SPEED: 110, // velocidad normal mínima para que un impacto sea un rebote
@@ -107,6 +110,14 @@
       for (const p of level.platforms || []) this.bodies.push(makeBody(id++, 'platform', p));
       for (const h of level.hazards || [])
         this.bodies.push(makeBody(id++, 'hazard', h, { type: 'hazard', counts: false, restitution: 0.5 }));
+      for (const u of level.bumpers || [])
+        this.bodies.push(
+          makeBody(id++, 'platform', { x: u.x, y: u.y, w: u.r * 2, h: u.r * 2, type: 'bumper' }, { shape: 'circle', radius: u.r, restitution: PHYS.RESTITUTION.bumper })
+        );
+      this.fans = (level.fans || []).map((f) => {
+        const a = ((f.angle == null ? -90 : f.angle) * Math.PI) / 180;
+        return { x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2, ax: Math.cos(a) * (f.force || 2600), ay: Math.sin(a) * (f.force || 2600), def: f };
+      });
       this.cup = C.cupGeometry(level.target);
       for (const r of this.cup.walls) {
         const b = makeBody(id++, 'cup', { x: r.cx, y: r.cy, w: r.hw * 2, h: r.hh * 2 }, { type: 'cup', counts: false, restitution: 0.55 });
@@ -161,6 +172,13 @@
       for (const body of this.bodies) if (body.dynamic) placeBody(body, this.t);
 
       b.vy += PHYS.GRAVITY * dt;
+      // Zonas de viento
+      for (const f of this.fans) {
+        if (b.x > f.x0 && b.x < f.x1 && b.y > f.y0 && b.y < f.y1) {
+          b.vx += f.ax * dt;
+          b.vy += f.ay * dt;
+        }
+      }
       const prevY = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -174,7 +192,7 @@
       for (let pass = 0; pass < 2; pass++) {
         for (const body of this.bodies) {
           if (body.broken) continue;
-          const hit = C.circleRect(b.x, b.y, R, body.rect);
+          const hit = body.shape === 'circle' ? C.circleCircle(b.x, b.y, R, body.rect.cx, body.rect.cy, body.radius) : C.circleRect(b.x, b.y, R, body.rect);
           if (!hit) continue;
           touching = true;
           if (body.dynamic) ridingDynamic = true;
@@ -213,8 +231,9 @@
 
           if (impact >= PHYS.MIN_BOUNCE_SPEED) {
             const e = body.restitution;
-            b.vx = pvx + tx * PHYS.TANGENT_KEEP + e * impact * hit.nx;
-            b.vy = pvy + ty * PHYS.TANGENT_KEEP + e * impact * hit.ny;
+            const out = body.type === 'bumper' ? Math.max(e * impact, PHYS.BUMPER_KICK) : e * impact;
+            b.vx = pvx + tx * PHYS.TANGENT_KEEP + out * hit.nx;
+            b.vy = pvy + ty * PHYS.TANGENT_KEEP + out * hit.ny;
             body.flash = 1;
 
             if (live && body.counts && isNewContact && this.t - this.lastCountT >= PHYS.COUNT_COOLDOWN) {

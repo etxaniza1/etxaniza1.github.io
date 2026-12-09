@@ -130,6 +130,18 @@
       mat: { kind: 'moss', top: '#8fd65a', top2: '#4f9a35', body: '#8c9a86', body2: '#5a6656', speck: 'rgba(30,40,25,0.35)', dust: '#a8e07a' },
       ui: ['#0f4c4a', '#4caf50'],
     },
+    {
+      key: 'sky', name: 'Cielo',
+      sky: ['#6fb6ff', '#b9dcff', '#ffe9d6'], ground: '#ffffff', ambient: 'wind',
+      mat: { kind: 'marble', top: '#ffe08a', top2: '#e7b94a', body: '#f6f2ff', body2: '#c9c0e8', speck: 'rgba(150,130,200,0.25)', dust: '#ffffff' },
+      ui: ['#6fb6ff', '#ffb8d0'],
+    },
+    {
+      key: 'arcade', name: 'Arcade',
+      sky: ['#0d0221', '#2a0a5e', '#ff2e88'], ground: '#0d0221', ambient: 'synth', night: true,
+      mat: { kind: 'neon', top: '#ff4fd8', top2: '#b026ff', body: '#2a0f4f', body2: '#14062b', speck: 'rgba(255,79,216,0.12)', dust: '#ff9cf0' },
+      ui: ['#2a0a5e', '#ff2e88'],
+    },
   ];
 
   // Paisaje de cada mundo, en coordenadas de mundo. v = {x0, x1, y0, y1} zona visible
@@ -446,8 +458,109 @@
     },
   };
 
+  SCENERY.sky = function (ctx, v) {
+    glow(ctx, 980, 170, 260, 'rgba(255,245,220,0.85)');
+    cloud(ctx, 200, 520, 2.4, 'rgba(255,255,255,0.75)');
+    cloud(ctx, 1100, 560, 2.8, 'rgba(255,255,255,0.75)');
+    cloud(ctx, 640, 620, 3.4, 'rgba(255,255,255,0.9)');
+    // Islas flotantes con cascada
+    const island = (x, y, w, seed) => {
+      const r = rng(seed);
+      ctx.fillStyle = '#9a7b6a';
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y);
+      for (let i = 0; i <= 8; i++) ctx.lineTo(x - w / 2 + (w * i) / 8, y + 20 + r() * 50 + Math.sin((i / 8) * Math.PI) * w * 0.35);
+      ctx.lineTo(x + w / 2, y);
+      ctx.fill();
+      ctx.fillStyle = '#86d36b';
+      rr(ctx, x - w / 2 - 6, y - 12, w + 12, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(200,240,255,0.7)';
+      ctx.fillRect(x + w * 0.2, y + 6, 8, 160);
+      ctx.fillStyle = '#5aa94a';
+      ctx.beginPath();
+      ctx.arc(x - w * 0.2, y - 26, 20, 0, Math.PI * 2);
+      ctx.arc(x - w * 0.05, y - 34, 24, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    island(300, 250, 200, 91);
+    island(860, 330, 150, 92);
+    island(1180, 200, 120, 93);
+  };
+  SCENERY.arcade = function (ctx, v) {
+    // Sol synthwave
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(640, 400, 190, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = vgrad(ctx, 210, 590, ['#ffe66d', '#ff8a3d', '#ff2e88']);
+    ctx.fillRect(440, 200, 400, 400);
+    ctx.fillStyle = '#2a0a5e';
+    for (let i = 0; i < 7; i++) ctx.fillRect(440, 420 + i * 22, 400, 4 + i * 2);
+    ctx.restore();
+    glow(ctx, 640, 400, 380, 'rgba(255,46,136,0.35)');
+    // Montañas de alambre
+    ctx.strokeStyle = 'rgba(80,220,255,0.7)';
+    ctx.fillStyle = '#16063a';
+    ctx.lineWidth = 2;
+    const mtn = [[v.x0, 560], [120, 420], [260, 500], [380, 380], [520, 560], [760, 560], [880, 400], [1010, 470], [1150, 360], [v.x1, 560]];
+    ctx.beginPath();
+    ctx.moveTo(v.x0, 560);
+    for (const [x, y] of mtn) ctx.lineTo(x, y);
+    ctx.lineTo(v.x1, 560);
+    ctx.fill();
+    ctx.stroke();
+    // Suelo con rejilla en perspectiva
+    ctx.fillStyle = vgrad(ctx, 560, v.y1, ['#1a0640', '#0d0221']);
+    ctx.fillRect(v.x0, 560, v.x1 - v.x0, v.y1 - 560);
+    ctx.strokeStyle = 'rgba(255,46,200,0.55)';
+    ctx.lineWidth = 1.5;
+    for (let i = -20; i <= 20; i++) {
+      ctx.beginPath();
+      ctx.moveTo(640 + i * 30, 560);
+      ctx.lineTo(640 + i * 160, v.y1);
+      ctx.stroke();
+    }
+    for (let k = 0; k < 9; k++) {
+      const y = 560 + Math.pow(k / 8, 1.8) * (v.y1 - 560);
+      ctx.beginPath();
+      ctx.moveTo(v.x0, y);
+      ctx.lineTo(v.x1, y);
+      ctx.stroke();
+    }
+  };
+
   // ───────────── fondo ─────────────
   const bgCache = { key: '', canvas: null };
+
+  /** Miniatura de un mundo (selector de niveles) */
+  const thumbCache = new Map();
+  function thumbnail(world, w, h, dpr) {
+    const key = world + '|' + w + 'x' + h + '|' + dpr;
+    if (thumbCache.has(key)) return thumbCache.get(key);
+    const W = WORLDS[world % WORLDS.length];
+    const c = makeCanvas(w * dpr, h * dpr);
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const scale = Math.max(w / P.W, h / P.H);
+    const ox = (w - P.W * scale) / 2;
+    const oy = (h - P.H * scale) / 2;
+    ctx.fillStyle = vgrad(ctx, 0, oy + 560 * scale, W.sky);
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+    SCENERY[W.key](ctx, { x0: -ox / scale, x1: (w - ox) / scale, y0: -oy / scale, y1: (h - oy) / scale });
+    // Suelo con el material del mundo
+    const m = W.mat;
+    ctx.fillStyle = vgrad(ctx, 660, 720, [m.body, m.body2]);
+    ctx.fillRect(-50, 660, P.W + 100, 80);
+    ctx.fillStyle = m.top;
+    ctx.fillRect(-50, 656, P.W + 100, 12);
+    ctx.restore();
+    thumbCache.set(key, c);
+    return c;
+  }
 
   /** Fondo estático completo (cielo + paisaje) prerenderizado para el tamaño de pantalla */
   function background(world, view) {
@@ -511,7 +624,7 @@
     const r = rng(900 + world);
     amb.world = world;
     amb.parts = [];
-    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 3, snow: 70, space: 50, fireflies: 26 }[W.ambient] || 0;
+    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 3, snow: 70, space: 50, fireflies: 26, wind: 30, synth: 40 }[W.ambient] || 0;
     for (let i = 0; i < n; i++) amb.parts.push({ x: r() * 1500 - 110, y: r() * 720, s: 0.5 + r(), p: r() * 6.28, v: 0.5 + r() });
   }
   function ambient(ctx, world, t) {
@@ -615,6 +728,26 @@
             ctx.lineTo(x - 90, y - 20);
             ctx.stroke();
           }
+        }
+        break;
+      case 'wind':
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineCap = 'round';
+        for (const p of amb.parts) {
+          const x = wrap(p.x + t * 160 * p.v);
+          const y = 60 + (p.y % 520) + Math.sin(t * 2 + p.p) * 8;
+          ctx.lineWidth = 1 + p.s;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x - 30, y - 6, x - 60 - p.s * 30, y);
+          ctx.stroke();
+        }
+        break;
+      case 'synth':
+        for (const p of amb.parts) {
+          const a = 0.3 + 0.7 * Math.abs(Math.sin(t * p.v + p.p));
+          ctx.fillStyle = 'rgba(255,200,255,' + a.toFixed(2) + ')';
+          ctx.fillRect(p.x % 1280, p.y % 330, 2, 2);
         }
         break;
       case 'fireflies':
@@ -796,6 +929,17 @@
           ctx.beginPath();
           ctx.arc(x - cr * 0.3, y - cr * 0.3, cr * 0.5, 0, Math.PI * 2);
           ctx.fill();
+        }
+        break;
+      case 'marble':
+        ctx.strokeStyle = 'rgba(150,130,200,0.35)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < w / 50 + 1; i++) {
+          let x = r() * w;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          for (let y = 0; y < h; y += 4) ctx.lineTo((x += (r() - 0.5) * 6), y);
+          ctx.stroke();
         }
         break;
       case 'moss':
@@ -1027,6 +1171,147 @@
     ctx.restore();
   }
 
+  // ───────────── bumpers y ventiladores ─────────────
+  function drawBumper(ctx, body, t, flash, world) {
+    const r = body.radius;
+    const x = body.rect.cx;
+    const y = body.rect.cy;
+    const W = WORLDS[world % WORLDS.length];
+    const accent = W.key === 'arcade' ? '#00e5ff' : '#ff4f8b';
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,5,30,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(x + 4, y + 8, r, r * 0.95, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Anillo exterior
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.2, x, y, r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, accent);
+    g.addColorStop(1, '#3a1060');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Luces alrededor
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + t * 0.6;
+      const on = (Math.floor(t * 6) + i) % 3 === 0 || flash > 0.2;
+      ctx.fillStyle = on ? '#fff6b0' : 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r * 0.82, y + Math.sin(a) * r * 0.82, r * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Cúpula central
+    const g2 = ctx.createRadialGradient(x - r * 0.2, y - r * 0.25, 2, x, y, r * 0.6);
+    g2.addColorStop(0, '#ffffff');
+    g2.addColorStop(1, '#ffd23f');
+    ctx.fillStyle = g2;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b86b00';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? r * 0.14 : r * 0.32;
+      ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    ctx.fill();
+    if (flash > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      glow(ctx, x, y, r * 2.2, accent, flash * 0.9);
+    }
+    ctx.restore();
+  }
+
+  function drawFan(ctx, fan, t) {
+    const d = fan.def;
+    const ang = ((d.angle == null ? -90 : d.angle) * Math.PI) / 180;
+    const ux = Math.cos(ang);
+    const uy = Math.sin(ang);
+    ctx.save();
+    // Zona de viento
+    ctx.fillStyle = 'rgba(90,180,255,0.16)';
+    ctx.fillRect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
+    ctx.strokeStyle = 'rgba(60,150,240,0.6)';
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = -t * 30;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
+    ctx.setLineDash([]);
+    // Flechas que indican hacia dónde empuja
+    {
+      const cxa = (fan.x0 + fan.x1) / 2;
+      const cya = (fan.y0 + fan.y1) / 2;
+      ctx.save();
+      ctx.translate(cxa, cya);
+      ctx.rotate(ang);
+      for (let i = -1; i <= 1; i++) {
+        const k = ((t * 1.2 + (i + 1) / 3) % 1 + 1) % 1;
+        ctx.globalAlpha = 0.25 + 0.45 * Math.sin(k * Math.PI);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(i * 30 - 8, -14);
+        ctx.lineTo(i * 30 + 6, 0);
+        ctx.lineTo(i * 30 - 8, 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+    // Corrientes de aire
+    ctx.beginPath();
+    ctx.rect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
+    ctx.clip();
+    const len = Math.abs(ux) > 0.5 ? fan.x1 - fan.x0 : fan.y1 - fan.y0;
+    const wid = Math.abs(ux) > 0.5 ? fan.y1 - fan.y0 : fan.x1 - fan.x0;
+    const cx = (fan.x0 + fan.x1) / 2;
+    const cy = (fan.y0 + fan.y1) / 2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.shadowColor = 'rgba(30,90,170,0.6)';
+    ctx.shadowBlur = 4;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
+    const n = Math.max(4, Math.round(wid / 26));
+    for (let i = 0; i < n; i++) {
+      const off = ((i + 0.5) / n - 0.5) * wid;
+      const k = ((t * 0.9 + i * 0.37) % 1 + 1) % 1;
+      const along = (k - 0.5) * len;
+      const px = cx + ux * along - uy * off;
+      const py = cy + uy * along + ux * off;
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - ux * 34, py - uy * 34);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Aparato en el borde de donde sale el aire
+    const bx = cx - ux * (len / 2);
+    const by = cy - uy * (len / 2);
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(ang - Math.PI / 2);
+    const fw = Math.min(wid, 130);
+    ctx.fillStyle = '#3d4a5c';
+    rr(ctx, -fw / 2, -6, fw, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#5b6b80';
+    rr(ctx, -fw / 2 + 4, -2, fw - 8, 8, 4);
+    ctx.fill();
+    // Aspas girando (vistas de lado)
+    ctx.fillStyle = '#cfd8e3';
+    for (let i = 0; i < 3; i++) {
+      const ph = t * 18 + (i * Math.PI * 2) / 3;
+      const bw = Math.abs(Math.cos(ph)) * (fw * 0.4);
+      ctx.fillRect(Math.sin(ph) * fw * 0.25 - bw / 2, 6, bw, 6);
+    }
+    ctx.restore();
+  }
+
   // ───────────── copa ─────────────
   function drawCupBack(ctx, cup, glowAmt, glowCol, t, aiming) {
     const inn = cup.inner;
@@ -1149,6 +1434,14 @@
     for (const b of bodies) {
       if (b.broken || b.kind === 'hazard') continue;
       const r = b.rect;
+      if (b.shape === 'circle') {
+        const dx = x - r.cx;
+        if (Math.abs(dx) < b.radius) {
+          const top = r.cy - Math.sqrt(b.radius * b.radius - dx * dx);
+          if (top >= y - 2 && top < best) best = top;
+        }
+        continue;
+      }
       const ex = Math.abs(r.hw * r.cos) + Math.abs(r.hh * r.sin);
       if (x < r.cx - ex || x > r.cx + ex) continue;
       // Altura de la cara superior en x (aproximación para piezas giradas)
@@ -1165,14 +1458,17 @@
     WORLDS,
     GROUND,
     background,
+    thumbnail,
     ambient,
     platformSprite,
     drawHazard,
+    drawBumper,
+    drawFan,
     drawCupBack,
     drawCupFront,
     surfaceBelow,
     world: (i) => WORLDS[((i || 0) % WORLDS.length + WORLDS.length) % WORLDS.length],
-    dustColor: (world, type) => (type === 'bouncy' ? '#a6fbff' : type === 'soft' ? '#c79bff' : type === 'glass' ? '#e6f7ff' : WORLDS[world % WORLDS.length].mat.dust),
+    dustColor: (world, type) => (type === 'bumper' ? '#fff6b0' : type === 'bouncy' ? '#a6fbff' : type === 'soft' ? '#c79bff' : type === 'glass' ? '#e6f7ff' : WORLDS[world % WORLDS.length].mat.dust),
     clearCache() {
       spriteCache.clear();
       bgCache.key = '';

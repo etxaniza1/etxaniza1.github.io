@@ -65,6 +65,8 @@
       skins: Skins.unlockedIds(stats).length,
       skinsTotal: Skins.list.length,
       newSkin: G.newSkinDot,
+      worlds: BC.WORLDS.length,
+      levels: LEVELS.length,
     });
   }
 
@@ -100,6 +102,7 @@
   function goLevels() {
     setScreen('levels');
     refreshMenu();
+    UI.keepWorld = false;
     UI.renderLevels(G.mode === 'levels' && G.level ? G.level.id : Storage.unlocked, (idx) => loadLevel(idx));
     if (!G.demo) startDemo();
   }
@@ -111,9 +114,10 @@
     const pick = (id) => {
       Storage.setSkin(id);
       R.skin = Skins.get(id);
-      UI.renderCollection(pick);
+      UI.renderCollection(pick, id);
       UI.toast('Bola elegida: ' + Skins.get(id).name, 1400);
     };
+    UI.viewSkin = Storage.skin;
     UI.renderCollection(pick);
     if (!G.demo) startDemo();
   }
@@ -143,6 +147,7 @@
     R.resetAttempt();
     R.fx.ghost = [];
     setScreen('play');
+    R.startTransition(level.ball.x, level.ball.y);
     refreshHud(false);
     UI.showIntro(level, intro);
     // Tutorial: solo en el nivel 1 hasta el primer lanzamiento
@@ -316,6 +321,7 @@
     R.fxEnter(true);
     const m = sim.cup.mouth;
     R.fxConfetti((m.x1 + m.x2) / 2, m.y);
+    R.fxFireworks((m.x1 + m.x2) / 2, m.y);
     setTimeout(() => Audio.win(), 120);
     vibrate([20, 40, 20]);
     const attempts = G.attempts;
@@ -453,7 +459,7 @@
   function endlessLevel(stage, base) {
     const diff = Math.min(1, (stage - 1) / 14);
     const target = Math.min(5, 1 + Math.ceil(stage / 3));
-    return Generator.generate({ seed: (base + stage * 7919) >>> 0, difficulty: diff, targetBounces: target, world: (stage - 1) % 8 });
+    return Generator.generate({ seed: (base + stage * 7919) >>> 0, difficulty: diff, targetBounces: target, world: (stage - 1) % BC.WORLDS.length });
   }
 
   function endless() {
@@ -529,7 +535,7 @@
 
   // ───────────── demo del menú ─────────────
   // Niveles sencillos de cada mundo para la demo del fondo del menú
-  const DEMO_LEVELS = [0, 5, 10, 15, 20, 25, 30, 35];
+  const DEMO_LEVELS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45];
   let demoN = 0;
   function startDemo() {
     const lv = LEVELS[DEMO_LEVELS[demoN++ % DEMO_LEVELS.length]] || LEVELS[0];

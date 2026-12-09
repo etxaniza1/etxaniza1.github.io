@@ -9,6 +9,8 @@
  *              angle en grados · move: {x, y, period} vaivén · spin: grados/s
  *   hazards:   obstáculos rojos: tocarlos hace perder
  *   portals:   [{a, b}] entrada a → salida b (no cuentan como rebote)
+ *   bumpers:   [{x, y, r}] setas redondas: cuentan rebote y lanzan con fuerza
+ *   fans:      [{x, y, w, h, angle, force}] zona de viento (angle -90 = hacia arriba); no cuenta
  *   hint:      texto opcional que aparece al empezar
  */
 (function (root) {
@@ -516,6 +518,140 @@
       hazards: [{ x: 782, y: 656, w: 213, h: 40 }],
       portals: [{ a: { x: 213, y: 492 }, b: { x: 996, y: 102 } }],
     },
+    // 41 ─ mundo 9: viento (los ventiladores empujan sin contar rebote)
+    {
+      name: 'Brisa',
+      bounces: 2,
+      hint: 'Los ventiladores empujan la pelota. El viento no cuenta como rebote.',
+      ball: { x: 200, y: 520 },
+      target: { x: 1080, y: 284 },
+      platforms: [FLOOR, { x: 1080, y: 380, w: 240, h: 24 }],
+      fans: [{ x: 640, y: 420, w: 170, h: 480, angle: -90, force: 2700 }],
+    },
+    // 42
+    {
+      name: 'Corriente',
+      bounces: 3,
+      ball: { x: 160, y: 300 },
+      target: { x: 1130, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }],
+      hazards: [{ x: 700, y: 676, w: 300, h: 32 }],
+      fans: [{ x: 640, y: 330, w: 700, h: 150, angle: 0, force: 1500 }],
+    },
+    // 43
+    {
+      name: 'Ascenso',
+      bounces: 3,
+      ball: { x: 160, y: 560 },
+      target: { x: 1120, y: 160 },
+      platforms: [FLOOR, { x: 1120, y: 256, w: 220, h: 24 }, { x: 620, y: 300, w: 220, h: 24 }],
+      fans: [
+        { x: 380, y: 430, w: 150, h: 460, angle: -90, force: 2600 },
+        { x: 860, y: 380, w: 150, h: 560, angle: -90, force: 2600 },
+      ],
+    },
+    // 44
+    {
+      name: 'Contraviento',
+      bounces: 2,
+      ball: { x: 200, y: 600 },
+      target: { x: 1100, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }, { x: 640, y: 600, w: 30, h: 120 }],
+      fans: [{ x: 640, y: 250, w: 1160, h: 200, angle: 180, force: 550 }],
+    },
+    // 45
+    {
+      name: 'Tornado',
+      bounces: 4,
+      ball: { x: 140, y: 240 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR, { x: 1265, y: 492, w: 30, h: 336 }, { x: 420, y: 420, w: 200, h: 22, angle: 10 }, { x: 860, y: 300, w: 180, h: 22, type: 'bouncy' }],
+      hazards: [{ x: 640, y: 676, w: 220, h: 32 }],
+      fans: [
+        { x: 640, y: 420, w: 140, h: 480, angle: -90, force: 2400 },
+        { x: 1000, y: 160, w: 300, h: 120, angle: 0, force: 1200 },
+      ],
+    },
+    // 46 ─ mundo 10: pinball (los bumpers cuentan y lanzan con fuerza)
+    {
+      name: 'Bumper',
+      bounces: 2,
+      hint: 'Los bumpers redondos cuentan como rebote y lanzan la pelota con fuerza.',
+      ball: { x: 180, y: 500 },
+      target: { x: 1100, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }],
+      bumpers: [{ x: 640, y: 420, r: 46 }],
+    },
+    // 47
+    {
+      name: 'Triángulo',
+      bounces: 3,
+      ball: { x: 160, y: 280 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }],
+      bumpers: [
+        { x: 520, y: 320, r: 40 },
+        { x: 700, y: 220, r: 40 },
+        { x: 700, y: 440, r: 40 },
+      ],
+    },
+    // 48
+    {
+      name: 'Máquina',
+      bounces: 5,
+      ball: { x: 640, y: 110 },
+      target: { x: 640, y: 576 },
+      platforms: [
+        { x: 640, y: 680, w: 420, h: 40 },
+        { x: 15, y: 400, w: 30, h: 560 },
+        { x: 1265, y: 400, w: 30, h: 560 },
+        { x: 200, y: 560, w: 360, h: 22, angle: 18 },
+        { x: 1080, y: 560, w: 360, h: 22, angle: -18 },
+      ],
+      hazards: [
+        { x: 215, y: 676, w: 430, h: 32 },
+        { x: 1065, y: 676, w: 430, h: 32 },
+      ],
+      bumpers: [
+        { x: 400, y: 280, r: 38 },
+        { x: 880, y: 280, r: 38 },
+        { x: 640, y: 380, r: 34 },
+      ],
+    },
+    // 49
+    {
+      name: 'Carambola',
+      bounces: 4,
+      ball: { x: 160, y: 600 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }, { x: 700, y: 200, w: 200, h: 20, type: 'glass' }],
+      bumpers: [
+        { x: 480, y: 360, r: 40 },
+        { x: 860, y: 480, r: 36 },
+      ],
+      fans: [{ x: 300, y: 450, w: 120, h: 420, angle: -90, force: 2300 }],
+    },
+    // 50
+    {
+      name: 'Leyenda',
+      bounces: 6,
+      ball: { x: 140, y: 200 },
+      target: { x: 1130, y: 576 },
+      platforms: [
+        FLOOR,
+        { x: 15, y: 400, w: 30, h: 560 },
+        { x: 1265, y: 400, w: 30, h: 560 },
+        { x: 360, y: 340, w: 200, h: 20, type: 'glass' },
+        { x: 820, y: 520, w: 180, h: 22, move: { x: 120, period: 2.6 } },
+      ],
+      hazards: [{ x: 600, y: 676, w: 260, h: 32 }],
+      bumpers: [
+        { x: 620, y: 260, r: 40 },
+        { x: 980, y: 300, r: 36 },
+      ],
+      fans: [{ x: 1120, y: 300, w: 200, h: 160, angle: 180, force: 1100 }],
+      portals: [{ a: { x: 240, y: 560 }, b: { x: 760, y: 120 } }],
+    },
   ];
 
   // Un mundo cada 5 niveles: nombre y mecánica que presenta
@@ -527,7 +663,9 @@
     { name: 'En movimiento', desc: 'Plataformas que se mueven y giran' },
     { name: 'Cristal', desc: 'Superficies que se rompen' },
     { name: 'Portales', desc: 'Entra por uno, sal por otro' },
-    { name: 'Maestro', desc: 'El desafío final' },
+    { name: 'Maestro', desc: 'Todo mezclado' },
+    { name: 'Viento', desc: 'Ventiladores que empujan' },
+    { name: 'Pinball', desc: 'Bumpers que lanzan con fuerza' },
   ];
 
   LEVELS.forEach((l, i) => {
