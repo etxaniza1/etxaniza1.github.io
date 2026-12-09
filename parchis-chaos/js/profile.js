@@ -16,5 +16,7 @@ export function unlock(type, id) {
   if (list.includes(id)) return false;
   list.push(id); saveProfile(); return true;
 }
+// desbloquea todas las armas y coches (botón en Ajustes y en Colección)
+export function unlockAll() { profile.weapons = WEAPONS.map(w => w.id); profile.cars = CARS.map(c => c.id); saveProfile(); }
 export const owned = (type, id) => (type === 'weapon' ? profile.weapons : profile.cars).includes(id);
 export const collectionCount = () => ({ have: profile.weapons.length + profile.cars.length, total: WEAPONS.length + CARS.length });

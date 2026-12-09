@@ -105,7 +105,7 @@ export class BattleHud {
       }
       if (c) { c.style.setProperty('--sup', Math.round(me.sup * 100) + '%'); c.classList.toggle('ready', me.sup >= 1); }
     }
-    this.timerEl.textContent = Math.max(0, Math.ceil(time));
+    this.timerEl.textContent = isFinite(time) ? Math.max(0, Math.ceil(time)) : '∞';
     this.fighters.forEach((f, i) => {
       const k = Math.max(0, f.hp / f.maxHp);
       const bar = document.getElementById('hp' + i); if (bar) bar.style.width = (k * 100) + '%';
@@ -130,6 +130,31 @@ export function vsSplash(sides, title) {
   el.innerHTML = `<div class="vs-title">${title}</div><div class="vs-row">${sides.map(s => `<div class="vs-card" style="--pc:${TEAMS[s.arm].css}"><div class="vs-ic">${kitOf(s).icon}</div><b>${kitOf(s).name}</b><small>${s.name}${s.bot ? '' : ' · TÚ'}</small></div>`).join('<div class="vs-x">VS</div>')}</div>`;
   el.classList.remove('hidden'); el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
   return new Promise(r => setTimeout(() => { el.classList.add('hidden'); r(); }, 1500));
+}
+
+// ---------- campo de práctica: césped grande con cajas para cubrirse ----------
+function buildField(world, R) {
+  const g = new THREE.Group(); g.position.copy(STAGE); world.scene.add(g);
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { x.fillStyle = (i + j) % 2 ? '#7bd65a' : '#6cc94c'; x.fillRect(i * 64, j * 64, 64, 64); }
+  x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 8;
+  for (const r of [120, 260, 400]) { x.beginPath(); x.arc(512, 512, r, 0, Math.PI * 2); x.stroke(); }
+  x.font = '120px "Lilita One"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 16; x.strokeStyle = '#1b1035'; x.strokeText('PRÁCTICA', 512, 520); x.fillStyle = '#ffd23f'; x.fillText('PRÁCTICA', 512, 520);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2;
+  const side = toon(0x4f9e3a);
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.97, 0.8, 64), [side, toon(0xffffff, { map: tex }), side]);
+  plat.position.y = -0.4; plat.receiveShadow = true; g.add(plat); addOutline(plat, 0.06);
+  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.97, R * 0.4, 6, 16), toon(0xa86b3c)); cliff.position.y = -3.8; g.add(cliff);
+  // valla baja en el borde
+  const fence = new THREE.Mesh(new THREE.TorusGeometry(R - 0.2, 0.12, 6, 96), toon(0xffffff)); fence.rotation.x = Math.PI / 2; fence.position.y = 0.5; g.add(fence);
+  const pillars = [];
+  const spots = [[7, 0.6], [9, 2.2], [12, 3.4], [8, 4.0], [13, 5.2], [10, 5.9]];
+  spots.forEach(([r, a], i) => {
+    const p = new THREE.Mesh(new RoundedBoxGeometry(1.4, 1.2, 1.4, 2, 0.12), toon([0xff9f1c, 0x3b82f6, 0xef4444, 0xb45cff, 0xfacc15, 0x22c55e][i]));
+    p.position.set(Math.cos(a) * r, 0.6, Math.sin(a) * r); p.castShadow = true; p.receiveShadow = true; g.add(p); addOutline(p, 0.05);
+    pillars.push({ x: STAGE.x + p.position.x, z: STAGE.z + p.position.z, r: 0.95, m: p });
+  });
+  return { group: g, pillars, dispose: () => world.scene.remove(g) };
 }
 
 // ---------- arena ----------
@@ -174,13 +199,13 @@ export async function enterArena(view, start) {
 // devuelve el orden final (índices de seats, del 1º al último)
 export function runBrawl(view, seats, opts = {}) {
   const world = view.world;
-  const ffa = !!opts.ffa, R = opts.R || (ffa ? 7.5 : 6.2);
+  const ffa = !!opts.ffa, practice = !!opts.practice, R = opts.R || (practice ? 20 : ffa ? 7.5 : 6.2);
   const C = STAGE, Y0 = 0;   // siempre en su propia arena, lejos del tablero
-  const TIME = opts.time || (ffa ? 55 : 40);
+  const TIME = practice ? Infinity : opts.time || (ffa ? 55 : 40);
   return new Promise(async resolve => {
     const prevShot = world.shot;
     const layer = new THREE.Group(); layer.position.y = Y0; world.scene.add(layer);
-    const arena = buildArena(world, R, { ffa });
+    const arena = practice ? buildField(world, R) : buildArena(world, R, { ffa });
     world.shadowAt(C.x, C.z, R + 3);
     const human = seats.some(s => !s.bot);
     const fighters = seats.map((s, i) => {
@@ -196,14 +221,17 @@ export function runBrawl(view, seats, opts = {}) {
     });
     // en duelo, el humano a la izquierda de la pantalla
     if (!ffa) { const L = fighters.find(f => !f.s.bot) || fighters[0]; const other = fighters.find(f => f !== L); L.x = C.x - R * 0.55; L.z = C.z; other.x = C.x + R * 0.55; other.z = C.z; }
+    // práctica: tú en el sur del campo y los muñecos delante, en fila
+    if (practice) fighters.forEach((f, i) => { if (!f.s.bot) { f.x = C.x; f.z = C.z - 6; } else { f.x = C.x + (i - 2) * 3.2; f.z = C.z + 1; } });
     for (const f of fighters) { f.ch.root.position.set(f.x, 0, f.z); f.face = Math.atan2(C.x - f.x, C.z - f.z); f.ch.root.rotation.y = f.face; }
+    if (practice) for (const f of fighters) if (f.s.bot) f.face = Math.PI;   // los muñecos te miran
     const humanF = fighters.find(f => !f.s.bot);
     const hud = new BattleHud(view, fighters, opts.title || (ffa ? 'TODOS CONTRA TODOS' : 'DUELO')); hud.y0 = Y0;
     const input = human ? new Input({ a: humanF ? `${humanF.cls.weaponIcon}<small>${humanF.cls.weapon}</small>` : `${ico('ui_punch')}`, b: `${ico('ui_dodge')}<small>Esquiva</small>`, c: humanF ? `${humanF.cls.abilityIcon}<small>${humanF.cls.ability}</small>` : '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
     $('#bHelp').innerHTML = human ? `W/S acercarte o alejarte · A/D rodear · J atacar · L esquivar · K súper (se carga golpeando)` : 'Duelo entre bots…';
     const ts = opts.fast ? 1.4 : 1;
-    let camYaw = humanF ? humanF.face : 0;
+    let camYaw = humanF ? (practice ? 0 : humanF.face) : 0;
     // cámara
     world.cut();
     world.shotK = humanF ? 7 : 5;
@@ -211,7 +239,7 @@ export function runBrawl(view, seats, opts = {}) {
       // tercera persona: detrás de tu personaje, mirando al rival
       if (humanF && humanF.alive && !humanF.falling) {
         // por encima del hombro derecho, para que tu personaje no tape al rival
-        const fx = Math.sin(camYaw), fz = Math.cos(camYaw), back = world.portrait ? 6.2 : 5.2, side = 0.9;
+        const fx = Math.sin(camYaw), fz = Math.cos(camYaw), back = (world.portrait ? 6.2 : 5.2) + (humanF.car ? 2 : 0), side = 0.9;   // en coche, más lejos
         const rx = -fz, rz = fx;
         return { pos: new THREE.Vector3(humanF.x - fx * back + rx * side, 3.1 + Y0, humanF.z - fz * back + rz * side), look: new THREE.Vector3(humanF.x + fx * 3.5 + rx * side * 0.5, 0.9 + Y0, humanF.z + fz * 3.5 + rz * side * 0.5) };
       }
@@ -227,10 +255,10 @@ export function runBrawl(view, seats, opts = {}) {
     if (!opts.wipe) world.flash('#fff', 400);
     const bullets = [], mines = [], pickups = [];
     let time = TIME, intro = 1.3, outro = -1, pickT = 3, order = [];
-    hud.banner(ffa ? '¡TODOS CONTRA TODOS!<small>El último en pie gana. ¡No te caigas!</small>' : '¡A PELEAR!', 1200); sfx('go');
+    hud.banner(practice ? '¡A PRACTICAR!<small>Elige arma y coche a la izquierda</small>' : ffa ? '¡TODOS CONTRA TODOS!<small>El último en pie gana. ¡No te caigas!</small>' : '¡A PELEAR!', 1400); sfx('go');
 
     const alive = () => fighters.filter(f => f.alive);
-    const enemies = f => fighters.filter(o => o !== f && o.alive && !o.falling);
+    const enemies = f => fighters.filter(o => o !== f && o.alive && !o.falling && (!practice || f.s.bot !== o.s.bot));   // en práctica los muñecos no se pegan entre ellos
     const nearest = f => { let b = null, bd = 1e9; for (const o of enemies(f)) { const d = Math.hypot(o.x - f.x, o.z - f.z); if (d < bd) { bd = d; b = o; } } return [b, bd]; };
     const fxAt = (x, z, y = 0.8) => new THREE.Vector3(x, y + Y0, z);
     const kbMul = f => ffa ? 0.55 + (1 - f.hp / f.maxHp) * 1.3 : 1;
@@ -256,6 +284,12 @@ export function runBrawl(view, seats, opts = {}) {
       if (!f.s.bot) { const v = document.getElementById('vignette'); if (v) { v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); } }
       view.floatWorld(fxAt(f.x, f.z, 2.2), '-' + dmg, by && !by.s.bot ? '#fde047' : '#fca5a5', dmg >= 15);
       if (by) { by.hits++; by.sup = Math.min(1, by.sup + dmg / SUPER_DMG); }
+      if (f.hp <= 0 && f.s.dummy) {   // muñeco de práctica: se levanta con la vida llena
+        f.hp = f.maxHp; f.ch.set('tumble'); f.actT = 0.6;
+        world.fx.burst(fxAt(f.x, f.z), TEAMS[f.s.arm].hex, 30, 8, 0.14); hud.banner('¡K.O.!', 700); sfx('ko');
+        view.floatWorld(fxAt(f.x, f.z, 2.6), 'Reaparece', '#fff');
+        return true;
+      }
       if (f.hp <= 0 && !ffa) ko(f, dx / l, dz / l);
       world.cheerUp(0.6);
       return true;
@@ -453,7 +487,7 @@ export function runBrawl(view, seats, opts = {}) {
     const step = (f, ctl, dt) => {
       f.atkCd -= dt; f.dashCd -= dt; f.windT -= dt; f.emptyT = Math.max(0, (f.emptyT || 0) - dt); f.inv -= dt;
       if (f.maxAmmo && f.ammo < f.maxAmmo) f.ammo = Math.min(f.maxAmmo, f.ammo + dt / f.reload);
-      if (f.alive) f.sup = Math.min(1, f.sup + dt / 30);
+      if (f.alive) f.sup = Math.min(1, f.sup + dt / (practice ? 4 : 30));
       if (f.aim) { f.aim.position.set(f.x + Math.sin(f.face) * 6, 0.06, f.z + Math.cos(f.face) * 6); f.aim.rotation.z = f.face; f.aim.material.opacity = 0.3 + 0.3 * Math.sin(world.t * 30); } f.shield -= dt; f.stun -= dt; f.power -= dt; f.actT -= dt;
       if (f.falling) {
         f.vy -= 25 * dt; f.y += f.vy * dt; f.x += f.kx * dt * 0.5; f.z += f.kz * dt * 0.5;
@@ -479,6 +513,7 @@ export function runBrawl(view, seats, opts = {}) {
           world.fx.trail(fxAt(f.x, f.z, 0.6), TEAMS[f.s.arm].hex, 0.3);
           for (const o of enemies(f)) if (!f.chargeHit.has(o) && Math.hypot(o.x - f.x, o.z - f.z) < 1.1) { f.chargeHit.add(o); hurt(o, 20 * f.dmgMul, f.x, f.z, 15, f); }
         }
+        f.vx = vx; f.vz = vz;
         f.x += (vx + f.kx) * dt; f.z += (vz + f.kz) * dt;
         f.kx *= Math.pow(0.03, dt); f.kz *= Math.pow(0.03, dt);
         // pilares
@@ -561,7 +596,7 @@ export function runBrawl(view, seats, opts = {}) {
       time -= dt;
       // objetos
       pickT -= dt;
-      if (pickT <= 0 && pickups.length < 2) {
+      if (!practice && pickT <= 0 && pickups.length < 2) {
         pickT = rnd(3, 5);
         const a = Math.random() * Math.PI * 2, r = Math.random() * R * 0.6;
         const rr = Math.random(), kind = rr < 0.4 ? 'hp' : rr < 0.7 ? 'pow' : 'car';
@@ -587,11 +622,18 @@ export function runBrawl(view, seats, opts = {}) {
           // fija al rival más cercano (en todos contra todos cambia si otro está mucho más cerca)
           const [nt, nd] = nearest(f);
           if (!f.lock || !f.lock.alive || f.lock.falling || (nt && nd < Math.hypot(f.lock.x - f.x, f.lock.z - f.z) - 2.5)) f.lock = nt;
+          if (f.lock && Math.hypot(f.lock.x - f.x, f.lock.z - f.z) > 12) f.lock = null;   // muy lejos: cámara libre
           if (f.lock) camYaw = lerpA(camYaw, Math.atan2(f.lock.x - f.x, f.lock.z - f.z), Math.min(1, rdt0 * 5));
+          else if (Math.hypot(f.vx || 0, f.vz || 0) > 0.5) camYaw = lerpA(camYaw, f.face, Math.min(1, rdt0 * 1.8));   // sin rival cerca: la cámara se pone detrás según andas
           const [jx, jy] = input.dir();
           const fx = Math.sin(camYaw), fz = Math.cos(camYaw);   // controles relativos a la cámara: arriba = hacia el rival
           ctl = { mx: -fz * jx + fx * -jy, mz: fx * jx + fz * -jy, a: input.held('a'), b: input.take('b'), c: input.take('c') };
           input.take('a');
+        } else if (f.s.dummy && f.s.dummy !== 'fight') {
+          // muñeco quieto, o que se pasea de lado a lado para practicar la puntería
+          const mv = f.s.dummy === 'move' ? Math.sin(world.t * 0.9 + f.i) : 0;
+          ctl = { mx: mv * 0.6, mz: 0 };
+          if (humanF) f.lock = humanF;
         } else ctl = f.alive && !f.falling ? ai(f, dt) : { mx: 0, mz: 0 };
         step(f, ctl, dt);
       }
@@ -655,7 +697,7 @@ export function runBrawl(view, seats, opts = {}) {
       hud.update(time);
       // ¿fin?
       const al = alive().filter(f => !f.falling);
-      if (al.length <= 1 || time <= 0) {
+      if (!practice && (al.length <= 1 || time <= 0)) {
         const rest = fighters.filter(f => f.alive && !order.includes(f.i));
         rest.sort((p, q) => (q.hp / q.maxHp) - (p.hp / p.maxHp) || (q.s.defender ? 1 : 0) - (p.s.defender ? 1 : 0));
         order = rest.map(f => f.i).concat(order);
@@ -666,6 +708,25 @@ export function runBrawl(view, seats, opts = {}) {
         outro = 1.8;
       }
     };
+    // práctica: cambiar de arma y de coche al vuelo, y salir
+    if (opts.api) Object.assign(opts.api, {
+      setWeapon(id) {
+        const f = humanF; if (!f) return;
+        f.s.weapon = { id, lvl: 1 }; f.cls = kitOf(f.s); f.dmgMul = (f.s.dmg || 1) * f.cls.wdmg;
+        const A = AMMO[f.cls.wk]; f.maxAmmo = f.ammo = A ? A[0] : 0; f.reload = A ? A[1] : 0; f.windT = 0; f.atkCd = 0.3;
+        if (f.boomer) { f.boomer.m.removeFromParent(); f.boomer = null; }
+        f.wpn.removeFromParent(); f.wpn = weaponMesh(f.cls.wk, TEAMS[f.s.arm].hex, f.cls.rarity); f.wpn.position.set(0.5, 0.75, 0.15); f.wpn.scale.setScalar(1.1); f.ch.root.add(f.wpn);
+        if (f.car) f.wpn.visible = false;
+        const a = $('#btnA'); a.innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`;
+        world.fx.ring(fxAt(f.x, f.z, 0.1), RARITIES[f.cls.rarity].hex, 2); sfx('pick');
+      },
+      setCar(id) {
+        const f = humanF; if (!f) return;
+        dismount(f);
+        if (id) { f.s.car = { id }; mountCar(f); f.carT = Infinity; sfx('power'); }
+      },
+      exit() { if (outro < 0) { outro = 0.01; order = fighters.map(f => f.i); } },
+    });
     world.updaters.add(tick);
   });
 }

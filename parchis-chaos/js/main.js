@@ -9,7 +9,8 @@ import { loadItems } from './items.js';
 import { runBrawl, vsSplash, weaponMesh, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
-import { profile, saveProfile, owned, collectionCount } from './profile.js';
+import { profile, saveProfile, owned, collectionCount, unlockAll } from './profile.js';
+import { runPractice } from './practice.js';
 import { ico, loadIcons, hasArt, iconURL } from './icons.js';
 import { renderPortraits, renderItemIcons } from './portraits.js';
 
@@ -131,11 +132,22 @@ function drawLobby() {
       <button class="slot" data-open="${col ? 'cars' : 'mode'}" style="${col && car ? rc(car.rarity) : ''}">${col ? (car ? car.icon : ico('ui_walk')) : ico('ui_dice')}<small>${col ? (car ? car.name : 'A pie') : 'Coche al azar'}</small></button>
     </div>
     <div class="lb-play">
+      <button class="prac-btn" id="practiceBtn">${ico('ui_duel')}<span><b>Práctica</b><small>Prueba armas y coches</small></span></button>
       <button class="mode-btn" data-open="mode">${ico(M.icon)}<span><small>Modo</small><b>${M.name}</b><em>${ico('ui_flag')} ${profile.goal} ${profile.goal > 1 ? 'vueltas' : 'vuelta'}</em></span></button>
       <button id="play" class="play-btn">JUGAR</button>
     </div>`;
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { sfx('pick'); openScreen(b.dataset.open); });
   $('#play').onclick = () => { goLandscape(); start(); };
+  $('#practiceBtn').onclick = () => { sfx('pick'); goLandscape(); practice(); };
+}
+
+// modo Práctica: campo libre con muñecos; al salir se vuelve al lobby
+async function practice() {
+  $('#start').classList.add('hidden'); $('#screen').classList.add('hidden');
+  await runPractice(view, profile);
+  document.body.dataset.mode = 'start';
+  menuCamera(); dressPreview(); drawLobby();
+  $('#start').classList.remove('hidden');
 }
 
 // pantallas a pantalla completa sobre el lobby
@@ -177,15 +189,19 @@ function openScreen(id) {
     });
   } else if (id === 'collection') {
     const cc = collectionCount();
-    showScreen(`COLECCIÓN <span class="res">${cc.have}/${cc.total}</span>`, `<p class="sc-help">Todo lo que consigues en una partida se guarda aquí. En el modo Colección puedes empezar con ello.</p>
+    const el = showScreen(`COLECCIÓN <span class="res">${cc.have}/${cc.total}</span>`, `<p class="sc-help">Todo lo que consigues en una partida se guarda aquí. En el modo Colección puedes empezar con ello.</p>
+      ${cc.have < cc.total ? `<button class="btn primary" id="unlockAll">${ico('ui_lock')} Desbloquear todo</button>` : ''}
       <div class="sc-sub">Armas</div><div class="grid">${WEAPONS.map(w => itemCard('weapon', w, false, !owned('weapon', w.id))).join('')}</div>
       <div class="sc-sub">Coches</div><div class="grid">${CARS.map(c => itemCard('car', c, false, !owned('car', c.id))).join('')}</div>
       <div class="sc-sub">Rarezas</div><div class="rars">${Object.values(RARITIES).map(r => `<span style="--rc:${r.color}">${r.icon}${r.name}</span>`).join('')}</div>`);
+    const ub = el.querySelector('#unlockAll'); if (ub) ub.onclick = () => { unlockAll(); sfx('fanfare'); openScreen('collection'); };
   } else if (id === 'settings') {
     const el = showScreen('AJUSTES', `<div class="sc-sub">Gráficos</div><div class="seg">${[['auto', 'Auto'], ['alta', 'Alta'], ['baja', 'Baja']].map(([k, n]) => `<button data-q="${k}" class="${cfg.quality === k ? 'sel' : ''}">${n}</button>`).join('')}</div>
+      <div class="sc-sub">Colección</div><div class="seg"><button id="unlockAll2">${ico('ui_lock')} Desbloquear todas las armas y coches</button></div>
       <div class="sc-sub">Duelos entre bots</div><div class="seg"><button data-bd="fast" class="${cfg.botDuels === 'fast' ? 'sel' : ''}">Verlos rápido</button><button data-bd="skip" class="${cfg.botDuels === 'skip' ? 'sel' : ''}">Saltarlos</button></div>`);
     el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { if (cfg.quality !== b.dataset.q) { cfg.quality = b.dataset.q; save(); location.reload(); } });
     el.querySelectorAll('[data-bd]').forEach(b => b.onclick = () => { cfg.botDuels = b.dataset.bd; save(); openScreen('settings'); });
+    el.querySelector('#unlockAll2').onclick = () => { unlockAll(); sfx('fanfare'); openScreen('collection'); };
   } else if (id === 'how') {
     showScreen('CÓMO SE JUEGA', `<div class="how">${HOW()}</div>`);
   }
