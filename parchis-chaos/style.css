@@ -531,3 +531,33 @@ img.ico { object-fit: contain; }
 #start .logo.small { font-size: clamp(20px, 3.2vw, 32px); position: static; }
 span.ico { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; animation: none !important; transform: none; }
 span.ico.flip { transform: scaleX(-1); }
+
+/* modo Práctica */
+#practice { position: fixed; left: calc(10px + var(--safe-l, 0px)); top: calc(8px + var(--safe-t, 0px)); z-index: 40; width: 236px; max-height: 80vh; overflow-y: auto; background: rgba(27,16,53,.88); border: 3px solid var(--ink); border-radius: 16px; padding: 8px; color: #fff; box-shadow: 0 6px 0 var(--ink); pointer-events: auto; }
+#practice .pr-head { display: flex; align-items: center; gap: 8px; }
+#practice .pr-tog { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--ink); background: #ffd23f; padding: 3px; }
+#practice .pr-tog .ico { width: 100%; height: 100%; }
+#practice.min .pr-body { display: none; }
+#practice .pr-head b { font-family: "Lilita One"; font-size: 20px; color: #ffd23f; }
+#practice .pr-exit { background: #ef4444; color: #fff; border: 3px solid var(--ink); border-radius: 10px; padding: 3px 8px; font-family: "Lilita One"; font-size: 14px; display: flex; align-items: center; gap: 4px; }
+#practice .pr-exit .ico { width: 16px; height: 16px; }
+#practice .pr-sub { font-family: "Lilita One"; font-size: 13px; margin: 8px 2px 4px; }
+#practice .pr-sub small { opacity: .6; font-family: inherit; }
+#practice .pr-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+#practice .pr-it { aspect-ratio: 1; border-radius: 10px; border: 3px solid var(--rc, #fff); background: rgba(255,255,255,.1); padding: 2px; display: flex; align-items: center; justify-content: center; }
+#practice .pr-it .ico { width: 100%; height: 100%; }
+#practice .pr-it.sel { background: var(--rc, #fff); box-shadow: 0 0 0 2px #fff; }
+#practice .pr-name { margin-top: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#practice .pr-name .ico { width: 18px; height: 18px; }
+#unlockAll { margin: 0 auto 10px; display: flex; align-items: center; gap: 6px; }
+@media (max-height: 520px) { #practice { width: 196px; padding: 6px; } #practice .pr-grid { grid-template-columns: repeat(6, 1fr); } }
+body.practicing #bBars { left: 256px; }
+body.practicing #bHelp { left: 256px; }
+@media (max-height: 520px) { body.practicing #bBars, body.practicing #bHelp { left: 210px; } }
+
+.prac-btn { display: flex; align-items: center; gap: 8px; align-self: flex-end; padding: 6px 12px 6px 8px; background: linear-gradient(#34d399, #059669); color: #fff; border: var(--st); border-radius: 14px; box-shadow: 0 5px 0 var(--ink); text-align: left; }
+.prac-btn .ico { width: 30px; height: 30px; }
+.prac-btn b { display: block; font-family: "Lilita One"; font-size: 17px; -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; line-height: 1; }
+.prac-btn small { font-size: 11px; font-weight: 700; opacity: .9; }
+.prac-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+@media (max-height: 520px) { .prac-btn { padding: 4px 10px 4px 6px; } .prac-btn .ico { width: 24px; height: 24px; } .prac-btn b { font-size: 14px; } .prac-btn small { display: none; } #practice .pr-head b { font-size: 15px; } }
