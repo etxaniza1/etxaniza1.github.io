@@ -8,7 +8,9 @@
   const { PHYS, Simulation, Renderer: R, Input, UI, Audio, Storage, LEVELS, Skins, Generator } = BC;
 
   const URL_GAME = 'https://etxaniza1.github.io/bounce-count/';
-  const HINT_AFTER = 3; // fallos antes de ofrecer pista
+  const HINT_AFTER = 3; // fallos antes de ofrecer pista (primer tramo del tiro)
+  const FULL_HINT_AFTER = 7; // fallos antes de enseñar el tiro completo
+  const SKIP_AFTER = 10; // fallos antes de permitir saltar el nivel
   const ENDLESS_LIVES = 3;
 
   const G = {
@@ -233,7 +235,7 @@
   }
 
   // ───────────── pistas ─────────────
-  function buildHint() {
+  function buildHint(full) {
     const s = solutionFor(G.level);
     if (!s) return null;
     const a = (s.angle * Math.PI) / 180;
@@ -250,9 +252,15 @@
       sim.step(ev);
       if (ev.some((e) => e.type === 'bounce' || e.type === 'portal') && after < 0) after = i;
       if (i % 6 === 0) path.push({ x: sim.ball.x, y: sim.ball.y });
-      if (after >= 0 && i - after > 40) break;
+      if (!full && after >= 0 && i - after > 40) break;
+    }
+    if (full) for (let i = 0; i < 3000 && sim.state === 'flying'; i++) {
+      ev.length = 0;
+      sim.step(ev);
+      if (i % 6 === 0) path.push({ x: sim.ball.x, y: sim.ball.y });
     }
     return {
+      full: !!full,
       dragX: b.x - Math.cos(a) * s.power * PHYS.MAX_DRAG,
       dragY: b.y - Math.sin(a) * s.power * PHYS.MAX_DRAG,
       path: path,
@@ -262,7 +270,8 @@
   function toggleHint(force) {
     if (!solutionFor(G.level)) return;
     G.hintOn = force != null ? force : !G.hintOn;
-    if (G.hintOn && !G.hint) G.hint = buildHint();
+    const full = G.fails >= FULL_HINT_AFTER;
+    if (G.hintOn && (!G.hint || G.hint.full !== full)) G.hint = buildHint(full);
     refreshHud(false);
   }
 
@@ -400,6 +409,8 @@
     const delay = ev.reason === 'too_many' ? 0.75 : 0.95;
     const info = 'Rebotes: ' + sim.bounces + ' de ' + sim.required;
     const hintAvail = G.fails >= HINT_AFTER && !!solutionFor(G.level);
+    const hintFull = G.fails >= FULL_HINT_AFTER;
+    const skip = G.mode === 'levels' && G.fails >= SKIP_AFTER && G.levelIdx < LEVELS.length - 1;
     const title = ev.near ? '¡CASI!' : 'INTÉNTALO DE NUEVO';
 
     if (G.mode === 'daily') {
@@ -421,7 +432,8 @@
       };
       return;
     }
-    G.pending = { t: delay, fn: () => UI.showLose({ title: title, reason: reason, info: info, hint: hintAvail }) };
+    const extra = G.fails === FULL_HINT_AFTER && hintAvail ? ' · Ya puedes ver la solución completa' : G.fails === SKIP_AFTER && skip ? ' · Si quieres, puedes saltar este nivel' : '';
+    G.pending = { t: delay, fn: () => UI.showLose({ title: title, reason: reason, info: info + extra, hint: hintAvail, hintFull: hintFull, skip: skip }) };
   }
 
   // ───────────── desafío diario ─────────────
@@ -649,6 +661,10 @@
         toggleHint(true);
       },
       replay: () => loadLevel(G.levelIdx),
+      skip: () => {
+        Storage.skipLevel(G.level.id, LEVELS.length);
+        loadLevel(G.levelIdx + 1);
+      },
       next: () => (G.levelIdx < LEVELS.length - 1 ? loadLevel(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,

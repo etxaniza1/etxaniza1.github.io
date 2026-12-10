@@ -36,7 +36,7 @@
       hint: 'Las paredes también cuentan como rebote.',
       ball: { x: 213, y: 432 },
       target: { x: 764, y: 576 },
-      platforms: [FLOOR, { x: 1265, y: 480, w: 30, h: 360 }],
+      platforms: [FLOOR, { x: 15, y: 480, w: 30, h: 360 }, { x: 1265, y: 480, w: 30, h: 360 }],
     },
     // 3
     {
@@ -82,15 +82,15 @@
     {
       name: 'Pilar',
       bounces: 2,
-      ball: { x: 178, y: 552 },
+      ball: { x: 178, y: 380 },
       target: { x: 1049, y: 576 },
-      platforms: [FLOOR, { x: 1265, y: 492, w: 30, h: 336 }],
+      platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }],
       hazards: [{ x: 587, y: 594, w: 50, h: 132 }],
     },
     // 8
     {
       name: 'Trampolín',
-      bounces: 2,
+      bounces: 1,
       hint: 'Las plataformas azules rebotan mucho más.',
       ball: { x: 160, y: 264 },
       target: { x: 1120, y: 302 },
@@ -101,10 +101,11 @@
       name: 'Barro',
       bounces: 2,
       hint: 'Las plataformas moradas absorben la energía.',
-      ball: { x: 178, y: 432 },
+      ball: { x: 178, y: 340 },
       target: { x: 1102, y: 576 },
       platforms: [
         { x: 640, y: 680, w: 1280, h: 40, type: 'soft' },
+        { x: 15, y: 492, w: 30, h: 336 },
         { x: 711, y: 485, w: 267, h: 24 },
         { x: 1265, y: 492, w: 30, h: 336 },
       ],
@@ -161,7 +162,7 @@
     // 14
     {
       name: 'Torre',
-      bounces: 2,
+      bounces: 1,
       ball: { x: 196, y: 372 },
       target: { x: 1102, y: 360 },
       platforms: [
@@ -198,7 +199,7 @@
     // 17
     {
       name: 'Ventana',
-      bounces: 3,
+      bounces: 2,
       ball: { x: 196, y: 336 },
       target: { x: 1067, y: 576 },
       platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }],
@@ -236,7 +237,7 @@
     // 20
     {
       name: 'Gran final',
-      bounces: 5,
+      bounces: 4,
       ball: { x: 178, y: 132 },
       target: { x: 1049, y: 576 },
       platforms: [
@@ -277,13 +278,13 @@
       name: 'Molinillo',
       bounces: 3,
       hint: 'Las aspas giran: el rebote depende del momento.',
-      ball: { x: 196, y: 552 },
+      ball: { x: 196, y: 300 },
       target: { x: 1067, y: 576 },
       platforms: [
         FLOOR,
         { x: 15, y: 492, w: 30, h: 336 },
         { x: 1265, y: 492, w: 30, h: 336 },
-        { x: 640, y: 424, w: 462, h: 22, spin: 70 },
+        { x: 640, y: 424, w: 462, h: 22, spin: 45 },
       ],
     },
     // 24
@@ -326,7 +327,7 @@
     // 27
     {
       name: 'Trampilla',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 196, y: 312 },
       target: { x: 1031, y: 576 },
       platforms: [
@@ -360,13 +361,14 @@
         { x: 587, y: 658, w: 498, h: 20, type: 'bouncy' },
         { x: 1102, y: 636, w: 124, h: 168 },
         { x: 15, y: 492, w: 30, h: 336 },
+        { x: 1265, y: 400, w: 30, h: 560 },
       ],
     },
     // 30
     {
       name: 'Ventanal',
       bounces: 3,
-      ball: { x: 196, y: 552 },
+      ball: { x: 196, y: 320 },
       target: { x: 1067, y: 576 },
       platforms: [
         FLOOR,
@@ -378,7 +380,7 @@
     // 31 ─ mundo 7: portales (no cuentan como rebote)
     {
       name: 'Portal',
-      bounces: 2,
+      bounces: 1,
       hint: 'Entra por el portal naranja y sal por el azul. No cuenta como rebote.',
       ball: { x: 196, y: 552 },
       target: { x: 1067, y: 576 },
@@ -418,7 +420,7 @@
     // 34
     {
       name: 'Atajo',
-      bounces: 2,
+      bounces: 1,
       ball: { x: 196, y: 600 },
       target: { x: 1084, y: 278 },
       platforms: [
@@ -448,7 +450,7 @@
     // 36 ─ mundo 8: maestro
     {
       name: 'Relojería',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 196, y: 312 },
       target: { x: 1067, y: 576 },
       platforms: [
@@ -469,13 +471,15 @@
         { x: 462, y: 556, w: 284, h: 20, type: 'glass', move: { x: 120, period: 2.6 } },
         { x: 764, y: 646, w: 284, h: 20, type: 'bouncy' },
         { x: 1138, y: 621, w: 124, h: 198 },
+        { x: 15, y: 400, w: 30, h: 560 },
+        { x: 1265, y: 400, w: 30, h: 560 },
       ],
     },
     // 38
     {
       name: 'Agujero de gusano',
       bounces: 3,
-      ball: { x: 196, y: 552 },
+      ball: { x: 196, y: 360 },
       target: { x: 1067, y: 576 },
       platforms: [
         FLOOR,
@@ -489,7 +493,7 @@
     // 39
     {
       name: 'Tormenta',
-      bounces: 5,
+      bounces: 4,
       ball: { x: 1138, y: 132 },
       target: { x: 213, y: 576 },
       platforms: [
@@ -555,10 +559,10 @@
     {
       name: 'Contraviento',
       bounces: 2,
-      ball: { x: 200, y: 600 },
+      ball: { x: 200, y: 420 },
       target: { x: 1100, y: 576 },
       platforms: [FLOOR, { x: 15, y: 492, w: 30, h: 336 }, { x: 1265, y: 492, w: 30, h: 336 }, { x: 640, y: 600, w: 30, h: 120 }],
-      fans: [{ x: 640, y: 250, w: 1160, h: 200, angle: 180, force: 550 }],
+      fans: [{ x: 640, y: 250, w: 1160, h: 200, angle: 180, force: 420 }],
     },
     // 45
     {
@@ -780,8 +784,8 @@
     },
     {
       name: 'Abismo',
-      bounces: 5,
-      ball: { x: 140, y: 200 },
+      bounces: 4,
+      ball: { x: 140, y: 160 },
       target: { x: 640, y: 576 },
       gravity: 0.55,
       drag: 0.35,
@@ -798,8 +802,8 @@
       ],
       fans: [{ x: 460, y: 200, w: 200, h: 140, angle: 0, force: 800 }],
       hazards: [
-        { x: 380, y: 676, w: 240, h: 32 },
-        { x: 900, y: 676, w: 240, h: 32 },
+        { x: 380, y: 676, w: 200, h: 32 },
+        { x: 900, y: 676, w: 200, h: 32 },
       ],
       portals: [{ a: { x: 160, y: 560 }, b: { x: 1150, y: 560 } }],
     },

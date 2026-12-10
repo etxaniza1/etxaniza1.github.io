@@ -1390,7 +1390,7 @@
     ctx.fillStyle = 'rgba(255,240,140,0.9)';
     hint.path.forEach((pt, i) => {
       if (i % 2) return;
-      ctx.globalAlpha = 0.9 - (i / hint.path.length) * 0.7;
+      ctx.globalAlpha = hint.full ? 0.9 - (i / hint.path.length) * 0.35 : 0.9 - (i / hint.path.length) * 0.7;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
       ctx.fill();
