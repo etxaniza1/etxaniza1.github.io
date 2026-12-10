@@ -105,6 +105,10 @@ svg { width: 1em; height: 1em; display: block; }
 .btn.danger { background: rgba(255, 77, 109, 0.18); border-color: rgba(255, 77, 109, 0.45); color: #ffb3c1; }
 .btn.hint { background: linear-gradient(135deg, #ffe680, #ffb627); color: #5a3000; border-color: transparent; display: none; }
 .btn.hint.show { display: block; }
+.btn.skip { display: none; }
+.btn.skip.show { display: block; }
+body.hud-side .hud-level .sep { display: none; }
+body.hud-side .hud-level span { display: block; }
 .btn:focus-visible, .icon-btn:focus-visible, .row:focus-visible, .play-btn:focus-visible, .level-btn:focus-visible, .world-card:focus-visible, .skin:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ───────── Pantallas ───────── */

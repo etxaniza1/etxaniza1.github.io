@@ -56,7 +56,7 @@
 <div id="hud" class="hud">
   <button class="icon-btn" id="btnPause" aria-label="Pausa"><svg><use href="#i-pause"/></svg></button>
   <div class="hud-center">
-    <div class="hud-level"><span id="hudLevel">NIVEL 1</span> · <span id="hudAttempt">Intento 1</span></div>
+    <div class="hud-level"><span id="hudLevel">NIVEL 1</span><span class="sep"> · </span><span id="hudAttempt">Intento 1</span></div>
     <div id="counter" class="counter">
       <span class="c-label">REBOTES</span>
       <span class="c-num"><span id="cNow">0</span><span class="c-sep">/</span><span id="cReq">1</span></span>
@@ -229,6 +229,7 @@
     <p class="result-sub" id="loseInfo"></p>
     <button class="btn primary" data-action="retry" id="btnRetry">Reintentar</button>
     <button class="btn hint" data-action="hint" id="btnLoseHint">Ver pista</button>
+    <button class="btn ghost skip" data-action="skip" id="btnSkip">Saltar nivel</button>
     <button class="btn ghost" data-action="menu">Volver al menú</button>
   </div>
 </div>

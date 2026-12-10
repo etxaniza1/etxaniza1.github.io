@@ -267,6 +267,8 @@
       $('loseInfo').textContent = d.info || '';
       $('btnRetry').textContent = d.retryLabel || 'REINTENTAR';
       $('btnLoseHint').classList.toggle('show', !!d.hint);
+      $('btnLoseHint').textContent = d.hintFull ? 'Ver solución' : 'Ver pista';
+      $('btnSkip').classList.toggle('show', !!d.skip);
       UI.showOverlay('lose');
     },
 

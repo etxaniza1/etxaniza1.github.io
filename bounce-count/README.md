@@ -34,7 +34,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 **Ayudas:**
 - En la primera visita se entra directamente al nivel 1, con un dedo animado que enseña el gesto.
-- Tras 3 fallos aparece la bombilla de pista. Muestra dónde soltar y el primer tramo de la trayectoria buena.
+- Ayuda progresiva: tras 3 fallos aparece la bombilla de pista (dónde soltar y el primer tramo de la trayectoria); tras 7, la solución completa; tras 10, se puede saltar el nivel (se desbloquea el siguiente sin estrellas).
 - Siempre se ve la trayectoria del intento anterior.
 
 **Detalles de presentación:**

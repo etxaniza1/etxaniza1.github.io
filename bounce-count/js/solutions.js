@@ -28,16 +28,16 @@
       "power": 0.956
     },
     "Pilar": {
-      "angle": 55.5,
-      "power": 0.806
+      "angle": 41.5,
+      "power": 0.526
     },
     "Trampolín": {
-      "angle": 61,
-      "power": 0.666
+      "angle": 40.5,
+      "power": 0.676
     },
     "Barro": {
-      "angle": -28,
-      "power": 0.766
+      "angle": -5,
+      "power": 0.796
     },
     "Pozo": {
       "angle": 25.5,
@@ -56,8 +56,8 @@
       "power": 0.676
     },
     "Torre": {
-      "angle": 68.5,
-      "power": 0.876
+      "angle": -46,
+      "power": 0.536
     },
     "Ping-pong": {
       "angle": 32,
@@ -68,8 +68,8 @@
       "power": 0.856
     },
     "Ventana": {
-      "angle": -17.5,
-      "power": 0.956
+      "angle": 34.5,
+      "power": 0.456
     },
     "Muelles": {
       "angle": 152.5,
@@ -80,8 +80,8 @@
       "power": 0.566
     },
     "Gran final": {
-      "angle": 147,
-      "power": 0.866
+      "angle": 12.5,
+      "power": 0.806
     },
     "Ascensor": {
       "angle": -162,
@@ -92,8 +92,8 @@
       "power": 0.386
     },
     "Molinillo": {
-      "angle": -17.5,
-      "power": 0.976
+      "angle": -38,
+      "power": 0.836
     },
     "Cinta doble": {
       "angle": 20.5,
@@ -108,8 +108,8 @@
       "power": 0.746
     },
     "Trampilla": {
-      "angle": 117.5,
-      "power": 0.976
+      "angle": 162.5,
+      "power": 0.736
     },
     "Escalones rotos": {
       "angle": -3,
@@ -120,12 +120,12 @@
       "power": 0.666
     },
     "Ventanal": {
-      "angle": -52,
-      "power": 0.976
+      "angle": -36.5,
+      "power": 0.846
     },
     "Portal": {
-      "angle": -57.5,
-      "power": 0.556
+      "angle": -122,
+      "power": 0.856
     },
     "Caída libre": {
       "angle": -42.5,
@@ -136,28 +136,28 @@
       "power": 0.796
     },
     "Atajo": {
-      "angle": -136.5,
-      "power": 0.896
+      "angle": -131,
+      "power": 0.856
     },
     "Espejo": {
       "angle": 47,
       "power": 0.556
     },
     "Relojería": {
-      "angle": 15.5,
-      "power": 0.696
+      "angle": -39.5,
+      "power": 0.846
     },
     "Ascensor roto": {
-      "angle": -64.5,
-      "power": 0.586
+      "angle": 18,
+      "power": 0.976
     },
     "Agujero de gusano": {
-      "angle": -50,
-      "power": 0.956
+      "angle": -42.5,
+      "power": 0.866
     },
     "Tormenta": {
-      "angle": 132,
-      "power": 0.836
+      "angle": 142,
+      "power": 0.886
     },
     "Gran maestro": {
       "angle": 9,
@@ -176,8 +176,8 @@
       "power": 0.456
     },
     "Contraviento": {
-      "angle": 58.5,
-      "power": 0.886
+      "angle": 45.5,
+      "power": 0.616
     },
     "Tornado": {
       "angle": -4,
@@ -240,8 +240,8 @@
       "power": 0.896
     },
     "Abismo": {
-      "angle": 129,
-      "power": 0.986
+      "angle": 129.5,
+      "power": 0.976
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

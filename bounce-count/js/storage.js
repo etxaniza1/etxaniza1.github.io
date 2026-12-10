@@ -73,6 +73,11 @@
       data.unlocked = Math.min(total, Math.max(data.unlocked, id + 1));
       save();
     },
+    /** Saltar un nivel atascado: desbloquea el siguiente sin estrellas */
+    skipLevel(id, total) {
+      data.unlocked = Math.min(total, Math.max(data.unlocked, id + 1));
+      save();
+    },
     setting: (k) => data.settings[k],
     setSetting(k, v) {
       data.settings[k] = v;
