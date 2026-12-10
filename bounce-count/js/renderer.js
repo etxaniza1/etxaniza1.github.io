@@ -115,6 +115,7 @@
 
   /** Reinicia efectos de un intento (conserva la trayectoria anterior como guía) */
   R.resetAttempt = function () {
+    R.idleT = 0;
     const f = R.fx;
     R.tfx = BC.FX ? BC.FX.state() : null;
     if (f.shot.length > 4) f.ghost = f.shot;
@@ -1429,6 +1430,366 @@
         ctx.fill();
         break;
       }
+      // ───── colección «Maravillas» ─────
+      case 'cat': {
+        // Rayas de atigrado en la frente
+        ctx.fillStyle = 'rgba(190,80,10,0.55)';
+        for (const [x, w] of [[-6, 3], [0, 3.4], [6, 3]]) {
+          ctx.beginPath();
+          ctx.ellipse(x, -15, w / 2, 5, x * 0.03, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Hocico claro
+        ctx.fillStyle = '#fff1dc';
+        ctx.beginPath();
+        ctx.ellipse(0, 7, 10, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Ojos que miran hacia donde va la bola y parpadean
+        const v = R.ballVel || { x: 0, y: 0 };
+        const sp = Math.hypot(v.x, v.y) || 1;
+        const lx = Math.max(-1, Math.min(1, v.x / sp)) * 1.8;
+        const ly = Math.max(-1, Math.min(1, v.y / sp)) * 1.4;
+        const bl = (T % 3.6) < 0.12;
+        for (const sx of [-1, 1]) {
+          if (bl) {
+            ctx.strokeStyle = '#3a1d00';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(sx * 7, -2, 3.5, 0.2, Math.PI - 0.2);
+            ctx.stroke();
+            continue;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(sx * 7, -3, 4.6, 5.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#2b5a2a';
+          ctx.beginPath();
+          ctx.ellipse(sx * 7 + lx, -3 + ly, 3.4, 4.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#111';
+          ctx.beginPath();
+          ctx.ellipse(sx * 7 + lx, -3 + ly, 1.2, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(sx * 7 + lx - 1.2, -4.6 + ly, 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Nariz, boca y bigotes
+        ctx.fillStyle = '#ff7a9a';
+        ctx.beginPath();
+        ctx.moveTo(-2.4, 4);
+        ctx.lineTo(2.4, 4);
+        ctx.lineTo(0, 6.6);
+        ctx.fill();
+        ctx.strokeStyle = '#7a3a10';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, 6.6);
+        ctx.quadraticCurveTo(-1.5, 9.5, -4, 8.4);
+        ctx.moveTo(0, 6.6);
+        ctx.quadraticCurveTo(1.5, 9.5, 4, 8.4);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 0.8;
+        for (const sx of [-1, 1])
+          for (const dy of [-1.5, 1.5]) {
+            ctx.beginPath();
+            ctx.moveTo(sx * 9, 6 + dy * 0.5);
+            ctx.lineTo(sx * 19, 5 + dy * 2.2);
+            ctx.stroke();
+          }
+        ctx.fillStyle = 'rgba(255,120,140,0.35)';
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(sx * 12, 4, 3, 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'yarn': {
+        // Hebras enrolladas en varias direcciones
+        ctx.lineCap = 'round';
+        const bands = [[0, '#ff9cc4'], [1.1, '#ff7aae'], [2.2, '#ffb3d1'], [-0.6, '#e85d97']];
+        for (const [a, col] of bands) {
+          ctx.save();
+          ctx.rotate(a);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.1;
+          for (let k = -4; k <= 4; k++) {
+            ctx.beginPath();
+            ctx.ellipse(0, k * 4.2, 21, 6 + Math.abs(k) * 0.6, 0, Math.PI * 1.05, Math.PI * 1.95);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(120,20,60,0.3)';
+          ctx.lineWidth = 0.8;
+          for (let k = -4; k <= 4; k++) {
+            ctx.beginPath();
+            ctx.ellipse(0, k * 4.2 + 1.4, 21, 6 + Math.abs(k) * 0.6, 0, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        // Hebra suelta
+        ctx.strokeStyle = '#ff7aae';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(14, 10);
+        ctx.bezierCurveTo(20, 16, 16, 22, 22, 26);
+        ctx.stroke();
+        break;
+      }
+      case 'aquarium': {
+        // Agua con oleaje, arena, alga, dos pececillos y burbujas
+        const wl = -6 + Math.sin(T * 2) * 1.5;
+        ctx.fillStyle = 'rgba(40,150,220,0.45)';
+        ctx.beginPath();
+        ctx.moveTo(-22, wl);
+        for (let x = -22; x <= 22; x += 4) ctx.lineTo(x, wl + Math.sin(x * 0.35 + T * 4) * 1.4);
+        ctx.lineTo(22, 22);
+        ctx.lineTo(-22, 22);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let x = -22; x <= 22; x += 4) {
+          const yy = wl + Math.sin(x * 0.35 + T * 4) * 1.4;
+          if (x === -22) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#f2d59a';
+        ctx.beginPath();
+        ctx.ellipse(0, 20, 22, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2fae6a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-9, 16);
+        ctx.quadraticCurveTo(-12 + Math.sin(T * 2) * 2, 8, -8, 2);
+        ctx.moveTo(-6, 16);
+        ctx.quadraticCurveTo(-3 + Math.sin(T * 2 + 1) * 2, 10, -5, 5);
+        ctx.stroke();
+        const fish = (ph, y, col) => {
+          const fx = Math.sin(T * 0.9 + ph) * 10;
+          const dir = Math.cos(T * 0.9 + ph) >= 0 ? 1 : -1;
+          ctx.save();
+          ctx.translate(fx, y + Math.sin(T * 3 + ph) * 1);
+          ctx.scale(dir, 1);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 4.6, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-3.5, 0);
+          ctx.lineTo(-7.5, -3 + Math.sin(T * 12) * 0.8);
+          ctx.lineTo(-7.5, 3 + Math.sin(T * 12) * 0.8);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(2, -0.8, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#111';
+          ctx.beginPath();
+          ctx.arc(2.3, -0.8, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        fish(0, 4, '#ff8a2a');
+        fish(2.4, 11, '#ffd23f');
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < 4; i++) {
+          const k = ((T * 0.5 + i * 0.27) % 1);
+          ctx.beginPath();
+          ctx.arc(6 + Math.sin(k * 9 + i) * 2, 14 - k * 20, 1 + i * 0.3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'snowglobe': {
+        // Base de nieve, abeto y copos que caen
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 16, 22, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6b4226';
+        ctx.fillRect(-1.5, 8, 3, 6);
+        ctx.fillStyle = '#2f8f5a';
+        for (const [y, w] of [[9, 9], [3, 7.5], [-3, 6], [-8, 4.2]]) {
+          ctx.beginPath();
+          ctx.moveTo(-w, y);
+          ctx.lineTo(0, y - 8);
+          ctx.lineTo(w, y);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffffff';
+        for (const [x, y] of [[-5, 7], [4, 2], [-3, -3], [2, -8]]) {
+          ctx.beginPath();
+          ctx.ellipse(x, y, 2.2, 1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffd23f';
+        ctx.beginPath();
+        ctx.arc(0, -16, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 16; i++) {
+          const k = ((T * 0.18 + i * 0.0625) % 1);
+          const x = ((i * 37) % 36) - 18 + Math.sin(T * 1.5 + i) * 2;
+          const y = -20 + k * 36;
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.arc(x, y, 0.9 + (i % 3) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        break;
+      }
+      case 'crystalball': {
+        // Niebla que gira dentro y una estrella que late
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.rotate(T * (0.6 + i * 0.25) * (i % 2 ? -1 : 1) + i);
+          const mg = ctx.createRadialGradient(8, 0, 0, 8, 0, 14);
+          mg.addColorStop(0, ['rgba(255,170,255,0.55)', 'rgba(140,200,255,0.5)', 'rgba(255,255,255,0.45)', 'rgba(190,120,255,0.5)'][i]);
+          mg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.ellipse(8, 0, 14, 7, 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+        const k = 1 + Math.sin(T * 3) * 0.2;
+        ctx.save();
+        ctx.scale(k, k);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#e0c0ff';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const rr = i % 2 ? 1.6 : 5;
+          const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.fill();
+        ctx.restore();
+        ctx.shadowBlur = 0;
+        sparkles(ctx, T * 1.4, [[-10, -8], [9, -11], [11, 8], [-8, 10]], '#ffffff');
+        break;
+      }
+      case 'earth': {
+        // Continentes que se desplazan (rotación) y nubes más rápidas
+        const scroll = (spd, w) => (((T * spd) % w) + w) % w;
+        const land = [[-30, -6, 9, 7], [-22, 4, 6, 9], [-8, -12, 7, 5], [2, 6, 8, 6], [12, -4, 10, 8], [24, 10, 5, 4], [30, -12, 6, 4]];
+        const off = scroll(6, 64);
+        ctx.fillStyle = '#3fbf6a';
+        for (const [lx, ly, lw, lh] of land)
+          for (const wrapX of [-64, 0, 64]) {
+            const x = lx + off + wrapX - 32;
+            if (x < -34 || x > 34) continue;
+            const sq = Math.cos((x / 22) * 1.2); // se estrecha hacia los bordes
+            ctx.beginPath();
+            ctx.ellipse(x * 0.95, ly, lw * Math.max(0.2, sq), lh, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        ctx.fillStyle = 'rgba(230,210,140,0.6)';
+        ctx.beginPath();
+        ctx.ellipse(0, -18, 16, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 19, 14, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        const co = scroll(10, 64);
+        for (const [cx, cy, cw] of [[-20, -10, 10], [0, 12, 12], [18, 0, 8], [-8, 2, 6]])
+          for (const wrapX of [-64, 0, 64]) {
+            const x = cx + co + wrapX - 32;
+            if (x < -30 || x > 30) continue;
+            ctx.beginPath();
+            ctx.ellipse(x, cy, cw * Math.max(0.2, Math.cos((x / 22) * 1.2)), 2.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        // Lado nocturno con luces de ciudades
+        const ng = ctx.createLinearGradient(-20, 0, 22, 0);
+        ng.addColorStop(0.55, 'rgba(5,10,40,0)');
+        ng.addColorStop(1, 'rgba(5,10,40,0.6)');
+        ctx.fillStyle = ng;
+        ctx.fillRect(-22, -22, 44, 44);
+        const atm = ctx.createRadialGradient(0, 0, 16, 0, 0, 20);
+        atm.addColorStop(0, 'rgba(120,200,255,0)');
+        atm.addColorStop(1, 'rgba(150,220,255,0.7)');
+        ctx.fillStyle = atm;
+        ctx.fillRect(-22, -22, 44, 44);
+        break;
+      }
+      case 'sun': {
+        // Superficie con granulación que hierve
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4 + T * 0.3;
+          const d = 6 + (i % 3) * 4;
+          const rr = 4 + Math.sin(T * 2 + i) * 1.2;
+          ctx.fillStyle = i % 2 ? 'rgba(255,240,170,0.55)' : 'rgba(255,120,20,0.35)';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * d, Math.sin(a) * d, rr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Mancha solar y carita sonriente
+        ctx.fillStyle = 'rgba(160,60,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(9, 9, 2.6, 2, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(150,60,0,0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-6, -2, 2.6, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.moveTo(8.6, -2.6);
+        ctx.arc(6, -2, 2.6, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.moveTo(-5, 4);
+        ctx.quadraticCurveTo(0, 9, 5, 4);
+        ctx.stroke();
+        break;
+      }
+      case 'dragonegg': {
+        // Escamas en filas y grietas de fuego que laten
+        for (let row = -3; row <= 3; row++) {
+          for (let k = -4; k <= 4; k++) {
+            const x = k * 7 + (row % 2 ? 3.5 : 0);
+            const y = row * 6;
+            const sg = ctx.createLinearGradient(x, y - 4, x, y + 4);
+            sg.addColorStop(0, 'rgba(140,255,225,0.75)');
+            sg.addColorStop(0.6, 'rgba(30,150,130,0.35)');
+            sg.addColorStop(1, 'rgba(0,25,25,0.7)');
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI);
+            ctx.fill();
+          }
+        }
+        const pulse = 0.55 + 0.45 * Math.sin(T * 3);
+        ctx.strokeStyle = 'rgba(255,' + Math.round(140 + pulse * 80) + ',40,' + (0.5 + pulse * 0.5).toFixed(2) + ')';
+        ctx.shadowColor = '#ff8a1a';
+        ctx.shadowBlur = 8 * pulse;
+        ctx.lineWidth = 1.8;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-14, -12);
+        ctx.lineTo(-6, -4);
+        ctx.lineTo(-9, 3);
+        ctx.lineTo(-1, 9);
+        ctx.lineTo(4, 16);
+        ctx.moveTo(-6, -4);
+        ctx.lineTo(3, -7);
+        ctx.lineTo(9, -15);
+        ctx.moveTo(-1, 9);
+        ctx.lineTo(8, 6);
+        ctx.lineTo(15, 9);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        break;
+      }
       case 'blackhole': {
         // Disco de acreción girando alrededor de un centro negro
         ctx.save();
@@ -1460,6 +1821,50 @@
     ctx.restore();
   }
 
+  /** Lo que asoma por fuera de la bola: orejas del gatito, corona del sol */
+  function drawBack(ctx, skin, r) {
+    const T = R.time;
+    ctx.save();
+    if (skin.pattern === 'cat') {
+      for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#e07a22';
+        ctx.beginPath();
+        ctx.moveTo(sx * r * 0.88, -r * 0.42);
+        ctx.quadraticCurveTo(sx * r * 0.98, -r * 1.25, sx * r * 0.62, -r * 1.12);
+        ctx.quadraticCurveTo(sx * r * 0.36, -r * 0.98, sx * r * 0.2, -r * 0.86);
+        ctx.fill();
+        ctx.fillStyle = '#ffb3c1';
+        ctx.beginPath();
+        ctx.moveTo(sx * r * 0.74, -r * 0.62);
+        ctx.quadraticCurveTo(sx * r * 0.82, -r * 1.06, sx * r * 0.6, -r * 0.98);
+        ctx.quadraticCurveTo(sx * r * 0.44, -r * 0.88, sx * r * 0.36, -r * 0.8);
+        ctx.fill();
+      }
+    } else if (skin.pattern === 'sun') {
+      // Corona con rayos que giran y laten
+      ctx.globalCompositeOperation = 'lighter';
+      const cg = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 2);
+      cg.addColorStop(0, 'rgba(255,200,60,0.55)');
+      cg.addColorStop(1, 'rgba(255,120,20,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(T * 0.6);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const l = r * (1.35 + 0.18 * Math.sin(T * 5 + i * 1.7));
+        ctx.fillStyle = i % 2 ? 'rgba(255,220,90,0.75)' : 'rgba(255,150,40,0.7)';
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a - 0.12) * r * 0.9, Math.sin(a - 0.12) * r * 0.9);
+        ctx.lineTo(Math.cos(a) * l, Math.sin(a) * l);
+        ctx.lineTo(Math.cos(a + 0.12) * r * 0.9, Math.sin(a + 0.12) * r * 0.9);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   /** Bola con el aspecto elegido. Se usa también en la colección (canvas propio). */
   function drawBallSkin(ctx, x, y, r, skin, rot, squash, noShadow) {
     ctx.save();
@@ -1476,6 +1881,7 @@
       ctx.scale(1 - squash.k * 0.22, 1 + squash.k * 0.16);
       ctx.rotate(-a);
     }
+    if (skin.pattern === 'cat' || skin.pattern === 'sun') drawBack(ctx, skin, r);
     const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
     g.addColorStop(0, skin.core);
     g.addColorStop(0.45, skin.mid);
@@ -1485,7 +1891,7 @@
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
-    ctx.rotate(rot || 0);
+    if (!skin.upright) ctx.rotate(rot || 0);
     ctx.scale(r / 20, r / 20);
     drawPattern(ctx, skin, 20);
     ctx.restore();
@@ -1803,7 +2209,9 @@
       const sp = Math.hypot(sim.ball.vx, sim.ball.vy);
       let sq = { k: f.squash, nx: f.sqx, ny: f.sqy };
       if (f.squash < 0.05 && sp > 700 && sim.state !== 'aim') sq = { k: -Math.min(0.35, (sp - 700) / 2400), nx: sim.ball.vx / sp, ny: sim.ball.vy / sp };
+      R.ballVel = sim.state === 'aim' ? null : { x: sim.ball.vx, y: sim.ball.vy };
       drawBallSkin(ctx, bx, by, P.BALL_R, skin, f.spin, sq, !!BC.Art);
+      R.ballVel = null;
     }
     drawCup(ctx, sim, false);
     if (sim.cycle) drawCycle(ctx, sim);

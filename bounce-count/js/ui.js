@@ -935,6 +935,23 @@
           c.fillRect(-40, -22, 80, 44);
           c.restore();
         }
+      } else if (id === 'sakura') {
+        c.scale(2.4, 2.4);
+        for (let i = 0; i < 14; i++) {
+          c.save();
+          c.translate(Math.cos(i * 2.4) * (40 + (i % 4) * 22), Math.sin(i * 1.7) * 70 - 10);
+          c.rotate(i);
+          c.fillStyle = ['#ffb7cf', '#ffd1e1', '#ff9cbf'][i % 3];
+          c.beginPath();
+          c.ellipse(0, 0, 9, 14, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+      } else if (id === 'fireworks') {
+        BC.FX.burst(st, -170, -120, '#ff4f6d');
+        BC.FX.burst(st, 190, -40, '#4cc9f0');
+        BC.FX.burst(st, 0, 120, '#ffd23f');
+        for (let k = 0; k < 6; k++) BC.FX.draw(c, st, 0.07, k * 0.07);
       } else {
         BC.FX.win(st, id, 0, 60);
         for (let k = 0; k < 6; k++) BC.FX.draw(c, st, 0.06, k * 0.06);

@@ -17,6 +17,12 @@
       { id: 'fire', name: 'Fuego', price: 350, desc: 'La bola arde al volar' },
       { id: 'rainbow', name: 'Arcoíris', price: 400, desc: 'Todos los colores' },
       { id: 'lightning', name: 'Rayo', price: 500, desc: 'Electricidad pura' },
+      { id: 'petals', name: 'Sakura', price: 300, desc: 'Pétalos de cerezo al viento' },
+      { id: 'paws', name: 'Huellas', price: 300, desc: 'Un gatito pisa tu camino' },
+      { id: 'notes', name: 'Melodía', price: 350, desc: 'Cada tiro suena a canción' },
+      { id: 'ink', name: 'Tinta', price: 400, desc: 'Pincelada de caligrafía' },
+      { id: 'comet', name: 'Cometa', price: 600, desc: 'Cola helada de estrella fugaz' },
+      { id: 'dna', name: 'Hélice', price: 700, desc: 'Doble espiral de colores' },
     ],
     win: [
       { id: 'confetti', name: 'Confeti', price: 0, desc: 'Confeti y fuegos artificiales' },
@@ -25,6 +31,8 @@
       { id: 'coins', name: 'Lluvia de monedas', price: 300, desc: '¡Que llueva oro!' },
       { id: 'balloons', name: 'Globos', price: 400, desc: 'Globos de colores que suben' },
       { id: 'rainbow', name: 'Arcoíris', price: 500, desc: 'Un arco sobre la copa' },
+      { id: 'sakura', name: 'Hanami', price: 450, desc: 'Lluvia de pétalos de cerezo' },
+      { id: 'fireworks', name: 'Fuegos artificiales', price: 650, desc: 'Cohetes que estallan en el cielo' },
     ],
     cup: [
       { id: 'gold', name: 'Oro', price: 0, desc: 'La copa de siempre' },
@@ -35,6 +43,12 @@
       { id: 'crystal', name: 'Cristal', price: 450, desc: 'Transparente' },
       { id: 'neon', name: 'Neón', price: 500, desc: 'Brilla en la oscuridad' },
       { id: 'obsidian', name: 'Obsidiana', price: 600, desc: 'Para leyendas' },
+      { id: 'candy', name: 'Caramelo', price: 350, desc: 'Rayas de bastón de azúcar' },
+      { id: 'porcelain', name: 'Porcelana', price: 400, desc: 'Olas azules pintadas a mano' },
+      { id: 'honey', name: 'Panal', price: 450, desc: 'Miel que gotea por el borde' },
+      { id: 'ice', name: 'Glaciar', price: 550, desc: 'Hielo con carámbanos' },
+      { id: 'magma', name: 'Magma', price: 700, desc: 'Roca con grietas de lava viva' },
+      { id: 'galaxy', name: 'Galaxia', price: 800, desc: 'Un universo entero' },
     ],
   };
 
