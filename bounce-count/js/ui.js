@@ -900,7 +900,9 @@
     drawItemThumb(c, cat, id) {
       if (cat === 'cup') {
         BC.Art.setCupStyle(id);
+        BC.Art.setCupWorld(id === 'world' ? 11 : (BC.Renderer.menu && BC.Renderer.menu.world) || 0);
         const cup = { inner: { x: 32, half: 18, depth: 30 }, mouth: { x1: 14, x2: 50, y: 20 } };
+        if (id === 'world' && BC.Cups) BC.Cups.drawCreature(c, { inner: { x: 32, half: 18, depth: 30 }, mouth: { x1: 14, x2: 50, y: 30 } }, 0, { mood: 'idle', creature: true }, 11);
         BC.Art.drawCupFront(c, cup, 3, 0, null);
         BC.Art.setCupStyle(BC.Economy.equipped('cup'));
         return;
@@ -991,11 +993,17 @@
           BC.Renderer.drawBallSkin(c, x, y, 14, skin, t * 6, null, true);
         } else if (cat === 'cup') {
           BC.Art.setCupStyle(id);
+          // «Del mundo» va enseñando la copa y el habitante de cada mundo
+          const pw = id === 'world' ? Math.floor(t / 2.6) % BC.WORLDS.length : (BC.Renderer.menu && BC.Renderer.menu.world) || 0;
+          BC.Art.setCupWorld(pw);
           c.save();
-          c.translate(100, 70);
-          c.scale(1.5, 1.5);
-          const cup = { inner: { x: 0, half: 32, depth: 52 }, mouth: { x1: -32, x2: 32, y: 0 } };
-          BC.Art.drawCupFront(c, cup, 3, t, null, { lx: Math.sin(t), ly: 0.3, mood: Math.floor(t / 2.5) % 3 === 2 ? 'happy' : 'idle' });
+          c.translate(100, 112);
+          c.scale(1.3, 1.3);
+          const cup = { inner: { x: 0, half: 38, depth: 60 }, mouth: { x1: -38, x2: 38, y: 0 } };
+          const ph = (t % 2.6) / 2.6;
+          const face = { lx: Math.sin(t * 1.3), ly: 0.2, mood: ph > 0.62 ? 'happy' : ph > 0.4 ? 'wow' : 'idle', creature: true };
+          if (BC.Cups) BC.Cups.drawCreature(c, cup, t, face, pw);
+          BC.Art.drawCupFront(c, cup, 3, t, null, face);
           c.restore();
           BC.Art.setCupStyle(BC.Economy.equipped('cup'));
         } else {

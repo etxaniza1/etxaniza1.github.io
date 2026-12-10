@@ -1,0 +1,1157 @@
+/* BOUNCE COUNT — Copas de cada mundo y sus habitantes
+ * Cada mundo tiene una copa propia (maceta, cesta, cubo, papelera…) y un animalito
+ * que vive dentro: se asoma por el borde, mira la pelota, se emociona cuando llega,
+ * salta al ganar, se esconde triste al fallar y se duerme si tardas en tirar.
+ * Todo se dibuja por código.
+ */
+(function (root) {
+  'use strict';
+  const BC = (root.BC = root.BC || {});
+  const TAU = Math.PI * 2;
+
+  // ───────────── utilidades ─────────────
+  function vg(ctx, y0, y1, stops) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+    return g;
+  }
+  function hg(ctx, x0, x1, stops) {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+    return g;
+  }
+  function ell(ctx, x, y, rx, ry, col, a) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), a || 0, 0, TAU);
+    ctx.fill();
+  }
+  function circ(ctx, x, y, r, col) {
+    ell(ctx, x, y, r, r, col);
+  }
+
+  /**
+   * Ojos con mirada, parpadeo y emociones.
+   * o: {gap, r, white (esclerótica), pupil, lid (color del párpado), shine}
+   */
+  function eyes(ctx, cx, cy, face, t, o) {
+    const mood = face.mood || 'idle';
+    const gap = o.gap;
+    const r = o.r;
+    const lx = Math.max(-1, Math.min(1, face.lx || 0));
+    const ly = Math.max(-1, Math.min(1, face.ly || 0));
+    const bt = (t + (o.seed || 0)) % 3.7;
+    const blink = mood === 'idle' && bt < 0.13 ? Math.sin((bt / 0.13) * Math.PI) : 0;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      const ex = cx + sx * gap;
+      if (mood === 'happy') {
+        ctx.strokeStyle = o.line || '#2b1a10';
+        ctx.lineWidth = r * 0.45;
+        ctx.beginPath();
+        ctx.arc(ex, cy + r * 0.35, r * 0.8, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        continue;
+      }
+      if (mood === 'sleepy') {
+        ctx.strokeStyle = o.line || '#2b1a10';
+        ctx.lineWidth = r * 0.35;
+        ctx.beginPath();
+        ctx.arc(ex, cy - r * 0.2, r * 0.75, Math.PI * 0.2, Math.PI * 0.8);
+        ctx.stroke();
+        continue;
+      }
+      const big = mood === 'wow' ? 1.22 : 1;
+      const open = 1 - blink * 0.92;
+      if (o.white !== false) {
+        ell(ctx, ex, cy, r * big, r * 1.12 * big * open, '#ffffff');
+        ctx.strokeStyle = 'rgba(40,20,10,0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (open > 0.3) {
+        const pr = o.white !== false ? r * 0.62 * big : r * big;
+        const px = ex + lx * (o.white !== false ? r * 0.35 : r * 0.15);
+        const py = cy + ly * (o.white !== false ? r * 0.35 : r * 0.12);
+        ell(ctx, px, py, pr, pr * open, o.pupil || '#1d1030');
+        if (o.iris) ell(ctx, px, py, pr * 0.55, pr * 0.55 * open, o.iris);
+        circ(ctx, px - pr * 0.35, py - pr * 0.4, pr * 0.32, 'rgba(255,255,255,0.95)');
+        circ(ctx, px + pr * 0.3, py + pr * 0.3, pr * 0.14, 'rgba(255,255,255,0.8)');
+      }
+      // Párpados tristes o preocupados
+      if (mood === 'sad' || mood === 'worried') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(ex, cy, r * big * 1.05, r * 1.15 * big, 0, 0, TAU);
+        ctx.clip();
+        ctx.fillStyle = o.lid || 'rgba(40,20,30,0.55)';
+        ctx.beginPath();
+        if (mood === 'sad') {
+          ctx.moveTo(ex - r * 1.3, cy - r * 0.1 - sx * r * 0.35);
+          ctx.lineTo(ex + r * 1.3, cy - r * 0.1 + sx * r * 0.35);
+        } else {
+          ctx.moveTo(ex - r * 1.3, cy - r * 0.5 + sx * r * 0.3);
+          ctx.lineTo(ex + r * 1.3, cy - r * 0.5 - sx * r * 0.3);
+        }
+        ctx.lineTo(ex + r * 1.3, cy - r * 1.6);
+        ctx.lineTo(ex - r * 1.3, cy - r * 1.6);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Boca según el ánimo */
+  function mouth(ctx, x, y, s, face, t, col, inside) {
+    const mood = face.mood || 'idle';
+    ctx.save();
+    ctx.strokeStyle = col || '#3a1d10';
+    ctx.lineWidth = 1.8 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (mood === 'wow') {
+      ell(ctx, x, y + 1 * s, 3.6 * s, 4.6 * s, inside || '#6a1a22');
+    } else if (mood === 'happy') {
+      ctx.fillStyle = inside || '#6a1a22';
+      ctx.moveTo(x - 7 * s, y - 1 * s);
+      ctx.quadraticCurveTo(x, y + 10 * s, x + 7 * s, y - 1 * s);
+      ctx.closePath();
+      ctx.fill();
+      ell(ctx, x, y + 3.5 * s, 3.4 * s, 2 * s, '#ff8a9a');
+    } else if (mood === 'sad') {
+      ctx.arc(x, y + 5 * s, 4.5 * s, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (mood === 'worried') {
+      ctx.moveTo(x - 5 * s, y + 1 * s);
+      for (let i = 1; i <= 4; i++) ctx.lineTo(x - 5 * s + i * 2.5 * s, y + (i % 2 ? -1 : 1) * s);
+      ctx.stroke();
+    } else if (mood === 'sleepy') {
+      ell(ctx, x, y + 1 * s, (1.6 + Math.sin(t * 2) * 0.8) * s, (2 + Math.sin(t * 2) * 0.8) * s, inside || '#6a1a22');
+    } else {
+      ctx.arc(x - 2.6 * s, y - 1 * s, 2.6 * s, 0.2, Math.PI - 0.2);
+      ctx.moveTo(x + 5.2 * s, y - 1 * s);
+      ctx.arc(x + 2.6 * s, y - 1 * s, 2.6 * s, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function zzz(ctx, x, y, t, s) {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(40,20,80,0.6)';
+    ctx.lineWidth = 3;
+    ctx.textAlign = 'center';
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.45 + i / 3) % 1;
+      ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+      ctx.font = '700 ' + Math.round((12 + k * 10) * s) + 'px Fredoka, system-ui, sans-serif';
+      const zx = x + k * 20 * s + Math.sin(k * 6) * 3;
+      const zy = y - k * 42 * s;
+      ctx.strokeText('z', zx, zy);
+      ctx.fillText('z', zx, zy);
+    }
+    ctx.restore();
+  }
+  function cheeks(ctx, x, y, gap, s, col) {
+    ell(ctx, x - gap, y, 4.5 * s, 3 * s, col || 'rgba(255,110,130,0.4)');
+    ell(ctx, x + gap, y, 4.5 * s, 3 * s, col || 'rgba(255,110,130,0.4)');
+  }
+
+  // ───────────── habitantes ─────────────
+  // draw(ctx, cx, cy, s, t, face): cy = centro de la cabeza. front(): manitas sobre el borde.
+  const CREATURES = {
+    // Pradera: conejito
+    bunny: {
+      body: '#efe9e4',
+      belly: '#ffffff',
+      draw(ctx, x, y, s, t, f) {
+        const tw = Math.max(0, Math.sin(t * 1.3)) > 0.97 ? Math.sin(t * 40) * 0.12 : 0;
+        for (const sx of [-1, 1]) {
+          ctx.save();
+          ctx.translate(x + sx * 10 * s, y - 14 * s);
+          ctx.rotate(sx * 0.2 + (sx > 0 ? tw : 0) + (f.mood === 'sad' ? sx * 0.9 : 0));
+          ell(ctx, 0, -20 * s, 7.5 * s, 21 * s, '#f3eee9');
+          ell(ctx, 0, -19 * s, 4 * s, 16 * s, '#ffb3c1');
+          ctx.restore();
+        }
+        ell(ctx, x, y, 25 * s, 21 * s, '#f6f2ee');
+        ell(ctx, x, y + 6 * s, 20 * s, 12 * s, '#ffffff');
+        eyes(ctx, x, y - 3 * s, f, t, { gap: 10 * s, r: 4.4 * s, white: false, pupil: '#2a1a24', line: '#2a1a24' });
+        cheeks(ctx, x, y + 5 * s, 14 * s, s);
+        const nw = Math.sin(t * 9) * 0.6 * s;
+        ctx.fillStyle = '#ff8fa8';
+        ctx.beginPath();
+        ctx.moveTo(x - 3 * s, y + 3 * s + nw);
+        ctx.lineTo(x + 3 * s, y + 3 * s + nw);
+        ctx.lineTo(x, y + 6 * s + nw);
+        ctx.fill();
+        mouth(ctx, x, y + 9 * s, s * 0.8, f, t, '#6a4a50');
+      },
+      front(ctx, x, y0, s) {
+        ell(ctx, x - 17 * s, y0 + 1 * s, 7 * s, 5 * s, '#f6f2ee');
+        ell(ctx, x + 17 * s, y0 + 1 * s, 7 * s, 5 * s, '#f6f2ee');
+      },
+    },
+    // Desierto: serpiente de encantador que se mece
+    snake: {
+      draw(ctx, x, y, s, t, f) {
+        const sw = Math.sin(t * 1.6) * 7 * s * (f.mood === 'sleepy' ? 0.2 : 1);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#3aa35a';
+        ctx.lineWidth = 15 * s;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 44 * s);
+        ctx.bezierCurveTo(x - 14 * s, y + 30 * s, x + 14 * s + sw, y + 18 * s, x + sw, y + 4 * s);
+        ctx.stroke();
+        ctx.strokeStyle = '#f2d76b';
+        ctx.lineWidth = 5 * s;
+        ctx.setLineDash([3 * s, 6 * s]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        const hx = x + sw;
+        // Capucha y cabeza
+        ell(ctx, hx, y + 2 * s, 21 * s, 16 * s, '#2f8f4c');
+        ell(ctx, hx, y + 4 * s, 14 * s, 12 * s, '#f2d76b');
+        ell(ctx, hx, y - 6 * s, 16 * s, 13 * s, '#45b866');
+        eyes(ctx, hx, y - 8 * s, f, t, { gap: 7 * s, r: 4.2 * s, pupil: '#1d1030', line: '#1d3020' });
+        // Lengua
+        const fl = (t * 0.9) % 2.2 < 0.35 && f.mood !== 'sleepy';
+        if (fl || f.mood === 'wow') {
+          ctx.strokeStyle = '#e8304f';
+          ctx.lineWidth = 1.6 * s;
+          ctx.beginPath();
+          ctx.moveTo(hx, y + 2 * s);
+          ctx.lineTo(hx, y + 9 * s);
+          ctx.lineTo(hx - 2.5 * s, y + 12 * s);
+          ctx.moveTo(hx, y + 9 * s);
+          ctx.lineTo(hx + 2.5 * s, y + 12 * s);
+          ctx.stroke();
+        } else mouth(ctx, hx, y + 1 * s, s * 0.7, f, t, '#1d3020');
+      },
+    },
+    // Costa: tortuguita
+    turtle: {
+      body: '#8cd18a',
+      draw(ctx, x, y, s, t, f) {
+        // Caparazón detrás
+        ell(ctx, x, y + 16 * s, 30 * s, 18 * s, '#5a8a3a');
+        ctx.strokeStyle = '#3f6a28';
+        ctx.lineWidth = 2 * s;
+        for (const dx of [-14, 0, 14]) {
+          ctx.beginPath();
+          ctx.ellipse(x + dx * s, y + 12 * s, 7 * s, 6 * s, 0, 0, TAU);
+          ctx.stroke();
+        }
+        // Cabeza que se estira
+        const st = f.mood === 'wow' || f.mood === 'happy' ? 4 * s : 0;
+        ctx.fillStyle = '#8cd18a';
+        ctx.beginPath();
+        ctx.moveTo(x - 9 * s, y + 10 * s);
+        ctx.lineTo(x - 8 * s, y - 2 * s - st);
+        ctx.lineTo(x + 8 * s, y - 2 * s - st);
+        ctx.lineTo(x + 9 * s, y + 10 * s);
+        ctx.fill();
+        ell(ctx, x, y - 8 * s - st, 17 * s, 14 * s, '#9bdc98');
+        circ(ctx, x - 6 * s, y - 13 * s - st, 2 * s, 'rgba(60,120,60,0.35)');
+        circ(ctx, x + 7 * s, y - 15 * s - st, 1.5 * s, 'rgba(60,120,60,0.35)');
+        eyes(ctx, x, y - 10 * s - st, f, t, { gap: 7 * s, r: 4.3 * s, pupil: '#1d2a18', line: '#1d2a18' });
+        cheeks(ctx, x, y - 4 * s - st, 11 * s, s * 0.8);
+        mouth(ctx, x, y - 2 * s - st, s * 0.7, f, t, '#2a4a20');
+      },
+      front(ctx, x, y0, s) {
+        ell(ctx, x - 22 * s, y0 + 2 * s, 9 * s, 4.5 * s, '#8cd18a', -0.3);
+        ell(ctx, x + 22 * s, y0 + 2 * s, 9 * s, 4.5 * s, '#8cd18a', 0.3);
+      },
+    },
+    // Ciudad: mapache con la tapa de la papelera de sombrero
+    raccoon: {
+      body: '#8a909c',
+      belly: '#d8dbe2',
+      draw(ctx, x, y, s, t, f) {
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 17 * s, y - 15 * s, 7 * s, 8 * s, '#7a7f8c', sx * 0.4);
+          ell(ctx, x + sx * 17 * s, y - 14 * s, 3.5 * s, 4.5 * s, '#3a3d48', sx * 0.4);
+        }
+        ell(ctx, x, y, 25 * s, 20 * s, '#9aa0ad');
+        ell(ctx, x, y + 8 * s, 15 * s, 10 * s, '#eef0f4');
+        // Antifaz
+        ctx.fillStyle = '#2b2d36';
+        ctx.beginPath();
+        ctx.ellipse(x - 10 * s, y - 2 * s, 11 * s, 7 * s, -0.15, 0, TAU);
+        ctx.ellipse(x + 10 * s, y - 2 * s, 11 * s, 7 * s, 0.15, 0, TAU);
+        ctx.fill();
+        eyes(ctx, x, y - 2 * s, f, t, { gap: 10 * s, r: 4.3 * s, pupil: '#1a1a22', iris: '#5a3a1a', lid: '#2b2d36', line: '#eef0f4' });
+        circ(ctx, x, y + 5 * s, 3 * s, '#1a1a22');
+        mouth(ctx, x, y + 10 * s, s * 0.7, f, t, '#2b2d36');
+        // Tapa de la papelera como sombrero
+        ctx.save();
+        ctx.translate(x + 4 * s, y - 20 * s);
+        ctx.rotate(0.18 + Math.sin(t * 2) * 0.04 + (f.mood === 'happy' ? -0.35 : 0));
+        ctx.fillStyle = vg(ctx, -8 * s, 3 * s, ['#c9ced8', '#7d8494']);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 30 * s, 6 * s, 0, Math.PI, 0);
+        ctx.lineTo(30 * s, 2 * s);
+        ctx.lineTo(-30 * s, 2 * s);
+        ctx.fill();
+        ctx.fillStyle = '#5d6372';
+        ctx.fillRect(-6 * s, -10 * s, 12 * s, 4 * s);
+        ctx.restore();
+      },
+      front(ctx, x, y0, s) {
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 18 * s, y0 + 1 * s, 7 * s, 4.5 * s, '#3a3d48');
+          for (let k = -1; k <= 1; k++) circ(ctx, x + sx * 18 * s + k * 3.2 * s, y0 + 4 * s, 1.4 * s, '#2b2d36');
+        }
+      },
+    },
+    // Fábrica: robotito
+    robot: {
+      body: '#8d97a8',
+      draw(ctx, x, y, s, t, f) {
+        ctx.strokeStyle = '#5d6372';
+        ctx.lineWidth = 2.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 20 * s);
+        ctx.lineTo(x, y - 32 * s);
+        ctx.stroke();
+        const pu = 0.5 + 0.5 * Math.sin(t * 2.5);
+        circ(ctx, x, y - 34 * s, 4.5 * s, f.mood === 'happy' ? '#3ddc84' : 'rgb(255,' + Math.round(120 + pu * 60) + ',60)');
+        ctx.fillStyle = vg(ctx, y - 22 * s, y + 20 * s, ['#e6ebf2', '#9aa4b4']);
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 26 * s, y - 21 * s, 52 * s, 40 * s, 9 * s) : ctx.rect(x - 26 * s, y - 21 * s, 52 * s, 40 * s);
+        ctx.fill();
+        ctx.fillStyle = '#7d8696';
+        ctx.fillRect(x - 30 * s, y - 8 * s, 4 * s, 14 * s);
+        ctx.fillRect(x + 26 * s, y - 8 * s, 4 * s, 14 * s);
+        // Pantalla de la cara
+        ctx.fillStyle = '#16202e';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 20 * s, y - 15 * s, 40 * s, 26 * s, 6 * s) : ctx.rect(x - 20 * s, y - 15 * s, 40 * s, 26 * s);
+        ctx.fill();
+        // Ojos LED
+        const mood = f.mood;
+        const lx = (f.lx || 0) * 3 * s;
+        ctx.fillStyle = '#5ef3ff';
+        ctx.shadowColor = '#5ef3ff';
+        ctx.shadowBlur = 6 * s;
+        for (const sx of [-1, 1]) {
+          const ex = x + sx * 8 * s + lx;
+          if (mood === 'happy') {
+            ctx.strokeStyle = '#5ef3ff';
+            ctx.lineWidth = 2.5 * s;
+            ctx.beginPath();
+            ctx.moveTo(ex - 4 * s, y - 2 * s);
+            ctx.lineTo(ex, y - 6 * s);
+            ctx.lineTo(ex + 4 * s, y - 2 * s);
+            ctx.stroke();
+          } else if (mood === 'sleepy') ctx.fillRect(ex - 4 * s, y - 4 * s, 8 * s, 2 * s);
+          else if (mood === 'sad') ctx.fillRect(ex - 4 * s, y - 2 * s, 8 * s, 3 * s);
+          else {
+            const h = mood === 'wow' ? 9 : (t % 3.4) < 0.12 ? 1.5 : 7;
+            ctx.fillRect(ex - 3.5 * s, y - 4 * s - h * s / 2 + 1, 7 * s, h * s);
+          }
+        }
+        // Boca de píxeles
+        const mw = mood === 'happy' ? [0, 1, 1, 1, 0] : mood === 'wow' ? [0, 1, 1, 0] : [0, 0, 0, 0, 0];
+        ctx.fillRect(x - 6 * s, y + 4 * s, 12 * s, 2 * s);
+        if (mood === 'happy') ctx.fillRect(x - 4 * s, y + 6 * s, 8 * s, 2 * s);
+        void mw;
+        ctx.shadowBlur = 0;
+        if (mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+      front(ctx, x, y0, s) {
+        for (const sx of [-1, 1]) {
+          ctx.fillStyle = '#7d8696';
+          ctx.fillRect(x + sx * 20 * s - 6 * s, y0 - 3 * s, 12 * s, 6 * s);
+          ctx.fillStyle = '#5d6372';
+          ctx.fillRect(x + sx * 20 * s - 6 * s, y0 + 1 * s, 3 * s, 5 * s);
+          ctx.fillRect(x + sx * 20 * s + 3 * s, y0 + 1 * s, 3 * s, 5 * s);
+        }
+      },
+    },
+    // Hielo: pingüino
+    penguin: {
+      body: '#1f2638',
+      belly: '#ffffff',
+      draw(ctx, x, y, s, t, f) {
+        ell(ctx, x, y + 6 * s, 26 * s, 26 * s, '#1f2638');
+        ell(ctx, x, y + 2 * s, 19 * s, 17 * s, '#ffffff');
+        ctx.fillStyle = '#1f2638';
+        ctx.beginPath();
+        ctx.moveTo(x - 19 * s, y - 6 * s);
+        ctx.quadraticCurveTo(x, y + 2 * s, x + 19 * s, y - 6 * s);
+        ctx.lineTo(x + 19 * s, y - 22 * s);
+        ctx.lineTo(x - 19 * s, y - 22 * s);
+        ctx.fill();
+        eyes(ctx, x, y - 4 * s, f, t, { gap: 8 * s, r: 4.2 * s, pupil: '#1a1a2a', line: '#1a1a2a' });
+        cheeks(ctx, x, y + 4 * s, 13 * s, s, 'rgba(255,140,170,0.5)');
+        // Pico
+        const op = f.mood === 'wow' || f.mood === 'happy' ? 3 * s : 0;
+        ctx.fillStyle = '#ffb23a';
+        ctx.beginPath();
+        ctx.moveTo(x - 5 * s, y + 3 * s);
+        ctx.lineTo(x + 5 * s, y + 3 * s);
+        ctx.lineTo(x, y + 8 * s);
+        ctx.fill();
+        if (op) {
+          ctx.fillStyle = '#e88a1a';
+          ctx.beginPath();
+          ctx.moveTo(x - 4 * s, y + 5 * s + op);
+          ctx.lineTo(x + 4 * s, y + 5 * s + op);
+          ctx.lineTo(x, y + 9 * s + op);
+          ctx.fill();
+        }
+        // Gorrito de lana
+        ell(ctx, x, y - 20 * s, 20 * s, 9 * s, '#e84a5f');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 20 * s, y - 18 * s, 40 * s, 5 * s);
+        circ(ctx, x + Math.sin(t * 2) * 2 * s, y - 31 * s, 5 * s, '#ffffff');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+      front(ctx, x, y0, s, t, f) {
+        const fl = f.mood === 'happy' ? Math.sin(t * 18) * 0.5 : 0;
+        ell(ctx, x - 24 * s, y0 + 2 * s, 11 * s, 4.5 * s, '#1f2638', -0.4 + fl);
+        ell(ctx, x + 24 * s, y0 + 2 * s, 11 * s, 4.5 * s, '#1f2638', 0.4 - fl);
+      },
+    },
+    // Espacio: extraterrestre de tres ojos
+    alien: {
+      body: '#6ad04f',
+      draw(ctx, x, y, s, t, f) {
+        for (const sx of [-1, 1]) {
+          const w = Math.sin(t * 2.6 + sx) * 3 * s;
+          ctx.strokeStyle = '#6ad04f';
+          ctx.lineWidth = 2.5 * s;
+          ctx.beginPath();
+          ctx.moveTo(x + sx * 8 * s, y - 18 * s);
+          ctx.quadraticCurveTo(x + sx * 14 * s + w, y - 30 * s, x + sx * 12 * s + w, y - 36 * s);
+          ctx.stroke();
+          circ(ctx, x + sx * 12 * s + w, y - 37 * s, 4 * s, '#ffde59');
+        }
+        ell(ctx, x, y, 26 * s, 22 * s, '#7be05a');
+        ell(ctx, x - 6 * s, y - 8 * s, 10 * s, 5 * s, 'rgba(255,255,255,0.25)', -0.3);
+        // Tres ojos
+        eyes(ctx, x, y - 1 * s, f, t, { gap: 11 * s, r: 4 * s, pupil: '#1d1030', line: '#1d3a10', seed: 1.3 });
+        eyes(ctx, x, y - 11 * s, f, t + 0.7, { gap: 0, r: 5 * s, pupil: '#1d1030', iris: '#7b2fff', line: '#1d3a10' });
+        mouth(ctx, x, y + 9 * s, s * 0.85, f, t, '#1d3a10');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 20 * s, t, s);
+      },
+    },
+    // Jungla: rana de ojos rojos
+    frog: {
+      body: '#43b552',
+      belly: '#d8f7b0',
+      draw(ctx, x, y, s, t, f) {
+        const thr = 1 + Math.sin(t * 5) * 0.06;
+        ell(ctx, x, y + 2 * s, 28 * s, 18 * s, '#4cc45a');
+        ell(ctx, x, y + 9 * s * thr, 17 * s * thr, 8 * s * thr, '#d8f7b0');
+        for (const sx of [-1, 1]) {
+          circ(ctx, x + sx * 13 * s, y - 12 * s, 10 * s, '#4cc45a');
+        }
+        eyes(ctx, x, y - 13 * s, f, t, { gap: 13 * s, r: 7 * s, white: true, pupil: '#111', iris: '#e8304f', line: '#1d3a10' });
+        // Patrón de manchas
+        circ(ctx, x - 16 * s, y + 4 * s, 2.5 * s, 'rgba(30,110,40,0.5)');
+        circ(ctx, x + 18 * s, y + 2 * s, 2 * s, 'rgba(30,110,40,0.5)');
+        ctx.strokeStyle = '#1d5a20';
+        ctx.lineWidth = 1.8 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (f.mood === 'happy' || f.mood === 'wow') {
+          ctx.fillStyle = '#c2304f';
+          ctx.moveTo(x - 14 * s, y + 1 * s);
+          ctx.quadraticCurveTo(x, y + 12 * s, x + 14 * s, y + 1 * s);
+          ctx.closePath();
+          ctx.fill();
+        } else if (f.mood === 'sad') {
+          ctx.arc(x, y + 9 * s, 10 * s, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+        } else {
+          ctx.arc(x, y - 4 * s, 13 * s, 0.35, Math.PI - 0.35);
+          ctx.stroke();
+        }
+        cheeks(ctx, x, y + 3 * s, 19 * s, s, 'rgba(255,120,140,0.35)');
+      },
+      front(ctx, x, y0, s) {
+        for (const sx of [-1, 1])
+          for (let k = -1; k <= 1; k++) circ(ctx, x + sx * 20 * s + k * 4.5 * s, y0 + 1 * s, 2.8 * s, '#3eb04c');
+      },
+    },
+    // Cielo: pollito en su nido
+    chick: {
+      body: '#ffcc33',
+      draw(ctx, x, y, s, t, f) {
+        ell(ctx, x, y + 4 * s, 23 * s, 21 * s, '#ffd84a');
+        ell(ctx, x - 6 * s, y - 6 * s, 9 * s, 6 * s, 'rgba(255,255,255,0.35)', -0.4);
+        // Tupé
+        ctx.strokeStyle = '#ffc21a';
+        ctx.lineWidth = 3 * s;
+        ctx.lineCap = 'round';
+        for (const a of [-0.4, 0, 0.4]) {
+          ctx.beginPath();
+          ctx.moveTo(x, y - 16 * s);
+          ctx.quadraticCurveTo(x + Math.sin(a) * 6 * s, y - 24 * s, x + Math.sin(a) * 9 * s + Math.sin(t * 3) * s, y - 27 * s);
+          ctx.stroke();
+        }
+        eyes(ctx, x, y - 2 * s, f, t, { gap: 9 * s, r: 4 * s, white: false, pupil: '#2a1a10', line: '#2a1a10' });
+        cheeks(ctx, x, y + 5 * s, 14 * s, s);
+        const op = f.mood === 'wow' || f.mood === 'happy' ? 4 * s : (t % 2.8) < 0.25 ? 2 * s : 0;
+        ctx.fillStyle = '#ff9a2a';
+        ctx.beginPath();
+        ctx.moveTo(x - 5 * s, y + 3 * s);
+        ctx.lineTo(x + 5 * s, y + 3 * s);
+        ctx.lineTo(x, y + 7 * s - op * 0.2);
+        ctx.fill();
+        ctx.fillStyle = '#e8761a';
+        ctx.beginPath();
+        ctx.moveTo(x - 4 * s, y + 4 * s + op);
+        ctx.lineTo(x + 4 * s, y + 4 * s + op);
+        ctx.lineTo(x, y + 7 * s + op);
+        ctx.fill();
+        // Alitas
+        const fl = f.mood === 'happy' || f.mood === 'wow' ? Math.sin(t * 22) * 0.5 : 0;
+        ell(ctx, x - 22 * s, y + 8 * s, 6 * s, 10 * s, '#ffc21a', 0.5 + fl);
+        ell(ctx, x + 22 * s, y + 8 * s, 6 * s, 10 * s, '#ffc21a', -0.5 - fl);
+        if (f.mood === 'sleepy') zzz(ctx, x + 22 * s, y - 20 * s, t, s);
+      },
+    },
+    // Arcade: bichito de píxeles
+    pixel: {
+      draw(ctx, x, y, s, t, f) {
+        const P = 4 * s;
+        const art = [
+          '..XXXXXX..',
+          '.XXXXXXXX.',
+          'XXXXXXXXXX',
+          'XXXXXXXXXX',
+          'XXXXXXXXXX',
+          'XXXXXXXXXX',
+          'XXXXXXXXXX',
+          'XX.XX.XX.X',
+        ];
+        const hop = Math.round(Math.abs(Math.sin(t * 4)) * 1.5) * P * 0.5;
+        const ox = x - 5 * P;
+        const oy = y - 4 * P - hop;
+        const hue = f.mood === 'happy' ? (t * 300) % 360 : 300;
+        art.forEach((row, j) => {
+          for (let i = 0; i < row.length; i++) {
+            if (row[i] !== 'X') continue;
+            if (j === 7 && (Math.floor(t * 6) % 2)) {
+              if (i % 3 === 1) continue;
+            }
+            ctx.fillStyle = 'hsl(' + hue + ',90%,' + (j < 2 ? 72 : 62) + '%)';
+            ctx.fillRect(ox + i * P, oy + j * P, P + 0.5, P + 0.5);
+          }
+        });
+        // Ojos cuadrados
+        const lx = Math.round((f.lx || 0) * 1) * P * 0.5;
+        const ly = Math.round((f.ly || 0) * 1) * P * 0.5;
+        for (const sx of [2, 6]) {
+          if (f.mood === 'sleepy' || f.mood === 'happy') {
+            ctx.fillStyle = '#1a0630';
+            ctx.fillRect(ox + sx * P, oy + 3 * P, 2 * P, P * 0.6);
+            continue;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(ox + sx * P, oy + 2 * P, 2 * P, 2 * P);
+          ctx.fillStyle = '#1a0630';
+          ctx.fillRect(ox + sx * P + P * 0.5 + lx, oy + 2.5 * P + ly, P, P);
+        }
+        ctx.fillStyle = '#1a0630';
+        if (f.mood === 'wow') ctx.fillRect(ox + 4 * P, oy + 5 * P, 2 * P, 1.5 * P);
+        else if (f.mood === 'sad') ctx.fillRect(ox + 3.5 * P, oy + 5.5 * P, 3 * P, P * 0.6);
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 20 * s, t, s);
+      },
+    },
+    // Mina: topo minero con casco y linterna
+    mole: {
+      body: '#5e4032',
+      belly: '#c79a7e',
+      draw(ctx, x, y, s, t, f) {
+        ell(ctx, x, y + 2 * s, 25 * s, 22 * s, '#6b4a3a');
+        ell(ctx, x, y + 9 * s, 14 * s, 9 * s, '#c79a7e');
+        eyes(ctx, x, y - 2 * s, f, t, { gap: 9 * s, r: 3 * s, white: false, pupil: '#111', line: '#111' });
+        ell(ctx, x, y + 6 * s, 6 * s, 4.5 * s, '#ff8fa8');
+        circ(ctx, x - 2 * s, y + 5 * s, 1.5 * s, 'rgba(255,255,255,0.7)');
+        mouth(ctx, x, y + 12 * s, s * 0.7, f, t, '#3a2014');
+        // Casco con lámpara y su haz de luz
+        ctx.fillStyle = vg(ctx, y - 30 * s, y - 10 * s, ['#ffd84a', '#e0a512']);
+        ctx.beginPath();
+        ctx.ellipse(x, y - 12 * s, 24 * s, 17 * s, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#c98a0a';
+        ctx.fillRect(x - 27 * s, y - 13 * s, 54 * s, 4 * s);
+        circ(ctx, x, y - 22 * s, 5.5 * s, '#fff6c9');
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(x, y - 22 * s, 2, x, y - 22 * s, 40 * s);
+        g.addColorStop(0, 'rgba(255,240,170,0.6)');
+        g.addColorStop(1, 'rgba(255,240,170,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        const la = (f.lx || 0) * 0.5 - Math.PI / 2;
+        ctx.moveTo(x, y - 22 * s);
+        ctx.arc(x, y - 22 * s, 40 * s, la - 0.35, la + 0.35);
+        ctx.fill();
+        ctx.restore();
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+      front(ctx, x, y0, s) {
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 18 * s, y0 + 1 * s, 8 * s, 5 * s, '#e8b8a0');
+          for (let k = -1; k <= 1; k++) ell(ctx, x + sx * 18 * s + k * 3.5 * s, y0 + 5 * s, 1.2 * s, 2.6 * s, '#f6f2e8');
+        }
+      },
+    },
+    // Océano: cangrejo con agua y burbujas
+    crab: {
+      draw(ctx, x, y, s, t, f) {
+        // Ojos en pedúnculos
+        const st = f.mood === 'wow' ? 6 * s : f.mood === 'sad' ? -4 * s : 0;
+        for (const sx of [-1, 1]) {
+          ctx.strokeStyle = '#d8402a';
+          ctx.lineWidth = 3.5 * s;
+          ctx.beginPath();
+          ctx.moveTo(x + sx * 7 * s, y + 2 * s);
+          ctx.lineTo(x + sx * 9 * s, y - 14 * s - st);
+          ctx.stroke();
+        }
+        eyes(ctx, x, y - 16 * s - st, f, t, { gap: 9 * s, r: 5 * s, pupil: '#1d1030', line: '#7a1a10', lid: '#d8402a' });
+        // Cuerpo
+        ell(ctx, x, y + 8 * s, 26 * s, 15 * s, '#f0563e');
+        ell(ctx, x - 7 * s, y + 3 * s, 8 * s, 4 * s, 'rgba(255,255,255,0.3)', -0.2);
+        circ(ctx, x - 14 * s, y + 10 * s, 2 * s, 'rgba(150,30,20,0.4)');
+        circ(ctx, x + 12 * s, y + 13 * s, 1.6 * s, 'rgba(150,30,20,0.4)');
+        mouth(ctx, x, y + 11 * s, s * 0.75, f, t, '#7a1a10');
+        ctx.globalAlpha = 1;
+      },
+      front(ctx, x, y0, s, t, f) {
+        // Agua hasta el borde, con olitas, burbujas y salpicaduras
+        const hw = 58 * s;
+        ctx.save();
+        ctx.fillStyle = 'rgba(70,180,235,0.7)';
+        ctx.beginPath();
+        ctx.moveTo(x - hw, y0 + 4 * s);
+        for (let k = -hw; k <= hw; k += 4 * s) ctx.lineTo(x + k, y0 - 4 * s + Math.sin(k * 0.12 / s + t * 3) * 2 * s);
+        ctx.lineTo(x + hw, y0 + 4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.6 * s;
+        ctx.beginPath();
+        for (let k = -hw; k <= hw; k += 4 * s) {
+          const yy = y0 - 4 * s + Math.sin(k * 0.12 / s + t * 3) * 2 * s;
+          if (k === -hw) ctx.moveTo(x + k, yy);
+          else ctx.lineTo(x + k, yy);
+        }
+        ctx.stroke();
+        ctx.lineWidth = 1.2 * s;
+        for (let i = 0; i < 4; i++) {
+          const k = (t * 0.6 + i * 0.25) % 1;
+          ctx.globalAlpha = 1 - k;
+          ctx.beginPath();
+          ctx.arc(x + (i * 22 - 34) * s + Math.sin(k * 8) * 2 * s, y0 - 6 * s - k * 34 * s, (1.5 + i * 0.6) * s, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        if (f.mood === 'happy') {
+          ctx.fillStyle = 'rgba(150,220,255,0.9)';
+          for (let i = 0; i < 6; i++) {
+            const a = -Math.PI / 2 + (i - 2.5) * 0.35;
+            const k = (t * 1.6 + i * 0.17) % 1;
+            circ(ctx, x + Math.cos(a) * k * 50 * s, y0 - 6 * s + Math.sin(a) * k * 40 * s + k * k * 30 * s, 2.2 * s * (1 - k * 0.5), 'rgba(150,220,255,' + (1 - k).toFixed(2) + ')');
+          }
+        }
+        ctx.restore();
+        // Pinzas sobre el borde: chasquean al ganar o cuando llega la pelota
+        const snap = f.mood === 'happy' || f.mood === 'wow' ? Math.abs(Math.sin(t * 14)) : Math.max(0, Math.sin(t * 1.7)) > 0.96 ? 1 : 0.15;
+        for (const sx of [-1, 1]) {
+          ctx.save();
+          ctx.translate(x + sx * 30 * s, y0 - 4 * s);
+          ctx.scale(sx, 1);
+          ell(ctx, 0, 4 * s, 6 * s, 5 * s, '#e04a33');
+          ctx.fillStyle = '#f0563e';
+          ctx.beginPath();
+          ctx.ellipse(4 * s, -4 * s, 10 * s, 8 * s, -0.5, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = '#d8402a';
+          ctx.save();
+          ctx.translate(10 * s, -8 * s);
+          ctx.rotate(-0.4 - snap * 0.5);
+          ctx.beginPath();
+          ctx.ellipse(6 * s, 0, 8 * s, 4 * s, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+          ctx.restore();
+        }
+      },
+    },
+    // Templo: panda rojo
+    redpanda: {
+      body: '#3a1a10',
+      belly: '#c2511f',
+      draw(ctx, x, y, s, t, f) {
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 18 * s, y - 15 * s, 8 * s, 9 * s, '#c2511f', sx * 0.3);
+          ell(ctx, x + sx * 18 * s, y - 14 * s, 4.5 * s, 5.5 * s, '#fff1e0', sx * 0.3);
+        }
+        ell(ctx, x, y, 26 * s, 21 * s, '#d9622a');
+        // Máscara blanca
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 11 * s, y - 9 * s, 6 * s, 4 * s, '#fff6ea', sx * 0.3);
+        ell(ctx, x, y + 7 * s, 15 * s, 10 * s, '#fff6ea');
+        // Lágrimas rojizas bajo los ojos
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 11 * s, y + 4 * s, 3.5 * s, 7 * s, '#9a3a14', sx * -0.3);
+        eyes(ctx, x, y - 1 * s, f, t, { gap: 11 * s, r: 4.2 * s, white: false, pupil: '#1a0a06', line: '#1a0a06' });
+        circ(ctx, x, y + 5 * s, 3 * s, '#2a120a');
+        mouth(ctx, x, y + 10 * s, s * 0.7, f, t, '#2a120a');
+      },
+      front(ctx, x, y0, s) {
+        ell(ctx, x - 18 * s, y0 + 1 * s, 7 * s, 5 * s, '#3a1a10');
+        ell(ctx, x + 18 * s, y0 + 1 * s, 7 * s, 5 * s, '#3a1a10');
+      },
+    },
+    // Laboratorio: ajolote en un vaso de precipitados
+    axolotl: {
+      draw(ctx, x, y, s, t, f) {
+        // Cuerpo y cola (se ven a través del cristal)
+        const sw = Math.sin(t * 2.2) * 6 * s;
+        ctx.strokeStyle = '#ffb0cf';
+        ctx.lineWidth = 9 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y + 30 * s);
+        ctx.quadraticCurveTo(x + 18 * s + sw, y + 46 * s, x + 30 * s + sw, y + 40 * s);
+        ctx.stroke();
+        ell(ctx, x, y + 26 * s, 17 * s, 20 * s, '#ffb8d6');
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 16 * s, y + 36 * s, 6 * s, 3 * s, '#ff9cc4', sx * 0.6 + Math.sin(t * 3) * 0.2);
+        // Branquias
+        for (const sx of [-1, 1])
+          for (let k = 0; k < 3; k++) {
+            ctx.save();
+            ctx.translate(x + sx * 20 * s, y - 2 * s + (k - 1) * 7 * s);
+            ctx.rotate(sx * (-0.6 + k * 0.5) + Math.sin(t * 3 + k) * 0.12 * sx);
+            ell(ctx, sx * 8 * s, 0, 9 * s, 3.2 * s, '#ff5f9e');
+            ctx.restore();
+          }
+        ell(ctx, x, y, 25 * s, 19 * s, '#ffc3dc');
+        ell(ctx, x - 6 * s, y - 8 * s, 9 * s, 5 * s, 'rgba(255,255,255,0.45)', -0.3);
+        eyes(ctx, x, y - 2 * s, f, t, { gap: 13 * s, r: 3.6 * s, white: false, pupil: '#2a1020', line: '#2a1020' });
+        cheeks(ctx, x, y + 5 * s, 15 * s, s, 'rgba(255,90,150,0.45)');
+        mouth(ctx, x, y + 6 * s, s * 0.9, f, t, '#8a2a50');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 20 * s, t, s);
+      },
+      front(ctx, x, y0, s) {
+        for (const sx of [-1, 1]) for (let k = -1; k <= 1; k++) circ(ctx, x + sx * 19 * s + k * 3.5 * s, y0 + 2 * s, 2.4 * s, '#ffb3d1');
+      },
+    },
+  };
+
+  // ───────────── materiales de cada copa ─────────────
+  // body(ctx, x0, y0, x1, y1, t): pinta dentro de la forma; lip: borde; medal/text: medallón
+  const WORLD_CUPS = [
+    // 0 Pradera: maceta de barro con una margarita pintada
+    {
+      creature: 'bunny', lip: '#c86a3c', lipHi: '#f0a070', medal: '#b45a2c', text: '#6a2a10',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#a84f26', '#d9773f', '#f09a5e', '#d06a34', '#9a4520']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = 'rgba(80,30,10,0.18)';
+        for (let i = 0; i < 14; i++) circ(ctx, x0 + ((i * 37) % 100) / 100 * (x1 - x0), y0 + 14 + ((i * 53) % 70) / 100 * (y1 - y0), 1.5, 'rgba(80,30,10,0.2)');
+        const fx = x0 + (x1 - x0) * 0.18;
+        const fy = y0 + 32;
+        for (let k = 0; k < 6; k++) ell(ctx, fx + Math.cos(k) * 5, fy + Math.sin(k) * 5, 4, 2.4, '#fff8f0', k);
+        circ(ctx, fx, fy, 2.6, '#ffc93c');
+      },
+    },
+    // 1 Desierto: cesta de mimbre de encantador de serpientes
+    {
+      creature: 'snake', lip: '#b07a3a', lipHi: '#e8c080', medal: '#9a6428', text: '#4a2a08',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#a8743a', '#e0b070', '#f0cc8e', '#d0a060', '#946226']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(110,60,20,0.45)';
+        ctx.lineWidth = 1.4;
+        for (let y = y0 + 6; y < y1; y += 8) {
+          for (let x = x0; x < x1; x += 10) {
+            ctx.beginPath();
+            ctx.ellipse(x + ((y / 8) % 2) * 5, y, 5, 3.2, 0, 0, TAU);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = 'rgba(200,60,40,0.75)';
+        ctx.fillRect(x0, y0 + 22, x1 - x0, 5);
+        ctx.fillStyle = 'rgba(40,100,160,0.75)';
+        ctx.fillRect(x0, y0 + 30, x1 - x0, 3);
+      },
+    },
+    // 2 Costa: cubo de playa con estrella de mar
+    {
+      creature: 'turtle', lip: '#ffd23f', lipHi: '#fff2a8', medal: '#2a8ad8', text: '#0c3f73', handle: '#ffd23f',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#1f74c4', '#3aa0f0', '#7cc8ff', '#2f90e0', '#1a66b0']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.fillRect(x0 + 10, y0 + 8, 5, y1 - y0 - 16);
+        // Pegatina de estrella de mar
+        const sx = x0 + (x1 - x0) * 0.2;
+        const sy = y0 + 30;
+        ctx.fillStyle = '#ff8a5a';
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const r = i % 2 ? 3.5 : 8;
+          ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+        }
+        ctx.fill();
+        // Arena en el fondo
+        ctx.fillStyle = 'rgba(255,230,170,0.5)';
+        ctx.fillRect(x0, y1 - 12, x1 - x0, 12);
+      },
+    },
+    // 3 Ciudad: papelera metálica con estrías
+    {
+      creature: 'raccoon', lip: '#9aa2b2', lipHi: '#e0e6f0', medal: '#5d6578', text: '#1f2433',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#5d6578', '#a8b0c0', '#d6dce8', '#9aa2b2', '#525a6c']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        for (let x = x0 + 8; x < x1 - 4; x += 11) {
+          ctx.fillStyle = 'rgba(30,35,50,0.25)';
+          ctx.fillRect(x, y0 + 8, 3, y1 - y0 - 14);
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.fillRect(x + 3, y0 + 8, 1.5, y1 - y0 - 14);
+        }
+        // Reflejo de neón de la ciudad
+        ctx.fillStyle = 'rgba(255,79,216,0.18)';
+        ctx.fillRect(x0, y1 - 22, x1 - x0, 8);
+        ctx.fillStyle = 'rgba(94,243,255,0.15)';
+        ctx.fillRect(x0, y1 - 14, x1 - x0, 6);
+      },
+    },
+    // 4 Fábrica: bidón de acero con remaches y franja de seguridad
+    {
+      creature: 'robot', lip: '#7d8696', lipHi: '#c8d0dc', medal: '#e0a512', text: '#3a2a00',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#4f5868', '#8d97a8', '#b8c2d0', '#7d8696', '#454d5c']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, y0 + 14, x1 - x0, 9);
+        ctx.clip();
+        for (let x = x0 - 20; x < x1; x += 14) {
+          ctx.fillStyle = '#f2b233';
+          ctx.beginPath();
+          ctx.moveTo(x, y0 + 23);
+          ctx.lineTo(x + 7, y0 + 14);
+          ctx.lineTo(x + 14, y0 + 14);
+          ctx.lineTo(x + 7, y0 + 23);
+          ctx.fill();
+        }
+        ctx.restore();
+        for (const yy of [y0 + 30, y1 - 10]) {
+          ctx.fillStyle = 'rgba(30,35,45,0.4)';
+          ctx.fillRect(x0, yy, x1 - x0, 2);
+          for (let x = x0 + 8; x < x1; x += 16) circ(ctx, x, yy + 5, 1.8, '#c8d0dc');
+        }
+      },
+    },
+    // 5 Hielo: cuenco de bloques de hielo
+    {
+      creature: 'penguin', lip: '#e8f8ff', lipHi: '#ffffff', medal: '#5fb4e8', text: '#14507e',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#8fc8ec', '#cdeeff', '#f2fbff', '#bde4fa', '#86bfe6']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(70,140,190,0.45)';
+        ctx.lineWidth = 1.5;
+        let row = 0;
+        for (let y = y0 + 8; y < y1; y += 16, row++) {
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x1, y);
+          ctx.stroke();
+          for (let x = x0 + (row % 2 ? 12 : 0); x < x1; x += 26) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + 16);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillRect(x0 + 8, y0 + 12, 12, 3);
+      },
+      drips: 'ice',
+    },
+    // 6 Espacio: cápsula metálica con ventanillas de luz
+    {
+      creature: 'alien', lip: '#b8c2ff', lipHi: '#ffffff', medal: '#7b5cff', text: '#1a0a40', glow: 'rgba(120,90,255,0.6)',
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#3a3f6a', '#8a92c8', '#c8cfff', '#7a82b8', '#30355a']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = 'rgba(20,20,50,0.4)';
+        ctx.fillRect(x0, y0 + 16, x1 - x0, 3);
+        for (let i = 0; i < 5; i++) {
+          const x = x0 + 14 + i * ((x1 - x0 - 28) / 4);
+          const on = 0.5 + 0.5 * Math.sin(t * 2 - i * 0.9);
+          circ(ctx, x, y0 + 24, 4, '#1a1d3a');
+          circ(ctx, x, y0 + 24, 2.6, 'rgba(120,255,200,' + (0.4 + on * 0.6).toFixed(2) + ')');
+        }
+      },
+    },
+    // 7 Jungla: media cáscara de coco
+    {
+      creature: 'frog', lip: '#f6efe0', lipHi: '#ffffff', medal: '#5a3418', text: '#2a1406',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#4a2a14', '#7a4a26', '#9a6236', '#6e4020', '#3e220e']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(30,14,4,0.45)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 40; i++) {
+          const x = x0 + ((i * 29) % 100) / 100 * (x1 - x0);
+          const y = y0 + 6 + ((i * 47) % 100) / 100 * (y1 - y0 - 6);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 5, y + 2);
+          ctx.stroke();
+        }
+        // Hoja pegada
+        ctx.fillStyle = '#3fae4a';
+        ctx.beginPath();
+        ctx.ellipse(x1 - 22, y0 + 30, 12, 6, -0.6, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#2a7a30';
+        ctx.beginPath();
+        ctx.moveTo(x1 - 31, y0 + 37);
+        ctx.lineTo(x1 - 13, y0 + 23);
+        ctx.stroke();
+      },
+    },
+    // 8 Cielo: nido de ramitas
+    {
+      creature: 'chick', lip: '#a77a4a', lipHi: '#d8b080', medal: '#7a5228', text: '#3a2208',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#7a5228', '#b08050', '#c89a64', '#a07040', '#6e4820']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 46; i++) {
+          const x = x0 + ((i * 31) % 100) / 100 * (x1 - x0);
+          const y = y0 + ((i * 57) % 100) / 100 * (y1 - y0);
+          const a = ((i * 13) % 7) / 7 * Math.PI - Math.PI / 2;
+          ctx.strokeStyle = i % 3 ? 'rgba(80,50,20,0.55)' : 'rgba(230,200,150,0.55)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 4);
+          ctx.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 4);
+          ctx.stroke();
+        }
+        // Plumita
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.ellipse(x0 + 20, y1 - 18, 3, 9, 0.8, 0, TAU);
+        ctx.fill();
+      },
+    },
+    // 9 Arcade: cubo de neón con rejilla
+    {
+      creature: 'pixel', lip: '#ff4fd8', lipHi: '#ffd6f6', medal: '#00e5ff', text: '#0d0221', glow: 'rgba(255,79,216,0.7)',
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = vg(ctx, y0, y1, ['#2a0a5e', '#14062b']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(0,229,255,0.35)';
+        ctx.lineWidth = 1;
+        for (let x = x0 + 8; x < x1; x += 12) {
+          ctx.beginPath();
+          ctx.moveTo(x, y0);
+          ctx.lineTo(x, y1);
+          ctx.stroke();
+        }
+        const off = (t * 10) % 12;
+        for (let y = y0 + off; y < y1; y += 12) {
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x1, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#ff4fd8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x0 + 4, y0 + 6, x1 - x0 - 8, y1 - y0 - 12);
+      },
+    },
+    // 10 Mina: vagoneta con pepitas de oro
+    {
+      creature: 'mole', lip: '#6b4a3a', lipHi: '#a8806a', medal: '#d99a1a', text: '#3a2000', wheels: true,
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#5a3a28', '#8a5a3e', '#a87050', '#7a4e34', '#4a2e1e']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = 'rgba(30,15,8,0.5)';
+        ctx.fillRect(x0, y0 + 10, x1 - x0, 4);
+        ctx.fillRect(x0, y1 - 16, x1 - x0, 4);
+        for (const x of [x0 + 10, x1 - 10]) {
+          ctx.fillRect(x - 2, y0 + 8, 4, y1 - y0 - 14);
+        }
+        for (let x = x0 + 18; x < x1 - 10; x += 14) {
+          circ(ctx, x, y0 + 12, 1.6, '#c8a080');
+          circ(ctx, x, y1 - 14, 1.6, '#c8a080');
+        }
+        ctx.fillStyle = 'rgba(200,80,30,0.25)';
+        ctx.fillRect(x0 + 20, y0 + 40, 14, 8);
+      },
+    },
+    // 11 Océano: cuenco de coral rosa con conchas
+    {
+      creature: 'crab', lip: '#ffb3c8', lipHi: '#ffe6ee', medal: '#e8567a', text: '#5a0a24',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#d8507a', '#ff86a8', '#ffb3c8', '#f2789c', '#c8446c']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        for (let i = 0; i < 26; i++) {
+          const x = x0 + ((i * 41) % 100) / 100 * (x1 - x0);
+          const y = y0 + 8 + ((i * 59) % 100) / 100 * (y1 - y0 - 10);
+          circ(ctx, x, y, 2.2, 'rgba(255,230,240,0.55)');
+          circ(ctx, x + 0.5, y + 0.6, 1, 'rgba(150,30,70,0.45)');
+        }
+        // Concha
+        const cx = x1 - 26;
+        const cy = y0 + 36;
+        ctx.fillStyle = '#fff0dc';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 6);
+        ctx.arc(cx, cy + 6, 11, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180,120,90,0.7)';
+        ctx.lineWidth = 1;
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + 6);
+          ctx.lineTo(cx + k * 4.5, cy - 3);
+          ctx.stroke();
+        }
+      },
+    },
+    // 12 Templo: cuenco lacado rojo con olas doradas
+    {
+      creature: 'redpanda', lip: '#1e1418', lipHi: '#5a4048', medal: '#c9a25a', text: '#3a0a0a',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#7a1410', '#c4281e', '#e8584a', '#b42018', '#6a100c']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(232,196,110,0.9)';
+        ctx.lineWidth = 1.4;
+        for (let k = 0; k < (x1 - x0) / 16 + 1; k++) {
+          const cx = x0 + k * 16;
+          for (let q = 1; q <= 3; q++) {
+            ctx.beginPath();
+            ctx.arc(cx, y1 - 4, q * 3, Math.PI, 0);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = '#e8c46e';
+        ctx.fillRect(x0, y0 + 12, x1 - x0, 2);
+        ctx.fillRect(x0, y1 - 18, x1 - x0, 1.5);
+      },
+    },
+    // 13 Laboratorio: vaso de precipitados con líquido
+    {
+      creature: 'axolotl', lip: '#e6f4fa', lipHi: '#ffffff', medal: '#2aa8d8', text: '#0a3a4e', glass: true,
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = 'rgba(220,245,255,0.35)';
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        // Líquido verde con burbujas
+        const ly = y0 + 22;
+        ctx.fillStyle = 'rgba(90,230,170,0.55)';
+        ctx.beginPath();
+        ctx.moveTo(x0, ly);
+        for (let x = x0; x <= x1; x += 6) ctx.lineTo(x, ly + Math.sin(x * 0.2 + t * 3) * 1.5);
+        ctx.lineTo(x1, y1);
+        ctx.lineTo(x0, y1);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          const k = (t * 0.5 + i * 0.2) % 1;
+          ctx.beginPath();
+          ctx.arc(x0 + 18 + i * ((x1 - x0 - 36) / 4), y1 - 8 - k * (y1 - ly - 10), 1.6 + (i % 2), 0, TAU);
+          ctx.stroke();
+        }
+        // Marcas de medida
+        ctx.fillStyle = 'rgba(30,80,110,0.6)';
+        for (let y = y0 + 14; y < y1 - 6; y += 10) ctx.fillRect(x0 + 6, y, y % 20 < 10 ? 10 : 6, 1.5);
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.fillRect(x1 - 16, y0 + 10, 4, y1 - y0 - 20);
+      },
+    },
+  ];
+
+  // Ánimo suavizado: cuánto asoma el habitante
+  const st = { rise: 0, last: 0 };
+  function riseTarget(face, t) {
+    switch (face.mood) {
+      case 'wow':
+        return 9 + Math.sin(t * 14) * 1;
+      case 'happy':
+        return 12 + Math.abs(Math.sin(t * 8)) * 16;
+      case 'sad':
+        return -14;
+      case 'worried':
+        return -5 + Math.sin(t * 40) * 1;
+      case 'sleepy':
+        return -9 + Math.sin(t * 1.4) * 1.5;
+      default:
+        return Math.sin(t * 2) * 2;
+    }
+  }
+
+  const Cups = {
+    WORLD_CUPS,
+    CREATURES,
+    of: (w) => WORLD_CUPS[((w || 0) % WORLD_CUPS.length + WORLD_CUPS.length) % WORLD_CUPS.length],
+    /** Habitante detrás del frontal de la copa (se dibuja antes de la pelota) */
+    drawCreature(ctx, cup, t, face, world) {
+      const W = Cups.of(world);
+      const C = CREATURES[W.creature];
+      if (!C) return;
+      const inn = cup.inner;
+      const T = BC.Collisions.CUP.WALL;
+      const s = (inn.half * 2 + T * 2) / 124;
+      const dt = Math.max(0, Math.min(0.1, t - st.last));
+      st.last = t;
+      const target = riseTarget(face, t);
+      st.rise += (target - st.rise) * Math.min(1, dt * (face.mood === 'happy' ? 18 : 7));
+      const cy = cup.mouth.y - 19 * s - st.rise * s;
+      ctx.save();
+      // El habitante solo asoma por la boca: lo que queda dentro lo tapa el frontal
+      ctx.beginPath();
+      ctx.rect(inn.x - inn.half - T - 40 * s, cup.mouth.y - 160 * s, inn.half * 2 + T * 2 + 80 * s, 160 * s + inn.depth);
+      ctx.clip();
+      if (C.body) {
+        // Cuerpo bajo la cabeza: se ve cuando salta
+        ctx.fillStyle = C.body;
+        ctx.beginPath();
+        ctx.ellipse(inn.x, cy + 34 * s, 19 * s, 30 * s, 0, 0, TAU);
+        ctx.fill();
+        if (C.belly) {
+          ctx.fillStyle = C.belly;
+          ctx.beginPath();
+          ctx.ellipse(inn.x, cy + 38 * s, 12 * s, 22 * s, 0, 0, TAU);
+          ctx.fill();
+        }
+      }
+      C.draw(ctx, inn.x, cy, s, t, face);
+      ctx.restore();
+    },
+    /** Manitas o pinzas sobre el borde (después del frontal) */
+    drawFront(ctx, cup, t, face, world) {
+      const W = Cups.of(world);
+      const C = CREATURES[W.creature];
+      if (!C || !C.front) return;
+      const inn = cup.inner;
+      const T = BC.Collisions.CUP.WALL;
+      const s = (inn.half * 2 + T * 2) / 124;
+      if (face.mood === 'sad' || face.mood === 'sleepy') return; // escondido
+      C.front(ctx, inn.x, cup.mouth.y, s, t, face);
+    },
+  };
+
+  BC.Cups = Cups;
+})(typeof window !== 'undefined' ? window : globalThis);

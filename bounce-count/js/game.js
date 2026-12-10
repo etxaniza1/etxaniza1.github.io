@@ -669,7 +669,6 @@
     const m = sim.cup.mouth;
     R.winFx(Economy.equipped('win'), (m.x1 + m.x2) / 2, m.y);
     Audio.win();
-    R.cupSay('¡Otra vez! ¡Ñam!', '#1a8a4a');
     G.replay.ending = 1.6;
   }
 
@@ -778,8 +777,6 @@
     G.hintOn = false;
     // Tiro limpio: entra sin tocar el borde de la copa
     const clean = !sim.cupTouched;
-    const happy = ['¡Ñam!', '¡Qué tiro!', '¡Gracias!', '¡Justo!', '¡Bravo!'];
-    R.cupSay(attempts === 1 ? '¡A la primera!' : clean ? '¡Sin tocar!' : happy[Math.floor(Math.random() * happy.length)], '#1a8a4a');
     if (attempts === 1 && clean) R.banner('¡PERFECTO Y LIMPIO!', '#7ff3ff');
     else if (attempts === 1) R.banner('¡PERFECTO!', '#ffd23f');
     else if (clean) R.banner('¡LIMPIO!', '#7ff3ff');
@@ -946,16 +943,6 @@
     if (ev.reason === 'secret') return onSecret();
     rememberBest();
     Economy.track('lose');
-    {
-      const r0 = sim.result || {};
-      const miss = sim.required - r0.bounces;
-      const say =
-        ev.reason === 'too_few' ? (miss === 1 ? '¡Me falta 1!' : '¡Me faltan ' + miss + '!') :
-        ev.reason === 'too_many' ? '¡Te pasaste!' :
-        ev.near ? '¡Casi!' :
-        ev.reason === 'hazard' ? '¡Uy!' : null;
-      if (say) R.cupSay(say, '#c2183f');
-    }
     if (sim.inCup) R.fxEnter(false);
     Audio.lose();
     if (ev.near) {
