@@ -6,9 +6,19 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 60 niveles en 12 mundos de 5. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
+- **Niveles:** 70 niveles en 14 mundos de 5. Los niveles 65 y 70 son jefes: una copa que se mueve y una copa cuyo número cambia con el tiempo. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin, cada vez más difíciles, con 3 vidas. Guarda el récord.
+- **Editor (Crear):** coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas y bloques ±; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. El nivel viaja dentro del enlace (`#n=…`), sin servidor.
+- **Retos:** tras ganar un nivel, «Retar a un amigo» comparte un enlace (`#r=nivel.intentos`) que abre ese mismo nivel y compara los intentos.
+
+## Monedas, gemas y misiones
+
+- Cada nivel tiene 3 **gemas** colocadas sobre la trayectoria ganadora: cogerlas no cuenta como rebote.
+- **Tiro limpio:** si la pelota entra sin tocar el borde de la copa, aparece «¡LIMPIO!» y da monedas extra.
+- **Monedas:** se ganan al superar niveles (20 la primera vez), con gemas nuevas (10), tiros limpios (15), el desafío diario (40), la supervivencia y las misiones.
+- **Misiones diarias:** 3 cada día (por ejemplo «Rompe 3 cristales»), más un premio si se completan todas.
+- **Tienda:** bolas, 9 estelas, 6 efectos de victoria y 8 copas.
 
 ## Cómo se juega
 
@@ -29,13 +39,17 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 | Cinta transportadora (mina) | Sí | Arrastra la pelota en la dirección de las flechas amarillas |
 | Corriente de burbujas (océano) | No | Como el ventilador, pero bajo el agua |
 | Medusa (océano) | Sí | Igual que un bumper |
+| Puerta numerada (templo) | Sí, mientras está cerrada | Se abre cuando llevas su número de rebotes |
+| Bloque verde +2 (laboratorio) | Cuenta 2 | Suma dos rebotes de golpe |
+| Bloque rojo −1 (laboratorio) | Resta 1 | Quita un rebote del contador |
+| Gema | No | Se recoge al pasar |
 | Copa | No | Sólida, pero no cuenta |
 | Zona roja | — | Tocarla hace perder |
 
 **Ayudas:**
 - En la primera visita se entra directamente al nivel 1, con un dedo animado que enseña el gesto.
 - Ayuda progresiva: tras 3 fallos aparece la bombilla de pista (dónde soltar y el primer tramo de la trayectoria); tras 7, la solución completa; tras 10, se puede saltar el nivel (se desbloquea el siguiente sin estrellas).
-- Siempre se ve la trayectoria del intento anterior.
+- El fantasma de tu mejor intento fallido acompaña a la pelota en el siguiente tiro.
 
 **Detalles de presentación:**
 - Cámara lenta en el último tramo de un lanzamiento ganador.
@@ -75,15 +89,18 @@ bounce-count/
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
-│   ├── levels.js         Los 60 niveles y los 12 mundos, como datos
+│   ├── levels.js         Los 70 niveles y los 14 mundos, como datos
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
 │   ├── skins.js          Colección de bolas
 │   ├── storage.js        Guardado en localStorage: estrellas, racha, récord y ajustes
+│   ├── economy.js        Monedas, gemas, tienda y misiones diarias
+│   ├── fx.js             Estelas y efectos de victoria de la tienda
 │   ├── audio.js          Efectos sintetizados con Web Audio y reproductor de música
 │   ├── renderer.js       Render en Canvas 2D y efectos visuales
 │   ├── input.js          Arrastre y lanzamiento (ratón y táctil)
 │   ├── ui.js             Interfaz DOM
+│   ├── editor.js         Editor de niveles y enlaces para compartir
 │   └── game.js           Bucle principal y modos de juego
 └── tools/
     └── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas

@@ -807,6 +807,89 @@
       ],
       portals: [{ a: { x: 160, y: 560 }, b: { x: 1150, y: 560 } }],
     },
+
+    // ───────── Mundo 13 · Templo: puertas numeradas ─────────
+    {
+      name: 'Puerta',
+      bounces: 2,
+      hint: 'Las puertas con número se abren cuando llevas esos rebotes.',
+      ball: { x: 180, y: 360 },
+      target: { x: 1100, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 800, y: 500, w: 26, h: 320, type: 'gate', open: 1 }],
+    },
+    {
+      name: 'Doble llave',
+      bounces: 3,
+      ball: { x: 160, y: 340 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 560, y: 500, w: 26, h: 320, type: 'gate', open: 1 }, { x: 900, y: 500, w: 26, h: 320, type: 'gate', open: 2 }],
+    },
+    {
+      name: 'Patio',
+      bounces: 3,
+      ball: { x: 160, y: 300 },
+      target: { x: 1000, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 1000, y: 470, w: 200, h: 22, type: 'gate', open: 2 }, { x: 560, y: 420, w: 240, h: 24 }],
+    },
+    {
+      name: 'Santuario',
+      bounces: 4,
+      ball: { x: 160, y: 200 },
+      target: { x: 1130, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 600, y: 330, w: 380, h: 24 }, { x: 1000, y: 500, w: 26, h: 320, type: 'gate', open: 3 }],
+      hazards: [{ x: 640, y: 676, w: 180, h: 32 }],
+    },
+    {
+      name: 'Guardián',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! La copa se mueve en cuanto lanzas.',
+      ball: { x: 160, y: 300 },
+      target: { x: 900, y: 576, move: { x: 200, period: 3.2 } },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 480, y: 500, w: 26, h: 320, type: 'gate', open: 1 }],
+    },
+
+    // ───────── Mundo 14 · Laboratorio: bloques que suman y restan ─────────
+    {
+      name: 'Suma',
+      bounces: 3,
+      hint: 'Los bloques verdes cuentan +2 rebotes.',
+      ball: { x: 160, y: 300 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 600, y: 470, w: 260, h: 24, type: 'plus' }],
+    },
+    {
+      name: 'Resta',
+      bounces: 2,
+      hint: 'Los bloques rojos restan 1 rebote.',
+      ball: { x: 160, y: 200 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 480, y: 560, w: 26, h: 200, type: 'minus' }, { x: 820, y: 400, w: 240, h: 24 }],
+    },
+    {
+      name: 'Ecuación',
+      bounces: 4,
+      ball: { x: 160, y: 240 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 440, y: 440, w: 220, h: 24, type: 'plus' }, { x: 860, y: 320, w: 220, h: 24, type: 'minus' }, { x: 980, y: 560, w: 26, h: 200 }],
+    },
+    {
+      name: 'Reacción',
+      bounces: 4,
+      ball: { x: 160, y: 200 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 420, y: 480, w: 220, h: 24, type: 'plus' }, { x: 800, y: 260, w: 200, h: 22, type: 'glass' }, { x: 960, y: 520, w: 26, h: 240, type: 'minus' }],
+      bumpers: [{ x: 640, y: 380, r: 36 }],
+    },
+    {
+      name: 'Núcleo',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! El número de la copa cambia con el tiempo.',
+      ball: { x: 160, y: 260 },
+      target: { x: 1060, y: 576, cycle: [2, 3, 4], every: 1.4 },
+      platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 520, y: 470, w: 220, h: 24, type: 'plus' }, { x: 820, y: 330, w: 200, h: 24, type: 'minus' }],
+    },
   ];
 
   // Un mundo cada 5 niveles: nombre y mecánica que presenta
@@ -823,6 +906,8 @@
     { name: 'Pinball', desc: 'Bumpers que lanzan con fuerza' },
     { name: 'Mina', desc: 'Cintas transportadoras' },
     { name: 'Océano', desc: 'Gravedad baja, corrientes y medusas', physics: { gravity: 0.55, drag: 0.35 } },
+    { name: 'Templo', desc: 'Puertas que se abren con su número' },
+    { name: 'Laboratorio', desc: 'Bloques que suman y restan' },
   ];
 
   LEVELS.forEach((l, i) => {

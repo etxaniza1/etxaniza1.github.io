@@ -15,6 +15,11 @@
  *  - fans: [{x, y, w, h, angle, force}] zonas de viento: empujan sin contar rebote
  *  - plataformas type 'conveyor' + speed: cinta transportadora (arrastra en su dirección)
  *  - level.gravity (multiplicador) y level.drag (frenado por segundo): mundo submarino
+ *  - plataformas type 'gate' + open: n  puerta numerada: sólida hasta llevar n rebotes
+ *  - plataformas type 'plus' (cuenta 2 rebotes) y 'minus' (resta 1 rebote)
+ *  - target.move {x, y, period}: copa móvil (jefe)
+ *  - target.cycle [a, b, c] + target.every (s): el número pedido cambia con el tiempo (jefe)
+ *  - level.coins [{x, y}]: gemas que se recogen al pasar (no cuentan como rebote)
  */
 (function (root) {
   'use strict';
@@ -31,7 +36,8 @@
     MIN_DRAG: 22, // por debajo, el lanzamiento se cancela
     DT: 1 / 240,
     // Pérdida de energía por rebote (coeficiente de restitución) según el tipo de superficie
-    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98, conveyor: 0.62 },
+    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98, conveyor: 0.62, gate: 0.7, plus: 0.8, minus: 0.8 },
+    COIN_R: 16,
     BUMPER_KICK: 460, // velocidad mínima de salida de un bumper
     TANGENT_KEEP: 0.9, // velocidad tangencial conservada en cada rebote
     ROLL_FRICTION: 1.6, // frenado al rodar (por segundo)
@@ -106,7 +112,11 @@
   class Simulation {
     constructor(level) {
       this.level = level;
-      this.required = level.bounces;
+      const tg = level.target;
+      this.cycle = tg.cycle && tg.cycle.length ? tg.cycle.slice() : null;
+      this.every = tg.every || 1.6;
+      this.required = this.cycle ? this.cycle[0] : level.bounces;
+      this.maxRequired = this.cycle ? Math.max.apply(null, this.cycle) : this.required;
       this.bodies = [];
       let id = 0;
       for (const p of level.platforms || []) this.bodies.push(makeBody(id++, 'platform', p));
@@ -124,10 +134,13 @@
         return { x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2, ax: Math.cos(a) * (f.force || 2600), ay: Math.sin(a) * (f.force || 2600), def: f };
       });
       this.cup = C.cupGeometry(level.target);
+      this.cupBase = { mouth: Object.assign({}, this.cup.mouth), inner: Object.assign({}, this.cup.inner) };
+      this.cupMove = level.target.move || null;
       for (const r of this.cup.walls) {
-        const b = makeBody(id++, 'cup', { x: r.cx, y: r.cy, w: r.hw * 2, h: r.hh * 2 }, { type: 'cup', counts: false, restitution: 0.55 });
+        const b = makeBody(id++, 'cup', { x: r.cx, y: r.cy, w: r.hw * 2, h: r.hh * 2, move: this.cupMove || undefined }, { type: 'cup', counts: false, restitution: 0.55 });
         this.bodies.push(b); // las paredes del objetivo no cuentan como rebote
       }
+      this.coinDefs = (level.coins || []).map((c) => ({ x: c.x, y: c.y }));
       this.portals = (level.portals || []).map((p) => ({ a: p.a, b: p.b }));
       this.reset();
     }
@@ -146,11 +159,41 @@
       this.nearMiss = 0; // distancia mínima a la boca de la copa (para el "¡Casi!")
       this.nearMissD = Infinity;
       this.cupTouched = false;
+      this.required = this.cycle ? this.cycle[0] : this.level.bounces;
+      this.coins = this.coinDefs.map((c) => ({ x: c.x, y: c.y, taken: false }));
+      this.coinsTaken = 0;
       for (const b of this.bodies) {
         b.lastTouch = -1;
         b.broken = false;
+        b.opened = false;
         placeBody(b, 0);
       }
+      this._placeCup(0);
+    }
+
+    /** Copa móvil: mueve la boca con sus paredes */
+    _placeCup(t) {
+      const m = this.cupMove;
+      const B = this.cupBase;
+      let ox = 0;
+      let oy = 0;
+      if (m) {
+        const s = Math.sin(((2 * Math.PI) / (m.period || 3)) * t + (m.phase || 0));
+        ox = (m.x || 0) * s;
+        oy = (m.y || 0) * s;
+      }
+      const mo = this.cup.mouth;
+      mo.x1 = B.mouth.x1 + ox;
+      mo.x2 = B.mouth.x2 + ox;
+      mo.y = B.mouth.y + oy;
+      this.cup.inner.x = B.inner.x + ox;
+      this.cup.offset = { x: ox, y: oy };
+    }
+
+    /** Número pedido en el instante t (copas con número cambiante) */
+    requiredAt(t) {
+      if (!this.cycle) return this.level.bounces;
+      return this.cycle[Math.floor(t / this.every) % this.cycle.length];
     }
 
     launch(vx, vy) {
@@ -175,6 +218,14 @@
       const live = this.state === 'flying';
       this.t += dt;
       for (const body of this.bodies) if (body.dynamic) placeBody(body, this.t);
+      if (this.cupMove) this._placeCup(this.t);
+      if (this.cycle && live) {
+        const req = this.requiredAt(this.t);
+        if (req !== this.required) {
+          this.required = req;
+          events.push({ type: 'required', required: req });
+        }
+      }
 
       b.vy += this.g * dt;
       if (this.drag) {
@@ -195,13 +246,25 @@
 
       // Portales
       if (this.portals.length) this._portals(events);
+      // Gemas
+      if (live && this.coins.length) {
+        const rr = R + PHYS.COIN_R;
+        for (let i = 0; i < this.coins.length; i++) {
+          const c = this.coins[i];
+          if (!c.taken && (b.x - c.x) * (b.x - c.x) + (b.y - c.y) * (b.y - c.y) < rr * rr) {
+            c.taken = true;
+            this.coinsTaken++;
+            events.push({ type: 'coin', i: i, x: c.x, y: c.y });
+          }
+        }
+      }
 
       let touching = false;
       let ridingDynamic = false;
       // Dos pasadas para resolver bien las esquinas
       for (let pass = 0; pass < 2; pass++) {
         for (const body of this.bodies) {
-          if (body.broken) continue;
+          if (body.broken || body.opened) continue;
           const hit = body.shape === 'circle' ? C.circleCircle(b.x, b.y, R, body.rect.cx, body.rect.cy, body.radius) : C.circleRect(b.x, b.y, R, body.rect);
           if (!hit) continue;
           touching = true;
@@ -253,10 +316,12 @@
 
             if (live && body.counts && isNewContact && this.t - this.lastCountT >= PHYS.COUNT_COOLDOWN) {
               this.lastCountT = this.t;
-              this.bounces++;
+              const delta = body.type === 'plus' ? 2 : body.type === 'minus' ? -1 : 1;
+              this.bounces = Math.max(0, this.bounces + delta);
               events.push({
                 type: 'bounce',
                 count: this.bounces,
+                delta: delta,
                 required: this.required,
                 x: b.x - hit.nx * R,
                 y: b.y - hit.ny * R,
@@ -266,7 +331,14 @@
                 bodyId: body.id,
                 surface: body.type,
               });
-              if (this.bounces > this.required) this._finish(false, 'too_many', events);
+              // Puertas numeradas: se abren al llegar a su número
+              for (const g of this.bodies) {
+                if (g.type === 'gate' && !g.opened && this.bounces >= (g.def.open || 1)) {
+                  g.opened = true;
+                  events.push({ type: 'gate', bodyId: g.id, x: g.rect.cx, y: g.rect.cy });
+                }
+              }
+              if (this.bounces > this.maxRequired) this._finish(false, 'too_many', events);
             } else if (impact > 200) {
               events.push({ type: 'tap', x: b.x, y: b.y, speed: impact, kind: body.kind });
             }
