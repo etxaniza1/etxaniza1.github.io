@@ -6,7 +6,9 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 70 niveles en 14 mundos de 5. Los niveles 65 y 70 son jefes: una copa que se mueve y una copa cuyo número cambia con el tiempo. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
+- **Niveles:** 70 niveles en 14 mundos de 5. Los niveles 65 y 70 son jefes: una copa que se mueve y una copa cuyo número cambia con el tiempo.
+- **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 14 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
+- **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin, cada vez más difíciles, con 3 vidas. Guarda el récord.
 - **Editor (Crear):** coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas y bloques ±; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. El nivel viaja dentro del enlace (`#n=…`), sin servidor.

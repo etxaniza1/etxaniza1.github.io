@@ -148,16 +148,13 @@
 <section id="screen-levels" class="screen panel-screen">
   <header class="screen-head">
     <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
-    <h2>Niveles</h2>
+    <h2>Mapa</h2>
     <div class="chip"><svg class="star-ico"><use href="#i-star"/></svg><span id="levelsStars">0</span></div>
   </header>
-  <div class="levels-body">
-    <div class="world-strip" id="worldStrip" role="tablist" aria-label="Mundos"></div>
-    <div class="world-detail">
-      <div class="wd-head"><b id="wdName"></b><span id="wdDesc"></span><span class="wd-stars" id="wdStars"></span></div>
-      <div class="levels-row" id="levelGrid"></div>
-    </div>
+  <div class="map" id="map" aria-label="Mapa de niveles">
+    <div class="map-inner" id="mapInner"></div>
   </div>
+  <nav class="map-worlds" id="mapWorlds" aria-label="Ir a un mundo"></nav>
 </section>
 
 <!-- ───── COLECCIÓN ───── -->
@@ -261,6 +258,29 @@
     <button class="btn" data-action="replay" data-only="levels">Repetir</button>
     <button class="btn ghost" data-action="levels" data-only="levels">Niveles</button>
     <button class="btn ghost" data-action="menu" data-only="daily challenge custom">Menú</button>
+  </div>
+</div>
+
+<!-- ───── COPA SECRETA ───── -->
+<div id="overlay-secret" class="overlay">
+  <div class="card secret">
+    <div class="secret-ico">★</div>
+    <h2 id="secretTitle">¡Copa secreta!</h2>
+    <p class="result-info" id="secretInfo"></p>
+    <p class="result-sub" id="secretSub"></p>
+    <button class="btn primary" data-action="playSecret">Jugar el nivel oculto</button>
+    <button class="btn" data-action="retry">Seguir en este nivel</button>
+  </div>
+</div>
+
+<!-- ───── LLEGADA A UN MUNDO NUEVO ───── -->
+<div id="overlay-world" class="overlay world-scene">
+  <div class="ws-art"><canvas id="wsCanvas" aria-hidden="true"></canvas></div>
+  <div class="ws-text">
+    <span class="ws-eyebrow" id="wsEyebrow">MUNDO 2</span>
+    <h2 id="wsName">Desierto</h2>
+    <p id="wsDesc"></p>
+    <button class="btn primary" id="wsGo">¡Vamos!</button>
   </div>
 </div>
 

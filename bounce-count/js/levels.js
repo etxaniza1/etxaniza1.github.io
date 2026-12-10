@@ -915,6 +915,100 @@
     l.world = Math.floor(i / 5); // mundos de 5 niveles
   });
 
+  // ───────── Copas secretas y niveles ocultos ─────────
+  // Cada copa secreta está fuera de la ruta normal; entrar en ella abre un nivel oculto.
+  const SECRET_CUPS = {
+    3: { x: 640, y: 150, id: 101 },
+    12: { x: 640, y: 120, id: 102 },
+    27: { x: 1150, y: 220, id: 103 },
+    43: { x: 380, y: 200, id: 104 },
+    63: { x: 760, y: 200, id: 105 },
+  };
+  for (const k of Object.keys(SECRET_CUPS)) LEVELS[k - 1].secret = SECRET_CUPS[k];
+
+  const W2 = [{ x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }];
+  const SECRET_LEVELS = [
+    {
+      id: 101,
+      name: 'Nube escondida',
+      world: 0,
+      from: 3,
+      bounces: 1,
+      hint: '¡Nivel secreto! Islas en las nubes.',
+      ball: { x: 160, y: 200 },
+      target: { x: 1080, y: 330 },
+      platforms: [
+        { x: 1080, y: 426, w: 200, h: 24 },
+        { x: 340, y: 520, w: 200, h: 22, type: 'bouncy' },
+        { x: 700, y: 600, w: 220, h: 22, type: 'bouncy' },
+        { x: 640, y: 260, w: 30, h: 160 },
+      ],
+    },
+    {
+      id: 102,
+      name: 'Ático',
+      world: 2,
+      from: 12,
+      bounces: 4,
+      hint: '¡Nivel secreto! Rampas bajo el tejado.',
+      ball: { x: 160, y: 160 },
+      target: { x: 1120, y: 576 },
+      platforms: [FLOOR].concat(W2, [
+        { x: 640, y: 70, w: 1280, h: 30, angle: 0 },
+        { x: 420, y: 360, w: 300, h: 24, angle: 18 },
+        { x: 860, y: 300, w: 280, h: 24, angle: -20 },
+        { x: 900, y: 560, w: 26, h: 200 },
+      ]),
+    },
+    {
+      id: 103,
+      name: 'Bóveda',
+      world: 5,
+      from: 27,
+      bounces: 4,
+      hint: '¡Nivel secreto! Capas de cristal.',
+      ball: { x: 160, y: 200 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR].concat(W2, [
+        { x: 520, y: 330, w: 420, h: 20, type: 'glass' },
+        { x: 520, y: 470, w: 420, h: 20, type: 'glass' },
+        { x: 860, y: 560, w: 26, h: 220, type: 'glass' },
+      ]),
+      hazards: [{ x: 520, y: 676, w: 300, h: 32 }],
+    },
+    {
+      id: 104,
+      name: 'Corriente secreta',
+      world: 8,
+      from: 43,
+      bounces: 3,
+      hint: '¡Nivel secreto! Viento y bumpers.',
+      ball: { x: 160, y: 560 },
+      target: { x: 1110, y: 300 },
+      platforms: [FLOOR].concat(W2, [{ x: 1110, y: 396, w: 220, h: 24 }]),
+      bumpers: [{ x: 640, y: 200, r: 40 }, { x: 860, y: 460, r: 34 }],
+      fans: [{ x: 400, y: 420, w: 150, h: 480, angle: -90, force: 2500 }],
+    },
+    {
+      id: 105,
+      name: 'Jardín oculto',
+      world: 12,
+      from: 63,
+      bounces: 4,
+      hint: '¡Nivel secreto! Puertas y bloques mágicos.',
+      ball: { x: 160, y: 260 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR].concat(W2, [
+        { x: 560, y: 450, w: 220, h: 24, type: 'plus' },
+        { x: 860, y: 300, w: 200, h: 24, type: 'minus' },
+        { x: 960, y: 500, w: 26, h: 320, type: 'gate', open: 3 },
+      ]),
+    },
+  ];
+  for (const l of SECRET_LEVELS) l.isSecret = true;
+
   BC.LEVELS = LEVELS;
   BC.WORLDS = WORLDS;
+  BC.SECRET_LEVELS = SECRET_LEVELS;
+  BC.secretLevel = (id) => SECRET_LEVELS.find((l) => l.id === id) || null;
 })(typeof window !== 'undefined' ? window : globalThis);

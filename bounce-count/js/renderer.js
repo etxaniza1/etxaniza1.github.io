@@ -572,6 +572,70 @@
     ctx.restore();
   }
 
+  /** Copa secreta: casi invisible hasta que se descubre */
+  function drawSecretCup(ctx, sim) {
+    const sc = sim.secret;
+    const found = BC.Storage && BC.Storage.isSecretFound(sim.level.secret.id);
+    const inn = sc.inner;
+    const T = C.CUP.WALL;
+    const x0 = inn.x - inn.half - T;
+    const x1 = inn.x + inn.half + T;
+    const y0 = sc.mouth.y;
+    const y1 = y0 + inn.depth;
+    const t = R.time;
+    ctx.save();
+    ctx.globalAlpha = found ? 0.95 : 0.22 + 0.1 * Math.sin(t * 2);
+    const g = ctx.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, '#6a2fd6');
+    g.addColorStop(0.4, '#c9a8ff');
+    g.addColorStop(0.6, '#ffe9ff');
+    g.addColorStop(1, '#5a24b8');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + T, y0);
+    ctx.lineTo(x0 + T, y1 - T);
+    ctx.lineTo(x1 - T, y1 - T);
+    ctx.lineTo(x1 - T, y0);
+    ctx.lineTo(x1, y0);
+    ctx.lineTo(x1 - 3, y1 - 8);
+    ctx.quadraticCurveTo(x1 - 5, y1, x1 - 14, y1);
+    ctx.lineTo(x0 + 14, y1);
+    ctx.quadraticCurveTo(x0 + 5, y1, x0 + 3, y1 - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = found ? '#ffd23f' : '#ffffff';
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(found ? '★' : '?', inn.x, y0 + inn.depth * 0.45);
+    ctx.restore();
+    // Destellos que delatan la copa de vez en cuando
+    const k = (t * 0.5) % 1;
+    if (!found && k < 0.25) {
+      const a = Math.sin((k / 0.25) * Math.PI);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(230,210,255,' + (a * 0.9).toFixed(3) + ')';
+      for (const [dx, dy] of [[-30, -8], [24, 6], [2, -22]]) {
+        const sx = inn.x + dx;
+        const sy = y0 + dy;
+        const r = 3 + a * 4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - r * 1.6);
+        ctx.lineTo(sx + r * 0.35, sy - r * 0.35);
+        ctx.lineTo(sx + r * 1.6, sy);
+        ctx.lineTo(sx + r * 0.35, sy + r * 0.35);
+        ctx.lineTo(sx, sy + r * 1.6);
+        ctx.lineTo(sx - r * 0.35, sy + r * 0.35);
+        ctx.lineTo(sx - r * 1.6, sy);
+        ctx.lineTo(sx - r * 0.35, sy - r * 0.35);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   /** Raíl de la copa móvil (jefe) */
   function drawCupRail(ctx, sim) {
     const m = sim.cupMove;
@@ -1601,6 +1665,7 @@
     if (sim.cupMove) drawCupRail(ctx, sim);
     drawCup(ctx, sim, true);
     for (const body of sim.bodies) if (body.kind !== 'cup') drawBody(ctx, body);
+    if (sim.secret) drawSecretCup(ctx, sim);
     // Gemas
     if (sim.coins && BC.Art) sim.coins.forEach((c, i) => !c.taken && BC.Art.drawGem(ctx, c.x, c.y, R.time, i));
 

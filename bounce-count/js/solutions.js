@@ -282,6 +282,26 @@
     "Núcleo": {
       "angle": -31,
       "power": 0.856
+    },
+    "Nube escondida": {
+      "angle": 47.5,
+      "power": 0.686
+    },
+    "Ático": {
+      "angle": -58.5,
+      "power": 0.976
+    },
+    "Bóveda": {
+      "angle": -177.5,
+      "power": 0.886
+    },
+    "Corriente secreta": {
+      "angle": -57.5,
+      "power": 0.876
+    },
+    "Jardín oculto": {
+      "angle": 44,
+      "power": 0.806
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);
