@@ -162,9 +162,9 @@
     },
     {
       key: 'lab', name: 'Laboratorio',
-      sky: ['#061520', '#0c2c3c', '#134a5e'], ground: '#0c1c26', ambient: 'lab', night: true,
-      mat: { kind: 'steel', top: '#5ef0ff', top2: '#2bb6d6', body: '#3a5a6e', body2: '#1c3444', speck: 'rgba(255,255,255,0.12)', dust: '#9ff6ff' },
-      ui: ['#061520', '#5ef0ff'],
+      sky: ['#eaf6fb', '#cfe6f0', '#a9cddd'], ground: '#b9ccd8', ambient: 'lab',
+      mat: { kind: 'lab', top: '#ffffff', top2: '#dfeef5', body: '#e9f2f7', body2: '#b7c9d5', speck: 'rgba(40,80,100,0.15)', dust: '#bff6ff' },
+      ui: ['#2a5a70', '#3fd6ff'],
     },
   ];
 
@@ -327,35 +327,31 @@
         break;
       }
       case 'lab': {
-        // Barrido de holograma y partículas flotantes
+        // El núcleo del reactor late y sus anillos giran; motas de luz flotan
+        const dx = ((BC.Scenery && BC.Scenery.midDx) || 0) * 0.45;
+        const cx = 640 + dx;
+        const cy = 250;
         ctx.globalCompositeOperation = 'lighter';
-        const sy = ((t * 120) % 900) - 90;
-        const g = ctx.createLinearGradient(0, sy - 40, 0, sy + 40);
-        g.addColorStop(0, 'rgba(90,240,255,0)');
-        g.addColorStop(0.5, 'rgba(90,240,255,0.10)');
-        g.addColorStop(1, 'rgba(90,240,255,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-40, sy - 40, 1360, 80);
+        const pul = 0.75 + 0.25 * Math.sin(t * 2.2);
+        glow(ctx, cx, cy, 120, 'rgba(90,220,255,0.45)', pul);
+        ctx.strokeStyle = 'rgba(120,235,255,0.55)';
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          const a0 = t * (0.5 + k * 0.25) * (k % 2 ? -1 : 1) + k;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 70 + k * 16, a0, a0 + 1.6);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 70 + k * 16, a0 + Math.PI, a0 + Math.PI + 1.6);
+          ctx.stroke();
+        }
         for (const p of amb.parts) {
           const x = (p.x % 1280) + Math.sin(t * 0.5 * p.v + p.p) * 20;
-          const y = ((p.y - t * 14 * p.v) % 720 + 720) % 720;
-          ctx.fillStyle = 'rgba(120,240,255,' + (0.25 + 0.35 * Math.abs(Math.sin(t * 2 * p.v + p.p))).toFixed(2) + ')';
-          ctx.fillRect(x, y, 2 + p.s * 2, 2 + p.s * 2);
-        }
-        // Burbujas dentro de los tanques
-        const dx = (BC.Scenery && BC.Scenery.midDx) || 0;
-        ctx.globalCompositeOperation = 'source-over';
-        for (const [tx, col] of [[140, '180,255,200'], [1140, '170,240,255']]) {
-          for (let i = 0; i < 7; i++) {
-            const k = ((t * (0.25 + i * 0.04) + i * 0.37) % 1 + 1) % 1;
-            const by = 640 - k * 330;
-            const bx = tx + dx + Math.sin(t * 3 + i * 2) * 14 + (i - 3) * 8;
-            ctx.strokeStyle = 'rgba(' + col + ',' + (0.8 * Math.sin(k * Math.PI)).toFixed(2) + ')';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(bx, by, 3 + (i % 3) * 2, 0, Math.PI * 2);
-            ctx.stroke();
-          }
+          const y = ((p.y - t * 12 * p.v) % 720 + 720) % 720;
+          ctx.fillStyle = 'rgba(80,200,240,' + (0.15 + 0.3 * Math.abs(Math.sin(t * 2 * p.v + p.p))).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2 + p.s * 1.4, 0, Math.PI * 2);
+          ctx.fill();
         }
         break;
       }
@@ -546,6 +542,30 @@
           ctx.bezierCurveTo(w * 0.3, y - 2, w * 0.6, y + 3, w, y);
           ctx.stroke();
         }
+        break;
+      }
+      case 'lab': {
+        // Panel blanco de laboratorio con juntas y una franja de luz
+        ctx.strokeStyle = 'rgba(70,110,130,0.25)';
+        ctx.lineWidth = 1.2;
+        const step = vertical ? 60 : 80;
+        for (let x = step; x < (vertical ? h : w); x += step) {
+          ctx.beginPath();
+          if (vertical) {
+            ctx.moveTo(0, x);
+            ctx.lineTo(w, x);
+          } else {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(63,214,255,0.85)';
+        if (vertical) ctx.fillRect(w / 2 - 1.5, 8, 3, h - 16);
+        else ctx.fillRect(8, h * 0.58, w - 16, 3);
+        ctx.fillStyle = 'rgba(63,214,255,0.25)';
+        if (vertical) ctx.fillRect(w / 2 - 4, 8, 8, h - 16);
+        else ctx.fillRect(8, h * 0.58 - 3, w - 16, 9);
         break;
       }
       case 'neon':
@@ -1447,7 +1467,133 @@
   };
   let cupStyle = CUP_STYLES.gold;
 
-  function drawCupFront(ctx, cup, required, t, lit) {
+  /**
+   * Cara de la copa («Copi»): mira a la pelota, parpadea y reacciona.
+   * face = {lx, ly (-1..1), mood: idle|wow|happy|sad|worried}
+   */
+  function drawCupFace(ctx, cx, y, t, face) {
+    const mood = face.mood || 'idle';
+    const lx = Math.max(-1, Math.min(1, face.lx || 0));
+    const ly = Math.max(-1, Math.min(1, face.ly || 0));
+    const blinkT = (t + (cx % 7)) % 3.4;
+    const blink = mood === 'idle' && blinkT < 0.14 ? Math.sin((blinkT / 0.14) * Math.PI) : 0;
+    ctx.save();
+    for (const sx of [-1, 1]) {
+      const ex = cx + sx * 15;
+      if (mood === 'sleepy') {
+        // Ojos cerrados de sueño (– –)
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, y - 2, 6, Math.PI * 0.2, Math.PI * 0.8);
+        ctx.stroke();
+        continue;
+      }
+      if (mood === 'happy') {
+        // Ojos cerrados de alegría (^ ^)
+        ctx.strokeStyle = '#3a1d00';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, y + 3, 6, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        continue;
+      }
+      const big = mood === 'wow' ? 1.25 : 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(ex, y, 7.5 * big, 8.5 * big * (1 - blink * 0.9), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60,30,0,0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      if (blink < 0.6) {
+        ctx.fillStyle = '#1d1030';
+        ctx.beginPath();
+        ctx.arc(ex + lx * 2.8, y + ly * 3, 3.6 * big, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex + lx * 2.8 - 1.2, y + ly * 3 - 1.4, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (mood === 'sad' || mood === 'worried') {
+        // Cejas
+        ctx.strokeStyle = '#3a1d00';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (mood === 'sad') {
+          ctx.moveTo(ex - 6 * sx, y - 9);
+          ctx.lineTo(ex + 5 * sx, y - 12);
+        } else {
+          ctx.moveTo(ex - 6 * sx, y - 13);
+          ctx.lineTo(ex + 5 * sx, y - 10);
+        }
+        ctx.stroke();
+      }
+    }
+    // Mejillas
+    ctx.fillStyle = 'rgba(255,110,120,0.35)';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + sx * 26, y + 10, 4.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Boca
+    const my = y + 13;
+    ctx.strokeStyle = '#3a1d00';
+    ctx.fillStyle = '#5a1a20';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (mood === 'wow') {
+      ctx.ellipse(cx, my + 1, 4.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mood === 'happy') {
+      ctx.moveTo(cx - 9, my - 2);
+      ctx.quadraticCurveTo(cx, my + 12, cx + 9, my - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ff7a8a';
+      ctx.beginPath();
+      ctx.ellipse(cx, my + 4, 4, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mood === 'sleepy') {
+      const o = 2.2 + Math.sin(t * 2) * 1.2;
+      ctx.ellipse(cx, my, o, o + 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Zzz que suben
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.45 + i / 3) % 1;
+        ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+        ctx.font = '700 ' + Math.round(13 + k * 12) + 'px Fredoka, system-ui, sans-serif';
+        const zx = cx + 30 + k * 20 + Math.sin(k * 6) * 3;
+        const zy = y - 18 - k * 46;
+        ctx.strokeStyle = 'rgba(40,20,80,0.6)';
+        ctx.lineWidth = 3;
+        ctx.strokeText('z', zx, zy);
+        ctx.fillText('z', zx, zy);
+      }
+      ctx.globalAlpha = 1;
+    } else if (mood === 'sad') {
+      ctx.arc(cx, my + 7, 6, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (mood === 'worried') {
+      ctx.moveTo(cx - 6, my + 2);
+      for (let i = 1; i <= 4; i++) ctx.lineTo(cx - 6 + i * 3, my + 2 + (i % 2 ? -2 : 0));
+      ctx.stroke();
+    } else {
+      ctx.arc(cx, my - 2, 5, Math.PI * 0.2, Math.PI * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCupFront(ctx, cup, required, t, lit, face) {
     const inn = cup.inner;
     const T = BC.Collisions.CUP.WALL;
     const x0 = inn.x - inn.half - T;
@@ -1498,18 +1644,21 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
-    // Medallón con el número
+    // Medallón con el número (más abajo si la copa tiene cara)
     const mx = inn.x;
-    const my = y0 + (inn.depth - T) * 0.55;
+    const hasFace = !!face && inn.depth >= 60;
+    const my = hasFace ? y0 + inn.depth - T - 15 : y0 + (inn.depth - T) * 0.55;
+    const mr = hasFace ? 13.5 : 17;
+    if (hasFace) drawCupFace(ctx, mx, y0 + 15, t, face);
     ctx.fillStyle = lit || '#ffffff';
     ctx.beginPath();
-    ctx.arc(mx, my, 17, 0, Math.PI * 2);
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = CS.medal;
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = CS.text;
-    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    ctx.font = '700 ' + (hasFace ? 18 : 22) + 'px Fredoka, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(required), mx, my + 1);

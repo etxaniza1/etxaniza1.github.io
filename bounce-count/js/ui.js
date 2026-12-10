@@ -6,6 +6,25 @@
   const LOCK_SVG =
     '<svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
   let toastTimer = null;
+  const achQueue = [];
+  let achBusy = false;
+  function nextAch() {
+    const el = document.getElementById('achToast');
+    const a = achQueue.shift();
+    if (!el || !a) {
+      achBusy = false;
+      return;
+    }
+    achBusy = true;
+    el.querySelector('.ach-ico').textContent = a.ico;
+    el.querySelector('.t').textContent = a.name;
+    el.querySelector('em').textContent = '+' + a.coins;
+    el.classList.add('show');
+    setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(nextAch, 380);
+    }, achQueue.length > 3 ? 1300 : 2300);
+  }
 
   const UI = {
     actions: {},
@@ -75,6 +94,13 @@
       document.querySelectorAll('.overlay.show').forEach((o) => o.classList.remove('show'));
     },
     overlayOpen: () => !!document.querySelector('.overlay.show'),
+    /** Etiqueta de repetición (null para ocultar) */
+    replayTag(text) {
+      const el = $('replayTag');
+      if (!el) return;
+      if (text) el.querySelector('b').textContent = text;
+      el.classList.toggle('show', !!text);
+    },
 
     toast(msg, ms) {
       const t = $('toast');
@@ -156,6 +182,132 @@
     },
 
     /** Lista de misiones diarias */
+    /** Pestañas del mapa: 'map' | 'exp' */
+    setMapTab(tab) {
+      document.querySelectorAll('#mapSeg button').forEach((b) => b.classList.toggle('on', b.dataset.seg === tab));
+      $('expedition').hidden = tab !== 'exp';
+      $('map').hidden = tab === 'exp';
+      $('mapWorlds').hidden = tab === 'exp';
+    },
+
+    /** Miniatura de un nivel: escenario del mundo + piezas */
+    drawLevelMini(cv, lv) {
+      const W = 160;
+      const H = 90;
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      const c = cv.getContext('2d');
+      c.scale(dpr, dpr);
+      UI._miniBg = UI._miniBg || {};
+      const w = lv.world || 0;
+      if (!UI._miniBg[w] && BC.Scenery) UI._miniBg[w] = BC.Scenery.thumbnail(w, W, H, dpr);
+      if (UI._miniBg[w]) c.drawImage(UI._miniBg[w], 0, 0, W, H);
+      c.fillStyle = 'rgba(10,6,30,0.28)';
+      c.fillRect(0, 0, W, H);
+      const k = W / 1280;
+      c.save();
+      c.scale(k, k);
+      const rect = (d, col) => {
+        c.save();
+        c.translate(d.x, d.y);
+        if (d.angle) c.rotate((d.angle * Math.PI) / 180);
+        c.fillStyle = col;
+        c.fillRect(-d.w / 2, -d.h / 2, d.w, Math.max(d.h, 14));
+        c.restore();
+      };
+      const col = { bouncy: '#7ff36a', soft: '#ffb3e6', glass: '#a8e9ff', plus: '#38d977', minus: '#ff5a6e', gate: '#ffd23f' };
+      for (const p of lv.platforms || []) rect(p, col[p.type] || '#f4f6ff');
+      for (const h of lv.hazards || []) rect(h, '#ff3b5c');
+      c.fillStyle = '#ff8de0';
+      for (const b of lv.bumpers || []) {
+        c.beginPath();
+        c.arc(b.x, b.y, b.r, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = '#b48bff';
+      for (const p of lv.portals || [])
+        for (const q of [p.a, p.b]) {
+          c.beginPath();
+          c.arc(q.x, q.y, 34, 0, 7);
+          c.fill();
+        }
+      const t = lv.target;
+      c.fillStyle = '#ffc93c';
+      c.fillRect(t.x - 60, t.y, 120, 84);
+      c.fillStyle = '#ff8a2a';
+      c.beginPath();
+      c.arc(lv.ball.x, lv.ball.y, 30, 0, 7);
+      c.fill();
+      c.restore();
+    },
+
+    /** Expediciones: tarjetas con 20 niveles cada una */
+    renderExpedition(o) {
+      const box = $('expedition');
+      box.innerHTML = '';
+      for (const pk of o.packs) {
+        const card = document.createElement('section');
+        card.className = 'exp-pack' + (pk.locked ? ' locked' : '');
+        card.style.setProperty('--hue', pk.hue);
+        card.innerHTML =
+          '<header class="exp-head"><span class="exp-num">' + ['I', 'II', 'III', 'IV'][pk.id] + '</span>' +
+          '<div class="exp-title"><b>' + pk.name + '</b><small>' + (pk.locked ? '🔒 ' + pk.need : pk.desc) + '</small></div>' +
+          '<div class="exp-prog"><span><svg class="star-ico"><use href="#i-star"/></svg>' + pk.stars + '/' + pk.count * 3 + '</span><small>' + pk.done + ' de ' + pk.count + '</small></div></header>' +
+          '<div class="exp-grid"></div>';
+        const grid = card.querySelector('.exp-grid');
+        pk.levels.forEach((lv, i) => {
+          const b = document.createElement('button');
+          b.className = 'exp-lv' + (lv.open ? '' : ' closed') + (lv.stars ? ' done' : '') + (lv.current ? ' current' : '');
+          b.disabled = !lv.open;
+          b.innerHTML = '<canvas></canvas><span class="exp-n">' + (i + 1) + '</span><span class="exp-b">' + lv.level.bounces + '</span>' +
+            '<span class="exp-st">' + [0, 1, 2].map((k) => '<i class="' + (k < lv.stars ? 'on' : '') + '"></i>').join('') + '</span>' +
+            (lv.open ? '' : '<span class="exp-lock"><svg><use href="#i-lock"/></svg></span>');
+          if (lv.open) b.addEventListener('click', () => o.onPick(lv.level.id));
+          grid.appendChild(b);
+          UI.drawLevelMini(b.querySelector('canvas'), lv.level);
+        });
+        box.appendChild(card);
+      }
+      const cur = box.querySelector('.exp-lv.current');
+      if (cur) cur.scrollIntoView({ block: 'center' });
+    },
+
+    renderAchievements() {
+      const A = BC.Achievements;
+      const list = $('achList');
+      list.innerHTML = '';
+      const order = A.LIST.slice().sort((a, b) => {
+        const da = A.isDone(a.id) ? 1 : 0;
+        const db = A.isDone(b.id) ? 1 : 0;
+        if (da !== db) return da - db;
+        return Math.min(1, A.value(b) / b.n) - Math.min(1, A.value(a) / a.n);
+      });
+      for (const a of order) {
+        const done = A.isDone(a.id);
+        const v = Math.min(a.n, Math.max(0, A.value(a)));
+        const row = document.createElement('div');
+        row.className = 'ach-item' + (done ? ' done' : '');
+        row.innerHTML =
+          '<span class="ach-ico">' + a.ico + '</span>' +
+          '<div class="m-txt"><b>' + a.name + '</b><small>' + a.desc + '</small>' +
+          (done ? '' : '<span class="m-bar"><i style="width:' + Math.round((v / a.n) * 100) + '%"></i></span>') +
+          '</div>' +
+          (done ? '<span class="m-ok">✓</span>' : '<span class="ach-rw"><svg><use href="#i-coin"/></svg>' + a.coins + '<small>' + v + '/' + a.n + '</small></span>');
+        list.appendChild(row);
+      }
+      $('achSummary').textContent = A.count() + ' de ' + A.LIST.length + ' conseguidos';
+    },
+    /** Avisos de logro en cola, de uno en uno */
+    achToast(list) {
+      achQueue.push(...list);
+      if (!achBusy) nextAch();
+    },
+    setAchCount(n, total) {
+      const el = $('achNum');
+      if (el) el.textContent = n + '/' + total;
+    },
+
     renderMissions(onClaim) {
       const E = BC.Economy;
       const ms = E.missions();
@@ -826,7 +978,7 @@
           c.translate(100, 70);
           c.scale(1.5, 1.5);
           const cup = { inner: { x: 0, half: 32, depth: 52 }, mouth: { x1: -32, x2: 32, y: 0 } };
-          BC.Art.drawCupFront(c, cup, 3, t, null);
+          BC.Art.drawCupFront(c, cup, 3, t, null, { lx: Math.sin(t), ly: 0.3, mood: Math.floor(t / 2.5) % 3 === 2 ? 'happy' : 'idle' });
           c.restore();
           BC.Art.setCupStyle(BC.Economy.equipped('cup'));
         } else {

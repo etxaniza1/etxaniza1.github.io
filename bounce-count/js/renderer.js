@@ -157,6 +157,7 @@
   R.fxEnter = function (win) {
     const f = R.fx;
     f.cupGlow = 1;
+    if (win) f.cupJoy = 1;
     f.cupColor = win ? COLORS.ok : COLORS.bad;
   };
   R.fxHazard = function (ev) {
@@ -695,6 +696,70 @@
     ctx.restore();
   }
 
+  /** Hacia dónde mira la copa y cómo se siente */
+  function cupFace(sim, y0) {
+    const b = sim.ball;
+    const cx = sim.cup.inner.x;
+    const dx = b.x - cx;
+    const dy = b.y - (y0 + 15);
+    const d = Math.hypot(dx, dy) || 1;
+    let mood = 'idle';
+    if (sim.state === 'aim' && R.idleT > 9) mood = 'sleepy';
+    if (sim.state === 'done' && sim.result) {
+      if (sim.result.win) mood = 'happy';
+      else if (sim.result.reason === 'too_few' || sim.result.reason === 'too_many') mood = 'sad';
+      else mood = 'worried';
+    } else if (sim.state === 'flying') {
+      const m = sim.cup.mouth;
+      if (sim.approachingWin() || (Math.hypot(b.x - (m.x1 + m.x2) / 2, b.y - m.y) < 150 && b.vy > 0)) mood = 'wow';
+    }
+    return { lx: dx / d, ly: dy / d, mood: mood };
+  }
+
+  /** Bocadillo de la copa */
+  R.cupSay = function (text, col) {
+    R.fx.say = { text: text, t: 0, col: col || '#2a1d3e' };
+  };
+  function drawSay(ctx, x, y0) {
+    const s = R.fx.say;
+    if (!s) return;
+    if (s.t > 1.8) {
+      R.fx.say = null;
+      return;
+    }
+    const k = s.t < 0.15 ? s.t / 0.15 : s.t > 1.5 ? 1 - (s.t - 1.5) / 0.3 : 1;
+    const sc = s.t < 0.15 ? 0.6 + 0.5 * k : 1;
+    ctx.save();
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    const w = ctx.measureText(s.text).width + 28;
+    const bx = Math.max(w / 2 + 10, Math.min(1270 - w / 2, x));
+    const by = y0 - 64;
+    ctx.translate(bx, by);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = Math.max(0, k);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(30,20,70,0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const r = 16;
+    ctx.moveTo(-w / 2 + r, -20);
+    ctx.arcTo(w / 2, -20, w / 2, 20, r);
+    ctx.arcTo(w / 2, 20, -w / 2, 20, r);
+    ctx.lineTo(x - bx + 8, 20);
+    ctx.lineTo(x - bx, 34);
+    ctx.lineTo(x - bx - 6, 20);
+    ctx.arcTo(-w / 2, 20, -w / 2, -20, r);
+    ctx.arcTo(-w / 2, -20, w / 2, -20, r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = s.col;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(s.text, 0, 1);
+    ctx.restore();
+  }
+
   function drawCup(ctx, sim, back) {
     const cup = sim.cup;
     const inn = cup.inner;
@@ -707,7 +772,18 @@
     if (BC.Art) {
       if (back) BC.Art.drawCupBack(ctx, cup, f.cupGlow, f.cupColor, R.time, sim.state === 'aim');
       else {
-        BC.Art.drawCupFront(ctx, cup, sim.required, R.time, f.cupGlow > 0.3 ? f.cupColor : null);
+        // Salto de alegría de la copa al ganar
+        const joy = f.cupJoy || 0;
+        ctx.save();
+        if (joy > 0) {
+          const k = Math.sin(joy * Math.PI * 3) * joy;
+          ctx.translate(inn.x, y1);
+          ctx.scale(1 + k * 0.08, 1 - k * 0.1);
+          ctx.translate(-inn.x, -y1);
+        }
+        BC.Art.drawCupFront(ctx, cup, sim.required, R.time, f.cupGlow > 0.3 ? f.cupColor : null, cupFace(sim, y0));
+        ctx.restore();
+        drawSay(ctx, inn.x, y0);
         if (sim.state === 'aim') {
           const by = y0 - 50 + Math.sin(R.time * 4) * 7;
           ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -1601,7 +1677,11 @@
     if (cyc < 0.9) drawFinger(ctx, x, y, cyc > 0.1);
   }
 
+  // Tiempo sin tocar la pantalla mientras se apunta: la copa se duerme
+  R.idleT = 0;
+  if (root.addEventListener) root.addEventListener('pointerdown', () => (R.idleT = 0), true);
   R.render = function (dt, sim, opts) {
+    R.idleT = sim && sim.state === 'aim' && !(opts && opts.aim && opts.aim.active) ? R.idleT + dt : 0;
     opts = opts || {};
     const ctx = R.ctx;
     const f = R.fx;
@@ -1618,6 +1698,8 @@
     // Actualizar efectos
     f.shake = Math.max(0, f.shake - dt * 40);
     f.squash = Math.max(0, f.squash - dt * 6);
+    f.cupJoy = Math.max(0, (f.cupJoy || 0) - dt * 1.2);
+    if (f.say) f.say.t += dt;
     f.cupGlow = sim.state === 'done' && sim.inCup ? Math.max(0.55, f.cupGlow - dt * 0.6) : Math.max(0, f.cupGlow - dt * 1.5);
     for (const body of sim.bodies) {
       body.flash = Math.max(0, (body.flash || 0) - dt * 5);

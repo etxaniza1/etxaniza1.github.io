@@ -34,6 +34,7 @@
     <symbol id="i-gem" viewBox="0 0 24 24"><path d="M12 2.5l7.5 7-7.5 12-7.5-12z" fill="currentColor"/><path d="M12 2.5l3 7-3 3-3-3z" fill="rgba(255,255,255,0.55)"/></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="currentColor"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="currentColor"/><path d="M14 7l3 3" stroke="rgba(0,0,0,0.35)" stroke-width="1.4"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5H4.2v1.6A3.4 3.4 0 0 0 7.6 10M17 5h2.8v1.6a3.4 3.4 0 0 1-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.2h2.8v3.6h-2.8z M7.8 17.6h8.4v2.9H7.8z" fill="currentColor"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g><circle cx="12" cy="15" r="2" fill="currentColor"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7.3 4.5 4.5 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -85,6 +86,8 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="achToast" class="ach-toast" role="status" aria-live="polite"><span class="ach-ico"></span><div><b>¡LOGRO!</b><span class="t"></span><em></em></div></div>
+<button id="replayTag" class="replay-tag" data-action="skipReplay" aria-label="Saltar repetición"><i></i><b>REPETICIÓN</b><span>Toca para saltar</span></button>
 
 <!-- ───── MENÚ PRINCIPAL ───── -->
 <section id="screen-menu" class="screen menu">
@@ -96,6 +99,7 @@
       <div class="chip chip-streak" id="chipStreak"><svg class="flame-ico"><use href="#i-flame"/></svg><span id="streakNum">0</span></div>
       <div class="chip chip-coins" title="Monedas"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
       <button class="chip chip-missions" data-action="missions" id="chipMissions" aria-label="Misiones diarias"><svg><use href="#i-target"/></svg><span id="missionsNum">0/3</span><i class="dot" id="missionsDot"></i></button>
+      <button class="chip chip-ach" data-action="achievements" id="chipAch" aria-label="Logros"><svg><use href="#i-trophy"/></svg><span id="achNum">0</span></button>
     </div>
     <div class="topbar-right">
       <button class="icon-btn ghost" id="btnFull" aria-label="Pantalla completa"><svg><use href="#i-full"/></svg></button>
@@ -148,9 +152,13 @@
 <section id="screen-levels" class="screen panel-screen">
   <header class="screen-head">
     <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
-    <h2>Mapa</h2>
+    <div class="seg" id="mapSeg" role="tablist">
+      <button class="on" data-seg="map" role="tab">Mundos</button>
+      <button data-seg="exp" role="tab">Expedición<i class="dot" id="expDot"></i></button>
+    </div>
     <div class="chip"><svg class="star-ico"><use href="#i-star"/></svg><span id="levelsStars">0</span></div>
   </header>
+  <div class="expedition" id="expedition" hidden></div>
   <div class="map" id="map" aria-label="Mapa de niveles">
     <div class="map-inner" id="mapInner"></div>
   </div>
@@ -219,6 +227,7 @@
     <label class="setting"><span>Vibración</span><input type="checkbox" id="setVibrate"><i class="switch"></i></label>
     <div class="settings-actions">
       <button class="btn" data-action="tutorial">Ver tutorial</button>
+      <button class="btn" data-action="transfer">Pasar mi progreso a otro móvil</button>
       <button class="btn danger" id="btnReset">Borrar progreso</button>
     </div>
     <p class="settings-note">Pulsa en el escenario, arrastra hacia atrás y suelta. La pelota debe rebotar <b>exactamente</b> las veces indicadas antes de entrar en la copa. La copa, los portales y el viento no cuentan; los bumpers y el cristal sí. Las zonas rojas hacen perder. Las puertas con número se abren al llegar a esos rebotes; los bloques verdes suman 2 y los rojos restan 1. Las gemas no cuentan. Tras 3 fallos aparece la pista.</p>
@@ -255,6 +264,10 @@
     <button class="btn primary" data-action="shareLevel" data-only="custom">Compartir nivel</button>
     <button class="btn" data-action="editBack" data-only="custom">Volver al editor</button>
     <button class="btn" data-action="remix" data-only="challenge">Crear mi propio nivel</button>
+    <div class="win-row">
+      <button class="btn small" data-action="watchReplay"><svg><use href="#i-play"/></svg>Ver repetición</button>
+      <button class="btn small" data-action="gif">GIF</button>
+    </div>
     <button class="btn" data-action="replay" data-only="levels">Repetir</button>
     <button class="btn ghost" data-action="levels" data-only="levels">Niveles</button>
     <button class="btn ghost" data-action="menu" data-only="daily challenge custom">Menú</button>
@@ -290,6 +303,31 @@
     <h2>Misiones de hoy</h2>
     <p class="result-sub" id="missionsTimer"></p>
     <div class="mission-list" id="missionList"></div>
+    <button class="btn ghost" data-action="closeOverlay">Cerrar</button>
+  </div>
+</div>
+
+<!-- ───── LOGROS ───── -->
+<div id="overlay-ach" class="overlay">
+  <div class="card ach">
+    <h2>Logros</h2>
+    <p class="result-sub" id="achSummary"></p>
+    <div class="ach-list" id="achList"></div>
+    <button class="btn ghost" data-action="closeOverlay">Cerrar</button>
+  </div>
+</div>
+
+<!-- ───── TRANSFERIR PROGRESO ───── -->
+<div id="overlay-transfer" class="overlay">
+  <div class="card transfer">
+    <h2>Pasar progreso</h2>
+    <p class="result-sub">En este móvil, copia el código. En el otro, abre el juego, ve a Ajustes → Pasar mi progreso y pégalo aquí.</p>
+    <textarea id="transferCode" spellcheck="false" autocomplete="off" rows="4" placeholder="Pega aquí el código BC1-…"></textarea>
+    <div class="win-row">
+      <button class="btn" data-action="copyCode">Copiar mi código</button>
+      <button class="btn primary" data-action="loadCode">Cargar código</button>
+    </div>
+    <p class="result-sub transfer-note">Cargar un código sustituye la partida de este aparato. Las clasificaciones online necesitarían un servidor: este juego funciona sin cuentas y guarda todo en tu móvil.</p>
     <button class="btn ghost" data-action="closeOverlay">Cerrar</button>
   </div>
 </div>
@@ -344,17 +382,20 @@
 <script src="js/art.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/levels.js"></script>
+<script src="js/pack.js"></script>
 <script src="js/solutions.js"></script>
 <script src="js/generator.js"></script>
 <script src="js/skins.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/economy.js"></script>
+<script src="js/achievements.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/gif.js"></script>
 <script src="js/game.js"></script>
 <script>
   // Funciona sin conexión cuando se sirve por http(s) (no con file://)

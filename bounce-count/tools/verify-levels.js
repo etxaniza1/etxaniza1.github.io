@@ -21,13 +21,14 @@ function load() {
   require(js('collisions.js'));
   require(js('physics.js'));
   require(js('levels.js'));
+  require(js('pack.js'));
   return globalThis.BC;
 }
 
 const ANGLE_STEP = 0.5; // grados
 const POWER_STEP = 0.01;
 
-const all = (BC) => BC.LEVELS.concat(BC.SECRET_LEVELS || []);
+const all = (BC) => BC.LEVELS.concat(BC.SECRET_LEVELS || [], BC.PACK_LEVELS || []);
 
 function analyse(BC, n) {
   const level = all(BC)[n - 1];

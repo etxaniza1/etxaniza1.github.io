@@ -60,7 +60,7 @@
       "power": 0.536
     },
     "Ping-pong": {
-      "angle": 32,
+      "angle": 33,
       "power": 0.616
     },
     "Laberinto": {
@@ -100,8 +100,8 @@
       "power": 0.696
     },
     "Batidora": {
-      "angle": 62.5,
-      "power": 0.606
+      "angle": -113.5,
+      "power": 0.366
     },
     "Frágil": {
       "angle": -5.5,
@@ -160,8 +160,8 @@
       "power": 0.886
     },
     "Gran maestro": {
-      "angle": 9,
-      "power": 0.976
+      "angle": -63,
+      "power": 0.416
     },
     "Brisa": {
       "angle": 32.5,
@@ -180,8 +180,8 @@
       "power": 0.616
     },
     "Tornado": {
-      "angle": -4,
-      "power": 0.496
+      "angle": 52.5,
+      "power": 0.666
     },
     "Bumper": {
       "angle": -60.5,
@@ -240,8 +240,8 @@
       "power": 0.896
     },
     "Abismo": {
-      "angle": 129.5,
-      "power": 0.976
+      "angle": -12,
+      "power": 0.646
     },
     "Puerta": {
       "angle": 4,
@@ -284,8 +284,8 @@
       "power": 0.856
     },
     "Nube escondida": {
-      "angle": 47.5,
-      "power": 0.686
+      "angle": 42,
+      "power": 0.646
     },
     "Ático": {
       "angle": -58.5,

@@ -45,7 +45,7 @@
       hint: 'Si cae al vacío, pierdes el intento.',
       ball: { x: 196, y: 288 },
       target: { x: 1102, y: 518 },
-      platforms: [{ x: 391, y: 449, w: 302, h: 24 }, { x: 800, y: 533, w: 267, h: 24 }],
+      platforms: [{ x: 1102, y: 613, w: 150, h: 22 }, { x: 391, y: 449, w: 302, h: 24 }, { x: 800, y: 533, w: 267, h: 24 }],
     },
     // 4
     {
@@ -94,7 +94,7 @@
       hint: 'Las plataformas azules rebotan mucho más.',
       ball: { x: 160, y: 264 },
       target: { x: 1120, y: 302 },
-      platforms: [{ x: 427, y: 647, w: 338, h: 24, type: 'bouncy' }, { x: 836, y: 461, w: 338, h: 24 }],
+      platforms: [{ x: 1120, y: 397, w: 150, h: 22 }, { x: 427, y: 647, w: 338, h: 24, type: 'bouncy' }, { x: 836, y: 461, w: 338, h: 24 }],
     },
     // 9
     {
@@ -179,7 +179,7 @@
       bounces: 2,
       ball: { x: 178, y: 324 },
       target: { x: 640, y: 494 },
-      platforms: [FLOOR, { x: 476, y: 384, w: 24, h: 240 }, { x: 804, y: 384, w: 24, h: 240 }],
+      platforms: [{ x: 640, y: 589, w: 150, h: 22 }, FLOOR, { x: 476, y: 384, w: 24, h: 240 }, { x: 804, y: 384, w: 24, h: 240 }],
     },
     // 16 ─ combinaciones
     {
@@ -211,7 +211,7 @@
       bounces: 3,
       ball: { x: 160, y: 108 },
       target: { x: 1138, y: 350 },
-      platforms: [
+      platforms: [{ x: 1138, y: 445, w: 150, h: 22 }, 
         { x: 15, y: 400, w: 30, h: 560 },
         { x: 300, y: 664, w: 340, h: 20, type: 'bouncy' },
         { x: 676, y: 600, w: 300, h: 20, type: 'bouncy' },
@@ -268,7 +268,7 @@
       bounces: 2,
       ball: { x: 178, y: 264 },
       target: { x: 1138, y: 506 },
-      platforms: [
+      platforms: [{ x: 1138, y: 601, w: 150, h: 22 }, 
         { x: 498, y: 533, w: 284, h: 24, move: { y: 66, period: 2.2 } },
         { x: 853, y: 593, w: 249, h: 24 },
       ],
@@ -310,8 +310,8 @@
         { x: 640, y: 680, w: 533, h: 40 },
         { x: 15, y: 432, w: 30, h: 540 },
         { x: 1265, y: 432, w: 30, h: 540 },
-        { x: 356, y: 412, w: 320, h: 20, spin: -90 },
-        { x: 924, y: 412, w: 320, h: 20, spin: 90 },
+        { x: 356, y: 412, w: 320, h: 20, spin: -60 },
+        { x: 924, y: 412, w: 320, h: 20, spin: 60 },
       ],
       hazards: [{ x: 196, y: 676, w: 356, h: 32 }, { x: 1084, y: 676, w: 356, h: 32 }],
     },
@@ -334,7 +334,7 @@
         FLOOR,
         { x: 15, y: 492, w: 30, h: 336 },
         { x: 1265, y: 492, w: 30, h: 336 },
-        { x: 444, y: 496, w: 889, h: 20, type: 'glass' },
+        { x: 459, y: 496, w: 859, h: 20, type: 'glass' },
       ],
     },
     // 28
@@ -423,10 +423,10 @@
       bounces: 1,
       ball: { x: 196, y: 600 },
       target: { x: 1084, y: 278 },
-      platforms: [
+      platforms: [{ x: 1084, y: 373, w: 150, h: 22 }, 
         FLOOR,
         { x: 15, y: 492, w: 30, h: 336 },
-        { x: 1084, y: 497, w: 356, h: 24 },
+        { x: 1078, y: 497, w: 344, h: 24 },
         { x: 1265, y: 432, w: 30, h: 576 },
       ],
       hazards: [{ x: 711, y: 432, w: 30, h: 240 }],
@@ -509,7 +509,7 @@
     // 40
     {
       name: 'Gran maestro',
-      bounces: 6,
+      bounces: 5,
       ball: { x: 178, y: 132 },
       target: { x: 1067, y: 576 },
       platforms: [
@@ -567,7 +567,7 @@
     // 45
     {
       name: 'Tornado',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 140, y: 240 },
       target: { x: 1120, y: 576 },
       platforms: [FLOOR, { x: 1265, y: 492, w: 30, h: 336 }, { x: 420, y: 420, w: 200, h: 22, angle: 10 }, { x: 860, y: 300, w: 180, h: 22, type: 'bouncy' }],
@@ -607,15 +607,15 @@
       ball: { x: 640, y: 110 },
       target: { x: 640, y: 576 },
       platforms: [
-        { x: 640, y: 680, w: 420, h: 40 },
+        { x: 640, y: 680, w: 520, h: 40 },
         { x: 15, y: 400, w: 30, h: 560 },
         { x: 1265, y: 400, w: 30, h: 560 },
         { x: 200, y: 560, w: 360, h: 22, angle: 18 },
         { x: 1080, y: 560, w: 360, h: 22, angle: -18 },
       ],
       hazards: [
-        { x: 215, y: 676, w: 430, h: 32 },
-        { x: 1065, y: 676, w: 430, h: 32 },
+        { x: 190, y: 676, w: 380, h: 32 },
+        { x: 1090, y: 676, w: 380, h: 32 },
       ],
       bumpers: [
         { x: 400, y: 280, r: 38 },
@@ -784,7 +784,7 @@
     },
     {
       name: 'Abismo',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 140, y: 160 },
       target: { x: 640, y: 576 },
       gravity: 0.55,
@@ -941,7 +941,7 @@
         { x: 1080, y: 426, w: 200, h: 24 },
         { x: 340, y: 520, w: 200, h: 22, type: 'bouncy' },
         { x: 700, y: 600, w: 220, h: 22, type: 'bouncy' },
-        { x: 640, y: 260, w: 30, h: 160 },
+        { x: 640, y: 300, w: 160, h: 24 },
       ],
     },
     {
@@ -986,7 +986,7 @@
       ball: { x: 160, y: 560 },
       target: { x: 1110, y: 300 },
       platforms: [FLOOR].concat(W2, [{ x: 1110, y: 396, w: 220, h: 24 }]),
-      bumpers: [{ x: 640, y: 200, r: 40 }, { x: 860, y: 460, r: 34 }],
+      bumpers: [{ x: 640, y: 200, r: 46 }, { x: 860, y: 460, r: 40 }],
       fans: [{ x: 400, y: 420, w: 150, h: 480, angle: -90, force: 2500 }],
     },
     {

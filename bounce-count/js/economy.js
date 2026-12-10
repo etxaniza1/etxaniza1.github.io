@@ -105,6 +105,10 @@
     get coins() {
       return eco().coins;
     },
+    get earned() {
+      return eco().earned;
+    },
+    ownedCount: () => eco().owned.length,
     add(n, why) {
       if (!n) return 0;
       const e = eco();

@@ -1,0 +1,639 @@
+[
+ {
+  "id": 201,
+  "name": "Remolino dorado",
+  "bounces": 3,
+  "winPct": 4.35,
+  "rel": 25,
+  "extras": [],
+  "world": 5
+ },
+ {
+  "id": 202,
+  "name": "Remolino eléctrico",
+  "bounces": 3,
+  "winPct": 2.27,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 9
+ },
+ {
+  "id": 203,
+  "name": "Zigzag final",
+  "bounces": 1,
+  "winPct": 2.16,
+  "rel": 24,
+  "extras": [
+   "bumper"
+  ],
+  "world": 8
+ },
+ {
+  "id": 204,
+  "name": "Vuelo doble",
+  "bounces": 3,
+  "winPct": 2.1,
+  "rel": 25,
+  "extras": [],
+  "world": 2
+ },
+ {
+  "id": 205,
+  "name": "Eco dorado",
+  "bounces": 4,
+  "winPct": 2.05,
+  "rel": 25,
+  "extras": [],
+  "world": 3
+ },
+ {
+  "id": 206,
+  "name": "Brinco eléctrico",
+  "bounces": 2,
+  "winPct": 1.65,
+  "rel": 25,
+  "extras": [],
+  "world": 7
+ },
+ {
+  "id": 207,
+  "name": "Zigzag secreto",
+  "bounces": 2,
+  "winPct": 1.43,
+  "rel": 23,
+  "extras": [
+   "bumper"
+  ],
+  "world": 0
+ },
+ {
+  "id": 208,
+  "name": "Eco loco",
+  "bounces": 2,
+  "winPct": 1.43,
+  "rel": 25,
+  "extras": [],
+  "world": 11
+ },
+ {
+  "id": 209,
+  "name": "Rebote eléctrico",
+  "bounces": 4,
+  "winPct": 1.39,
+  "rel": 25,
+  "extras": [],
+  "world": 13
+ },
+ {
+  "id": 210,
+  "name": "Brinco dorado",
+  "bounces": 2,
+  "winPct": 1.33,
+  "rel": 23,
+  "extras": [
+   "bumper"
+  ],
+  "world": 9
+ },
+ {
+  "id": 211,
+  "name": "Pirueta perfecto",
+  "bounces": 2,
+  "winPct": 1.26,
+  "rel": 25,
+  "extras": [],
+  "world": 4
+ },
+ {
+  "id": 212,
+  "name": "Carambola dorado",
+  "bounces": 3,
+  "winPct": 1.22,
+  "rel": 25,
+  "extras": [],
+  "world": 13
+ },
+ {
+  "id": 213,
+  "name": "Salto doble",
+  "bounces": 2,
+  "winPct": 1.18,
+  "rel": 25,
+  "extras": [],
+  "world": 0
+ },
+ {
+  "id": 214,
+  "name": "Remolino eléctrico 2",
+  "bounces": 2,
+  "winPct": 1.11,
+  "rel": 22,
+  "extras": [
+   "bumper"
+  ],
+  "world": 3
+ },
+ {
+  "id": 215,
+  "name": "Brinco tranquilo",
+  "bounces": 4,
+  "winPct": 1.07,
+  "rel": 25,
+  "extras": [],
+  "world": 13
+ },
+ {
+  "id": 216,
+  "name": "Zigzag perfecto",
+  "bounces": 3,
+  "winPct": 1.01,
+  "rel": 25,
+  "extras": [],
+  "world": 10
+ },
+ {
+  "id": 217,
+  "name": "Rebote eléctrico 2",
+  "bounces": 3,
+  "winPct": 0.98,
+  "rel": 25,
+  "extras": [],
+  "world": 5
+ },
+ {
+  "id": 218,
+  "name": "Zigzag final 2",
+  "bounces": 3,
+  "winPct": 0.92,
+  "rel": 25,
+  "extras": [],
+  "world": 2
+ },
+ {
+  "id": 219,
+  "name": "Vuelo secreto",
+  "bounces": 3,
+  "winPct": 0.9,
+  "rel": 25,
+  "extras": [],
+  "world": 10
+ },
+ {
+  "id": 220,
+  "name": "Vuelo perfecto",
+  "bounces": 3,
+  "winPct": 0.9,
+  "rel": 25,
+  "extras": [],
+  "world": 8
+ },
+ {
+  "id": 221,
+  "name": "Salto imposible",
+  "bounces": 4,
+  "winPct": 2.5,
+  "rel": 25,
+  "extras": [
+   "bumper",
+   "gate"
+  ],
+  "world": 0
+ },
+ {
+  "id": 222,
+  "name": "Vuelo tranquilo",
+  "bounces": 1,
+  "winPct": 2.12,
+  "rel": 25,
+  "extras": [
+   "gate"
+  ],
+  "world": 10
+ },
+ {
+  "id": 223,
+  "name": "Brinco dorado 2",
+  "bounces": 2,
+  "winPct": 1.43,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 11
+ },
+ {
+  "id": 224,
+  "name": "Remolino doble",
+  "bounces": 3,
+  "winPct": 1.39,
+  "rel": 25,
+  "extras": [
+   "minus"
+  ],
+  "world": 13
+ },
+ {
+  "id": 225,
+  "name": "Carambola loco",
+  "bounces": 3,
+  "winPct": 1.2,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 9
+ },
+ {
+  "id": 226,
+  "name": "Salto eléctrico",
+  "bounces": 4,
+  "winPct": 1.13,
+  "rel": 25,
+  "extras": [
+   "minus"
+  ],
+  "world": 4
+ },
+ {
+  "id": 227,
+  "name": "Vuelo loco",
+  "bounces": 3,
+  "winPct": 1.11,
+  "rel": 23,
+  "extras": [
+   "bumper"
+  ],
+  "world": 8
+ },
+ {
+  "id": 228,
+  "name": "Carambola secreto",
+  "bounces": 4,
+  "winPct": 1.05,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 9
+ },
+ {
+  "id": 229,
+  "name": "Carambola loco 2",
+  "bounces": 2,
+  "winPct": 0.99,
+  "rel": 24,
+  "extras": [
+   "plus"
+  ],
+  "world": 3
+ },
+ {
+  "id": 230,
+  "name": "Rebote doble",
+  "bounces": 2,
+  "winPct": 0.96,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 9
+ },
+ {
+  "id": 231,
+  "name": "Remolino secreto",
+  "bounces": 3,
+  "winPct": 0.86,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 7
+ },
+ {
+  "id": 232,
+  "name": "Vuelo dorado",
+  "bounces": 3,
+  "winPct": 0.86,
+  "rel": 25,
+  "extras": [
+   "plus"
+  ],
+  "world": 6
+ },
+ {
+  "id": 233,
+  "name": "Brinco loco",
+  "bounces": 3,
+  "winPct": 0.86,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 5
+ },
+ {
+  "id": 234,
+  "name": "Zigzag imposible",
+  "bounces": 4,
+  "winPct": 0.81,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 12
+ },
+ {
+  "id": 235,
+  "name": "Giro eléctrico",
+  "bounces": 1,
+  "winPct": 0.79,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 0
+ },
+ {
+  "id": 236,
+  "name": "Brinco doble",
+  "bounces": 2,
+  "winPct": 0.77,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 3
+ },
+ {
+  "id": 237,
+  "name": "Vuelo imposible",
+  "bounces": 2,
+  "winPct": 0.77,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 8
+ },
+ {
+  "id": 238,
+  "name": "Salto imposible 2",
+  "bounces": 1,
+  "winPct": 0.54,
+  "rel": 24,
+  "extras": [
+   "bumper",
+   "minus"
+  ],
+  "world": 8
+ },
+ {
+  "id": 239,
+  "name": "Pirueta dorado",
+  "bounces": 5,
+  "winPct": 0.49,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 10
+ },
+ {
+  "id": 240,
+  "name": "Rebote doble 2",
+  "bounces": 2,
+  "winPct": 0.49,
+  "rel": 24,
+  "extras": [
+   "bumper"
+  ],
+  "world": 1
+ },
+ {
+  "id": 241,
+  "name": "Zigzag doble",
+  "bounces": 4,
+  "winPct": 1.97,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 4
+ },
+ {
+  "id": 242,
+  "name": "Vuelo perfecto 2",
+  "bounces": 4,
+  "winPct": 1.65,
+  "rel": 24,
+  "extras": [
+   "plus"
+  ],
+  "world": 0
+ },
+ {
+  "id": 243,
+  "name": "Rebote eléctrico 3",
+  "bounces": 4,
+  "winPct": 1.09,
+  "rel": 23,
+  "extras": [
+   "bumper",
+   "plus"
+  ],
+  "world": 5
+ },
+ {
+  "id": 244,
+  "name": "Brinco imposible",
+  "bounces": 3,
+  "winPct": 1.09,
+  "rel": 23,
+  "extras": [
+   "bumper"
+  ],
+  "world": 3
+ },
+ {
+  "id": 245,
+  "name": "Salto final",
+  "bounces": 3,
+  "winPct": 0.9,
+  "rel": 25,
+  "extras": [
+   "bumper",
+   "moveCup"
+  ],
+  "world": 10
+ },
+ {
+  "id": 246,
+  "name": "Vuelo perfecto 3",
+  "bounces": 4,
+  "winPct": 0.84,
+  "rel": 24,
+  "extras": [
+   "gate"
+  ],
+  "world": 6
+ },
+ {
+  "id": 247,
+  "name": "Salto perfecto",
+  "bounces": 4,
+  "winPct": 0.64,
+  "rel": 23,
+  "extras": [
+   "bumper"
+  ],
+  "world": 12
+ },
+ {
+  "id": 248,
+  "name": "Salto doble 2",
+  "bounces": 3,
+  "winPct": 0.62,
+  "rel": 25,
+  "extras": [
+   "gate"
+  ],
+  "world": 6
+ },
+ {
+  "id": 249,
+  "name": "Pirueta secreto",
+  "bounces": 2,
+  "winPct": 0.6,
+  "rel": 25,
+  "extras": [
+   "plus",
+   "gate"
+  ],
+  "world": 0
+ },
+ {
+  "id": 250,
+  "name": "Pirueta veloz",
+  "bounces": 4,
+  "winPct": 0.58,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 8
+ },
+ {
+  "id": 251,
+  "name": "Remolino tranquilo",
+  "bounces": 3,
+  "winPct": 0.49,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 7
+ },
+ {
+  "id": 252,
+  "name": "Brinco veloz",
+  "bounces": 3,
+  "winPct": 0.49,
+  "rel": 25,
+  "extras": [
+   "gate"
+  ],
+  "world": 1
+ },
+ {
+  "id": 253,
+  "name": "Brinco tranquilo 2",
+  "bounces": 3,
+  "winPct": 0.39,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 11
+ },
+ {
+  "id": 254,
+  "name": "Carambola veloz",
+  "bounces": 4,
+  "winPct": 0.38,
+  "rel": 25,
+  "extras": [
+   "bumper",
+   "gate"
+  ],
+  "world": 13
+ },
+ {
+  "id": 255,
+  "name": "Carambola dorado 2",
+  "bounces": 1,
+  "winPct": 0.38,
+  "rel": 24,
+  "extras": [
+   "minus"
+  ],
+  "world": 11
+ },
+ {
+  "id": 256,
+  "name": "Zigzag doble 2",
+  "bounces": 5,
+  "winPct": 0.38,
+  "rel": 23,
+  "extras": [
+   "gate"
+  ],
+  "world": 10
+ },
+ {
+  "id": 257,
+  "name": "Remolino dorado 2",
+  "bounces": 4,
+  "winPct": 0.34,
+  "rel": 25,
+  "extras": [
+   "bumper",
+   "gate"
+  ],
+  "world": 11
+ },
+ {
+  "id": 258,
+  "name": "Pirueta loco",
+  "bounces": 2,
+  "winPct": 0.32,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 8
+ },
+ {
+  "id": 259,
+  "name": "Remolino imposible",
+  "bounces": 4,
+  "winPct": 0.28,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 13
+ },
+ {
+  "id": 260,
+  "name": "Pirueta perfecto 2",
+  "bounces": 3,
+  "winPct": 0.24,
+  "rel": 25,
+  "extras": [
+   "bumper"
+  ],
+  "world": 4
+ }
+]
