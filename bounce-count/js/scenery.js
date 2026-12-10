@@ -586,56 +586,174 @@
       cloud(ctx, 440, 260, 0.6, '#ffffff', '#d9e9f7', 0.7);
     },
     far(ctx, v) {
-      hills(ctx, v, { y: 470, amp: 50, freq: 0.004, seed: 31, color: '#8fc6d6' });
-      // Velero
-      ctx.fillStyle = '#ffffff';
+      // Islas lejanas en la bruma, apoyadas en el horizonte
+      ctx.fillStyle = 'rgba(120,175,200,0.75)';
       ctx.beginPath();
-      ctx.moveTo(560, 458);
-      ctx.lineTo(560, 418);
-      ctx.lineTo(585, 456);
+      ctx.moveTo(600, 471);
+      ctx.bezierCurveTo(660, 440, 720, 420, 790, 432);
+      ctx.bezierCurveTo(850, 418, 900, 446, 960, 471);
       ctx.fill();
-      ctx.fillStyle = '#3b5a78';
-      ctx.fillRect(548, 458, 42, 5);
+      ctx.fillStyle = 'rgba(140,190,212,0.7)';
+      ctx.beginPath();
+      ctx.moveTo(v.x0, 471);
+      ctx.bezierCurveTo(v.x0 + 40, 452, 90, 446, 150, 458);
+      ctx.bezierCurveTo(190, 462, 210, 468, 240, 471);
+      ctx.fill();
+      fog(ctx, v, 466, 18, 'rgba(230,248,255,0.55)');
     },
     mid(ctx, v) {
-      // Mar con brillo del horizonte
-      ctx.fillStyle = vg(ctx, 470, 720, ['#4cb5e4', '#1f7fc0', '#155d9c']);
-      ctx.fillRect(v.x0, 470, v.x1 - v.x0, 260);
-      glow(ctx, 250, 480, 300, 'rgba(255,255,230,0.35)');
+      const H = 471; // horizonte
+      // Mar
+      ctx.fillStyle = vg(ctx, H, 650, ['#5ec2ea', '#2b8fcc', '#1767a6']);
+      ctx.fillRect(v.x0, H, v.x1 - v.x0, 260);
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(v.x0, H, v.x1 - v.x0, 1.5);
+      // Reflejo del sol: columna de destellos
+      glow(ctx, 250, H + 10, 260, 'rgba(255,255,230,0.35)');
       const r = rng(32);
-      for (let i = 0; i < 90; i++) {
-        const y = 476 + Math.pow(r(), 1.6) * 180;
-        const x = v.x0 + r() * (v.x1 - v.x0);
-        const w = 10 + (y - 470) * 0.25 + r() * 20;
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.15 + r() * 0.35).toFixed(2) + ')';
-        ctx.fillRect(x, y, w, 1.5 + (y - 470) * 0.008);
+      for (let i = 0; i < 70; i++) {
+        const y = H + 4 + Math.pow(r(), 1.3) * 150;
+        const spread = 26 + (y - H) * 0.7;
+        const x = 250 + (r() - 0.5) * 2 * spread;
+        ctx.fillStyle = 'rgba(255,255,235,' + (0.35 + r() * 0.5).toFixed(2) + ')';
+        ctx.fillRect(x, y, 6 + (y - H) * 0.12, 1.4 + (y - H) * 0.01);
       }
-      // Isla con faro
-      ctx.fillStyle = '#3c7a73';
+      // Olitas
+      for (let i = 0; i < 110; i++) {
+        const y = H + 6 + Math.pow(r(), 1.5) * 160;
+        const x = v.x0 + r() * (v.x1 - v.x0);
+        const w = 8 + (y - H) * 0.22 + r() * 14;
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.1 + r() * 0.25).toFixed(2) + ')';
+        ctx.fillRect(x, y, w, 1.2 + (y - H) * 0.008);
+      }
+      // Velero navegando (apoyado en el agua, con su reflejo y estela)
+      const sx = 590;
+      const sy = H + 22;
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(1020, 478, 170, 46, 0, Math.PI, 0);
+      ctx.moveTo(sx - 4, sy + 6);
+      ctx.lineTo(sx - 4, sy + 46);
+      ctx.lineTo(sx + 26, sy + 8);
       ctx.fill();
-      ctx.fillStyle = '#5d6f7a';
-      ctx.beginPath();
-      ctx.ellipse(1000, 480, 90, 22, 0, Math.PI, 0);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillRect(sx - 70, sy + 4, 46, 1.6);
+      ctx.fillRect(sx - 52, sy + 8, 30, 1.4);
+      ctx.fillStyle = vg(ctx, sy - 70, sy, ['#ffffff', '#e2edf5']);
+      ctx.beginPath(); // vela mayor
+      ctx.moveTo(sx - 2, sy - 6);
+      ctx.lineTo(sx - 2, sy - 74);
+      ctx.quadraticCurveTo(sx + 24, sy - 36, sx + 32, sy - 6);
       ctx.fill();
-      ctx.fillStyle = '#f7f7f7';
-      ctx.fillRect(1050, 360, 26, 92);
+      ctx.fillStyle = '#f2f6fa';
+      ctx.beginPath(); // foque
+      ctx.moveTo(sx - 6, sy - 6);
+      ctx.lineTo(sx - 6, sy - 60);
+      ctx.quadraticCurveTo(sx - 22, sy - 28, sx - 34, sy - 6);
+      ctx.fill();
       ctx.fillStyle = '#e94f4f';
-      ctx.fillRect(1050, 382, 26, 14);
-      ctx.fillRect(1050, 414, 26, 14);
+      ctx.fillRect(sx - 2, sy - 74, 10, 5);
+      ctx.fillStyle = '#5a3a28';
+      ctx.fillRect(sx - 4, sy - 76, 3, 72);
+      ctx.fillStyle = '#2f4f70';
+      ctx.beginPath(); // casco
+      ctx.moveTo(sx - 40, sy - 6);
+      ctx.lineTo(sx + 42, sy - 6);
+      ctx.lineTo(sx + 32, sy + 5);
+      ctx.lineTo(sx - 32, sy + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - 38, sy - 6, 79, 2.4);
+      // Barquito lejano
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(380, H + 2);
+      ctx.lineTo(380, H - 16);
+      ctx.lineTo(390, H + 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(60,90,120,0.7)';
+      ctx.fillRect(372, H + 2, 22, 3);
+      // Isla rocosa con faro y casita
+      const ix = 1030;
+      ctx.fillStyle = 'rgba(30,90,130,0.35)'; // reflejo
+      ctx.beginPath();
+      ctx.ellipse(ix, H + 10, 160, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = vg(ctx, 420, H + 4, ['#7d8a8f', '#55636b']);
+      ctx.beginPath(); // roca
+      ctx.moveTo(ix - 170, H + 4);
+      ctx.bezierCurveTo(ix - 150, 448, ix - 110, 432, ix - 60, 430);
+      ctx.bezierCurveTo(ix - 10, 420, ix + 40, 416, ix + 80, 428);
+      ctx.bezierCurveTo(ix + 130, 436, ix + 160, 456, ix + 172, H + 4);
+      ctx.fill();
+      ctx.fillStyle = '#5fae6e'; // hierba encima
+      ctx.beginPath();
+      ctx.moveTo(ix - 120, 440);
+      ctx.bezierCurveTo(ix - 80, 424, ix - 20, 418, ix + 30, 418);
+      ctx.bezierCurveTo(ix + 80, 420, ix + 120, 432, ix + 140, 446);
+      ctx.bezierCurveTo(ix + 90, 438, ix + 30, 432, ix - 20, 434);
+      ctx.bezierCurveTo(ix - 60, 436, ix - 100, 440, ix - 120, 440);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; // espuma en la base
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ix - 176, H + 4);
+      ctx.quadraticCurveTo(ix, H + 10, ix + 178, H + 4);
+      ctx.stroke();
+      // Casita del farero
+      ctx.fillStyle = '#f4efe6';
+      ctx.fillRect(ix - 70, 400, 46, 24);
+      ctx.fillStyle = '#c9483f';
+      ctx.beginPath();
+      ctx.moveTo(ix - 76, 402);
+      ctx.lineTo(ix - 47, 384);
+      ctx.lineTo(ix - 18, 402);
+      ctx.fill();
+      ctx.fillStyle = '#4a6a8a';
+      ctx.fillRect(ix - 58, 408, 9, 9);
+      // Faro troncocónico con franjas
+      const lx = ix + 20;
+      const stripe = (y0, y1, col) => {
+        const w0 = 15 - (424 - y0) * 0.045;
+        const w1 = 15 - (424 - y1) * 0.045;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(lx - w0, y0);
+        ctx.lineTo(lx - w1, y1);
+        ctx.lineTo(lx + w1, y1);
+        ctx.lineTo(lx + w0, y0);
+        ctx.fill();
+      };
+      for (let k = 0; k < 5; k++) stripe(424 - k * 22, 424 - (k + 1) * 22, k % 2 ? '#e94f4f' : '#f7f7f7');
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(lx + 2, 314, 9, 110);
+      ctx.fillStyle = '#2f3a44';
+      ctx.fillRect(lx - 13, 308, 26, 6);
       ctx.fillStyle = '#ffe680';
-      ctx.fillRect(1054, 344, 18, 16);
-      glow(ctx, 1063, 352, 60, 'rgba(255,240,150,0.6)');
+      ctx.fillRect(lx - 8, 292, 16, 16);
+      glow(ctx, lx, 300, 70, 'rgba(255,240,150,0.55)');
       ctx.fillStyle = '#e94f4f';
       ctx.beginPath();
-      ctx.moveTo(1046, 344);
-      ctx.lineTo(1063, 326);
-      ctx.lineTo(1080, 344);
+      ctx.moveTo(lx - 12, 292);
+      ctx.lineTo(lx, 278);
+      ctx.lineTo(lx + 12, 292);
       ctx.fill();
-      // Espuma en la orilla
-      const pts = hills(ctx, v, { y: 628, amp: 12, freq: 0.012, seed: 33, grad: ['#fbe7b5', '#e7c98c'], rim: 'rgba(255,255,255,0.95)', rimW: 4 });
-      void pts;
+      // Orilla: arena mojada, espuma doble y arena seca
+      const wet = hills(ctx, v, { y: 622, amp: 10, freq: 0.011, seed: 34, color: 'rgba(255,255,255,0.55)' });
+      void wet;
+      hills(ctx, v, { y: 630, amp: 11, freq: 0.012, seed: 33, grad: ['#d9bd84', '#c8a66b'] });
+      hills(ctx, v, { y: 646, amp: 12, freq: 0.009, seed: 35, grad: ['#fbe7b5', '#efd197'], rim: 'rgba(255,255,255,0.9)', rimW: 3 });
+      // Conchas y estrella de mar en la arena
+      const q = rng(36);
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = q() < 0.5 ? 'rgba(255,245,230,0.9)' : 'rgba(240,190,150,0.8)';
+        ctx.beginPath();
+        ctx.ellipse(v.x0 + q() * (v.x1 - v.x0), 650 + q() * 60, 3, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     },
     near(ctx, v) {
       palm(ctx, v.x0 + 120, 720, 1.2, '#7a5232', '#2f9e6a', '#278a5c');
@@ -644,10 +762,49 @@
       ctx.scale(-1, 1);
       palm(ctx, 0, 720, 1.05, '#7a5232', '#2f9e6a', '#278a5c');
       ctx.restore();
-      ctx.fillStyle = '#6b7f88';
+      // Sombrilla de rayas y toalla
+      const ux = v.x1 - 300;
+      ctx.fillStyle = 'rgba(120,80,40,0.25)';
       ctx.beginPath();
-      ctx.ellipse(v.x1 - 170, 712, 60, 30, 0, Math.PI, 0);
+      ctx.ellipse(ux + 10, 704, 70, 10, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#e8e2d6';
+      ctx.fillRect(ux - 2, 600, 4, 108);
+      // Cúpula con gajos y borde festoneado
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(ux, 632, 70, 44, 0, Math.PI, 0);
+      for (let k = 6; k > 0; k--) ctx.arc(ux - 70 + (k - 0.5) * (140 / 6), 632, 140 / 12, 0, Math.PI);
+      ctx.closePath();
+      ctx.clip();
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = k % 2 ? '#ffffff' : '#ff5d6c';
+        ctx.beginPath();
+        ctx.moveTo(ux, 586);
+        ctx.lineTo(ux - 70 + k * (140 / 6), 650);
+        ctx.lineTo(ux - 70 + (k + 1) * (140 / 6), 650);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(120,20,40,0.18)';
+      ctx.fillRect(ux - 70, 620, 140, 30);
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ux, 586, 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Estrella de mar
+      ctx.fillStyle = '#ff9a6b';
+      ctx.save();
+      ctx.translate(v.x0 + 300, 708);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rad = i % 2 ? 6 : 15;
+        ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad * 0.6);
+      }
+      ctx.fill();
+      ctx.restore();
     },
   };
 
@@ -766,8 +923,8 @@
     },
     mid(ctx, v) {
       const r = rng(52);
-      const gears = [];
-      // Disposición fija (independiente del tamaño de pantalla) para que los engranajes animados encajen
+      const chims = [];
+      // Disposición fija (independiente del tamaño de pantalla) para que el humo salga de las chimeneas
       let x = -460;
       while (x < 1760) {
         const w = 150 + r() * 150;
@@ -784,6 +941,7 @@
           ctx.fillRect(cx, top - 92, 22, 6);
           ctx.fillStyle = '#4a2418';
           ctx.fillRect(cx - 3, top - 124, 28, 6);
+          chims.push([cx + 11, top - 126]);
         }
         // Nave
         ctx.fillStyle = vg(ctx, top, 660, ['#a0583c', '#6e3828']);
@@ -811,20 +969,38 @@
         const nw = Math.floor((w - 24) / 28);
         const wx0 = x + (w - (nw * 28 - 14)) / 2;
         for (let i = 0; i < nw; i++) ctx.fillRect(wx0 + i * 28, top + 22, 14, 18);
-        // Engranaje montado en la fachada (lo anima la capa ambiental)
+        // Portón de carga con persiana y franja de seguridad
         if (h > 150 && r() < 0.75) {
-          const gr = Math.min(32, w * 0.16);
-          const gx = x + w * (0.28 + r() * 0.44);
-          const gy = top + 58 + gr;
-          gears.push([gx, gy, gr]);
-          ctx.fillStyle = 'rgba(40,18,10,0.45)';
+          const dw = Math.min(110, w * 0.42);
+          const dx = x + w * (0.22 + r() * 0.3);
+          const dh = 74;
+          ctx.fillStyle = '#4a2418';
+          ctx.fillRect(dx - 6, 660 - dh - 10, dw + 12, dh + 10);
+          ctx.fillStyle = vg(ctx, 660 - dh, 660, ['#8d6a55', '#5d4434']);
+          ctx.fillRect(dx, 660 - dh, dw, dh);
+          ctx.fillStyle = 'rgba(30,14,8,0.35)';
+          for (let ly = 660 - dh + 7; ly < 660; ly += 7) ctx.fillRect(dx, ly, dw, 2);
+          ctx.save();
           ctx.beginPath();
-          ctx.arc(gx + 3, gy + 4, gr + 6, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.rect(dx - 6, 660 - dh - 10, dw + 12, 8);
+          ctx.clip();
+          for (let k = -2; k < dw / 8 + 2; k++) {
+            ctx.fillStyle = k % 2 ? '#2b1610' : '#f2b233';
+            ctx.beginPath();
+            ctx.moveTo(dx - 6 + k * 10, 660 - dh - 2);
+            ctx.lineTo(dx + 4 + k * 10, 660 - dh - 10);
+            ctx.lineTo(dx + 14 + k * 10, 660 - dh - 10);
+            ctx.lineTo(dx + 4 + k * 10, 660 - dh - 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          // Tubería por la fachada
           ctx.fillStyle = '#5e3022';
-          ctx.beginPath();
-          ctx.arc(gx, gy, gr * 0.3, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(x + w - 26, top + 6, 9, h);
+          ctx.fillStyle = 'rgba(255,210,170,0.25)';
+          ctx.fillRect(x + w - 25, top + 6, 2, h);
+          ctx.fillStyle = '#4a2418';
+          for (let py = top + 30; py < 660; py += 46) ctx.fillRect(x + w - 29, py, 15, 5);
         }
         // Depósito sobre el tejado
         if (r() < 0.4 && !hasChim) {
@@ -840,7 +1016,7 @@
         }
         x += w + 10 + r() * 30;
       }
-      SC.factory.gearSpots = gears;
+      SC.factory.chimneys = chims;
     },
     near(ctx, v) {
       ctx.fillStyle = '#3d2018';
@@ -1427,17 +1603,53 @@
     far(ctx, v) {
       // Arrecife lejano y arco de roca
       hills(ctx, v, { y: 560, amp: 70, freq: 0.006, seed: 402, color: 'rgba(20,90,130,0.55)' });
-      ctx.fillStyle = 'rgba(18,80,118,0.6)';
-      ctx.beginPath();
-      ctx.moveTo(880, 600);
-      ctx.lineTo(900, 420);
-      ctx.quadraticCurveTo(990, 330, 1080, 420);
-      ctx.lineTo(1100, 600);
-      ctx.lineTo(1050, 600);
-      ctx.lineTo(1040, 450);
-      ctx.quadraticCurveTo(990, 395, 940, 450);
-      ctx.lineTo(930, 600);
-      ctx.fill();
+      // Arco de roca con capas y bordes iluminados
+      {
+        const rock = (alpha) => {
+          ctx.beginPath();
+          ctx.moveTo(860, 610);
+          ctx.bezierCurveTo(870, 520, 880, 440, 920, 400);
+          ctx.bezierCurveTo(960, 352, 1040, 350, 1080, 398);
+          ctx.bezierCurveTo(1112, 440, 1120, 530, 1130, 610);
+          ctx.lineTo(1062, 610);
+          ctx.bezierCurveTo(1060, 520, 1050, 456, 1000, 446);
+          ctx.bezierCurveTo(950, 452, 942, 520, 936, 610);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(22,84,120,' + alpha + ')';
+          ctx.fill();
+        };
+        rock(0.75);
+        ctx.save();
+        ctx.clip();
+        const lg = ctx.createLinearGradient(880, 360, 1120, 600);
+        lg.addColorStop(0, 'rgba(120,220,230,0.22)');
+        lg.addColorStop(0.5, 'rgba(120,220,230,0)');
+        lg.addColorStop(1, 'rgba(0,20,40,0.25)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(850, 340, 300, 280);
+        ctx.strokeStyle = 'rgba(10,50,80,0.35)';
+        ctx.lineWidth = 2;
+        for (const [ax, ay, bx2, by2] of [[900, 470, 930, 520], [1090, 450, 1070, 500], [1100, 540, 1112, 580], [960, 392, 990, 410]]) {
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo((ax + bx2) / 2 + 6, (ay + by2) / 2);
+          ctx.lineTo(bx2, by2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(150,230,240,0.35)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(880, 470);
+        ctx.bezierCurveTo(890, 430, 930, 380, 980, 368);
+        ctx.stroke();
+        // Rocas pequeñas al lado
+        ctx.fillStyle = 'rgba(22,84,120,0.6)';
+        ctx.beginPath();
+        ctx.ellipse(1170, 600, 50, 34, 0, Math.PI, 0);
+        ctx.ellipse(820, 604, 40, 26, 0, Math.PI, 0);
+        ctx.fill();
+      }
       // Bosque de kelp lejano
       ctx.strokeStyle = 'rgba(30,110,100,0.55)';
       ctx.lineWidth = 5;
@@ -1454,34 +1666,185 @@
     },
     mid(ctx, v) {
       hills(ctx, v, { y: 640, amp: 30, freq: 0.007, seed: 404, grad: ['#d9c08a', '#a8895a'], rim: 'rgba(255,250,210,0.5)' });
-      // Barco hundido (escorado, con el mástil roto)
-      ctx.save();
-      ctx.translate(250, 600);
-      ctx.rotate(-0.12);
-      ctx.fillStyle = '#3b2a22';
-      ctx.beginPath();
-      ctx.moveTo(-170, -70);
-      ctx.lineTo(150, -70);
-      ctx.lineTo(190, -110);
-      ctx.lineTo(160, 10);
-      ctx.lineTo(-140, 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(160,220,230,0.18)';
-      ctx.fillRect(-170, -70, 330, 5);
-      ctx.fillStyle = '#1f1612';
-      for (let i = 0; i < 5; i++) {
-        ctx.beginPath();
-        ctx.arc(-110 + i * 55, -36, 8, 0, Math.PI * 2);
+      // Barco hundido: casco de madera escorado y medio enterrado, mástil roto con vela hecha jirones
+      {
+        const bx = 250;
+        const by = 618;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(-0.1);
+        // Mástil trasero caído sobre la arena
+        ctx.save();
+        ctx.translate(-150, -60);
+        ctx.rotate(-1.05);
+        ctx.fillStyle = '#3a3a3e';
+        ctx.fillRect(-5, -150, 10, 150);
+        ctx.restore();
+        // Casco
+        const hull = () => {
+          ctx.beginPath();
+          ctx.moveTo(-200, -86);
+          ctx.lineTo(150, -86);
+          ctx.quadraticCurveTo(196, -96, 226, -132); // proa levantada
+          ctx.quadraticCurveTo(214, -40, 150, 6);
+          ctx.lineTo(-170, 6);
+          ctx.quadraticCurveTo(-206, -30, -200, -86);
+          ctx.closePath();
+        };
+        ctx.fillStyle = vg(ctx, -130, 10, ['#5b4a43', '#3b302f', '#262126']);
+        hull();
         ctx.fill();
+        ctx.save();
+        hull();
+        ctx.clip();
+        // Tablones
+        ctx.strokeStyle = 'rgba(20,16,20,0.55)';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 7; k++) {
+          ctx.beginPath();
+          ctx.moveTo(-210, -74 + k * 12);
+          ctx.quadraticCurveTo(40, -70 + k * 13, 230, -118 + k * 18);
+          ctx.stroke();
+        }
+        // Luz que cae desde arriba
+        ctx.fillStyle = 'rgba(170,240,240,0.16)';
+        ctx.fillRect(-210, -88, 460, 14);
+        // Agujero en el casco
+        ctx.fillStyle = '#120f16';
+        ctx.beginPath();
+        ctx.moveTo(-40, -50);
+        ctx.lineTo(-10, -66);
+        ctx.lineTo(18, -54);
+        ctx.lineTo(30, -26);
+        ctx.lineTo(6, -6);
+        ctx.lineTo(-30, -14);
+        ctx.lineTo(-52, -30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#6a5850';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+        // Barandilla de cubierta
+        ctx.strokeStyle = '#4a3c38';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-196, -100);
+        ctx.lineTo(150, -100);
+        ctx.quadraticCurveTo(190, -108, 214, -140);
+        ctx.stroke();
+        for (let k = -190; k <= 140; k += 22) {
+          ctx.beginPath();
+          ctx.moveTo(k, -100);
+          ctx.lineTo(k, -86);
+          ctx.stroke();
+        }
+        // Ojos de buey con aro de latón
+        for (const ox of [-150, -100, 70, 118]) {
+          ctx.fillStyle = '#8a7346';
+          ctx.beginPath();
+          ctx.arc(ox, -46, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1a2a36';
+          ctx.beginPath();
+          ctx.arc(ox, -46, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(160,230,240,0.45)';
+          ctx.beginPath();
+          ctx.arc(ox - 2, -48, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Percebes y algas pegadas
+        const q = rng(407);
+        ctx.fillStyle = 'rgba(210,220,200,0.55)';
+        for (let k = 0; k < 26; k++) {
+          ctx.beginPath();
+          ctx.arc(-180 + q() * 360, -10 - q() * 22, 1.5 + q() * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Mástil principal roto con verga y vela hecha jirones
+        ctx.save();
+        ctx.translate(-30, -100);
+        ctx.rotate(0.28);
+        ctx.fillStyle = vg(ctx, -230, 0, ['#4a3c38', '#2e2628']);
+        ctx.fillRect(-6, -230, 12, 230);
+        ctx.fillStyle = '#2e2628';
+        ctx.beginPath(); // punta astillada
+        ctx.moveTo(-6, -230);
+        ctx.lineTo(-2, -246);
+        ctx.lineTo(2, -234);
+        ctx.lineTo(6, -250);
+        ctx.lineTo(6, -230);
+        ctx.fill();
+        ctx.fillRect(-60, -176, 120, 7); // verga
+        ctx.fillStyle = 'rgba(220,226,214,0.55)';
+        ctx.beginPath();
+        ctx.moveTo(-56, -169);
+        ctx.lineTo(54, -169);
+        ctx.quadraticCurveTo(62, -130, 46, -96);
+        ctx.lineTo(34, -112);
+        ctx.lineTo(24, -92);
+        ctx.lineTo(10, -118);
+        ctx.lineTo(-6, -98);
+        ctx.lineTo(-18, -124);
+        ctx.lineTo(-34, -104);
+        ctx.quadraticCurveTo(-52, -132, -56, -169);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(120,30,30,0.35)';
+        ctx.fillRect(-50, -160, 98, 10);
+        // Cofa
+        ctx.fillStyle = '#3a2f2e';
+        ctx.fillRect(-16, -206, 32, 8);
+        ctx.restore();
+        ctx.restore();
+        // Arena amontonada contra el casco
+        ctx.fillStyle = vg(ctx, 590, 650, ['#d9c08a', '#c0a26c']);
+        ctx.beginPath();
+        ctx.moveTo(20, 660);
+        ctx.quadraticCurveTo(110, 600, 220, 616);
+        ctx.quadraticCurveTo(330, 596, 470, 660);
+        ctx.fill();
+        // Algas que crecen junto al barco
+        ctx.lineCap = 'round';
+        for (const [kx, kh, col] of [[96, 90, '#2f8f5a'], [112, 60, '#3fae6a'], [410, 110, '#2f8f5a'], [426, 76, '#3fae6a']]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(kx, 636);
+          for (let yy = 636; yy > 636 - kh; yy -= 12) ctx.lineTo(kx + Math.sin(yy * 0.06 + kx) * 6, yy);
+          ctx.stroke();
+        }
+        // Cofre del tesoro entreabierto
+        const cx = 470;
+        const cy = 636;
+        glow(ctx, cx, cy - 18, 70, 'rgba(255,220,120,0.45)');
+        ctx.fillStyle = '#6b3f22';
+        ctx.fillRect(cx - 26, cy - 24, 52, 26);
+        ctx.fillStyle = '#ffd25a';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 24, 22, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff1a8';
+        for (const [gx, gy] of [[-10, -27], [6, -29], [14, -24], [-2, -22]]) {
+          ctx.beginPath();
+          ctx.arc(cx + gx, cy + gy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.save();
+        ctx.translate(cx - 26, cy - 24);
+        ctx.rotate(-0.55);
+        ctx.fillStyle = '#7d4a28';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(52, 0);
+        ctx.quadraticCurveTo(52, -20, 26, -22);
+        ctx.quadraticCurveTo(0, -20, 0, 0);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#c9963a';
+        ctx.fillRect(cx - 26, cy - 14, 52, 4);
+        ctx.fillRect(cx - 4, cy - 18, 8, 10);
       }
-      ctx.fillStyle = '#4a352a';
-      ctx.save();
-      ctx.translate(-20, -70);
-      ctx.rotate(0.5);
-      ctx.fillRect(-5, -150, 10, 150);
-      ctx.restore();
-      ctx.restore();
       // Corales
       const coral = (x, y, s, col) => {
         ctx.strokeStyle = col;
@@ -1576,156 +1939,362 @@
   };
 
   // ───────────── Templo ─────────────
+  /** Cerezo: tronco con ramas y copa de racimos con luz arriba y sombra abajo */
   function sakura(ctx, x, y, s, r) {
-    ctx.strokeStyle = '#5a3a3a';
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 7 * s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    // Sombra en el suelo
+    ctx.fillStyle = 'rgba(40,30,40,0.22)';
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x - 8 * s, y - 40 * s, x + 4 * s, y - 70 * s);
+    ctx.ellipse(4, 2, 56, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Tronco y ramas
+    ctx.strokeStyle = '#4a2f33';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-6, -30, 8, -48, 2, -74);
     ctx.stroke();
-    ctx.lineWidth = 3.5 * s;
-    for (const [dx, dy] of [[-34, -78], [30, -88], [0, -100]]) {
+    ctx.lineWidth = 6;
+    for (const [a, b, c, d] of [[2, -60, -40, -92], [2, -66, 44, -98], [1, -72, -6, -118], [0, -46, 30, -70]]) {
       ctx.beginPath();
-      ctx.moveTo(x + 2 * s, y - 60 * s);
-      ctx.lineTo(x + dx * s, y + dy * s);
+      ctx.moveTo(a, b);
+      ctx.quadraticCurveTo((a + c) / 2 + 6, (b + d) / 2 + 6, c, d);
       ctx.stroke();
     }
-    for (const [dx, dy, rad, col] of [[-36, -86, 30, '#f7a8c4'], [30, -96, 32, '#f7a8c4'], [0, -112, 30, '#ffc4d8'], [-12, -80, 26, '#ffd6e4'], [18, -74, 22, '#f394b6']]) {
-      ctx.fillStyle = col;
+    // Copa: racimos
+    const blobs = [];
+    for (let i = 0; i < 26; i++) {
+      const a = r() * Math.PI * 2;
+      const rr = Math.sqrt(r());
+      blobs.push([Math.cos(a) * 64 * rr, -100 + Math.sin(a) * 36 * rr, 15 + r() * 12]);
+    }
+    blobs.sort((p, q) => p[1] - q[1]);
+    for (const [bx, by, br] of blobs) {
+      ctx.fillStyle = '#e2789c';
       ctx.beginPath();
-      ctx.arc(x + dx * s, y + dy * s, rad * s, 0, Math.PI * 2);
+      ctx.arc(bx + 2, by + 4, br, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    for (let i = 0; i < 10; i++) {
+    for (const [bx, by, br] of blobs) {
+      const g = ctx.createRadialGradient(bx - br * 0.4, by - br * 0.5, 1, bx, by, br);
+      g.addColorStop(0, '#ffe3ee');
+      g.addColorStop(0.55, '#ffb6cf');
+      g.addColorStop(1, '#f190b3');
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x + (r() - 0.5) * 80 * s, y - (70 + r() * 50) * s, 2.5 * s, 0, Math.PI * 2);
+      ctx.arc(bx, by, br * 0.92, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Flores sueltas
+    for (let i = 0; i < 34; i++) {
+      ctx.fillStyle = r() < 0.5 ? '#ffffff' : '#ffd1e1';
+      ctx.beginPath();
+      ctx.arc((r() - 0.5) * 130, -100 + (r() - 0.5) * 76, 1.6 + r() * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
+
+  /** Tejado japonés con aleros curvados hacia arriba */
+  function jpRoof(ctx, cx, y, w, h, col, edge) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2 - 14, y - 10);
+    ctx.quadraticCurveTo(cx - w / 2 + 6, y, cx - w / 2 + 22, y);
+    ctx.lineTo(cx + w / 2 - 22, y);
+    ctx.quadraticCurveTo(cx + w / 2 - 6, y, cx + w / 2 + 14, y - 10);
+    ctx.quadraticCurveTo(cx + w / 2 - 10, y - h * 0.5, cx + w * 0.18, y - h);
+    ctx.lineTo(cx - w * 0.18, y - h);
+    ctx.quadraticCurveTo(cx - w / 2 + 10, y - h * 0.5, cx - w / 2 - 14, y - 10);
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2 - 14, y - 10);
+    ctx.quadraticCurveTo(cx - w / 2 + 6, y, cx - w / 2 + 22, y);
+    ctx.lineTo(cx + w / 2 - 22, y);
+    ctx.quadraticCurveTo(cx + w / 2 - 6, y, cx + w / 2 + 14, y - 10);
+    ctx.stroke();
+  }
+
+  /** Farol de piedra (tōrō) */
+  function toro(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    const stone = vg(ctx, -120, 0, ['#9a95a6', '#5f5a6b']);
+    ctx.fillStyle = 'rgba(30,20,30,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = stone;
+    ctx.fillRect(-26, -10, 52, 10); // base
+    ctx.fillRect(-8, -58, 16, 48); // fuste
+    ctx.fillRect(-22, -66, 44, 9); // plataforma
+    ctx.fillRect(-16, -96, 32, 30); // caja de luz
+    // Luz
+    ctx.fillStyle = '#ffd97a';
+    ctx.fillRect(-9, -90, 18, 18);
+    glow(ctx, 0, -81, 70, 'rgba(255,200,110,0.55)');
+    ctx.fillStyle = '#5f5a6b';
+    ctx.fillRect(-1.5, -90, 3, 18);
+    // Tejadillo
+    ctx.fillStyle = '#6d687a';
+    ctx.beginPath();
+    ctx.moveTo(-34, -94);
+    ctx.quadraticCurveTo(-22, -98, -14, -112);
+    ctx.lineTo(14, -112);
+    ctx.quadraticCurveTo(22, -98, 34, -94);
+    ctx.lineTo(30, -100);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#7d788a';
+    ctx.beginPath();
+    ctx.arc(0, -116, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   SC.temple = {
     sky(ctx, v) {
-      glow(ctx, 880, 470, 360, 'rgba(255,170,120,0.45)');
-      ctx.fillStyle = '#ffd9a8';
+      // Sol grande del atardecer, bajo, detrás de las montañas
+      glow(ctx, 930, 360, 420, 'rgba(255,170,130,0.45)');
+      glow(ctx, 930, 360, 150, 'rgba(255,225,180,0.75)');
+      const g = ctx.createLinearGradient(0, 290, 0, 430);
+      g.addColorStop(0, '#fff1cf');
+      g.addColorStop(1, '#ffb889');
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(880, 470, 70, 0, Math.PI * 2);
+      ctx.arc(930, 360, 72, 0, Math.PI * 2);
       ctx.fill();
-      glow(ctx, 880, 470, 120, 'rgba(255,230,190,0.6)');
-      for (const [x, y, w] of [[300, 180, 260], [760, 250, 340], [1080, 160, 200]]) {
-        ctx.fillStyle = 'rgba(255,200,210,0.35)';
+      // Franjas de nube estilo ukiyo-e
+      const band = (x, y, w, c1, c2) => {
+        ctx.fillStyle = c1;
         ctx.beginPath();
-        ctx.ellipse(x, y, w / 2, 9, 0, 0, Math.PI * 2);
+        ctx.moveTo(x - w / 2, y);
+        ctx.quadraticCurveTo(x - w / 2 + 20, y - 14, x - w / 4, y - 12);
+        ctx.quadraticCurveTo(x - w / 8, y - 26, x + w / 10, y - 16);
+        ctx.quadraticCurveTo(x + w / 4, y - 24, x + w / 2 - 30, y - 8);
+        ctx.quadraticCurveTo(x + w / 2, y - 4, x + w / 2 + 10, y);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = 'rgba(120,60,120,0.18)';
+        ctx.fillStyle = c2;
+        ctx.fillRect(x - w / 2 - 30, y - 1, w + 60, 4);
+      };
+      band(280, 190, 300, 'rgba(255,210,220,0.45)', 'rgba(255,190,200,0.4)');
+      band(840, 250, 380, 'rgba(255,200,190,0.5)', 'rgba(255,170,170,0.45)');
+      band(1130, 150, 220, 'rgba(255,215,225,0.35)', 'rgba(255,200,210,0.3)');
+      band(980, 380, 260, 'rgba(255,190,170,0.55)', 'rgba(255,160,140,0.5)');
+      // Bandada de grullas
+      ctx.strokeStyle = 'rgba(60,30,70,0.55)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      for (const [bx, by, bs] of [[620, 150, 1], [652, 166, 0.8], [600, 172, 0.85], [680, 186, 0.7]]) {
         ctx.beginPath();
-        ctx.ellipse(x + 20, y + 8, w / 2.4, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(bx - 12 * bs, by - 3 * bs);
+        ctx.quadraticCurveTo(bx - 5 * bs, by - 8 * bs, bx, by);
+        ctx.quadraticCurveTo(bx + 5 * bs, by - 8 * bs, bx + 12 * bs, by - 3 * bs);
+        ctx.stroke();
       }
     },
     far(ctx, v) {
-      // Monte nevado
-      ctx.fillStyle = vg(ctx, 260, 600, ['#7a5b9c', '#a06c9a']);
+      // Cordillera lejana en la bruma
+      hills(ctx, v, { y: 520, amp: 60, freq: 0.004, seed: 505, color: 'rgba(170,110,160,0.55)' });
+      // Monte Fuji: ladera con luz a la izquierda y sombra a la derecha
+      const L = 40;
+      const R = 860;
+      const P = 450;
+      const top = 250;
+      ctx.fillStyle = vg(ctx, top, 600, ['#8d6fb0', '#b07fa6', '#c98fa0']);
       ctx.beginPath();
-      ctx.moveTo(60, 600);
-      ctx.lineTo(380, 300);
-      ctx.quadraticCurveTo(420, 270, 460, 300);
-      ctx.lineTo(820, 600);
+      ctx.moveTo(L, 600);
+      ctx.bezierCurveTo(240, 470, 360, 300, P - 40, top + 4);
+      ctx.quadraticCurveTo(P, top - 6, P + 40, top + 4);
+      ctx.bezierCurveTo(540, 300, 660, 470, R, 600);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,240,250,0.92)';
+      ctx.fillStyle = 'rgba(70,40,100,0.22)';
       ctx.beginPath();
-      ctx.moveTo(330, 347);
-      ctx.lineTo(380, 300);
-      ctx.quadraticCurveTo(420, 270, 460, 300);
-      ctx.lineTo(512, 349);
-      ctx.lineTo(486, 340);
-      ctx.lineTo(462, 362);
-      ctx.lineTo(440, 340);
-      ctx.lineTo(414, 366);
-      ctx.lineTo(392, 342);
-      ctx.lineTo(366, 360);
-      ctx.closePath();
+      ctx.moveTo(P + 4, top);
+      ctx.quadraticCurveTo(P + 20, top - 2, P + 40, top + 4);
+      ctx.bezierCurveTo(540, 300, 660, 470, R, 600);
+      ctx.lineTo(P + 60, 600);
+      ctx.bezierCurveTo(P + 40, 450, P + 30, 330, P + 4, top);
       ctx.fill();
-      hills(ctx, v, { y: 560, amp: 40, freq: 0.006, seed: 501, color: 'rgba(110,70,130,0.75)' });
-      fog(ctx, v, 560, 70, 'rgba(255,190,200,0.35)');
+      // Nieve con lenguas que bajan
+      ctx.fillStyle = vg(ctx, top, 360, ['#ffffff', '#f2e6f6']);
+      ctx.beginPath();
+      ctx.moveTo(P - 40, top + 4);
+      ctx.quadraticCurveTo(P, top - 6, P + 40, top + 4);
+      ctx.bezierCurveTo(P + 70, top + 30, P + 90, top + 60, P + 104, top + 82);
+      // Borde inferior ondulado: lenguas redondeadas de distinta longitud
+      const tongues = [[104, 82], [88, 112], [74, 86], [58, 128], [40, 90], [22, 136], [4, 94], [-14, 124], [-32, 88], [-50, 116], [-66, 84], [-82, 100], [-96, 76]];
+      let prev = [104, 82];
+      for (let k = 1; k < tongues.length; k++) {
+        const [dx, dy] = tongues[k];
+        const deep = dy > prev[1];
+        const mx = (prev[0] + dx) / 2;
+        if (deep) ctx.bezierCurveTo(P + prev[0] - 2, top + prev[1] + 6, P + dx + 5, top + dy + 6, P + dx, top + dy);
+        else ctx.bezierCurveTo(P + mx + 4, top + prev[1] - 4, P + mx, top + dy + 4, P + dx, top + dy);
+        prev = tongues[k];
+      }
+      ctx.bezierCurveTo(P - 84, top + 56, P - 66, top + 28, P - 40, top + 4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(150,120,190,0.35)';
+      ctx.beginPath();
+      ctx.moveTo(P + 6, top);
+      ctx.quadraticCurveTo(P + 24, top - 2, P + 40, top + 4);
+      ctx.bezierCurveTo(P + 70, top + 30, P + 90, top + 60, P + 104, top + 82);
+      ctx.lineTo(P + 58, top + 128);
+      ctx.lineTo(P + 22, top + 136);
+      ctx.quadraticCurveTo(P + 14, top + 60, P + 6, top);
+      ctx.fill();
+      // Lago al pie con el reflejo del monte
+      ctx.fillStyle = vg(ctx, 560, 640, ['#c58aa8', '#9d6f9e']);
+      ctx.fillRect(v.x0, 572, v.x1 - v.x0, 80);
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.translate(0, 572 * 2);
+      ctx.scale(1, -1);
+      ctx.fillStyle = '#7a5a9c';
+      ctx.beginPath();
+      ctx.moveTo(L + 120, 572);
+      ctx.bezierCurveTo(300, 520, 380, 420, P, 380);
+      ctx.bezierCurveTo(520, 420, 600, 520, R - 120, 572);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,230,210,0.5)';
+      for (let i = 0; i < 18; i++) ctx.fillRect(860 + ((i * 53) % 140), 580 + i * 3.2, 30 + ((i * 17) % 40), 1.6);
+      fog(ctx, v, 566, 34, 'rgba(255,200,210,0.45)');
     },
     mid(ctx, v) {
-      const pts = hills(ctx, v, { y: 640, amp: 22, freq: 0.008, seed: 502, grad: ['#6e8f5a', '#4c6b40'], rim: 'rgba(255,220,200,0.5)' });
-      // Pagoda de cinco tejados
-      const px = 1040;
+      const pts = hills(ctx, v, { y: 636, amp: 14, freq: 0.006, seed: 502, grad: ['#7d9a5e', '#506c44'], rim: 'rgba(255,215,190,0.55)', rimW: 3 });
+      // Pagoda de cinco pisos
+      const px = 1050;
       const pb = yAt(pts, px) + 4;
-      ctx.fillStyle = '#4a2a24';
-      ctx.fillRect(px - 50, pb - 16, 100, 16);
+      ctx.fillStyle = '#5a5060';
+      ctx.fillRect(px - 62, pb - 14, 124, 14);
+      ctx.fillStyle = '#6d6274';
+      ctx.fillRect(px - 54, pb - 22, 108, 8);
+      let y = pb - 22;
       for (let i = 0; i < 5; i++) {
-        const w = 90 - i * 13;
-        const y = pb - 16 - i * 40;
-        ctx.fillStyle = '#b8342b';
-        ctx.fillRect(px - w / 2 + 10, y - 30, w - 20, 30);
-        ctx.fillStyle = 'rgba(255,220,170,0.75)';
-        ctx.fillRect(px - 6, y - 24, 12, 18);
-        ctx.fillStyle = '#2e2433';
-        ctx.beginPath();
-        ctx.moveTo(px - w / 2 - 22, y - 26);
-        ctx.quadraticCurveTo(px - w / 2, y - 34, px - w / 2 + 6, y - 42);
-        ctx.lineTo(px + w / 2 - 6, y - 42);
-        ctx.quadraticCurveTo(px + w / 2, y - 34, px + w / 2 + 22, y - 26);
-        ctx.lineTo(px + w / 2 + 8, y - 34);
-        ctx.lineTo(px - w / 2 - 8, y - 34);
-        ctx.closePath();
-        ctx.fill();
+        const w = 96 - i * 11;
+        const bh = 30 - i;
+        // Cuerpo: paredes rojas, vigas y puerta con luz
+        ctx.fillStyle = vg(ctx, y - bh, y, ['#c43a2f', '#9c2a22']);
+        ctx.fillRect(px - w / 2, y - bh, w, bh);
+        ctx.fillStyle = '#f1e3cf';
+        ctx.fillRect(px - w / 2 + 6, y - bh + 6, w / 2 - 18, bh - 12);
+        ctx.fillRect(px + 12, y - bh + 6, w / 2 - 18, bh - 12);
+        ctx.fillStyle = 'rgba(255,205,130,0.95)';
+        ctx.fillRect(px - 7, y - bh + 6, 14, bh - 6);
+        ctx.fillStyle = 'rgba(60,20,20,0.35)';
+        ctx.fillRect(px - w / 2, y - bh, w, 3);
+        // Balcón en el primer piso
+        if (i === 0) {
+          ctx.fillStyle = '#7a2a22';
+          ctx.fillRect(px - w / 2 - 8, y - 8, w + 16, 4);
+        }
+        y -= bh;
+        jpRoof(ctx, px, y + 2, w + 54 - i * 4, 22, '#3a3346', '#c9b49a');
+        y -= 20;
       }
-      ctx.strokeStyle = '#2e2433';
-      ctx.lineWidth = 3;
+      // Remate (sōrin) con anillos
+      ctx.fillStyle = '#c9a25a';
+      ctx.fillRect(px - 2.5, y - 62, 5, 64);
+      for (let k = 0; k < 7; k++) ctx.fillRect(px - 7 + k * 0.4, y - 10 - k * 7, 14 - k * 0.8, 3);
       ctx.beginPath();
-      ctx.moveTo(px, pb - 16 - 5 * 40 + 2);
-      ctx.lineTo(px, pb - 16 - 5 * 40 - 34);
-      ctx.stroke();
-      // Torii
-      const tx = 300;
+      ctx.arc(px, y - 66, 5, 0, Math.PI * 2);
+      ctx.fill();
+      // Torii sobre escalones de piedra
+      const tx = 290;
       const tb = yAt(pts, tx) + 6;
-      ctx.fillStyle = '#d23b2e';
-      ctx.fillRect(tx - 62, tb - 130, 12, 130);
-      ctx.fillRect(tx + 50, tb - 130, 12, 130);
-      ctx.fillRect(tx - 70, tb - 112, 140, 10);
+      ctx.fillStyle = '#8f8899';
+      ctx.fillRect(tx - 92, tb - 6, 184, 10);
+      ctx.fillRect(tx - 80, tb - 13, 160, 8);
+      const red = vg(ctx, tb - 170, tb, ['#e8483a', '#b5291f']);
       ctx.fillStyle = '#2e2433';
+      ctx.fillRect(tx - 66, tb - 20, 20, 10);
+      ctx.fillRect(tx + 46, tb - 20, 20, 10);
+      ctx.fillStyle = red;
+      ctx.beginPath(); // pilares ligeramente inclinados
+      ctx.moveTo(tx - 64, tb - 18);
+      ctx.lineTo(tx - 58, tb - 160);
+      ctx.lineTo(tx - 46, tb - 160);
+      ctx.lineTo(tx - 48, tb - 18);
+      ctx.moveTo(tx + 64, tb - 18);
+      ctx.lineTo(tx + 58, tb - 160);
+      ctx.lineTo(tx + 46, tb - 160);
+      ctx.lineTo(tx + 48, tb - 18);
+      ctx.fill();
+      ctx.fillRect(tx - 78, tb - 132, 156, 10); // nuki
+      ctx.fillRect(tx - 6, tb - 156, 12, 24); // gakuzuka
+      ctx.fillStyle = '#2e2433';
+      ctx.fillRect(tx - 9, tb - 152, 18, 16);
+      ctx.fillStyle = '#e2c27a';
+      ctx.fillRect(tx - 5, tb - 149, 10, 10);
+      ctx.fillStyle = red; // shimaki
+      ctx.fillRect(tx - 84, tb - 166, 168, 9);
+      ctx.fillStyle = '#2b2230'; // kasagi curvado
       ctx.beginPath();
-      ctx.moveTo(tx - 90, tb - 136);
-      ctx.quadraticCurveTo(tx, tb - 128, tx + 90, tb - 136);
-      ctx.lineTo(tx + 84, tb - 146);
-      ctx.quadraticCurveTo(tx, tb - 140, tx - 84, tb - 146);
+      ctx.moveTo(tx - 104, tb - 180);
+      ctx.quadraticCurveTo(tx, tb - 164, tx + 104, tb - 180);
+      ctx.lineTo(tx + 98, tb - 170);
+      ctx.quadraticCurveTo(tx, tb - 158, tx - 98, tb - 170);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#d23b2e';
-      ctx.fillRect(tx - 80, tb - 134, 160, 8);
+      ctx.strokeStyle = 'rgba(255,200,180,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(tx - 102, tb - 179);
+      ctx.quadraticCurveTo(tx, tb - 163, tx + 102, tb - 179);
+      ctx.stroke();
       // Cerezos
       const r = rng(503);
-      for (const x of [520, 690, 820, 1190]) sakura(ctx, x, yAt(pts, x) + 4, 0.75 + r() * 0.3, r);
-    },
-    near(ctx, v) {
-      hills(ctx, v, { y: 704, amp: 10, freq: 0.01, seed: 504, grad: ['#3e5a34', '#2a3f24'] });
-      // Farolillos de piedra
-      for (const x of [v.x0 + 90, v.x1 - 100]) {
-        ctx.fillStyle = '#5e5a66';
-        ctx.fillRect(x - 6, 640, 12, 70);
-        ctx.fillRect(x - 20, 700, 40, 12);
-        ctx.fillRect(x - 18, 616, 36, 26);
-        ctx.fillStyle = '#ffd27a';
-        ctx.fillRect(x - 10, 622, 20, 14);
-        glow(ctx, x, 629, 50, 'rgba(255,200,110,0.55)');
-        ctx.fillStyle = '#4a4652';
+      for (const [x, sc] of [[520, 0.95], [700, 0.8], [850, 0.7], [1220, 0.9], [130, 0.75]]) sakura(ctx, x, yAt(pts, x) + 4, sc, r);
+      // Pétalos caídos en la hierba
+      const q = rng(506);
+      for (let i = 0; i < 70; i++) {
+        const x = v.x0 + q() * (v.x1 - v.x0);
+        const y0 = yAt(pts, x) + 6 + q() * 30;
+        ctx.fillStyle = q() < 0.5 ? 'rgba(255,190,215,0.85)' : 'rgba(255,225,235,0.8)';
         ctx.beginPath();
-        ctx.moveTo(x - 30, 618);
-        ctx.lineTo(x, 596);
-        ctx.lineTo(x + 30, 618);
+        ctx.ellipse(x, y0, 3, 1.6, q() * 3, 0, Math.PI * 2);
         ctx.fill();
       }
+    },
+    near(ctx, v) {
+      hills(ctx, v, { y: 704, amp: 8, freq: 0.01, seed: 504, grad: ['#4a6a3c', '#2f4426'] });
+      // Camino de piedras
+      ctx.fillStyle = '#8f8899';
+      for (let i = 0; i < 9; i++) {
+        const x = 230 + i * 120;
+        ctx.beginPath();
+        ctx.ellipse(x, 708 + (i % 2) * 3, 34, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      toro(ctx, v.x0 + 86, 716, 1);
+      toro(ctx, v.x1 - 90, 716, 1);
       // Bambú en el borde izquierdo
       for (let i = 0; i < 4; i++) {
-        const x = v.x0 + 14 + i * 16;
-        ctx.fillStyle = i % 2 ? '#4f8a3c' : '#5fa046';
-        ctx.fillRect(x, 300 + i * 30, 10, 420);
-        ctx.fillStyle = 'rgba(30,60,20,0.6)';
-        for (let y = 330 + i * 30; y < 720; y += 52) ctx.fillRect(x - 1, y, 12, 3);
+        const x = v.x0 + 10 + i * 17;
+        ctx.fillStyle = vg(ctx, 0, 720, i % 2 ? ['#5d9a44', '#3d6e2e'] : ['#77b553', '#4b843a']);
+        ctx.fillRect(x, 240 + i * 34, 10, 480);
+        ctx.fillStyle = 'rgba(25,55,20,0.55)';
+        for (let yy = 280 + i * 34; yy < 720; yy += 56) ctx.fillRect(x - 1, yy, 12, 3);
+        ctx.fillStyle = '#5c9a40';
+        for (let yy = 300 + i * 34; yy < 600; yy += 112) {
+          ctx.save();
+          ctx.translate(x + 10, yy);
+          ctx.rotate(-0.5 + (i % 2) * 0.3);
+          ctx.beginPath();
+          ctx.ellipse(16, 0, 18, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
     },
   };
@@ -2144,5 +2713,5 @@
     return c;
   }
 
-  BC.Scenery = { draw, bake, thumbnail, keys: Object.keys(SC), gearSpots: () => SC.factory.gearSpots || [] };
+  BC.Scenery = { draw, bake, thumbnail, keys: Object.keys(SC), chimneys: () => SC.factory.chimneys || [] };
 })(typeof window !== 'undefined' ? window : globalThis);

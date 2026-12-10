@@ -140,6 +140,8 @@
       stars: Storage.totalStars(),
       bestStreak: data.daily.bestStreak,
       endlessBest: data.endless.best,
+      packDone: Storage.packDone ? Storage.packDone() : 0,
+      ach: data.ach ? Object.keys(data.ach).length : 0,
       // Mundos con todos sus niveles completados
       worldsDone: (BC.WORLDS || []).map((_, wi) => {
         const ls = (BC.LEVELS || []).filter((l) => l.world === wi);

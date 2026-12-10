@@ -21,7 +21,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Tiro limpio:** si la pelota entra sin tocar el borde de la copa, aparece «¡LIMPIO!» y da monedas extra.
 - **Monedas:** se ganan al superar niveles (20 la primera vez), con gemas nuevas (10), tiros limpios (15), el desafío diario (40), la supervivencia y las misiones.
 - **Misiones diarias:** 3 cada día (por ejemplo «Rompe 3 cristales»), más un premio si se completan todas.
-- **Tienda:** bolas, 9 estelas, 6 efectos de victoria y 8 copas.
+- **Tienda:** 43 bolas, 15 estelas, 8 efectos de victoria y 14 copas. Las bolas de la colección «Maravillas» (gatito, pecera, bola mágica, Tierra, mini sol, huevo de dragón…) se ganan con logros, estrellas y niveles de Expedición.
 - **Logros:** 37 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
 
 ## La copa, repeticiones y GIF

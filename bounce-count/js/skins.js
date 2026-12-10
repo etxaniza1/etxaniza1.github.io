@@ -47,11 +47,25 @@
     S('clock', 'Reloj', 'rare', '#ffffff', '#f1efe8', '#b8b2a0', '240,235,220', 'clock', { stars: 165 }),
     S('plasma', 'Plasma', 'epic', '#e6fdff', '#38bdf8', '#1e1b6b', '140,240,255', 'plasma', { stars: 172 }),
     S('blackhole', 'Agujero negro', 'legend', '#2a1a4a', '#120a26', '#000000', '255,170,90', 'blackhole', { stars: 180 }),
+    // Colección «Maravillas» (Expedición, logros y estrellas altas)
+    S('cat', 'Gatito', 'rare', '#ffe2b8', '#ffa64d', '#d46a17', '255,190,120', 'cat', { ach: 8 }),
+    S('yarn', 'Ovillo', 'rare', '#ffd6e8', '#ff86b6', '#c2407a', '255,150,200', 'yarn', { ach: 16 }),
+    S('aquarium', 'Pecera', 'epic', '#eafcff', '#9be3ff', '#3aa0d8', '150,230,255', 'aquarium', { pack: 10 }),
+    S('snowglobe', 'Bola mágica', 'epic', '#f4fbff', '#cfe9ff', '#7fb2e0', '220,240,255', 'snowglobe', { stars: 200 }),
+    S('crystal', 'Bola de cristal', 'epic', '#f3e8ff', '#b78cff', '#5a2ca0', '200,160,255', 'crystalball', { ach: 25 }),
+    S('earth', 'Planeta Tierra', 'legend', '#9fe0ff', '#2f8fdc', '#123d7a', '130,200,255', 'earth', { pack: 40 }),
+    S('sun', 'Mini Sol', 'legend', '#fffbe0', '#ffc531', '#ff7a14', '255,190,60', 'sun', { stars: 260 }),
+    S('dragonegg', 'Huevo de dragón', 'legend', '#3fd6b0', '#127a6a', '#06302c', '255,150,60', 'dragonegg', { pack: 60 }),
   ];
 
   // Aspectos con animación propia
-  const ANIMATED = ['ocean', 'lava', 'galaxy', 'neon', 'eye', 'disco', 'gold', 'circuit', 'rainbow', 'bubble', 'diamond', 'calendar', 'phoenix', 'nugget', 'jelly', 'heart', 'clock', 'plasma', 'blackhole'];
-  for (const s of SKINS) s.anim = ANIMATED.includes(s.id);
+  const ANIMATED = ['cat', 'yarn', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg', 'ocean', 'lava', 'galaxy', 'neon', 'eye', 'disco', 'gold', 'circuit', 'rainbow', 'bubble', 'diamond', 'calendar', 'phoenix', 'nugget', 'jelly', 'heart', 'clock', 'plasma', 'blackhole'];
+  // Aspectos que no giran con la bola (tienen «arriba»)
+  const UPRIGHT = ['cat', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg'];
+  for (const s of SKINS) {
+    s.anim = ANIMATED.includes(s.id) || ANIMATED.includes(s.pattern);
+    s.upright = UPRIGHT.includes(s.pattern);
+  }
 
   function unlockText(s) {
     const u = s.unlock;
@@ -62,6 +76,8 @@
     }
     if (u.streak) return 'racha diaria de ' + u.streak;
     if (u.endless) return 'fase ' + u.endless + ' en supervivencia';
+    if (u.pack) return u.pack + ' niveles de Expedición';
+    if (u.ach) return u.ach + ' logros';
     return '';
   }
 
@@ -72,6 +88,8 @@
     if (u.world) return !!(stats.worldsDone && stats.worldsDone[u.world - 1]);
     if (u.streak) return stats.bestStreak >= u.streak;
     if (u.endless) return stats.endlessBest >= u.endless;
+    if (u.pack) return (stats.packDone || 0) >= u.pack;
+    if (u.ach) return (stats.ach || 0) >= u.ach;
     return false;
   }
 
