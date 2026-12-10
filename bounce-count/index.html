@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bounce Count">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 50 niveles, 10 mundos, desafío diario y supervivencia.">
+<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 70 niveles, 14 mundos, desafío diario, supervivencia, tienda y editor de niveles.">
 <meta property="og:title" content="BOUNCE COUNT">
-<meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 50 niveles, 10 mundos, desafío diario y supervivencia.">
+<meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 70 niveles, 14 mundos, desafío diario, supervivencia y editor de niveles.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://etxaniza1.github.io/bounce-count/">
 <meta property="og:image" content="https://etxaniza1.github.io/bounce-count/assets/og.jpg">
@@ -29,6 +29,11 @@
 <!-- Iconos (se reutilizan con <use>) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#ffc93c" stroke="#c9780c" stroke-width="1.6"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#c9780c" stroke-width="1.4"/><path d="M9.6 8.2l1.8-1.1" stroke="#fff6d0" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M12 2.5l7.5 7-7.5 12-7.5-12z" fill="currentColor"/><path d="M12 2.5l3 7-3 3-3-3z" fill="rgba(255,255,255,0.55)"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z" fill="currentColor"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="currentColor"/><path d="M14 7l3 3" stroke="rgba(0,0,0,0.35)" stroke-width="1.4"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g><circle cx="12" cy="15" r="2" fill="currentColor"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7.3 4.5 4.5 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -62,6 +67,7 @@
       <span class="c-num"><span id="cNow">0</span><span class="c-sep">/</span><span id="cReq">1</span></span>
     </div>
     <div id="pips" class="pips"></div>
+    <div id="gems" class="gems"></div>
   </div>
   <div class="hud-right">
     <button class="icon-btn" id="btnRestart" aria-label="Reiniciar intento"><svg><use href="#i-retry"/></svg></button>
@@ -88,6 +94,8 @@
     <div class="topbar-left">
       <div class="chip"><svg class="star-ico"><use href="#i-star"/></svg><span id="menuStars">0</span><span class="dim">/<span id="menuStarsMax">150</span></span></div>
       <div class="chip chip-streak" id="chipStreak"><svg class="flame-ico"><use href="#i-flame"/></svg><span id="streakNum">0</span></div>
+      <div class="chip chip-coins" title="Monedas"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
+      <button class="chip chip-missions" data-action="missions" id="chipMissions" aria-label="Misiones diarias"><svg><use href="#i-target"/></svg><span id="missionsNum">0/3</span><i class="dot" id="missionsDot"></i></button>
     </div>
     <div class="topbar-right">
       <button class="icon-btn ghost" id="btnFull" aria-label="Pantalla completa"><svg><use href="#i-full"/></svg></button>
@@ -125,7 +133,8 @@
       <nav class="dock" style="--i:3">
         <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
         <button class="dock-btn" data-action="endless"><span class="dock-ico ico-endless"><svg><use href="#i-heart"/></svg></span><b>Supervivencia</b><small id="endlessSub">Récord: 0</small></button>
-        <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-ball"/></svg><i class="dot" id="collDot"></i></span><b>Colección</b><small id="collSub">1 / 30</small></button>
+        <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-bag"/></svg><i class="dot" id="collDot"></i></span><b>Tienda</b><small id="collSub">1 / 30</small></button>
+        <button class="dock-btn" data-action="editor"><span class="dock-ico ico-edit"><svg><use href="#i-edit"/></svg></span><b>Crear</b><small>Tu nivel</small></button>
       </nav>
     </aside>
   </div>
@@ -155,9 +164,15 @@
 <section id="screen-collection" class="screen panel-screen">
   <header class="screen-head">
     <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
-    <h2>Colección</h2>
-    <div class="chip"><svg class="star-ico"><use href="#i-star"/></svg><span id="collStars">0</span></div>
+    <h2>Tienda</h2>
+    <div class="chip chip-coins"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span><span class="hide" id="collStars">0</span></div>
   </header>
+  <nav class="shop-tabs" id="shopTabs" role="tablist">
+    <button class="tab on" data-tab="ball" role="tab">Bolas</button>
+    <button class="tab" data-tab="trail" role="tab">Estelas</button>
+    <button class="tab" data-tab="win" role="tab">Victoria</button>
+    <button class="tab" data-tab="cup" role="tab">Copas</button>
+  </nav>
   <div class="coll-body">
     <div class="coll-preview">
       <canvas id="skinPreview" width="200" height="200" aria-hidden="true"></canvas>
@@ -168,6 +183,29 @@
     </div>
     <div id="skinGrid" class="skin-grid"></div>
   </div>
+</section>
+
+<!-- ───── EDITOR DE NIVELES ───── -->
+<section id="screen-editor" class="screen editor">
+  <header class="ed-top" id="edTop">
+    <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
+    <div class="ed-group"><small>Rebotes</small><button class="ed-step" id="edBMinus" aria-label="Menos rebotes">−</button><b id="edBounces">2</b><button class="ed-step" id="edBPlus" aria-label="Más rebotes">+</button></div>
+    <div class="ed-group"><small>Mundo</small><button class="ed-step" id="edWPrev" aria-label="Mundo anterior">‹</button><b id="edWorld">Pradera</b><button class="ed-step" id="edWNext" aria-label="Mundo siguiente">›</button></div>
+    <span class="ed-state" id="edState"></span>
+    <button class="ed-btn ghost" id="edNew">Nuevo</button>
+    <button class="ed-btn test" id="edTest"><svg><use href="#i-play"/></svg>Probar</button>
+    <button class="ed-btn share" id="edShare"><svg><use href="#i-share"/></svg>Compartir</button>
+  </header>
+  <div class="ed-ctx" id="edCtx">
+    <button data-ed="rot" title="Girar">↻</button>
+    <button data-ed="turn" title="Vertical u horizontal">⤾</button>
+    <button data-ed="grow" title="Más grande">＋</button>
+    <button data-ed="shrink" title="Más pequeña">－</button>
+    <button data-ed="num">Abre con 1</button>
+    <button data-ed="dup" title="Duplicar">⧉</button>
+    <button data-ed="del" class="del" title="Borrar">🗑</button>
+  </div>
+  <nav class="ed-pal" id="edPal"></nav>
 </section>
 
 <!-- ───── AJUSTES ───── -->
@@ -186,7 +224,7 @@
       <button class="btn" data-action="tutorial">Ver tutorial</button>
       <button class="btn danger" id="btnReset">Borrar progreso</button>
     </div>
-    <p class="settings-note">Pulsa en el escenario, arrastra hacia atrás y suelta. La pelota debe rebotar <b>exactamente</b> las veces indicadas antes de entrar en la copa. La copa, los portales y el viento no cuentan; los bumpers y el cristal sí. Las zonas rojas hacen perder. Tras 3 intentos aparece la bombilla de pista.</p>
+    <p class="settings-note">Pulsa en el escenario, arrastra hacia atrás y suelta. La pelota debe rebotar <b>exactamente</b> las veces indicadas antes de entrar en la copa. La copa, los portales y el viento no cuentan; los bumpers y el cristal sí. Las zonas rojas hacen perder. Las puertas con número se abren al llegar a esos rebotes; los bloques verdes suman 2 y los rojos restan 1. Las gemas no cuentan. Tras 3 fallos aparece la pista.</p>
   </div>
 </section>
 
@@ -196,6 +234,7 @@
     <h2>Pausa</h2>
     <button class="btn primary" data-action="resume">Continuar</button>
     <button class="btn" data-action="restart">Reiniciar</button>
+    <button class="btn only-custom" data-action="editBack">Volver al editor</button>
     <button class="btn ghost" data-action="menu">Menú</button>
   </div>
 </div>
@@ -212,11 +251,26 @@
     <h2 id="winTitle">¡Nivel completado!</h2>
     <p class="result-info" id="winInfo"></p>
     <p class="result-sub" id="winSub"></p>
+    <p class="reward" id="winReward"></p>
     <button class="btn primary" data-action="next" id="btnNext" data-only="levels">Siguiente nivel</button>
+    <button class="btn challenge" data-action="challenge" data-only="levels challenge">Retar a un amigo</button>
     <button class="btn primary" data-action="share" data-only="daily">Compartir resultado</button>
+    <button class="btn primary" data-action="shareLevel" data-only="custom">Compartir nivel</button>
+    <button class="btn" data-action="editBack" data-only="custom">Volver al editor</button>
+    <button class="btn" data-action="remix" data-only="challenge">Crear mi propio nivel</button>
     <button class="btn" data-action="replay" data-only="levels">Repetir</button>
     <button class="btn ghost" data-action="levels" data-only="levels">Niveles</button>
-    <button class="btn ghost" data-action="menu" data-only="daily">Menú</button>
+    <button class="btn ghost" data-action="menu" data-only="daily challenge custom">Menú</button>
+  </div>
+</div>
+
+<!-- ───── MISIONES ───── -->
+<div id="overlay-missions" class="overlay">
+  <div class="card missions">
+    <h2>Misiones de hoy</h2>
+    <p class="result-sub" id="missionsTimer"></p>
+    <div class="mission-list" id="missionList"></div>
+    <button class="btn ghost" data-action="closeOverlay">Cerrar</button>
   </div>
 </div>
 
@@ -230,6 +284,7 @@
     <button class="btn primary" data-action="retry" id="btnRetry">Reintentar</button>
     <button class="btn hint" data-action="hint" id="btnLoseHint">Ver pista</button>
     <button class="btn ghost skip" data-action="skip" id="btnSkip">Saltar nivel</button>
+    <button class="btn only-custom" data-action="editBack">Volver al editor</button>
     <button class="btn ghost" data-action="menu">Volver al menú</button>
   </div>
 </div>
@@ -273,10 +328,13 @@
 <script src="js/generator.js"></script>
 <script src="js/skins.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/editor.js"></script>
 <script src="js/game.js"></script>
 <script>
   // Funciona sin conexión cuando se sirve por http(s) (no con file://)

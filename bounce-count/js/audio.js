@@ -215,6 +215,22 @@
     resumeMusic() {
       if (music.wanted && (ctx || music.el)) startMusic();
     },
+    coin(n) {
+      const base = 1320 * Math.pow(1.122, n || 0);
+      tone(base, 0.09, { type: 'square', vol: 0.08 });
+      tone(base * 1.5, 0.16, { type: 'triangle', vol: 0.12, delay: 0.06 });
+    },
+    gate() {
+      tone(220, 0.18, { type: 'sawtooth', to: 440, vol: 0.08 });
+      noise(0.25, { from: 1200, to: 400, vol: 0.12 });
+    },
+    tick() {
+      tone(1800, 0.04, { type: 'square', vol: 0.05 });
+    },
+    cash() {
+      tone(1568, 0.08, { type: 'triangle', vol: 0.15 });
+      tone(2093, 0.18, { type: 'triangle', vol: 0.15, delay: 0.07 });
+    },
     portal() {
       tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.2 });
       tone(600, 0.2, { type: 'triangle', to: 150, vol: 0.1, delay: 0.08 });

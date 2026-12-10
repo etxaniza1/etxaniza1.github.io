@@ -77,7 +77,7 @@
     R.canvas.style.height = h + 'px';
     const pad = 6;
     const availW = w - rs.left - rs.right - pad * 2;
-    const availH = h - rs.top - pad * 2;
+    const availH = h - rs.top - (rs.bottom || 0) - pad * 2;
     R.scale = Math.min(availW / P.W, availH / P.H);
     R.ox = rs.left + pad + (availW - P.W * R.scale) / 2;
     R.oy = rs.top + pad + (availH - P.H * R.scale) / 2;
@@ -116,6 +116,7 @@
   /** Reinicia efectos de un intento (conserva la trayectoria anterior como guía) */
   R.resetAttempt = function () {
     const f = R.fx;
+    R.tfx = BC.FX ? BC.FX.state() : null;
     if (f.shot.length > 4) f.ghost = f.shot;
     f.shot = [];
     f.trail = [];
@@ -144,6 +145,7 @@
       f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35, t: 0, col: spark ? col : dust, r: spark ? 2 + Math.random() * 2 : 3 + Math.random() * 4, add: spark });
     }
     f.floaters.push({ x: ev.x + ev.nx * 50, y: ev.y + ev.ny * 50, text: String(ev.count), t: 0, col: col });
+    if (ev.delta && ev.delta !== 1) f.floaters.push({ x: ev.x + ev.nx * 50 + 34, y: ev.y + ev.ny * 50 - 26, text: ev.delta > 0 ? '+' + ev.delta : '−' + -ev.delta, t: 0, col: ev.delta > 0 ? '#7dffb2' : '#ff9ab0' });
     f.shake = Math.min(10, 3 + ev.speed / 180);
     f.squash = 1;
     f.sqx = ev.nx;
@@ -189,6 +191,32 @@
     f.rings.push({ x: ev.fx, y: ev.fy, t: 0, col: COLORS.portalIn });
     f.rings.push({ x: ev.tx, y: ev.ty, t: 0, col: COLORS.portalOut });
     f.trail = [];
+  };
+  R.fxCoin = function (ev) {
+    const f = R.fx;
+    f.rings.push({ x: ev.x, y: ev.y, t: 0, col: '#7ff3ff' });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const sp = 140 + Math.random() * 160;
+      f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5, t: 0, col: i % 2 ? '#e6fdff' : '#7b5cff', r: 2.5, add: true });
+    }
+    f.floaters.push({ x: ev.x, y: ev.y - 30, text: '💎', t: 0, col: '#7ff3ff' });
+  };
+  R.fxGate = function (body) {
+    const r = body.rect;
+    for (let i = 0; i < 18; i++) {
+      R.fx.particles.push({ x: r.cx + (Math.random() - 0.5) * r.hw * 2, y: r.cy + (Math.random() - 0.5) * r.hh * 2, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 120, life: 0.7, t: 0, col: '#ffd23f', r: 3, add: true });
+    }
+  };
+  /** Efecto de victoria equipado */
+  R.winFx = function (kind, x, y) {
+    if (!kind || kind === 'confetti' || !BC.FX) {
+      R.fxConfetti(x, y);
+      R.fxFireworks(x, y);
+      return;
+    }
+    if (!R.tfx) R.tfx = BC.FX.state();
+    BC.FX.win(R.tfx, kind, x, y);
   };
   R.fxConfetti = function (x, y) {
     const cols = ['#ffd23f', '#3ddc84', '#4cc9f0', '#ff5d8f', '#ffffff', '#b388ff'];
@@ -303,6 +331,8 @@
       BC.Art.drawBumper(ctx, body, R.time, body.flash || 0, R.worldIdx || 0);
       return;
     }
+    if (body.type === 'gate') return BC.Art.drawGate(ctx, body, R.time);
+    if (body.type === 'plus' || body.type === 'minus') return BC.Art.drawCounterBlock(ctx, body, R.time);
     if (BC.Art && body.type !== 'glass') {
       drawBodySprite(ctx, body);
       return;
@@ -539,6 +569,65 @@
       ctx.arc(0, 0, PR - 6, 0, 1.4);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  /** Raíl de la copa móvil (jefe) */
+  function drawCupRail(ctx, sim) {
+    const m = sim.cupMove;
+    const B = sim.cupBase;
+    const cx = (B.mouth.x1 + B.mouth.x2) / 2;
+    const y = B.mouth.y + B.inner.depth + 6;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(cx - (m.x || 0) - B.inner.half, y - (m.y || 0));
+    ctx.lineTo(cx + (m.x || 0) + B.inner.half, y + (m.y || 0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx + sgn * ((m.x || 0) + B.inner.half), y + sgn * (m.y || 0), 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Secuencia de números de la copa cambiante */
+  function drawCycle(ctx, sim) {
+    const cyc = sim.cycle;
+    const cup = sim.cup;
+    const cx = (cup.mouth.x1 + cup.mouth.x2) / 2;
+    const y = cup.mouth.y - 100;
+    const cur = sim.state === 'aim' ? 0 : Math.floor(sim.t / sim.every) % cyc.length;
+    const k = sim.state === 'aim' ? 0 : (sim.t % sim.every) / sim.every;
+    const w = 42;
+    const x0 = cx - ((cyc.length - 1) * w) / 2;
+    ctx.save();
+    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    cyc.forEach((n, i) => {
+      const on = i === cur;
+      const x = x0 + i * w;
+      ctx.fillStyle = on ? '#ffd23f' : 'rgba(20,12,50,0.6)';
+      ctx.beginPath();
+      ctx.arc(x, y, on ? 18 : 14, 0, Math.PI * 2);
+      ctx.fill();
+      if (on) {
+        // Tiempo que le queda a este número
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + (1 - k) * Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = on ? '#2a1d3e' : '#ffffff';
+      ctx.fillText(String(n), x, y + 1);
+    });
     ctx.restore();
   }
 
@@ -1466,13 +1555,17 @@
     f.shake = Math.max(0, f.shake - dt * 40);
     f.squash = Math.max(0, f.squash - dt * 6);
     f.cupGlow = sim.state === 'done' && sim.inCup ? Math.max(0.55, f.cupGlow - dt * 0.6) : Math.max(0, f.cupGlow - dt * 1.5);
-    for (const body of sim.bodies) body.flash = Math.max(0, (body.flash || 0) - dt * 5);
+    for (const body of sim.bodies) {
+      body.flash = Math.max(0, (body.flash || 0) - dt * 5);
+      if (body.type === 'gate') body.openK = body.opened ? Math.min(1, (body.openK || 0) + dt * 3) : 0;
+    }
     if (sim.state !== 'aim') {
       f.spin += (sim.ball.vx / P.BALL_R) * dt;
       f.trail.push({ x: sim.ball.x, y: sim.ball.y });
       if (f.trail.length > 18) f.trail.shift();
+      if (R.tfx && sim.state === 'flying') BC.FX.trail(R.tfx, sim.ball.x, sim.ball.y, dt, R.trailStyle);
       const last = f.shot[f.shot.length - 1];
-      if (sim.state === 'flying' && (!last || Math.hypot(sim.ball.x - last.x, sim.ball.y - last.y) > 14)) f.shot.push({ x: sim.ball.x, y: sim.ball.y });
+      if (sim.state === 'flying' && (!last || Math.hypot(sim.ball.x - last.x, sim.ball.y - last.y) > 14)) f.shot.push({ x: sim.ball.x, y: sim.ball.y, t: sim.t });
     } else f.spin = 0;
 
     const sx = (Math.random() - 0.5) * f.shake;
@@ -1505,26 +1598,43 @@
     for (const body of sim.bodies) drawRails(ctx, body);
     if (BC.Art && sim.fans) for (const fan of sim.fans) BC.Art.drawFan(ctx, fan, R.time, R.worldIdx || 0);
     drawPortals(ctx, sim);
+    if (sim.cupMove) drawCupRail(ctx, sim);
     drawCup(ctx, sim, true);
     for (const body of sim.bodies) if (body.kind !== 'cup') drawBody(ctx, body);
+    // Gemas
+    if (sim.coins && BC.Art) sim.coins.forEach((c, i) => !c.taken && BC.Art.drawGem(ctx, c.x, c.y, R.time, i));
 
-    // Estela
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (let i = 1; i < f.trail.length; i++) {
-      const p0 = f.trail[i - 1];
-      const p = f.trail[i];
-      if (Math.hypot(p.x - p0.x, p.y - p0.y) > 120) continue; // tras un portal
-      const a = i / f.trail.length;
-      const tc = skin.trail === 'rainbow' ? 'hsla(' + ((R.time * 300 + i * 20) % 360) + ',90%,65%,' : 'rgba(' + skin.trail + ',';
-      ctx.strokeStyle = tc + (a * 0.5).toFixed(3) + ')';
-      ctx.lineWidth = P.BALL_R * 2 * (0.15 + a * 0.75);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
+    // Fantasma del mejor intento: avanza a la vez que la pelota
+    if (f.ghost.length > 3 && f.ghost[0].t != null && sim.state === 'flying' && opts.ghost !== false) {
+      let i = 0;
+      while (i < f.ghost.length - 1 && f.ghost[i + 1].t < sim.t) i++;
+      const g0 = f.ghost[i];
+      const g1 = f.ghost[Math.min(i + 1, f.ghost.length - 1)];
+      const k = g1.t > g0.t ? Math.max(0, Math.min(1, (sim.t - g0.t) / (g1.t - g0.t))) : 0;
+      if (i < f.ghost.length - 1 || sim.t - g0.t < 0.4) {
+        const gx = g0.x + (g1.x - g0.x) * k;
+        const gy = g0.y + (g1.y - g0.y) * k;
+        ctx.save();
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(gx, gy, P.BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.7;
+        ctx.strokeStyle = '#ffffff';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
     }
-    ctx.lineCap = 'butt';
+
+    // Estela (estilo de la tienda) y sus partículas
+    if (BC.FX) {
+      BC.FX.drawTrailLine(ctx, f.trail, R.trailStyle, skin.trail, R.time, P.BALL_R);
+      if (R.tfx) BC.FX.draw(ctx, R.tfx, dt, R.time);
+    }
 
     const hidden = sim.result && sim.result.reason === 'hazard';
     if (!hidden) {
@@ -1549,6 +1659,7 @@
       drawBallSkin(ctx, bx, by, P.BALL_R, skin, f.spin, sq, !!BC.Art);
     }
     drawCup(ctx, sim, false);
+    if (sim.cycle) drawCycle(ctx, sim);
 
     if (sim.state === 'aim') {
       if (opts.hint) drawHint(ctx, sim, opts.hint);

@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const BC = (root.BC = root.BC || {});
-  const { PHYS, Simulation, Renderer: R, Input, UI, Audio, Storage, LEVELS, Skins, Generator } = BC;
+  const { PHYS, Simulation, Renderer: R, Input, UI, Audio, Storage, LEVELS, Skins, Generator, Economy } = BC;
 
   const URL_GAME = 'https://etxaniza1.github.io/bounce-count/';
   const HINT_AFTER = 3; // fallos antes de ofrecer pista (primer tramo del tiro)
@@ -79,6 +79,100 @@
       worlds: BC.WORLDS.length,
       levels: LEVELS.length,
     });
+    refreshEco();
+  }
+
+  /** Monedas y misiones en el menú */
+  function refreshEco() {
+    const ms = Economy.missions();
+    UI.updateEco({
+      coins: Economy.coins,
+      done: ms.list.filter((m) => m.p >= m.n).length,
+      total: ms.list.length,
+      claimable: Economy.claimable(),
+      gems: Economy.totalGems(),
+      maxGems: LEVELS.length * 3,
+    });
+  }
+
+  function applyCosmetics() {
+    R.trailStyle = Economy.equipped('trail');
+    if (BC.Art) BC.Art.setCupStyle(Economy.equipped('cup'));
+  }
+
+  // ───────────── editor y retos ─────────────
+  function goEditor() {
+    G.mode = 'editor';
+    setScreen('editor');
+    BC.Editor.open();
+    resize();
+  }
+
+  /** Juega un nivel creado (prueba del editor o enlace de un amigo) */
+  function playCustom(level, fromEditor) {
+    G.mode = 'custom';
+    G.custom = { level: level, fromEditor: !!fromEditor };
+    startLevel(level, fromEditor
+      ? { world: 'PRUEBA DE TU NIVEL', label: 'TU NIVEL', name: 'Mi nivel', hint: 'Supéralo para poder compartirlo' }
+      : { world: 'RETO DE UN AMIGO', label: 'NIVEL DE UN AMIGO', name: level.extra ? 'Tu amigo lo superó en ' + level.extra + (level.extra === 1 ? ' intento' : ' intentos') : 'Nivel creado por un amigo', hint: '¿Puedes hacerlo mejor?' });
+  }
+
+  /** Reto sobre un nivel de la campaña (enlace #r=) */
+  function playChallenge(id, theirs) {
+    const lv = LEVELS[id - 1];
+    if (!lv) return goMenu();
+    G.mode = 'challenge';
+    G.challenge = { id: id, theirs: theirs };
+    G.levelIdx = id - 1;
+    startLevel(lv, { world: 'RETO DE UN AMIGO', label: 'NIVEL ' + id, name: theirs ? 'Tu amigo lo superó en ' + theirs + (theirs === 1 ? ' intento' : ' intentos') : lv.name, hint: '¿Puedes hacerlo mejor?' });
+  }
+
+  function shareChallenge() {
+    const id = G.level && G.level.id;
+    if (!id) return;
+    const n = G.lastAttempts || 1;
+    share('BOUNCE COUNT · ¿Me superas?\nHe pasado el nivel ' + id + ' (' + G.level.name + ') en ' + n + (n === 1 ? ' intento' : ' intentos') + '. ¡Te reto!\n' + URL_GAME + '#r=' + id + '.' + n);
+  }
+
+  function shareCustom(code, attempts) {
+    share('BOUNCE COUNT · He creado un nivel 🎯\nYo lo superé en ' + attempts + (attempts === 1 ? ' intento' : ' intentos') + '. ¿Puedes tú?\n' + URL_GAME + '#n=' + code);
+  }
+
+  /** Enlaces compartidos: #n=<nivel creado> o #r=<nivel>.<intentos> */
+  function openFromHash() {
+    const h = (root.location && root.location.hash) || '';
+    const mN = h.match(/^#n=([A-Za-z0-9_-]+)/);
+    const mR = h.match(/^#r=(\d+)(?:\.(\d+))?/);
+    if (!mN && !mR) return false;
+    try {
+      history.replaceState(null, '', root.location.pathname + root.location.search);
+    } catch (e) {}
+    if (mN) {
+      const lv = BC.Editor.levelFromCode(mN[1]);
+      if (!lv) {
+        UI.toast('El enlace del nivel no es válido');
+        return false;
+      }
+      Storage.setTutorialDone();
+      playCustom(lv, false);
+      return true;
+    }
+    Storage.setTutorialDone();
+    playChallenge(parseInt(mR[1], 10), parseInt(mR[2] || '0', 10));
+    return true;
+  }
+
+  function goMissions() {
+    UI.renderMissions((i) => {
+      const got = i === 'bonus' ? Economy.claimBonus() : Economy.claim(i);
+      if (got) {
+        Audio.cash();
+        UI.toast('+' + got + ' monedas');
+      }
+      refreshEco();
+      goMissions();
+    });
+    UI.showOverlay('missions');
   }
 
   function checkNewSkins() {
@@ -96,6 +190,7 @@
   // ───────────── navegación ─────────────
   function setScreen(name) {
     G.screen = name;
+    document.body.classList.toggle('mode-custom', name === 'play' && G.mode === 'custom' && !!(G.custom && G.custom.fromEditor));
     G.paused = false;
     G.pending = null;
     Input.cancel();
@@ -117,7 +212,7 @@
 
   function goLevels() {
     try {
-      localStorage.setItem('bouncecount.seenWorlds', '12');
+      localStorage.setItem('bouncecount.seenWorlds', '14');
     } catch (e) {}
     document.body.classList.add('seen-new');
     setScreen('levels');
@@ -134,11 +229,12 @@
     const pick = (id) => {
       Storage.setSkin(id);
       R.skin = Skins.get(id);
-      UI.renderCollection(pick, id);
+      UI.viewSkin = id;
+      UI.openShop();
       UI.toast('Bola elegida: ' + Skins.get(id).name, 1400);
     };
     UI.viewSkin = Storage.skin;
-    UI.renderCollection(pick);
+    UI.openShop(pick);
 
   }
 
@@ -156,6 +252,7 @@
   // ───────────── inicio de un nivel ─────────────
   function startLevel(level, intro) {
     G.level = level;
+    if (!level.custom && !level.coins) Economy.placeGems(level, solutionFor(level));
     G.sim = new Simulation(level);
     G.attempts = 0;
     G.fails = 0;
@@ -166,7 +263,9 @@
     R.setLevel(level);
     R.resetAttempt();
     R.fx.ghost = [];
+    G.best = null;
     setScreen('play');
+    refreshGems();
     R.startTransition(level.ball.x, level.ball.y);
     refreshHud(false);
     UI.showIntro(level, intro);
@@ -204,12 +303,33 @@
     UI.hideOverlays();
     G.sim.reset();
     R.resetAttempt();
+    if (G.best) R.fx.ghost = G.best.path;
     refreshHud(false);
+    refreshGems();
+  }
+
+  /** Guarda el mejor intento fallido para enseñarlo como fantasma */
+  function rememberBest() {
+    const sim = G.sim;
+    const path = R.fx.shot;
+    if (!sim.result || path.length < 4) return;
+    const score = Math.abs(sim.result.bounces - sim.required) * 400 + Math.min(600, sim.nearMissD);
+    if (!G.best || score <= G.best.score) G.best = { score: score, path: path.slice() };
+  }
+
+  /** Gemas del HUD: las de este intento y las ya conseguidas antes */
+  function refreshGems() {
+    const sim = G.sim;
+    if (!sim) return;
+    const saved = G.mode === 'levels' ? Economy.gemMask(G.level.id) : 0;
+    UI.setGems(sim.coins.map((c, i) => (c.taken ? 2 : saved & (1 << i) ? 1 : 0)));
   }
 
   function hudLabel() {
     if (G.mode === 'daily') return 'DESAFÍO ' + prettyDate(G.daily.date).toUpperCase();
     if (G.mode === 'endless') return 'FASE ' + G.endless.stage + ' · ' + '❤'.repeat(G.endless.lives);
+    if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
+    if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     return 'NIVEL ' + G.level.id;
   }
 
@@ -304,6 +424,9 @@
     for (const ev of events) {
       switch (ev.type) {
         case 'bounce':
+          Economy.track('bounces');
+          if (ev.surface === 'bumper') Economy.track('bumper');
+          if (ev.surface === 'plus' || ev.surface === 'minus') Economy.track('plusminus');
           Audio.bounce(ev.count, ev.required);
           R.fxBounce(ev);
           UI.setCounter(ev.count, ev.required, true);
@@ -317,13 +440,31 @@
           break;
         }
         case 'break':
+          Economy.track('glass');
           R.fxBreak(sim.bodies[ev.bodyId]);
           Audio.glass();
           vibrate(20);
           break;
         case 'portal':
+          Economy.track('portal');
           R.fxPortal(ev);
           Audio.portal();
+          break;
+        case 'coin':
+          Economy.track('gems');
+          refreshGems();
+          R.fxCoin(ev);
+          Audio.coin(sim.coinsTaken);
+          vibrate(10);
+          break;
+        case 'gate':
+          Economy.track('gate');
+          R.fxGate(sim.bodies[ev.bodyId]);
+          Audio.gate();
+          break;
+        case 'required':
+          UI.setCounter(sim.bounces, ev.required, true);
+          Audio.tick();
           break;
         case 'enter':
           Audio.enter();
@@ -347,17 +488,66 @@
     const sim = G.sim;
     R.fxEnter(true);
     const m = sim.cup.mouth;
-    R.fxConfetti((m.x1 + m.x2) / 2, m.y);
-    R.fxFireworks((m.x1 + m.x2) / 2, m.y);
+    R.winFx(Economy.equipped('win'), (m.x1 + m.x2) / 2, m.y);
     setTimeout(() => Audio.win(), 120);
     vibrate([20, 40, 20]);
     const attempts = G.attempts;
     G.fails = 0;
     G.hintOn = false;
-    if (attempts === 1) R.banner('¡PERFECTO!', '#ffd23f');
+    // Tiro limpio: entra sin tocar el borde de la copa
+    const clean = !sim.cupTouched;
+    if (attempts === 1 && clean) R.banner('¡PERFECTO Y LIMPIO!', '#7ff3ff');
+    else if (attempts === 1) R.banner('¡PERFECTO!', '#ffd23f');
+    else if (clean) R.banner('¡LIMPIO!', '#7ff3ff');
+    Economy.track('win');
+    if (attempts === 1) Economy.track('first');
+    if (clean) Economy.track('clean');
+    const gemMask = sim.coins.reduce((a, c, i) => a | (c.taken ? 1 << i : 0), 0);
+    const gemsNow = sim.coinsTaken;
+    const reward = { coins: 0, gems: gemsNow, gemsMax: sim.coins.length, clean: clean, newGems: 0 };
 
+    G.lastAttempts = attempts;
+    if (G.mode === 'custom') {
+      const mine = G.custom.fromEditor;
+      if (mine) BC.Editor.verified(attempts);
+      const theirs = G.level.extra || 0;
+      G.pending = {
+        t: 1.2,
+        fn: () =>
+          UI.showWin({
+            mode: mine ? 'custom' : 'challenge',
+            badge: mine ? '🛠️' : theirs && attempts <= theirs ? '🏆' : '✅',
+            title: mine ? '¡NIVEL SUPERADO!' : '¡RETO SUPERADO!',
+            info: (attempts === 1 ? '¡A la primera!' : 'En ' + attempts + ' intentos') + (!mine && theirs ? ' · tu amigo: ' + theirs : ''),
+            sub: mine ? 'Ya puedes compartirlo con un enlace' : theirs ? (attempts < theirs ? '¡Le has ganado!' : attempts === theirs ? '¡Empate!' : 'Tu amigo fue más rápido… esta vez') : '',
+          }),
+      };
+      return;
+    }
+    if (G.mode === 'challenge') {
+      const theirs = G.challenge.theirs || 0;
+      G.pending = {
+        t: 1.2,
+        fn: () =>
+          UI.showWin({
+            mode: 'challenge',
+            badge: theirs && attempts <= theirs ? '🏆' : '✅',
+            title: '¡RETO SUPERADO!',
+            info: (attempts === 1 ? '¡A la primera!' : 'En ' + attempts + ' intentos') + (theirs ? ' · tu amigo: ' + theirs : ''),
+            sub: theirs ? (attempts < theirs ? '¡Le has ganado!' : attempts === theirs ? '¡Empate!' : 'Tu amigo fue más rápido… esta vez') : '',
+          }),
+      };
+      return;
+    }
     if (G.mode === 'levels') {
       const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
+      const firstWin = !Storage.getStars(G.level.id);
+      reward.coins += firstWin ? Economy.REWARD.firstWin : Economy.REWARD.rewin;
+      reward.newGems = Economy.takeGems(G.level.id, gemMask);
+      reward.coins += reward.newGems * Economy.REWARD.gem;
+      reward.gemsTotal = Economy.gemCount(G.level.id);
+      if (clean) reward.coins += Economy.setClean(G.level.id) ? Economy.REWARD.clean : Economy.REWARD.cleanAgain;
+      Economy.add(reward.coins, 'win');
       Storage.completeLevel(G.level.id, stars, LEVELS.length);
       checkNewSkins();
       G.pending = {
@@ -370,13 +560,20 @@
             info: attempts === 1 ? '¡A la primera!' : 'Completado en ' + attempts + ' intentos',
             sub: stars < 3 ? 'Hazlo a la primera para conseguir 3 estrellas' : '',
             isLast: G.levelIdx === LEVELS.length - 1,
+            reward: reward,
           }),
       };
     } else if (G.mode === 'daily') {
       const already = Storage.dailyToday() && Storage.dailyToday().won;
       const h = already ? Storage.dailyToday() : Storage.dailyAttempt(true);
       const streak = Storage.currentStreak();
-      if (!already) checkNewSkins();
+      if (!already) {
+        checkNewSkins();
+        Economy.track('daily');
+        reward.coins += Economy.REWARD.daily;
+      }
+      reward.coins += gemsNow * Economy.REWARD.gemReplay + (clean ? Economy.REWARD.cleanAgain : 0);
+      Economy.add(reward.coins, 'daily');
       G.pending = {
         t: 1.2,
         fn: () =>
@@ -386,18 +583,22 @@
             title: already ? '¡OTRA VEZ!' : '¡DESAFÍO SUPERADO!',
             info: already ? 'Ya lo habías completado hoy' : 'En ' + h.attempts + (h.attempts === 1 ? ' intento' : ' intentos') + ' · 🔥 Racha: ' + streak,
             sub: 'Mañana habrá un desafío nuevo',
+            reward: reward,
           }),
       };
     } else if (G.mode === 'endless') {
       const E = G.endless;
       E.score++;
-      R.banner('FASE ' + E.stage + ' ✓', '#3ddc84');
+      Economy.track('endless', E.score);
+      Economy.add(gemsNow * Economy.REWARD.gemReplay + (clean ? Economy.REWARD.cleanAgain : 0), 'endless');
+      if (!clean || attempts === 1) R.banner('FASE ' + E.stage + ' ✓', '#3ddc84');
       G.pending = { t: 1.3, fn: () => nextEndlessStage() };
     }
   }
 
   function onLose(ev) {
     const sim = G.sim;
+    rememberBest();
     if (sim.inCup) R.fxEnter(false);
     Audio.lose();
     if (ev.near) {
@@ -422,6 +623,7 @@
       E.lives--;
       if (E.lives <= 0) {
         const record = Storage.endlessScore(E.score);
+        if (E.score) Economy.add(E.score * Economy.REWARD.endlessStage, 'endless');
         checkNewSkins();
         G.pending = { t: delay, fn: () => UI.showGameOver(E.score, Storage.endlessBest, record && E.score > 0) };
         return;
@@ -615,6 +817,8 @@
         tutorial: aimingNow ? G.tutorial : null,
         slowmo: (1 - G.timeScale) / 0.7,
       });
+    } else if (G.screen === 'editor') {
+      BC.Editor.render(dt);
     } else {
       R.renderScene(dt);
     }
@@ -624,6 +828,13 @@
   // Disposición del HUD: arriba o en columnas laterales, la que deje el escenario más grande
   const SIDE = 92;
   function resize() {
+    if (G.screen === 'editor') {
+      const top = document.getElementById('edTop').offsetHeight + 10;
+      const bottom = document.getElementById('edPal').offsetHeight + 8;
+      R.resize({ top: top, left: 0, right: 0, bottom: bottom });
+      BC.Editor.layout();
+      return;
+    }
     if (G.screen !== 'play') {
       R.resize({ top: 0, left: 0, right: 0 });
       return;
@@ -668,6 +879,19 @@
       next: () => (G.levelIdx < LEVELS.length - 1 ? loadLevel(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,
+      missions: goMissions,
+      editor: goEditor,
+      editBack: goEditor,
+      shareLevel: () => shareCustom(BC.Editor.encode(G.lastAttempts || 1), G.lastAttempts || 1),
+      challenge: shareChallenge,
+      remix: () => {
+        if (G.mode === 'custom' && G.level.shared) BC.Editor.loadCode(G.level.shared);
+        goEditor();
+      },
+      closeOverlay: () => {
+        UI.hideOverlays();
+        refreshEco();
+      },
       share: shareDaily,
       shareEndless: shareEndless,
       tutorial: () => {
@@ -676,8 +900,21 @@
       },
     });
     UI.initSceneNav();
+    applyCosmetics();
+    BC.Editor.init({ play: (lv) => playCustom(lv, true), share: shareCustom });
+    root.addEventListener('hashchange', () => openFromHash());
+    Economy.on((kind, d) => {
+      if (kind === 'mission') {
+        setTimeout(() => {
+          UI.toast('🎯 Misión cumplida: ' + Economy.missionText(d) + ' · recoge ' + d.coins + ' monedas en el menú', 3200);
+          Audio.unlockSkin();
+        }, 900);
+      }
+      if (kind === 'coins' || kind === 'buy') refreshEco();
+      if (kind === 'buy' || kind === 'equip') applyCosmetics();
+    });
     try {
-      if (localStorage.getItem('bouncecount.seenWorlds') === '12') document.body.classList.add('seen-new');
+      if (localStorage.getItem('bouncecount.seenWorlds') === '14') document.body.classList.add('seen-new');
     } catch (e) {}
     document.getElementById('btnPause').addEventListener('click', () => {
       Audio.click();
@@ -745,7 +982,9 @@
     }
 
     // Primera visita: directamente al nivel 1 con el tutorial (sin menús)
-    if (!Storage.tutorialDone && !Storage.getStars(1)) loadLevel(0);
+    if (openFromHash()) {
+      /* enlace compartido */
+    } else if (!Storage.tutorialDone && !Storage.getStars(1)) loadLevel(0);
     else goMenu();
     G.last = performance.now();
     root.requestAnimationFrame(frame);

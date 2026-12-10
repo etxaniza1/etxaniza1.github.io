@@ -242,6 +242,46 @@
     "Abismo": {
       "angle": 129.5,
       "power": 0.976
+    },
+    "Puerta": {
+      "angle": 4,
+      "power": 0.736
+    },
+    "Doble llave": {
+      "angle": -170,
+      "power": 0.966
+    },
+    "Patio": {
+      "angle": -180,
+      "power": 0.536
+    },
+    "Santuario": {
+      "angle": 49.5,
+      "power": 0.836
+    },
+    "Guardián": {
+      "angle": -164,
+      "power": 0.386
+    },
+    "Suma": {
+      "angle": -7.5,
+      "power": 0.696
+    },
+    "Resta": {
+      "angle": -19,
+      "power": 0.526
+    },
+    "Ecuación": {
+      "angle": 156.5,
+      "power": 0.946
+    },
+    "Reacción": {
+      "angle": 47,
+      "power": 0.756
+    },
+    "Núcleo": {
+      "angle": -31,
+      "power": 0.856
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);
