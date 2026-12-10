@@ -66,8 +66,33 @@
 
   // ── Música de fondo: pista en archivo (menú y partida) con respaldo procedural ──
   const TRACK = 'assets/music/menu.mp3';
-  const TRACK_VOL = 0.75;
-  const music = { on: false, wanted: false, timer: null, next: 0, step: 0, gain: null, el: null, src: null, synth: false, stopT: null };
+  const TRACK_VOL = 0.5;
+  const music = { on: false, wanted: false, timer: null, next: 0, step: 0, gain: null, el: null, synth: false, fadeT: null };
+
+  /** Fundido del volumen de la pista (el elemento suena directo, sin pasar por Web Audio) */
+  function fadeTrack(to, ms, done) {
+    const el = music.el;
+    if (!el) return;
+    clearInterval(music.fadeT);
+    const from = el.volume;
+    const t0 = Date.now();
+    music.fadeT = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / ms);
+      try {
+        el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      } catch (e) {}
+      if (k >= 1) {
+        clearInterval(music.fadeT);
+        if (done) done();
+      }
+    }, 40);
+  }
+  function playTrack() {
+    const el = music.el;
+    if (!el || !el.paused) return;
+    const p = el.play();
+    if (p && p.catch) p.catch(() => {});
+  }
 
   function trackEl() {
     if (music.el || music.synth) return music.el;
@@ -75,7 +100,8 @@
     el.src = TRACK;
     el.loop = true;
     el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
+    el.volume = 0;
+    el.setAttribute('playsinline', '');
     el.addEventListener('error', () => {
       // Sin archivo de música: se usa la música sintetizada
       music.synth = true;
@@ -124,29 +150,23 @@
     }
   }
   function startMusic() {
-    if (!enabled || !music.wanted || music.on || !ensure()) return;
+    if (!enabled || !music.wanted || music.on) return;
+    const el = trackEl();
+    if (el) {
+      music.on = true;
+      playTrack();
+      fadeTrack(TRACK_VOL, 1200);
+      return;
+    }
+    if (!ensure()) return;
     music.on = true;
     if (!music.gain) {
       music.gain = ctx.createGain();
       music.gain.connect(master);
     }
-    clearTimeout(music.stopT);
-    const el = trackEl();
-    const cur = Math.max(0.0001, music.gain.gain.value);
     music.gain.gain.cancelScheduledValues(ctx.currentTime);
-    music.gain.gain.setValueAtTime(cur, ctx.currentTime);
-    music.gain.gain.exponentialRampToValueAtTime(el ? TRACK_VOL : 1, ctx.currentTime + 1.5);
-    if (el) {
-      if (!music.src) {
-        try {
-          music.src = ctx.createMediaElementSource(el);
-          music.src.connect(music.gain);
-        } catch (e) {}
-      }
-      const p = el.play();
-      if (p && p.catch) p.catch(() => {});
-      return;
-    }
+    music.gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    music.gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.5);
     music.next = ctx.currentTime + 0.1;
     music.timer = setInterval(scheduleMusic, 90);
   }
@@ -159,18 +179,21 @@
       music.gain.gain.setValueAtTime(music.gain.gain.value, ctx.currentTime);
       music.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
     }
-    if (music.el) {
-      clearTimeout(music.stopT);
-      music.stopT = setTimeout(() => {
+    if (music.el)
+      fadeTrack(0, 300, () => {
         if (!music.on && music.el) music.el.pause();
-      }, 350);
-    }
+      });
   }
 
   const Audio = {
     unlock() {
       ensure();
       if (music.wanted) startMusic();
+      // Si el sistema pausó la pista (llamada, otra app...), vuelve con el siguiente toque
+      if (music.on && music.el && music.el.paused) {
+        playTrack();
+        fadeTrack(TRACK_VOL, 600);
+      }
     },
     setEnabled(v) {
       enabled = !!v;
@@ -180,17 +203,17 @@
     setMusic(v) {
       music.wanted = !!v;
       if (music.wanted) {
-        if (ctx) startMusic();
+        if (ctx || music.el) startMusic();
       } else stopMusic();
     },
     musicState() {
-      return { on: music.on, synth: music.synth, file: !!music.el, playing: !!(music.el && !music.el.paused), t: music.el ? music.el.currentTime : 0 };
+      return { on: music.on, synth: music.synth, file: !!music.el, playing: !!(music.el && !music.el.paused), t: music.el ? music.el.currentTime : 0, vol: music.el ? music.el.volume : 0 };
     },
     pauseMusic() {
       stopMusic();
     },
     resumeMusic() {
-      if (music.wanted && ctx) startMusic();
+      if (music.wanted && (ctx || music.el)) startMusic();
     },
     portal() {
       tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.2 });

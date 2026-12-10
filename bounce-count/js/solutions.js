@@ -72,12 +72,12 @@
       "power": 0.956
     },
     "Muelles": {
-      "angle": 48.5,
-      "power": 0.216
+      "angle": 152.5,
+      "power": 0.446
     },
     "Cascada": {
-      "angle": 116.5,
-      "power": 0.856
+      "angle": -3,
+      "power": 0.566
     },
     "Gran final": {
       "angle": 147,

@@ -207,20 +207,21 @@
     // 18
     {
       name: 'Muelles',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 160, y: 108 },
       target: { x: 1138, y: 350 },
       platforms: [
-        { x: 284, y: 664, w: 249, h: 20, type: 'bouncy' },
-        { x: 676, y: 592, w: 249, h: 20, type: 'bouncy' },
-        { x: 996, y: 664, w: 249, h: 20, type: 'bouncy' },
+        { x: 15, y: 400, w: 30, h: 560 },
+        { x: 300, y: 664, w: 340, h: 20, type: 'bouncy' },
+        { x: 676, y: 600, w: 300, h: 20, type: 'bouncy' },
+        { x: 1010, y: 664, w: 300, h: 20, type: 'bouncy' },
         { x: 1265, y: 552, w: 30, h: 312 },
       ],
     },
     // 19
     {
       name: 'Cascada',
-      bounces: 4,
+      bounces: 3,
       ball: { x: 1138, y: 132 },
       target: { x: 196, y: 576 },
       platforms: [

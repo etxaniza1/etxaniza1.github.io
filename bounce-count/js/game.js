@@ -676,7 +676,7 @@
       toggleHint();
     });
     // El audio del navegador solo se activa tras un gesto del usuario
-    root.addEventListener('pointerdown', () => Audio.unlock(), { passive: true });
+    for (const ev of ['pointerdown', 'touchend', 'click']) root.addEventListener(ev, () => Audio.unlock(), { passive: true, capture: true });
     root.addEventListener('resize', resize);
     // Paralaje del menú con el puntero (escritorio)
     root.addEventListener('pointermove', (e) => {
