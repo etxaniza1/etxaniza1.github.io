@@ -235,7 +235,7 @@
     ctx.closePath();
   }
 
-  function drawBackground(ctx, world) {
+  function drawBackground(ctx, world, menu) {
     const w = world == null ? R.worldIdx || 0 : world;
     if (BC.Scenery) {
       BC.Scenery.draw(ctx, w, { cw: R.cw, ch: R.ch, dpr: R.dpr, scale: R.scale, ox: R.ox, oy: R.oy }, R.parallax || 0, () => {
@@ -244,7 +244,7 @@
         ctx.scale(R.scale, R.scale);
         BC.Art.ambient(ctx, w, R.time);
         ctx.restore();
-      });
+      }, menu);
       return;
     }
     const t = R.theme;
@@ -1776,7 +1776,7 @@
     M.px += (auto + M.tx * 0.5 - M.px) * Math.min(1, dt * 1.5);
     R.parallax = M.px;
     ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
-    drawBackground(ctx, M.world);
+    drawBackground(ctx, M.world, true);
     if (!R.lowFx) drawBokeh(ctx, dt);
     // Pelota del logotipo con el aspecto elegido (se anima)
     if (R.logoCtx && document.body.dataset.screen === 'menu') {

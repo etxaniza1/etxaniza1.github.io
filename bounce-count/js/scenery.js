@@ -1758,11 +1758,11 @@
   // Composición de todas las capas en una sola imagen. Solo se recompone cuando
   // el paralaje se desplaza al menos 1 px: la mayoría de fotogramas dibujan 1 imagen.
   const comp = { key: '', q: NaN, canvas: null };
-  function draw(ctx, world, view, px, ambientFn) {
+  function draw(ctx, world, view, px, ambientFn, menu) {
     const L = bake(world, view);
     const m = L.margin;
     const q = Math.round(px * m);
-    if (comp.key !== cache.key || comp.q !== q) {
+    if (comp.key !== cache.key || comp.q !== q || comp.menu !== !!menu) {
       if (!comp.canvas || comp.canvas.width !== Math.ceil(view.cw * L.k) || comp.canvas.height !== Math.ceil(view.ch * L.k))
         comp.canvas = canvas(view.cw * L.k, view.ch * L.k);
       const c = comp.canvas.getContext('2d');
@@ -1772,12 +1772,14 @@
       c.drawImage(L.far, -m - q * 0.25, 0, view.cw + m * 2, view.ch);
       c.drawImage(L.mid, -m - q * 0.55, 0, view.cw + m * 2, view.ch);
       c.drawImage(L.near, -m - q, 0, view.cw + m * 2, view.ch);
-      c.drawImage(L.overlay, 0, 0, view.cw, view.ch);
+      // En el menú el paisaje se ve entero: sin velo fuera de la zona de juego ni marco
+      if (!menu) c.drawImage(L.overlay, 0, 0, view.cw, view.ch);
       comp.key = cache.key;
       comp.q = q;
+      comp.menu = !!menu;
     }
     ctx.drawImage(comp.canvas, 0, 0, view.cw, view.ch);
-    BC.Scenery.midDx = -(q * 0.55) / (m / 46);
+    BC.Scenery.midDx = -(q * 0.55) / (m / 46) + px * 10;
     if (ambientFn) ambientFn();
   }
 
