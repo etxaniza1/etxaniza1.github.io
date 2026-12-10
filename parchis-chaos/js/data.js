@@ -39,6 +39,7 @@ export const CHARACTERS = [
   ['tiburon', 'Tiburón', 110, 1.0, 'toro', 'mordisco'],
   ['mushom', 'Mushom', 95, 1.0, 'zarza', 'magia'],
   ['cacutu', 'Cacutu', 100, 0.95, 'zarza', 'pinchos'],
+  ['mago', 'Mago Azul', 90, 1.1, 'nube', 'magia'],
 ].map(([key, name, hp, spd, ability, perk]) => ({ key, name, hp, spd, ability, perk, bs: true, ...PERKS[perk] }));
 export const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.key, c]));
 export const ABILITIES = {
