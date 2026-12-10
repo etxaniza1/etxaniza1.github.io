@@ -9,6 +9,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Niveles:** 70 niveles en 14 mundos de 5. Los niveles 65 y 70 son jefes: una copa que se mueve y una copa cuyo número cambia con el tiempo.
 - **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 14 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
 - **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
+- **Expedición:** 60 niveles extra en 3 expediciones de 20 (Valle de los rebotes, Cumbres y El abismo), dentro del mapa en la pestaña «Expedición». Están generados por ordenador, mezclan mecánicas (bumpers, bloques ±, puertas, copas móviles) y se han verificado uno a uno. La primera se abre al superar 10 niveles de la campaña y cada una de las siguientes al superar 12 de la anterior; dentro de cada expedición siempre hay 3 niveles abiertos por delante.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin, cada vez más difíciles, con 3 vidas. Guarda el récord.
 - **Editor (Crear):** coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas y bloques ±; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. El nivel viaja dentro del enlace (`#n=…`), sin servidor.
@@ -21,6 +22,17 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Monedas:** se ganan al superar niveles (20 la primera vez), con gemas nuevas (10), tiros limpios (15), el desafío diario (40), la supervivencia y las misiones.
 - **Misiones diarias:** 3 cada día (por ejemplo «Rompe 3 cristales»), más un premio si se completan todas.
 - **Tienda:** bolas, 9 estelas, 6 efectos de victoria y 8 copas.
+- **Logros:** 37 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
+
+## La copa, repeticiones y GIF
+
+- **La copa tiene cara:** sigue la pelota con los ojos, parpadea, abre la boca cuando la pelota se acerca, se alegra al ganar, se pone triste si entra con los rebotes equivocados y se duerme si tardas mucho en tirar. Habla con bocadillos («¡Ñam!», «¡Me falta 1!», «¡Te pasaste!»).
+- **Repetición:** tras ganar, «Ver repetición» vuelve a jugar tu tiro a cámara lenta (las físicas son deterministas, así que es exactamente el mismo).
+- **GIF:** el botón «GIF» graba la repetición y crea un GIF animado (480 × 270) para compartir o descargar. El codificador está hecho a mano (paleta adaptada a cada escena y LZW), sin bibliotecas.
+
+## Pasar el progreso a otro móvil
+
+En Ajustes → «Pasar mi progreso a otro móvil» se copia un código de texto con toda la partida y se pega en el otro aparato. No hay cuentas ni servidor: las clasificaciones online necesitarían un servidor, por eso el juego no las tiene.
 
 ## Cómo se juega
 
@@ -91,21 +103,25 @@ bounce-count/
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
-│   ├── levels.js         Los 70 niveles y los 14 mundos, como datos
+│   ├── levels.js         Los 70 niveles, los 5 secretos y los 14 mundos, como datos
+│   ├── pack.js           Los 60 niveles de Expedición (GENERADO por tools/build-pack.js)
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
 │   ├── skins.js          Colección de bolas
 │   ├── storage.js        Guardado en localStorage: estrellas, racha, récord y ajustes
 │   ├── economy.js        Monedas, gemas, tienda y misiones diarias
+│   ├── achievements.js   Logros y estadísticas de por vida
 │   ├── fx.js             Estelas y efectos de victoria de la tienda
 │   ├── audio.js          Efectos sintetizados con Web Audio y reproductor de música
 │   ├── renderer.js       Render en Canvas 2D y efectos visuales
 │   ├── input.js          Arrastre y lanzamiento (ratón y táctil)
 │   ├── ui.js             Interfaz DOM
 │   ├── editor.js         Editor de niveles y enlaces para compartir
+│   ├── gif.js            Codificador de GIF animado para compartir el tiro
 │   └── game.js           Bucle principal y modos de juego
 └── tools/
-    └── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
+    ├── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
+    └── build-pack.js     Genera y selecciona los niveles de Expedición
 ```
 
 No usa bibliotecas ni imágenes externas: los 10 escenarios (pradera, desierto, costa, ciudad, fábrica, hielo, espacio, jungla, cielo y arcade) se dibujan por código en cuatro capas con perspectiva atmosférica, desenfoque y paralaje, y se componen en una sola imagen que solo se recompone cuando la cámara se mueve, para ir fluidos en móvil. Las físicas son propias y deterministas, así que el juego, el generador y la herramienta de verificación ejecutan exactamente el mismo código.

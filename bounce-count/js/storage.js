@@ -54,6 +54,15 @@
     }
   }
 
+  function checksum(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(36);
+  }
+
   /** Fecha local AAAA-MM-DD */
   function today(d) {
     const x = d || new Date();
@@ -85,6 +94,12 @@
     skipLevel(id, total) {
       data.unlocked = Math.min(total, Math.max(data.unlocked, id + 1));
       save();
+    },
+    /** Niveles de Expedición superados (todas o una expedición) */
+    packDone(pack) {
+      let n = 0;
+      for (const l of BC.PACK_LEVELS || []) if ((pack == null || l.pack === pack) && (data.stars[l.id] || 0) > 0) n++;
+      return n;
     },
     /** Estrellas de un nivel secreto (no desbloquea niveles de la campaña) */
     setStars(id, stars) {
@@ -190,6 +205,33 @@
         save();
       }
       return rec;
+    },
+
+    // ── Transferir progreso entre dispositivos ──
+    /** Código de texto con toda la partida (sin ajustes de este aparato) */
+    exportCode() {
+      const copy = Object.assign({}, data);
+      delete copy.settings;
+      const json = JSON.stringify(copy);
+      const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      return 'BC1-' + b64 + '-' + checksum(b64);
+    },
+    /** Carga un código; devuelve false si no es válido */
+    importCode(code) {
+      try {
+        const m = String(code || '').replace(/\s+/g, '').match(/^BC1-([A-Za-z0-9_-]+)-([0-9a-z]+)$/);
+        if (!m || checksum(m[1]) !== m[2]) return false;
+        let b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b.length % 4) b += '=';
+        const p = JSON.parse(decodeURIComponent(escape(atob(b))));
+        if (!p || typeof p !== 'object' || !p.stars) return false;
+        p.settings = data.settings;
+        root.localStorage.setItem(KEY, JSON.stringify(p));
+        load();
+        return true;
+      } catch (e) {
+        return false;
+      }
     },
 
     resetProgress() {

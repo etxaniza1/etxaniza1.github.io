@@ -2,11 +2,11 @@
  * Estrategia "red primero": siempre intenta la versión más reciente y, si no
  * hay conexión, usa la copia guardada. Así las actualizaciones llegan solas.
  */
-const CACHE = 'bounce-count-v14';
+const CACHE = 'bounce-count-v15';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/scenery.js', 'js/levels.js', 'js/solutions.js', 'js/generator.js', 'js/skins.js',
-  'js/storage.js', 'js/economy.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/game.js',
+  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/generator.js', 'js/skins.js',
+  'js/storage.js', 'js/economy.js', 'js/achievements.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/gif.js', 'js/game.js',
   'assets/icon-192.png', 'assets/icon-512.png',
   'assets/fonts/fredoka-latin-500-normal.woff2', 'assets/fonts/fredoka-latin-600-normal.woff2', 'assets/fonts/fredoka-latin-700-normal.woff2',
 ];

@@ -72,7 +72,7 @@
       streak: Storage.currentStreak(),
       endlessBest: Storage.endlessBest,
       stars: stats.stars,
-      maxStars: (LEVELS.length + (BC.SECRET_LEVELS || []).length) * 3,
+      maxStars: (LEVELS.length + (BC.SECRET_LEVELS || []).length + (BC.PACK_LEVELS || []).length) * 3,
       skins: Skins.unlockedIds(stats).length,
       skinsTotal: Skins.list.length,
       newSkin: G.newSkinDot,
@@ -84,6 +84,8 @@
 
   /** Monedas y misiones en el menú */
   function refreshEco() {
+    BC.Achievements.check();
+    UI.setAchCount(BC.Achievements.count(), BC.Achievements.LIST.length);
     const ms = Economy.missions();
     UI.updateEco({
       coins: Economy.coins,
@@ -112,6 +114,7 @@
   function playCustom(level, fromEditor) {
     G.mode = 'custom';
     G.custom = { level: level, fromEditor: !!fromEditor };
+    if (fromEditor) Economy.track('editor');
     startLevel(level, fromEditor
       ? { world: 'PRUEBA DE TU NIVEL', label: 'TU NIVEL', name: 'Mi nivel', hint: 'Supéralo para poder compartirlo' }
       : { world: 'RETO DE UN AMIGO', label: 'NIVEL DE UN AMIGO', name: level.extra ? 'Tu amigo lo superó en ' + level.extra + (level.extra === 1 ? ' intento' : ' intentos') : 'Nivel creado por un amigo', hint: '¿Puedes hacerlo mejor?' });
@@ -131,6 +134,7 @@
     const id = G.level && G.level.id;
     if (!id) return;
     const n = G.lastAttempts || 1;
+    Economy.track('dare');
     share('BOUNCE COUNT · ¿Me superas?\nHe pasado el nivel ' + id + ' (' + G.level.name + ') en ' + n + (n === 1 ? ' intento' : ' intentos') + '. ¡Te reto!\n' + URL_GAME + '#r=' + id + '.' + n);
   }
 
@@ -199,8 +203,17 @@
     resize();
   }
 
+  function dropReplay() {
+    if (!G.replay) return;
+    G.replay = null;
+    UI.replayTag(null);
+  }
+
   function goMenu() {
+    dropReplay();
     setScreen('menu');
+    announceExp();
+    expDot();
     refreshMenu();
     UI.updateDailyTimer();
     clearInterval(G.timer);
@@ -210,7 +223,8 @@
     }, 1000);
   }
 
-  function goLevels() {
+  function goLevels(tab) {
+    if (typeof tab !== 'string') tab = null;
     try {
       localStorage.setItem('bouncecount.seenWorlds', '14');
     } catch (e) {}
@@ -222,8 +236,7 @@
       onPick: (idx) => goLevelWithScene(idx),
       onSecret: (id) => loadSecret(id),
     };
-    requestAnimationFrame(() => UI.renderMap(G.mapOpts));
-
+    showMapTab(tab || G.mapTab || 'map');
   }
 
   function goCollection() {
@@ -266,6 +279,94 @@
   }
 
   /** Niveles ocultos (se abren al meter la pelota en una copa secreta) */
+  // ───────────── Expedición ─────────────
+  const PACK_HUES = [150, 25, 275, 200];
+  const PACK_OPEN_AHEAD = 3; // niveles abiertos por delante del último superado
+
+  /** Estado de cada expedición para el mapa */
+  function packsInfo() {
+    const mainDone = LEVELS.filter((l) => Storage.getStars(l.id) > 0).length;
+    return (BC.PACKS || []).map((pk, pi) => {
+      const levels = BC.PACK_LEVELS.filter((l) => l.pack === pi);
+      const done = Storage.packDone(pi);
+      let locked = false;
+      let need = '';
+      if (pi === 0 && mainDone < 10) {
+        locked = true;
+        need = 'Supera 10 niveles de la campaña (' + mainDone + '/10)';
+      } else if (pi > 0) {
+        const prev = Storage.packDone(pi - 1);
+        if (prev < 12) {
+          locked = true;
+          need = 'Supera 12 niveles de «' + BC.PACKS[pi - 1].name + '» (' + prev + '/12)';
+        }
+      }
+      let lastDone = -1;
+      levels.forEach((l, i) => {
+        if (Storage.getStars(l.id) > 0) lastDone = i;
+      });
+      let current = null;
+      const lv = levels.map((l, i) => {
+        const open = !locked && (i <= lastDone + PACK_OPEN_AHEAD || Storage.getStars(l.id) > 0);
+        const st = Storage.getStars(l.id);
+        if (open && !st && current == null) current = i;
+        return { level: l, open: open, stars: st };
+      });
+      if (current != null) lv[current].current = true;
+      return {
+        id: pi, name: pk.name, desc: pk.desc, count: levels.length, done: done, locked: locked, need: need, hue: PACK_HUES[pi % PACK_HUES.length],
+        stars: levels.reduce((a, l) => a + Storage.getStars(l.id), 0), levels: lv,
+      };
+    });
+  }
+
+  function packOpen(id) {
+    for (const pk of packsInfo()) for (const l of pk.levels) if (l.level.id === id) return l.open;
+    return false;
+  }
+
+  function loadPack(id) {
+    const lv = BC.packLevel(id);
+    if (!lv) return;
+    G.mode = 'pack';
+    G.packId = id;
+    const pk = BC.PACKS[lv.pack];
+    const n = id - pk.from + 1;
+    startLevel(lv, { world: 'EXPEDICIÓN · ' + pk.name.toUpperCase(), label: 'NIVEL ' + n + ' DE ' + pk.count, name: lv.name });
+  }
+
+  function showMapTab(tab) {
+    G.mapTab = tab;
+    UI.setMapTab(tab);
+    if (tab === 'exp') UI.renderExpedition({ packs: packsInfo(), onPick: loadPack });
+    else requestAnimationFrame(() => UI.renderMap(G.mapOpts));
+    try {
+      if (tab === 'exp') localStorage.setItem('bouncecount.seenExp', '1');
+    } catch (e) {}
+    expDot();
+  }
+
+  /** Aviso único cuando se abre la Expedición */
+  function announceExp() {
+    if (!BC.PACKS || packsInfo()[0].locked) return;
+    try {
+      if (localStorage.getItem('bouncecount.expAnnounced')) return;
+      localStorage.setItem('bouncecount.expAnnounced', '1');
+    } catch (e) {
+      return;
+    }
+    setTimeout(() => UI.toast('🧭 ¡Expedición desbloqueada! 60 niveles nuevos en Niveles → Expedición', 3600), 700);
+  }
+
+  function expDot() {
+    let seen = false;
+    try {
+      seen = !!localStorage.getItem('bouncecount.seenExp');
+    } catch (e) {}
+    const el = document.getElementById('expDot');
+    if (el) el.classList.toggle('on', !seen && !packsInfo()[0].locked);
+  }
+
   function loadSecret(id) {
     const lv = BC.secretLevel(id);
     if (!lv) return;
@@ -285,6 +386,7 @@
 
   // ───────────── inicio de un nivel ─────────────
   function startLevel(level, intro) {
+    dropReplay();
     G.level = level;
     if (!level.custom && !level.coins) Economy.placeGems(level, solutionFor(level));
     G.sim = new Simulation(level);
@@ -355,7 +457,7 @@
   function refreshGems() {
     const sim = G.sim;
     if (!sim) return;
-    const saved = G.mode === 'levels' || G.mode === 'secret' ? Economy.gemMask(G.level.id) : 0;
+    const saved = G.mode === 'levels' || G.mode === 'secret' || G.mode === 'pack' ? Economy.gemMask(G.level.id) : 0;
     UI.setGems(sim.coins.map((c, i) => (c.taken ? 2 : saved & (1 << i) ? 1 : 0)));
   }
 
@@ -365,6 +467,7 @@
     if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     if (G.mode === 'secret') return '★ SECRETO';
+    if (G.mode === 'pack') return 'EXPEDICIÓN ' + ['I', 'II', 'III', 'IV'][G.level.pack] + ' · ' + (G.level.id - BC.PACKS[G.level.pack].from + 1);
     return 'NIVEL ' + G.level.id;
   }
 
@@ -377,6 +480,7 @@
 
   function pause() {
     if (G.screen !== 'play' || G.paused) return;
+    if (G.replay) return finishReplay();
     if (UI.overlayOpen()) return;
     G.paused = true;
     Input.cancel();
@@ -433,6 +537,7 @@
   // ───────────── lanzamiento y eventos ─────────────
   function onRelease(vx, vy, power) {
     if (!G.sim.launch(vx, vy)) return;
+    G.lastShot = { vx: vx, vy: vy };
     G.attempts++;
     G.acc = 0;
     if (G.tutorial) {
@@ -456,12 +561,14 @@
 
   function handleEvents(events) {
     const sim = G.sim;
+    const rp = G.replay;
+    const track = rp ? () => {} : Economy.track;
     for (const ev of events) {
       switch (ev.type) {
         case 'bounce':
-          Economy.track('bounces');
-          if (ev.surface === 'bumper') Economy.track('bumper');
-          if (ev.surface === 'plus' || ev.surface === 'minus') Economy.track('plusminus');
+          track('bounces');
+          if (ev.surface === 'bumper') track('bumper');
+          if (ev.surface === 'plus' || ev.surface === 'minus') track('plusminus');
           Audio.bounce(ev.count, ev.required);
           R.fxBounce(ev);
           UI.setCounter(ev.count, ev.required, true);
@@ -475,18 +582,18 @@
           break;
         }
         case 'break':
-          Economy.track('glass');
+          track('glass');
           R.fxBreak(sim.bodies[ev.bodyId]);
           Audio.glass();
           vibrate(20);
           break;
         case 'portal':
-          Economy.track('portal');
+          track('portal');
           R.fxPortal(ev);
           Audio.portal();
           break;
         case 'coin':
-          Economy.track('gems');
+          track('gems');
           refreshGems();
           R.fxCoin(ev);
           Audio.coin(sim.coinsTaken);
@@ -499,7 +606,7 @@
           vibrate([30, 30, 60]);
           break;
         case 'gate':
-          Economy.track('gate');
+          track('gate');
           R.fxGate(sim.bodies[ev.bodyId]);
           Audio.gate();
           break;
@@ -516,13 +623,147 @@
           vibrate(60);
           break;
         case 'win':
-          onWin();
+          if (rp) replayWin();
+          else onWin();
           break;
         case 'lose':
-          onLose(ev);
+          if (rp) rp.ending = 0.8;
+          else onLose(ev);
           break;
       }
     }
+  }
+
+  // ───────────── repetición del tiro ganador y GIF ─────────────
+  const GIF_W = 480;
+  const GIF_H = 270;
+  const GIF_FPS = 14;
+  const GIF_MAX = 170;
+
+  function startReplay(record) {
+    if (!G.lastShot || G.replay || !G.sim || G.sim.state !== 'done') return;
+    UI.hideOverlays();
+    Economy.track(record ? 'gif' : 'replay');
+    const sim = new Simulation(G.level);
+    G.replay = { saved: G.sim, record: !!record, ending: 0, frames: [], acc: 0 };
+    G.sim = sim;
+    R.resetAttempt();
+    R.fx.ghost = [];
+    sim.launch(G.lastShot.vx, G.lastShot.vy);
+    G.acc = 0;
+    G.timeScale = 1;
+    UI.setCounter(0, sim.required, false);
+    UI.replayTag(record ? 'GRABANDO GIF' : 'REPETICIÓN');
+    if (record) {
+      const c = document.createElement('canvas');
+      c.width = GIF_W;
+      c.height = GIF_H;
+      G.replay.cv = c;
+      G.replay.cx = c.getContext('2d', { willReadFrequently: true });
+    }
+  }
+
+  function replayWin() {
+    const sim = G.sim;
+    R.fxEnter(true);
+    const m = sim.cup.mouth;
+    R.winFx(Economy.equipped('win'), (m.x1 + m.x2) / 2, m.y);
+    Audio.win();
+    R.cupSay('¡Otra vez! ¡Ñam!', '#1a8a4a');
+    G.replay.ending = 1.6;
+  }
+
+  /** Copia el escenario del lienzo principal al GIF (con marca de agua) */
+  function captureFrame(dt) {
+    const rp = G.replay;
+    rp.acc += dt;
+    if (rp.acc < 1 / GIF_FPS && rp.frames.length) return;
+    rp.acc = 0;
+    if (rp.frames.length >= GIF_MAX) return;
+    const k = R.scale * R.dpr;
+    const c = rp.cx;
+    try {
+      c.drawImage(R.canvas, R.ox * R.dpr, R.oy * R.dpr, 1280 * k, 720 * k, 0, 0, GIF_W, GIF_H);
+    } catch (e) {
+      return;
+    }
+    c.save();
+    c.font = '700 15px Fredoka, system-ui, sans-serif';
+    c.textBaseline = 'top';
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fillText('BOUNCE COUNT', 11, 11);
+    c.fillStyle = '#ffffff';
+    c.fillText('BOUNCE COUNT', 10, 10);
+    c.textAlign = 'right';
+    const nm = G.level && G.level.name ? G.level.name : '';
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fillText(nm, GIF_W - 9, 11);
+    c.fillStyle = '#ffd23f';
+    c.fillText(nm, GIF_W - 10, 10);
+    c.restore();
+    const px = c.getImageData(0, 0, GIF_W, GIF_H).data;
+    if (!rp.pal) {
+      rp.pal = BC.GIF.makePalette(px);
+      rp.map = BC.GIF.mapper(rp.pal);
+    }
+    rp.frames.push(rp.map(px, GIF_W, GIF_H));
+  }
+
+  function finishReplay() {
+    const rp = G.replay;
+    if (!rp) return;
+    G.replay = null;
+    G.sim = rp.saved;
+    G.timeScale = 1;
+    UI.replayTag(null);
+    UI.setCounter(G.sim.bounces, G.sim.required, false);
+    UI.showOverlay('win');
+    if (rp.record && rp.frames.length) encodeGif(rp.frames, rp.pal);
+  }
+
+  /** Codifica por partes para no congelar la pantalla */
+  function encodeGif(frames, pal) {
+    UI.toast('Creando GIF…', 6000);
+    const enc = BC.GIF.Encoder(GIF_W, GIF_H, Math.round(100 / GIF_FPS), pal);
+    let i = 0;
+    const work = () => {
+      const t0 = performance.now();
+      while (i < frames.length && performance.now() - t0 < 24) {
+        // El último fotograma se queda un rato
+        enc.addIndexed(frames[i], i === frames.length - 1 ? 160 : 0);
+        i++;
+      }
+      if (i < frames.length) return setTimeout(work, 0);
+      const bytes = enc.finish();
+      deliverGif(new Blob([bytes], { type: 'image/gif' }));
+    };
+    setTimeout(work, 30);
+  }
+
+  function deliverGif(blob) {
+    const name = 'bounce-count-' + (G.level && G.level.id ? G.level.id : 'tiro') + '.gif';
+    let file = null;
+    try {
+      file = new File([blob], name, { type: 'image/gif' });
+    } catch (e) {
+      /* navegador antiguo */
+    }
+    const text = '¡Mira mi tiro en BOUNCE COUNT! ' + URL_GAME;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      UI.toast('¡GIF listo!', 1500);
+      navigator.share({ files: [file], text: text }).catch(() => {});
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    UI.toast('GIF descargado (' + Math.round(blob.size / 1024) + ' KB)', 2600);
+    G.lastGif = blob;
   }
 
   function onWin() {
@@ -537,6 +778,8 @@
     G.hintOn = false;
     // Tiro limpio: entra sin tocar el borde de la copa
     const clean = !sim.cupTouched;
+    const happy = ['¡Ñam!', '¡Qué tiro!', '¡Gracias!', '¡Justo!', '¡Bravo!'];
+    R.cupSay(attempts === 1 ? '¡A la primera!' : clean ? '¡Sin tocar!' : happy[Math.floor(Math.random() * happy.length)], '#1a8a4a');
     if (attempts === 1 && clean) R.banner('¡PERFECTO Y LIMPIO!', '#7ff3ff');
     else if (attempts === 1) R.banner('¡PERFECTO!', '#ffd23f');
     else if (clean) R.banner('¡LIMPIO!', '#7ff3ff');
@@ -577,6 +820,40 @@
             info: (attempts === 1 ? '¡A la primera!' : 'En ' + attempts + ' intentos') + (theirs ? ' · tu amigo: ' + theirs : ''),
             sub: theirs ? (attempts < theirs ? '¡Le has ganado!' : attempts === theirs ? '¡Empate!' : 'Tu amigo fue más rápido… esta vez') : '',
           }),
+      };
+      return;
+    }
+    if (G.mode === 'pack') {
+      const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
+      const firstWin = !Storage.getStars(G.level.id);
+      reward.coins += firstWin ? Economy.REWARD.firstWin + 10 : Economy.REWARD.rewin;
+      reward.newGems = Economy.takeGems(G.level.id, gemMask);
+      reward.coins += reward.newGems * Economy.REWARD.gem;
+      reward.gemsTotal = Economy.gemCount(G.level.id);
+      if (clean) reward.coins += Economy.setClean(G.level.id) ? Economy.REWARD.clean : Economy.REWARD.cleanAgain;
+      const lockedBefore = packsInfo().map((p) => p.locked);
+      Storage.setStars(G.level.id, stars);
+      if (firstWin) Economy.track('pack');
+      Economy.add(reward.coins, 'win');
+      checkNewSkins();
+      const pk = BC.PACKS[G.level.pack];
+      const nextId = G.level.id + 1;
+      const hasNext = nextId < pk.from + pk.count && packOpen(nextId);
+      const unlockedNow = packsInfo().find((p, i) => lockedBefore[i] && !p.locked);
+      G.pending = {
+        t: 1.2,
+        fn: () => {
+          UI.showWin({
+            mode: 'levels',
+            stars: stars,
+            title: Storage.packDone(G.level.pack) === pk.count ? '¡EXPEDICIÓN COMPLETADA!' : '¡NIVEL SUPERADO!',
+            info: attempts === 1 ? '¡A la primera!' : 'Completado en ' + attempts + ' intentos',
+            sub: unlockedNow ? '🧭 ¡Nueva expedición: ' + unlockedNow.name + '!' : pk.name + ' · ' + Storage.packDone(G.level.pack) + ' de ' + pk.count,
+            isLast: !hasNext,
+            nextLabel: hasNext ? 'SIGUIENTE NIVEL' : 'VOLVER A LA EXPEDICIÓN',
+            reward: reward,
+          });
+        },
       };
       return;
     }
@@ -668,6 +945,17 @@
     const sim = G.sim;
     if (ev.reason === 'secret') return onSecret();
     rememberBest();
+    Economy.track('lose');
+    {
+      const r0 = sim.result || {};
+      const miss = sim.required - r0.bounces;
+      const say =
+        ev.reason === 'too_few' ? (miss === 1 ? '¡Me falta 1!' : '¡Me faltan ' + miss + '!') :
+        ev.reason === 'too_many' ? '¡Te pasaste!' :
+        ev.near ? '¡Casi!' :
+        ev.reason === 'hazard' ? '¡Uy!' : null;
+      if (say) R.cupSay(say, '#c2183f');
+    }
     if (sim.inCup) R.fxEnter(false);
     Audio.lose();
     if (ev.near) {
@@ -811,8 +1099,9 @@
     if (sim.state === 'aim') {
       G.acc = 0;
     } else {
-      // Cámara lenta en el último tramo de un lanzamiento ganador
-      const target = sim.approachingWin() ? 0.3 : 1;
+      // Cámara lenta en el último tramo de un lanzamiento ganador (y toda la repetición, más lenta)
+      const rp = G.replay;
+      const target = sim.approachingWin() ? 0.3 : rp && !rp.record ? 0.6 : 1;
       G.timeScale += (target - G.timeScale) * Math.min(1, dt * (target < G.timeScale ? 14 : 5));
       G.acc += dt * G.timeScale;
       let guard = 0;
@@ -823,6 +1112,10 @@
         G.acc -= PHYS.DT;
       }
       if (sim.state === 'done' && sim.result.reason === 'out') G.acc = 0;
+    }
+    if (G.replay && G.replay.ending > 0) {
+      G.replay.ending -= dt;
+      if (G.replay.ending <= 0) finishReplay();
     }
     if (G.pending) {
       G.pending.t -= dt;
@@ -886,6 +1179,7 @@
         tutorial: aimingNow ? G.tutorial : null,
         slowmo: (1 - G.timeScale) / 0.7,
       });
+      if (G.replay && G.replay.record && !G.paused) captureFrame(dt);
     } else if (G.screen === 'editor') {
       BC.Editor.render(dt);
     } else {
@@ -933,7 +1227,7 @@
     });
     UI.init({
       play: play,
-      levels: goLevels,
+      levels: () => goLevels(G.screen === 'play' ? (G.mode === 'pack' ? 'exp' : 'map') : null),
       settings: goSettings,
       collection: goCollection,
       menu: goMenu,
@@ -944,13 +1238,42 @@
         restartAttempt();
         toggleHint(true);
       },
-      replay: () => (G.mode === 'secret' ? loadSecret(G.secretId) : loadLevel(G.levelIdx)),
+      achievements: () => {
+        UI.renderAchievements();
+        UI.showOverlay('ach');
+      },
+      transfer: () => {
+        document.getElementById('transferCode').value = '';
+        UI.showOverlay('transfer');
+      },
+      copyCode: () => {
+        const code = Storage.exportCode();
+        const ta = document.getElementById('transferCode');
+        ta.value = code;
+        ta.select();
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => UI.toast('Código copiado. Pégalo en el otro móvil.'), () => UI.toast('Copia el código del recuadro'));
+        else UI.toast('Copia el código del recuadro');
+      },
+      loadCode: () => {
+        const v = document.getElementById('transferCode').value.trim();
+        if (!v) return UI.toast('Primero pega un código');
+        if (v === Storage.exportCode()) return UI.toast('Ese código es el de este aparato');
+        if (!Storage.importCode(v)) return UI.toast('Código no válido. Cópialo entero.', 3000);
+        UI.toast('¡Progreso cargado!', 1500);
+        setTimeout(() => root.location.reload(), 900);
+      },
+      watchReplay: () => startReplay(false),
+      gif: () => startReplay(true),
+      skipReplay: () => {
+        if (G.replay) finishReplay();
+      },
+      replay: () => (G.mode === 'secret' ? loadSecret(G.secretId) : G.mode === 'pack' ? loadPack(G.packId) : loadLevel(G.levelIdx)),
       playSecret: () => loadSecret(G.secretPending),
       skip: () => {
         Storage.skipLevel(G.level.id, LEVELS.length);
         goLevelWithScene(G.levelIdx + 1);
       },
-      next: () => (G.mode !== 'secret' && G.levelIdx < LEVELS.length - 1 ? goLevelWithScene(G.levelIdx + 1) : goLevels()),
+      next: () => G.mode === 'pack' ? (packOpen(G.packId + 1) && BC.packLevel(G.packId + 1) && BC.packLevel(G.packId + 1).pack === G.level.pack ? loadPack(G.packId + 1) : goLevels('exp')) : (G.mode !== 'secret' && G.levelIdx < LEVELS.length - 1 ? goLevelWithScene(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,
       missions: goMissions,
@@ -974,9 +1297,19 @@
       },
     });
     UI.initSceneNav();
+    document.getElementById('mapSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-seg]');
+      if (b) showMapTab(b.dataset.seg);
+    });
+    expDot();
     applyCosmetics();
     BC.Editor.init({ play: (lv) => playCustom(lv, true), share: shareCustom });
     root.addEventListener('hashchange', () => openFromHash());
+    BC.Achievements.on((list) => {
+      UI.achToast(list);
+      Audio.unlockSkin();
+      UI.setAchCount(BC.Achievements.count(), BC.Achievements.LIST.length);
+    });
     Economy.on((kind, d) => {
       if (kind === 'mission') {
         setTimeout(() => {
@@ -1066,6 +1399,9 @@
 
   // Acceso para pruebas automáticas y depuración
   G.loadLevel = loadLevel;
+  G.loadPack = loadPack;
+  G.goLevels = goLevels;
+  G.startReplay = startReplay;
   G.restartAttempt = restartAttempt;
   G.daily = null;
   G.startDaily = daily;
