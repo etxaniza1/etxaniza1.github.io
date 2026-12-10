@@ -10,6 +10,9 @@ import { toToon, toon, addOutline } from './toon.js';
 import { SEAT_Y } from './cars.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { applyToon, ensureSmoothN } from './bstoon.js';
+import { buildMago } from './mago.js';
+// personajes sin esqueleto a los que se lo ponemos en código (assets/bs/<clave>.glb)
+const RIGGED = { mago: buildMago };
 
 const rigs = {};
 // personajes de Beast Strikers: GLB con esqueleto y animaciones reales (assets/bs/<clave>_anim.glb)
@@ -21,7 +24,8 @@ const CLIP = { idle: 'Idle', run: 'Run', jump: null, dash: null, cast: 'Header',
 async function loadBS(loader, keys, onProgress) {
   let done = 0;
   await Promise.all(keys.map(k => new Promise(res => {
-    loader.load('assets/bs/' + k + '_anim.glb?v=' + (window.__APP_V || 1), g => {
+    loader.load('assets/bs/' + k + (RIGGED[k] ? '.glb' : '_anim.glb') + '?v=' + (window.__APP_V || 1), g0 => {
+      const g = RIGGED[k] ? RIGGED[k](g0) : g0;
       const sc = g.scene; sc.updateWorldMatrix(true, true);
       const box = new THREE.Box3();
       sc.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); const bb = o.boundingBox.clone(); bb.applyMatrix4(o.matrixWorld); box.union(bb); ensureSmoothN(o.geometry); } });   // caja con el esqueleto aplicado
