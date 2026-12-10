@@ -911,3 +911,88 @@ body.mode-custom .only-custom { display: block; }
   .ed-btn.ghost { display: none; }
   #edWorld { min-width: 60px; font-size: 12px; }
 }
+
+/* ───── Mapa de niveles ───── */
+#screen-levels { padding-left: 0; padding-right: 0; padding-bottom: 0; }
+#screen-levels .screen-head { padding: 0 calc(18px + var(--safe-right)) 0 calc(18px + var(--safe-left)); }
+.map { position: relative; width: 100%; flex: 1 1 auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: grab; -webkit-overflow-scrolling: touch; }
+.map::-webkit-scrollbar { display: none; }
+.map-inner { position: relative; }
+.map-world { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.map-world canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.map-world::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 6, 30, 0.55) 0%, rgba(10, 6, 30, 0.05) 30%, rgba(10, 6, 30, 0.05) 70%, rgba(10, 6, 30, 0.6) 100%), linear-gradient(90deg, rgba(10, 6, 30, 0.35), transparent 12%, transparent 88%, rgba(10, 6, 30, 0.35)); pointer-events: none; }
+.map-world.locked canvas { filter: grayscale(0.85) brightness(0.55); }
+.mw-label { position: absolute; z-index: 2; left: 18px; top: 12px; display: flex; flex-direction: column; gap: 1px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); max-width: 70%; }
+.mw-label small { font-size: 10.5px; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.75); font-weight: 600; }
+.mw-label b { font-size: 24px; font-weight: 700; line-height: 1.05; }
+.mw-label span { font-size: 12.5px; color: rgba(255, 255, 255, 0.82); }
+.mw-label em { font-style: normal; font-size: 12.5px; color: var(--gold); font-weight: 600; }
+.mw-lock { position: absolute; z-index: 2; right: 18px; top: 16px; font-size: 22px; opacity: 0.85; }
+.map-path { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.mp-shadow { fill: none; stroke: rgba(10, 6, 30, 0.45); stroke-width: 18; stroke-linecap: round; }
+.mp-base { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 2 14; }
+.mp-done { fill: none; stroke: #ffd23f; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 210, 63, 0.6)); }
+.mp-secret { fill: none; stroke: rgba(201, 168, 255, 0.35); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; }
+.mp-secret.found { stroke: #c9a8ff; stroke-dasharray: none; }
+.map-node {
+  position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0; border: 3px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 35% 30%, #4a3f8a, #241b52); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s;
+}
+.map-node:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.08); }
+.map-node .num { font-size: 21px; font-weight: 700; line-height: 1; }
+.map-node .st { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); display: flex; gap: 1px; }
+.map-node .st svg { width: 13px; height: 13px; color: rgba(255, 255, 255, 0.3); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.map-node .st svg.on { color: var(--gold); }
+.map-node .gm { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); display: flex; gap: 3px; }
+.map-node .gm i { width: 6px; height: 6px; transform: rotate(45deg); background: rgba(255, 255, 255, 0.25); }
+.map-node .gm i.on { background: #7ff3ff; box-shadow: 0 0 4px rgba(127, 243, 255, 0.9); }
+.map-node.done { background: radial-gradient(circle at 35% 30%, #ffd76a, #e08a14); border-color: #fff6c9; color: #5a3000; }
+.map-node.locked { background: rgba(20, 14, 48, 0.75); border-color: rgba(255, 255, 255, 0.25); }
+.map-node.locked .lk { width: 18px; height: 18px; opacity: 0.6; }
+.map-node.current { border-color: transparent; background: linear-gradient(#3a2f7a, #3a2f7a) padding-box, var(--grad) border-box; animation: nodePulse 1.6s ease-in-out infinite; }
+.map-node.current.done { background: radial-gradient(circle at 35% 30%, #ffd76a, #e08a14) padding-box, var(--grad) border-box; }
+@keyframes nodePulse { 50% { box-shadow: 0 0 0 10px rgba(255, 120, 120, 0.18), 0 6px 16px rgba(0, 0, 0, 0.45); } }
+.map-node.boss { width: 68px; height: 68px; border-width: 4px; }
+.map-node .boss { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 9.5px; letter-spacing: 0.1em; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #ff4f8b; color: #fff; }
+.map-node.secret { width: 46px; height: 46px; border-style: dashed; border-color: rgba(201, 168, 255, 0.6); background: rgba(40, 20, 80, 0.55); color: #d9c6ff; }
+.map-node.secret.found { border-style: solid; border-color: #e9dcff; background: radial-gradient(circle at 35% 30%, #c9a8ff, #6a2fd6); color: #fff; box-shadow: 0 0 18px rgba(201, 168, 255, 0.6); }
+.map-ball { position: absolute; z-index: 6; width: 44px; height: 44px; margin: -60px 0 0 -22px; pointer-events: none; animation: mapBall 0.9s ease-in-out infinite; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.4)); }
+.map-ball.travel { animation: none; }
+.map-ball canvas { width: 44px; height: 44px; display: block; }
+@keyframes mapBall { 50% { transform: translateY(-10px); } }
+.map-worlds { flex: none; display: flex; gap: 6px; justify-content: center; padding: 8px 12px calc(10px + var(--safe-bottom)); overflow-x: auto; }
+.mwn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c); background: rgba(14, 8, 36, 0.6); font-size: 12px; font-weight: 700; }
+.mwn.on { background: var(--c); color: #1a0b2e; }
+.mwn.locked { opacity: 0.35; }
+@media (max-height: 520px) {
+  .map-node { width: 44px; height: 44px; border-width: 2.5px; }
+  .map-node .num { font-size: 17px; }
+  .map-node.boss { width: 54px; height: 54px; }
+  .map-node.secret { width: 38px; height: 38px; }
+  .mw-label b { font-size: 18px; }
+  .mw-label span { display: none; }
+  .map-worlds { padding: 4px 10px calc(6px + var(--safe-bottom)); }
+  .mwn { width: 24px; height: 24px; font-size: 10.5px; }
+}
+
+/* ───── Copa secreta y llegada a un mundo ───── */
+.card.secret .secret-ico { font-size: 52px; line-height: 1; color: #e9dcff; text-shadow: 0 0 24px rgba(201, 168, 255, 0.9); animation: secretSpin 2.4s ease-in-out infinite; }
+@keyframes secretSpin { 50% { transform: scale(1.15) rotate(12deg); } }
+.overlay.world-scene { background: rgba(6, 3, 18, 0.92); flex-direction: column; gap: 0; padding: 0; }
+.ws-art { position: absolute; inset: 0; overflow: hidden; }
+.ws-art canvas { width: 100%; height: 100%; object-fit: cover; transform: scale(1.25); opacity: 0; }
+.world-scene.play .ws-art canvas { animation: wsZoom 3.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+@keyframes wsZoom { 0% { opacity: 0; transform: scale(1.35); } 25% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+.ws-art::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 60%, rgba(6, 3, 18, 0.1), rgba(6, 3, 18, 0.75) 80%); }
+.ws-text { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 20px; }
+.ws-eyebrow { font-size: 13px; letter-spacing: 0.3em; font-weight: 600; color: var(--wc, #fff); opacity: 0; }
+.ws-text h2 { margin: 0; font-size: clamp(40px, 11vh, 86px); font-weight: 700; line-height: 1; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); opacity: 0; }
+.ws-text p { margin: 0 0 10px; font-size: 17px; color: rgba(255, 255, 255, 0.85); opacity: 0; }
+.ws-text .btn { width: auto; padding: 12px 42px; opacity: 0; }
+.world-scene.play .ws-eyebrow { animation: wsIn 0.6s 0.5s ease both; }
+.world-scene.play h2 { animation: wsIn 0.7s 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.world-scene.play p { animation: wsIn 0.6s 1.2s ease both; }
+.world-scene.play .btn { animation: wsIn 0.6s 1.5s ease both; }
+@keyframes wsIn { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }

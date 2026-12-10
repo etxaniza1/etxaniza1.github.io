@@ -72,7 +72,7 @@
       streak: Storage.currentStreak(),
       endlessBest: Storage.endlessBest,
       stars: stats.stars,
-      maxStars: LEVELS.length * 3,
+      maxStars: (LEVELS.length + (BC.SECRET_LEVELS || []).length) * 3,
       skins: Skins.unlockedIds(stats).length,
       skinsTotal: Skins.list.length,
       newSkin: G.newSkinDot,
@@ -217,8 +217,12 @@
     document.body.classList.add('seen-new');
     setScreen('levels');
     refreshMenu();
-    UI.keepWorld = false;
-    UI.renderLevels(G.mode === 'levels' && G.level ? G.level.id : Storage.unlocked, (idx) => loadLevel(idx));
+    G.mapOpts = {
+      current: Math.min(LEVELS.length, Math.max(1, nextLevelIdx() + 1 || Storage.unlocked)),
+      onPick: (idx) => goLevelWithScene(idx),
+      onSecret: (id) => loadSecret(id),
+    };
+    requestAnimationFrame(() => UI.renderMap(G.mapOpts));
 
   }
 
@@ -245,8 +249,38 @@
 
   function play() {
     const idx = nextLevelIdx();
-    if (idx >= 0) loadLevel(idx);
+    if (idx >= 0) goLevelWithScene(idx);
     else goLevels();
+  }
+
+  /** Abre un nivel; si es el primero de un mundo nuevo, antes enseña su escena de llegada */
+  function goLevelWithScene(idx) {
+    const lv = LEVELS[idx];
+    if (lv && lv.id % 5 === 1 && lv.id > 1 && !Storage.worldSeen(lv.world)) {
+      Storage.markWorldSeen(lv.world);
+      Audio.unlockSkin();
+      UI.showWorldScene(lv.world, lv.id, () => loadLevel(idx));
+      return;
+    }
+    loadLevel(idx);
+  }
+
+  /** Niveles ocultos (se abren al meter la pelota en una copa secreta) */
+  function loadSecret(id) {
+    const lv = BC.secretLevel(id);
+    if (!lv) return;
+    G.mode = 'secret';
+    G.secretId = id;
+    startLevel(lv, { world: '★ NIVEL SECRETO ★', label: 'SECRETO', name: lv.name, hint: lv.hint });
+  }
+
+  function onSecret() {
+    const id = G.level.secret.id;
+    const lv = BC.secretLevel(id);
+    const isNew = Storage.findSecret(id);
+    if (isNew) Economy.add(30, 'secret');
+    G.secretPending = id;
+    G.pending = { t: 1.1, fn: () => UI.showSecret({ name: lv ? lv.name : '', isNew: isNew }) };
   }
 
   // ───────────── inicio de un nivel ─────────────
@@ -321,7 +355,7 @@
   function refreshGems() {
     const sim = G.sim;
     if (!sim) return;
-    const saved = G.mode === 'levels' ? Economy.gemMask(G.level.id) : 0;
+    const saved = G.mode === 'levels' || G.mode === 'secret' ? Economy.gemMask(G.level.id) : 0;
     UI.setGems(sim.coins.map((c, i) => (c.taken ? 2 : saved & (1 << i) ? 1 : 0)));
   }
 
@@ -330,6 +364,7 @@
     if (G.mode === 'endless') return 'FASE ' + G.endless.stage + ' · ' + '❤'.repeat(G.endless.lives);
     if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
+    if (G.mode === 'secret') return '★ SECRETO';
     return 'NIVEL ' + G.level.id;
   }
 
@@ -457,6 +492,12 @@
           Audio.coin(sim.coinsTaken);
           vibrate(10);
           break;
+        case 'secret':
+          R.fxCoin({ x: ev.x, y: ev.y });
+          R.banner('¡SECRETO!', '#c9a8ff');
+          Audio.unlockSkin();
+          vibrate([30, 30, 60]);
+          break;
         case 'gate':
           Economy.track('gate');
           R.fxGate(sim.bodies[ev.bodyId]);
@@ -539,6 +580,33 @@
       };
       return;
     }
+    if (G.mode === 'secret') {
+      const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
+      const firstWin = !Storage.getStars(G.level.id);
+      reward.coins += firstWin ? 40 : Economy.REWARD.rewin;
+      reward.newGems = Economy.takeGems(G.level.id, gemMask);
+      reward.coins += reward.newGems * Economy.REWARD.gem;
+      reward.gemsTotal = Economy.gemCount(G.level.id);
+      if (clean) reward.coins += Economy.setClean(G.level.id) ? Economy.REWARD.clean : Economy.REWARD.cleanAgain;
+      Economy.add(reward.coins, 'win');
+      Storage.setStars(G.level.id, stars);
+      checkNewSkins();
+      G.pending = {
+        t: 1.2,
+        fn: () =>
+          UI.showWin({
+            mode: 'levels',
+            stars: stars,
+            title: '¡SECRETO SUPERADO!',
+            info: attempts === 1 ? '¡A la primera!' : 'Completado en ' + attempts + ' intentos',
+            sub: '',
+            isLast: true,
+            nextLabel: 'VOLVER AL MAPA',
+            reward: reward,
+          }),
+      };
+      return;
+    }
     if (G.mode === 'levels') {
       const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
       const firstWin = !Storage.getStars(G.level.id);
@@ -598,6 +666,7 @@
 
   function onLose(ev) {
     const sim = G.sim;
+    if (ev.reason === 'secret') return onSecret();
     rememberBest();
     if (sim.inCup) R.fxEnter(false);
     Audio.lose();
@@ -837,6 +906,10 @@
     }
     if (G.screen !== 'play') {
       R.resize({ top: 0, left: 0, right: 0 });
+      if (G.screen === 'levels' && G.mapOpts) {
+        clearTimeout(G.mapT);
+        G.mapT = setTimeout(() => G.screen === 'levels' && UI.renderMap(G.mapOpts), 200);
+      }
       return;
     }
     const sideRs = { top: 0, left: SIDE, right: SIDE * 0.75 };
@@ -871,12 +944,13 @@
         restartAttempt();
         toggleHint(true);
       },
-      replay: () => loadLevel(G.levelIdx),
+      replay: () => (G.mode === 'secret' ? loadSecret(G.secretId) : loadLevel(G.levelIdx)),
+      playSecret: () => loadSecret(G.secretPending),
       skip: () => {
         Storage.skipLevel(G.level.id, LEVELS.length);
-        loadLevel(G.levelIdx + 1);
+        goLevelWithScene(G.levelIdx + 1);
       },
-      next: () => (G.levelIdx < LEVELS.length - 1 ? loadLevel(G.levelIdx + 1) : goLevels()),
+      next: () => (G.mode !== 'secret' && G.levelIdx < LEVELS.length - 1 ? goLevelWithScene(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,
       missions: goMissions,

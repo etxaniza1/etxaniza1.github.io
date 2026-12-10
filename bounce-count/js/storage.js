@@ -13,6 +13,8 @@
     tutorialDone: false,
     daily: { streak: 0, bestStreak: 0, lastWin: null, history: {} }, // history[fecha] = {attempts, won, fails}
     endless: { best: 0 },
+    secrets: [], // niveles ocultos descubiertos
+    worldsSeen: [0], // mundos cuya escena de llegada ya se vio
   });
 
   let data = defaults();
@@ -31,6 +33,12 @@
         data.endless = Object.assign(defaults().endless, p.endless || {});
         // Quien ya jugó a la versión anterior no necesita el tutorial
         if (p.tutorialDone == null && Object.keys(data.stars).length) data.tutorialDone = true;
+        data.secrets = Array.isArray(p.secrets) ? p.secrets : [];
+        // Mundos ya visitados (los anteriores a esta versión cuentan como vistos)
+        if (!Array.isArray(p.worldsSeen)) {
+          data.worldsSeen = [];
+          for (let w = 0; w * 5 + 1 <= data.unlocked; w++) data.worldsSeen.push(w);
+        }
       }
     } catch (e) {
       data = defaults();
@@ -77,6 +85,29 @@
     skipLevel(id, total) {
       data.unlocked = Math.min(total, Math.max(data.unlocked, id + 1));
       save();
+    },
+    /** Estrellas de un nivel secreto (no desbloquea niveles de la campaña) */
+    setStars(id, stars) {
+      data.stars[id] = Math.max(data.stars[id] || 0, stars);
+      save();
+    },
+    // ── Secretos y mundos visitados ──
+    isSecretFound: (id) => (data.secrets || []).indexOf(id) >= 0,
+    findSecret(id) {
+      data.secrets = data.secrets || [];
+      if (data.secrets.indexOf(id) >= 0) return false;
+      data.secrets.push(id);
+      save();
+      return true;
+    },
+    secretsFound: () => (data.secrets || []).slice(),
+    worldSeen: (w) => (data.worldsSeen || []).indexOf(w) >= 0,
+    markWorldSeen(w) {
+      data.worldsSeen = data.worldsSeen || [];
+      if (data.worldsSeen.indexOf(w) < 0) {
+        data.worldsSeen.push(w);
+        save();
+      }
     },
     setting: (k) => data.settings[k],
     setSetting(k, v) {

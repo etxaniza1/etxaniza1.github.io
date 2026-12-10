@@ -27,8 +27,10 @@ function load() {
 const ANGLE_STEP = 0.5; // grados
 const POWER_STEP = 0.01;
 
+const all = (BC) => BC.LEVELS.concat(BC.SECRET_LEVELS || []);
+
 function analyse(BC, n) {
-  const level = BC.LEVELS[n - 1];
+  const level = all(BC)[n - 1];
   const minPower = BC.PHYS.MIN_DRAG / BC.PHYS.MAX_DRAG;
   const angles = [];
   for (let a = -180; a < 180; a += ANGLE_STEP) angles.push(a);
@@ -36,13 +38,15 @@ function analyse(BC, n) {
   for (let p = minPower; p <= 1.00001; p += POWER_STEP) powers.push(Math.min(1, p));
   const grid = angles.map(() => new Uint8Array(powers.length));
   let wins = 0;
+  let secrets = 0;
   angles.forEach((a, i) => {
     powers.forEach((p, j) => {
       const v = BC.shotVelocity(a, p);
-      if (BC.Simulation.simulate(level, v.vx, v.vy).win) {
+      const r = BC.Simulation.simulate(level, v.vx, v.vy);
+      if (r.win) {
         wins++;
         grid[i][j] = 1;
-      }
+      } else if (r.reason === 'secret') secrets++;
     });
   });
   // Lanzamiento más fiable: el que tiene más vecinos ganadores (±1° y ±2% de potencia)
@@ -63,7 +67,7 @@ function analyse(BC, n) {
         best = { angle: angles[i], power: +powers[j].toFixed(3) };
       }
     }
-  return { level: n, name: level.name, bounces: level.bounces, wins, total: angles.length * powers.length, best, robustness: score };
+  return { level: n, id: level.id, name: level.name, bounces: level.bounces, wins, secret: !!level.secret, secrets, total: angles.length * powers.length, best, robustness: score };
 }
 
 if (!isMainThread) {
@@ -74,7 +78,7 @@ if (!isMainThread) {
 
 const BC = load();
 const args = process.argv.slice(2);
-let levels = BC.LEVELS.map((_, i) => i + 1);
+let levels = all(BC).map((_, i) => i + 1);
 const sel = args.find((a) => /^\d+(-\d+)?$/.test(a));
 if (sel) {
   const [a, b] = sel.split('-').map(Number);
@@ -106,14 +110,16 @@ function done() {
   let ok = true;
   for (const r of results) {
     if (!r.wins) ok = false;
+    if (r.secret && !r.secrets) ok = false;
     console.log(
-      `Nivel ${String(r.level).padStart(2)} (${r.bounces} reb) "${r.name}": ` +
+      `Nivel ${String(r.id).padStart(3)} (${r.bounces} reb) "${r.name}": ` +
         `${r.wins} lanzamientos ganadores de ${r.total} (${((r.wins / r.total) * 100).toFixed(2)}%)` +
-        (r.best ? ` · mejor: ${r.best.angle}° @ ${(r.best.power * 100).toFixed(0)}% (fiabilidad ${r.robustness}/25)` : ' · ¡SIN SOLUCIÓN!')
+        (r.best ? ` · mejor: ${r.best.angle}° @ ${(r.best.power * 100).toFixed(0)}% (fiabilidad ${r.robustness}/25)` : ' · ¡SIN SOLUCIÓN!') +
+        (r.secret ? ` · copa secreta: ${r.secrets} tiros${r.secrets ? '' : ' ¡INALCANZABLE!'}` : '')
     );
   }
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(results, null, 1));
-  if (write && ok && results.length === BC.LEVELS.length) {
+  if (write && ok && results.length === all(BC).length) {
     const sol = {};
     for (const r of results) sol[r.name] = r.best;
     const out =

@@ -349,7 +349,7 @@
             } else els[i].classList.add('off');
           }, 250 + k * 260);
         });
-        $('btnNext').textContent = d.isLast ? 'VER NIVELES' : 'SIGUIENTE NIVEL';
+        $('btnNext').textContent = d.nextLabel || (d.isLast ? 'VER EL MAPA' : 'SIGUIENTE NIVEL');
       }
       UI.showOverlay('win');
     },
@@ -383,81 +383,300 @@
       if (!$('overlay-loading').classList.contains('show')) UI.showOverlay('loading');
     },
 
-    renderLevels(currentId, onPick) {
-      const strip = $('worldStrip');
-      strip.innerHTML = '';
-      const curWorld = (BC.LEVELS[Math.max(0, Math.min(BC.LEVELS.length, currentId) - 1)] || BC.LEVELS[0]).world;
-      UI.selWorld = UI.selWorld != null && UI.keepWorld ? UI.selWorld : curWorld;
-      UI.keepWorld = false;
+    // ───────────── mapa de niveles ─────────────
+    /** o = {current, onPick(idx), onSecret(id)} */
+    renderMap(o) {
+      const map = $('map');
+      const inner = $('mapInner');
+      inner.innerHTML = '';
+      const H = Math.max(240, map.clientHeight || 400);
+      const small = H < 330;
+      const GAP = small ? 118 : 150; // distancia entre niveles
+      const SEG = GAP * 5 + (small ? 70 : 110); // ancho de cada mundo
+      const PAD = small ? 60 : 90;
+      const worlds = BC.WORLDS;
+      const W = PAD * 2 + SEG * worlds.length;
+      inner.style.width = W + 'px';
+      inner.style.height = H + 'px';
       const dpr = Math.min(root.devicePixelRatio || 1, 2);
-      BC.WORLDS.forEach((w, wi) => {
+      const yTop = H * (small ? 0.42 : 0.4);
+      const yBot = H * 0.82;
+      // Posición de cada nivel: el camino sube y baja dentro de cada mundo
+      const nodes = BC.LEVELS.map((lv, i) => {
+        const w = lv.world;
+        const k = i % 5;
+        const x = PAD + w * SEG + (SEG - GAP * 4) / 2 + k * GAP;
+        const wave = Math.sin(i * 0.9 + w * 1.7) * 0.5 + 0.5;
+        return { lv: lv, x: x, y: yTop + (yBot - yTop) * wave };
+      });
+      // Fondos de cada mundo
+      worlds.forEach((wd, wi) => {
         const lvls = BC.LEVELS.filter((l) => l.world === wi);
-        if (!lvls.length) return;
-        const open = BC.Storage.isUnlocked(lvls[0].id);
+        const open = lvls.length && BC.Storage.isUnlocked(lvls[0].id);
         const stars = lvls.reduce((a, l) => a + BC.Storage.getStars(l.id), 0);
-        const b = document.createElement('button');
-        b.className = 'world-card' + (open ? '' : ' locked') + (wi === UI.selWorld ? ' selected' : '');
-        b.setAttribute('role', 'tab');
-        b.setAttribute('aria-selected', wi === UI.selWorld ? 'true' : 'false');
-        b.setAttribute('aria-label', 'Mundo ' + (wi + 1) + ': ' + w.name + (open ? '' : ' (bloqueado)'));
-        if (BC.Art) {
-          const th = BC.Scenery.thumbnail(wi, 220, 138, dpr);
+        const sec = document.createElement('div');
+        sec.className = 'map-world' + (open ? '' : ' locked');
+        sec.style.left = PAD + wi * SEG + 'px';
+        sec.style.width = SEG + 'px';
+        sec.dataset.world = wi;
+        if (BC.Scenery) {
+          const th = BC.Scenery.thumbnail(wi, Math.round(SEG * 0.5), Math.round(H * 0.5), dpr);
           const cv = document.createElement('canvas');
           cv.width = th.width;
           cv.height = th.height;
           cv.getContext('2d').drawImage(th, 0, 0);
-          b.appendChild(cv);
+          sec.appendChild(cv);
         }
-        b.insertAdjacentHTML(
+        const art = BC.Art ? BC.Art.world(wi) : null;
+        sec.insertAdjacentHTML(
           'beforeend',
-          '<span class="wc-num">' + (wi + 1) + '</span><span class="wc-txt"><b>' + w.name + '</b><span class="wc-bar"><i style="width:' +
-            Math.round((stars / (lvls.length * 3)) * 100) + '%"></i></span></span>' +
-            (open ? '' : '<span class="wc-lock"><svg><use href="#i-lock"/></svg></span>')
+          '<div class="mw-label"><small>MUNDO ' + (wi + 1) + '</small><b>' + (art ? art.name : wd.name) + '</b><span>' + wd.desc + '</span><em>★ ' + stars + ' / ' + lvls.length * 3 + '</em></div>' +
+            (open ? '' : '<div class="mw-lock"><svg><use href="#i-lock"/></svg></div>')
         );
-        b.addEventListener('click', () => {
-          BC.Audio.click();
-          UI.selWorld = wi;
-          UI.keepWorld = true;
-          UI.renderLevels(currentId, onPick);
-        });
-        strip.appendChild(b);
+        inner.appendChild(sec);
       });
-      // Niveles del mundo elegido
-      const wi = UI.selWorld;
-      const w = BC.WORLDS[wi];
-      const lvls = BC.LEVELS.filter((l) => l.world === wi);
-      const stars = lvls.reduce((a, l) => a + BC.Storage.getStars(l.id), 0);
-      $('wdName').textContent = (wi + 1) + '. ' + w.name;
-      $('wdDesc').textContent = w.desc;
-      $('wdStars').textContent = '★ ' + stars + ' / ' + lvls.length * 3;
-      const grid = $('levelGrid');
-      grid.innerHTML = '';
-      lvls.forEach((lv) => {
-        const b = document.createElement('button');
+      // Camino suave (Catmull-Rom) que une todos los niveles
+      const pts = [{ x: 20, y: nodes[0].y }].concat(nodes, [{ x: W - 20, y: nodes[nodes.length - 1].y }]);
+      const seg = []; // puntos muestreados entre cada par de niveles
+      let d = 'M' + pts[0].x + ' ' + pts[0].y;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+        const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+        d += ' C' + c1.x.toFixed(1) + ' ' + c1.y.toFixed(1) + ' ' + c2.x.toFixed(1) + ' ' + c2.y.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+        const sp = [];
+        for (let k = 0; k <= 16; k++) {
+          const t = k / 16;
+          const u = 1 - t;
+          sp.push({
+            x: u * u * u * p1.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p2.x,
+            y: u * u * u * p1.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p2.y,
+          });
+        }
+        seg.push(sp);
+      }
+      const cur = Math.max(1, Math.min(BC.LEVELS.length, o.current || 1));
+      // Longitud del tramo ya recorrido (hasta el nivel actual)
+      const done = seg.slice(0, cur).reduce((acc, sp) => {
+        for (let k = 1; k < sp.length; k++) acc += Math.hypot(sp[k].x - sp[k - 1].x, sp[k].y - sp[k - 1].y);
+        return acc;
+      }, 0);
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'map-path');
+      svg.setAttribute('width', W);
+      svg.setAttribute('height', H);
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.style.width = W + 'px';
+      svg.style.height = H + 'px';
+      const mk = (cls, extra) => {
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', d);
+        p.setAttribute('class', cls);
+        if (extra) extra(p);
+        svg.appendChild(p);
+        return p;
+      };
+      mk('mp-shadow');
+      mk('mp-base');
+      mk('mp-done', (p) => {
+        p.style.strokeDasharray = done.toFixed(0) + ' 99999';
+      });
+      // Desvíos hacia los niveles secretos
+      const secrets = BC.SECRET_LEVELS || [];
+      const secretPos = secrets.map((sl) => {
+        const host = nodes[sl.from - 1];
+        const up = host.y > H * 0.55;
+        return { sl: sl, host: host, x: host.x + GAP * 0.42, y: up ? host.y - H * 0.27 : host.y + H * 0.2 };
+      });
+      for (const sp of secretPos) {
+        const found = BC.Storage.isSecretFound(sp.sl.id);
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', 'M' + sp.host.x + ' ' + sp.host.y + ' Q' + (sp.host.x + 8) + ' ' + sp.y + ' ' + sp.x + ' ' + sp.y);
+        p.setAttribute('class', 'mp-secret' + (found ? ' found' : ''));
+        svg.appendChild(p);
+      }
+      inner.appendChild(svg);
+      // Nodos de nivel
+      nodes.forEach((n, i) => {
+        const lv = n.lv;
         const unlocked = BC.Storage.isUnlocked(lv.id);
-        const s = BC.Storage.getStars(lv.id);
-        b.className = 'level-btn' + (unlocked ? '' : ' locked') + (lv.id === currentId ? ' current' : '') + (s ? ' done' : '');
-        b.setAttribute('aria-label', 'Nivel ' + lv.id + (unlocked ? ', ' + s + ' estrellas' : ' (bloqueado)'));
-        if (unlocked) {
-          let st = '';
-          for (let k = 0; k < 3; k++) st += '<svg class="' + (k < s ? 'on' : '') + '"><use href="#i-star"/></svg>';
-          const gc = BC.Economy ? BC.Economy.gemCount(lv.id) : 0;
-          let gm = '';
-          for (let k = 0; k < 3; k++) gm += '<i class="' + (k < gc ? 'on' : '') + '"></i>';
-          const cyc = lv.target.cycle;
-          b.innerHTML = '<span class="num">' + lv.id + (lv.boss ? '<em class="boss">JEFE</em>' : '') + '</span><span class="lb">' + (cyc ? cyc.join('·') + ' rebotes' : lv.bounces + (lv.bounces === 1 ? ' rebote' : ' rebotes')) + '</span><span class="st">' + st + '</span><span class="gm' + (BC.Economy && BC.Economy.isClean(lv.id) ? ' clean' : '') + '">' + gm + '</span>';
+        const st = BC.Storage.getStars(lv.id);
+        const b = document.createElement('button');
+        b.className = 'map-node' + (unlocked ? '' : ' locked') + (st ? ' done' : '') + (lv.id === cur ? ' current' : '') + (lv.boss ? ' boss' : '') + (lv.id % 5 === 1 ? ' first' : '');
+        b.style.left = n.x + 'px';
+        b.style.top = n.y + 'px';
+        b.setAttribute('aria-label', 'Nivel ' + lv.id + (unlocked ? ', ' + st + ' estrellas' : ' (bloqueado)'));
+        let stars = '';
+        for (let k = 0; k < 3; k++) stars += '<svg class="' + (k < st ? 'on' : '') + '"><use href="#i-star"/></svg>';
+        const gc = BC.Economy ? BC.Economy.gemCount(lv.id) : 0;
+        let gm = '';
+        for (let k = 0; k < 3; k++) gm += '<i class="' + (k < gc ? 'on' : '') + '"></i>';
+        b.innerHTML =
+          (unlocked ? '<span class="num">' + lv.id + '</span>' : '<svg class="lk"><use href="#i-lock"/></svg>') +
+          (lv.boss ? '<em class="boss">JEFE</em>' : '') +
+          (unlocked ? '<span class="st">' + stars + '</span><span class="gm">' + gm + '</span>' : '');
+        if (unlocked)
           b.addEventListener('click', () => {
             BC.Audio.click();
-            onPick(lv.id - 1);
+            o.onPick(i);
           });
-        } else {
-          b.innerHTML = '<svg><use href="#i-lock"/></svg><span class="lb">' + lv.id + '</span>';
-          b.disabled = true;
-        }
-        grid.appendChild(b);
+        else b.disabled = true;
+        inner.appendChild(b);
       });
-      const sel = strip.querySelector('.world-card.selected');
-      if (sel) setTimeout(() => sel.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }), 30);
+      // Nodos secretos
+      for (const sp of secretPos) {
+        const found = BC.Storage.isSecretFound(sp.sl.id);
+        const st = BC.Storage.getStars(sp.sl.id);
+        const b = document.createElement('button');
+        b.className = 'map-node secret' + (found ? ' found' : '') + (st ? ' done' : '');
+        b.style.left = sp.x + 'px';
+        b.style.top = sp.y + 'px';
+        let stars = '';
+        for (let k = 0; k < 3; k++) stars += '<svg class="' + (k < st ? 'on' : '') + '"><use href="#i-star"/></svg>';
+        b.innerHTML = found ? '<span class="num">★</span><span class="st">' + stars + '</span>' : '<span class="num">?</span>';
+        b.setAttribute('aria-label', found ? 'Nivel secreto: ' + sp.sl.name : 'Nivel secreto sin descubrir');
+        b.addEventListener('click', () => {
+          BC.Audio.click();
+          if (found) o.onSecret(sp.sl.id);
+          else UI.toast('Hay una copa escondida en el nivel ' + sp.sl.from + '… ¿la encuentras?', 2800);
+        });
+        inner.appendChild(b);
+      }
+      // Pelota del jugador sobre el nivel actual (viaja si ha avanzado)
+      const ball = document.createElement('div');
+      ball.className = 'map-ball';
+      const bc = document.createElement('canvas');
+      bc.width = 44 * dpr;
+      bc.height = 44 * dpr;
+      const bctx = bc.getContext('2d');
+      bctx.scale(dpr, dpr);
+      BC.Renderer.drawBallSkin(bctx, 22, 22, 18, BC.Renderer.skin, 0, null, true);
+      ball.appendChild(bc);
+      inner.appendChild(ball);
+      const place = (x, y) => {
+        ball.style.left = x + 'px';
+        ball.style.top = y + 'px';
+      };
+      const from = UI._mapLast && UI._mapLast < cur ? UI._mapLast : cur;
+      const target = nodes[cur - 1];
+      cancelAnimationFrame(UI._mapAnim);
+      if (from < cur) {
+        // Recorre el camino nivel a nivel
+        const path = [];
+        for (let i = from; i < cur; i++) path.push.apply(path, seg[i]);
+        const dur = Math.min(2600, 650 * (cur - from));
+        const t0 = performance.now();
+        ball.classList.add('travel');
+        const step = (now) => {
+          const k = Math.min(1, (now - t0) / dur);
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+          const f = e * (path.length - 1);
+          const a = path[Math.floor(f)];
+          const b2 = path[Math.min(path.length - 1, Math.floor(f) + 1)];
+          const fr = f - Math.floor(f);
+          place(a.x + (b2.x - a.x) * fr, a.y + (b2.y - a.y) * fr - Math.abs(Math.sin(k * Math.PI * (cur - from) * 2)) * 18);
+          map.scrollLeft = Math.max(0, a.x - map.clientWidth / 2);
+          if (k < 1) UI._mapAnim = requestAnimationFrame(step);
+          else {
+            ball.classList.remove('travel');
+            BC.Audio.star(2);
+          }
+        };
+        place(nodes[from - 1].x, nodes[from - 1].y);
+        UI._mapAnim = requestAnimationFrame(step);
+      } else {
+        place(target.x, target.y);
+        requestAnimationFrame(() => (map.scrollLeft = Math.max(0, target.x - map.clientWidth / 2)));
+      }
+      UI._mapLast = cur;
+      // Accesos directos a cada mundo
+      const nav = $('mapWorlds');
+      nav.innerHTML = '';
+      worlds.forEach((wd, wi) => {
+        const first = BC.LEVELS.find((l) => l.world === wi);
+        const open = first && BC.Storage.isUnlocked(first.id);
+        const bt = document.createElement('button');
+        bt.className = 'mwn' + (open ? '' : ' locked') + (target.lv.world === wi ? ' on' : '');
+        bt.style.setProperty('--c', BC.Art ? BC.Art.world(wi).ui[1] : '#fff');
+        bt.title = 'Mundo ' + (wi + 1);
+        bt.textContent = wi + 1;
+        bt.addEventListener('click', () => {
+          BC.Audio.click();
+          map.scrollTo({ left: PAD + wi * SEG + SEG / 2 - map.clientWidth / 2, behavior: 'smooth' });
+        });
+        nav.appendChild(bt);
+      });
+      // Rueda del ratón → desplazamiento horizontal
+      if (!map._wheel) {
+        map._wheel = true;
+        map.addEventListener('wheel', (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            map.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        }, { passive: false });
+        // Arrastrar con el ratón para moverse por el mapa
+        let drag = null;
+        map.addEventListener('pointerdown', (e) => {
+          if (e.pointerType !== 'mouse') return;
+          drag = { x: e.clientX, s: map.scrollLeft, moved: false };
+        });
+        root.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          const dx = e.clientX - drag.x;
+          if (Math.abs(dx) > 4) drag.moved = true;
+          map.scrollLeft = drag.s - dx;
+        });
+        root.addEventListener('pointerup', () => {
+          if (drag && drag.moved) {
+            const block = (ev) => {
+              ev.stopPropagation();
+              ev.preventDefault();
+            };
+            map.addEventListener('click', block, { capture: true, once: true });
+            setTimeout(() => map.removeEventListener('click', block, { capture: true }), 50);
+          }
+          drag = null;
+        });
+      }
+    },
+
+    /** Escena de llegada a un mundo nuevo */
+    showWorldScene(wi, levelId, onGo) {
+      const art = BC.Art ? BC.Art.world(wi) : { name: BC.WORLDS[wi].name };
+      $('wsEyebrow').textContent = 'MUNDO ' + (wi + 1) + ' · NIVEL ' + levelId;
+      $('wsName').textContent = art.name;
+      $('wsDesc').textContent = BC.WORLDS[wi].desc;
+      const cv = $('wsCanvas');
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      const w = Math.min(960, root.innerWidth);
+      const h = Math.round(w * 0.5);
+      const th = BC.Scenery.thumbnail(wi, w, h, dpr);
+      cv.width = th.width;
+      cv.height = th.height;
+      cv.getContext('2d').drawImage(th, 0, 0);
+      const el = $('overlay-world');
+      el.style.setProperty('--wc', art.ui ? art.ui[1] : '#fff');
+      el.classList.remove('play');
+      void el.offsetWidth;
+      UI.showOverlay('world');
+      el.classList.add('play');
+      $('wsGo').onclick = () => {
+        BC.Audio.click();
+        UI.hideOverlays();
+        onGo();
+      };
+    },
+
+    showSecret(d) {
+      $('secretTitle').textContent = d.isNew ? '¡Copa secreta!' : 'Copa secreta';
+      $('secretInfo').textContent = d.isNew ? 'Has descubierto un nivel oculto: «' + d.name + '»' : 'Ya conocías este nivel oculto: «' + d.name + '»';
+      $('secretSub').textContent = d.isNew ? '+30 monedas · ya aparece en el mapa' : '';
+      UI.showOverlay('secret');
     },
 
     /** Tienda: abre la pestaña elegida (bolas, estelas, victoria o copas) */

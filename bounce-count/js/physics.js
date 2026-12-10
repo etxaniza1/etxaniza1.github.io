@@ -20,6 +20,7 @@
  *  - target.move {x, y, period}: copa móvil (jefe)
  *  - target.cycle [a, b, c] + target.every (s): el número pedido cambia con el tiempo (jefe)
  *  - level.coins [{x, y}]: gemas que se recogen al pasar (no cuentan como rebote)
+ *  - level.secret {x, y, id}: copa secreta pequeña; entrar en ella abre un nivel oculto
  */
 (function (root) {
   'use strict';
@@ -55,6 +56,7 @@
     too_many: '¡Demasiados rebotes!',
     out: 'La pelota se ha salido',
     hazard: 'Has tocado un obstáculo',
+    secret: '¡Copa secreta!',
     stopped: 'La pelota se ha parado',
     timeout: 'Se acabó el tiempo',
   };
@@ -141,6 +143,14 @@
         this.bodies.push(b); // las paredes del objetivo no cuentan como rebote
       }
       this.coinDefs = (level.coins || []).map((c) => ({ x: c.x, y: c.y }));
+      // Copa secreta: más pequeña, fuera de la ruta normal
+      this.secret = null;
+      if (level.secret) {
+        this.secret = C.cupGeometry({ x: level.secret.x, y: level.secret.y, w: 56, depth: 46 });
+        for (const r of this.secret.walls) {
+          this.bodies.push(makeBody(id++, 'cup', { x: r.cx, y: r.cy, w: r.hw * 2, h: r.hh * 2 }, { type: 'cup', counts: false, restitution: 0.55, secretCup: true }));
+        }
+      }
       this.portals = (level.portals || []).map((p) => ({ a: p.a, b: p.b }));
       this.reset();
     }
@@ -269,7 +279,7 @@
           if (!hit) continue;
           touching = true;
           if (body.dynamic) ridingDynamic = true;
-          if (body.kind === 'cup') this.cupTouched = true;
+          if (body.kind === 'cup' && !body.secretCup) this.cupTouched = true;
 
           if (body.kind === 'hazard' && live) {
             this._finish(false, 'hazard', events);
@@ -365,6 +375,14 @@
       const mx = (m.x1 + m.x2) / 2;
       const dMouth = Math.hypot(b.x - mx, b.y - m.y);
       if (dMouth < this.nearMissD) this.nearMissD = dMouth;
+      if (this.secret) {
+        const sm = this.secret.mouth;
+        if (prevY < sm.y && b.y >= sm.y && b.vy > 0 && b.x > sm.x1 && b.x < sm.x2) {
+          events.push({ type: 'secret', x: b.x, y: sm.y, id: this.level.secret.id });
+          this._finish(false, 'secret', events);
+          return;
+        }
+      }
       if (prevY < m.y && b.y >= m.y && b.vy > 0 && b.x > m.x1 && b.x < m.x2) {
         this.inCup = true;
         events.push({ type: 'enter', x: b.x, y: m.y });
@@ -422,7 +440,7 @@
       if (this.state !== 'flying') return;
       this.state = 'done';
       // "¡Casi!": pasó rozando la copa o tocó su borde sin entrar bien
-      const near = !win && reason !== 'too_few' && reason !== 'too_many' && (this.cupTouched || this.nearMissD < 70);
+      const near = !win && reason !== 'too_few' && reason !== 'too_many' && reason !== 'secret' && (this.cupTouched || this.nearMissD < 70);
       this.result = { win: win, reason: reason, bounces: this.bounces, required: this.required, near: near };
       events.push({ type: win ? 'win' : 'lose', reason: reason, near: near });
     }
