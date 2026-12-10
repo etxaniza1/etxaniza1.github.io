@@ -1731,132 +1731,185 @@
   };
 
   // ───────────── Laboratorio ─────────────
+  // Cámara de pruebas luminosa: paneles blancos, reactor central y equipo de laboratorio
+  function flask(ctx, x, y, s, liquid) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.beginPath();
+    ctx.moveTo(-6, -46);
+    ctx.lineTo(-6, -24);
+    ctx.lineTo(-22, 0);
+    ctx.quadraticCurveTo(-24, 6, -16, 6);
+    ctx.lineTo(16, 6);
+    ctx.quadraticCurveTo(24, 6, 22, 0);
+    ctx.lineTo(6, -24);
+    ctx.lineTo(6, -46);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = liquid;
+    ctx.fillRect(-30, -14, 60, 30);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(-30, -14, 60, 3);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(60,100,120,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillRect(-3, -40, 2.5, 14);
+    ctx.restore();
+  }
   SC.lab = {
     sky(ctx, v) {
-      // Pared de paneles
-      ctx.strokeStyle = 'rgba(120,220,255,0.08)';
-      ctx.lineWidth = 2;
-      for (let x = Math.floor(v.x0 / 120) * 120; x < v.x1; x += 120) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 720);
-        ctx.stroke();
-      }
-      for (let y = 60; y < 720; y += 90) {
-        ctx.beginPath();
-        ctx.moveTo(v.x0, y);
-        ctx.lineTo(v.x1, y);
-        ctx.stroke();
-      }
-      glow(ctx, 640, 300, 520, 'rgba(60,200,255,0.12)');
-    },
-    far(ctx, v) {
-      // Pantallas con gráficas
-      const r = rng(601);
-      for (const [x, y, w, h] of [[250, 120, 260, 150], [640, 90, 300, 170], [1030, 130, 240, 140]]) {
-        ctx.fillStyle = '#0a2230';
-        ctx.fillRect(x - w / 2 - 8, y - 8, w + 16, h + 16);
-        ctx.fillStyle = '#06202c';
-        ctx.fillRect(x - w / 2, y, w, h);
-        glow(ctx, x, y + h / 2, w * 0.7, 'rgba(80,230,255,0.18)');
-        ctx.strokeStyle = 'rgba(90,240,255,0.25)';
-        ctx.lineWidth = 1;
-        for (let k = 1; k < 4; k++) {
+      // Pared de paneles con bisel
+      const PW = 160;
+      const PH = 120;
+      for (let y = -20; y < 720; y += PH) {
+        for (let x = Math.floor((v.x0 - 40) / PW) * PW; x < v.x1 + PW; x += PW) {
+          const off = (Math.floor(y / PH) % 2) * (PW / 2);
+          const px = x + off + 4;
+          const py = y + 4;
+          const g = ctx.createLinearGradient(0, py, 0, py + PH - 8);
+          g.addColorStop(0, 'rgba(255,255,255,0.55)');
+          g.addColorStop(1, 'rgba(255,255,255,0.12)');
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.moveTo(x - w / 2, y + (h * k) / 4);
-          ctx.lineTo(x + w / 2, y + (h * k) / 4);
+          ctx.roundRect ? ctx.roundRect(px, py, PW - 8, PH - 8, 10) : ctx.rect(px, py, PW - 8, PH - 8);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(90,140,165,0.22)';
+          ctx.lineWidth = 1.5;
           ctx.stroke();
         }
-        ctx.strokeStyle = '#5ef0ff';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        for (let i = 0; i <= 20; i++) {
-          const xx = x - w / 2 + (i / 20) * w;
-          const yy = y + h * 0.75 - (Math.sin(i * 0.7 + x) * 0.3 + i / 30 + r() * 0.15) * h * 0.6;
-          if (i) ctx.lineTo(xx, yy);
-          else ctx.moveTo(xx, yy);
-        }
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,90,170,0.8)';
-        for (let i = 0; i < 5; i++) ctx.fillRect(x - w / 2 + 12 + i * 22, y + h - 18 - r() * 40, 14, 18 + r() * 40);
       }
-      // Tuberías del techo
+      // Franjas de luz en la pared
+      for (const y of [120, 600]) {
+        ctx.fillStyle = 'rgba(63,214,255,0.25)';
+        ctx.fillRect(v.x0, y - 4, v.x1 - v.x0, 8);
+        ctx.fillStyle = 'rgba(160,240,255,0.9)';
+        ctx.fillRect(v.x0, y - 1, v.x1 - v.x0, 2);
+      }
+    },
+    far(ctx, v) {
+      // Reactor circular en el centro
+      const cx = 640;
+      const cy = 250;
+      glow(ctx, cx, cy, 260, 'rgba(120,225,255,0.35)');
+      ctx.fillStyle = '#d6e6ee';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 160, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = vg(ctx, cy - 140, cy + 140, ['#f6fbfd', '#b9cfdb']);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 146, 0, Math.PI * 2);
+      ctx.fill();
+      // Puntales
+      ctx.strokeStyle = 'rgba(110,150,170,0.6)';
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 64, cy + Math.sin(a) * 64);
+        ctx.lineTo(cx + Math.cos(a) * 140, cy + Math.sin(a) * 140);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#16384a';
-      ctx.fillRect(v.x0, 20, v.x1 - v.x0, 18);
-      ctx.fillRect(v.x0, 46, v.x1 - v.x0, 10);
-      ctx.fillStyle = '#245a72';
-      for (let x = Math.floor(v.x0 / 160) * 160; x < v.x1; x += 160) ctx.fillRect(x, 16, 14, 26);
-      fog(ctx, v, 600, 120, 'rgba(20,80,110,0.4)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+      ctx.fill();
+      const core = ctx.createRadialGradient(cx, cy, 4, cx, cy, 58);
+      core.addColorStop(0, '#ffffff');
+      core.addColorStop(0.35, '#9ff3ff');
+      core.addColorStop(1, 'rgba(40,170,220,0.2)');
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+      ctx.fill();
+      // Columnas de luz a los lados
+      for (const x of [230, 1050]) {
+        const g = ctx.createLinearGradient(x - 26, 0, x + 26, 0);
+        g.addColorStop(0, 'rgba(160,230,250,0.15)');
+        g.addColorStop(0.5, 'rgba(200,250,255,0.75)');
+        g.addColorStop(1, 'rgba(160,230,250,0.15)');
+        ctx.fillStyle = '#cfe0e8';
+        ctx.fillRect(x - 34, 140, 68, 26);
+        ctx.fillRect(x - 34, 560, 68, 26);
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 26, 166, 52, 394);
+        ctx.strokeStyle = 'rgba(90,140,165,0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 26, 166, 52, 394);
+      }
+      fog(ctx, v, 640, 90, 'rgba(230,245,250,0.6)');
     },
     mid(ctx, v) {
-      // Tanques de especímenes
-      for (const [x, col] of [[140, '#6dff9e'], [1140, '#5ef0ff']]) {
-        const top = 300;
-        const bot = 650;
-        ctx.fillStyle = '#1b3e50';
-        ctx.fillRect(x - 56, bot, 112, 20);
-        ctx.fillRect(x - 56, top - 26, 112, 26);
-        const g = ctx.createLinearGradient(x - 46, 0, x + 46, 0);
-        g.addColorStop(0, 'rgba(255,255,255,0.12)');
-        g.addColorStop(0.3, col === '#6dff9e' ? 'rgba(80,255,150,0.35)' : 'rgba(80,230,255,0.35)');
-        g.addColorStop(1, 'rgba(255,255,255,0.08)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 46, top, 92, bot - top);
-        glow(ctx, x, (top + bot) / 2, 120, col === '#6dff9e' ? 'rgba(100,255,160,0.25)' : 'rgba(90,230,255,0.25)');
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(x - 38, top + 10, 6, bot - top - 20);
-        ctx.strokeStyle = '#2d6a86';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x - 46, top, 92, bot - top);
+      // Mesa de trabajo con matraces (izquierda)
+      ctx.fillStyle = '#c8d8e2';
+      ctx.fillRect(70, 600, 300, 14);
+      ctx.fillStyle = '#e8f1f6';
+      ctx.fillRect(70, 596, 300, 6);
+      ctx.fillStyle = '#9fb4c2';
+      ctx.fillRect(86, 614, 12, 50);
+      ctx.fillRect(342, 614, 12, 50);
+      flask(ctx, 130, 594, 1, 'rgba(255,90,150,0.85)');
+      flask(ctx, 200, 594, 0.8, 'rgba(80,230,140,0.85)');
+      flask(ctx, 262, 594, 1.15, 'rgba(70,200,255,0.85)');
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      for (const x of [310, 322, 334]) {
+        ctx.fillRect(x, 560, 7, 36);
+        ctx.fillStyle = ['rgba(255,200,60,0.9)', 'rgba(170,120,255,0.9)', 'rgba(255,90,150,0.9)'][(x - 310) / 12];
+        ctx.fillRect(x, 578, 7, 18);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
       }
-      // Consolas
-      for (const x of [460, 820]) {
-        ctx.fillStyle = '#16384a';
+      // Consola con pantalla (centro)
+      ctx.fillStyle = '#d3e2ea';
+      ctx.beginPath();
+      ctx.moveTo(650, 664);
+      ctx.lineTo(670, 540);
+      ctx.lineTo(910, 540);
+      ctx.lineTo(930, 664);
+      ctx.fill();
+      ctx.fillStyle = '#17394b';
+      ctx.fillRect(688, 556, 204, 70);
+      ctx.strokeStyle = '#5ef0ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const x = 696 + i * 8;
+        const y = 592 + Math.sin(i * 0.9) * 12 * Math.exp(-((i - 12) * (i - 12)) / 60);
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = ['#ff5d8f', '#3fd6ff', '#ffd23f', '#3ddc84'][i % 4];
         ctx.beginPath();
-        ctx.moveTo(x - 90, 660);
-        ctx.lineTo(x - 80, 590);
-        ctx.lineTo(x + 80, 590);
-        ctx.lineTo(x + 90, 660);
+        ctx.arc(700 + i * 30, 640, 5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#0a2230';
-        ctx.fillRect(x - 70, 600, 140, 26);
-        for (let i = 0; i < 8; i++) {
-          ctx.fillStyle = ['#ff5d8f', '#5ef0ff', '#ffd23f', '#6dff9e'][i % 4];
-          ctx.fillRect(x - 62 + i * 17, 634, 9, 6);
-        }
+      }
+      // Planta en maceta para dar calidez
+      ctx.fillStyle = '#e8f1f6';
+      ctx.fillRect(1170, 628, 40, 34);
+      ctx.fillStyle = '#4fae6a';
+      for (const [dx, dy, a] of [[-14, -30, -0.5], [0, -40, 0], [14, -30, 0.5], [-6, -20, -0.2], [8, -22, 0.3]]) {
+        ctx.save();
+        ctx.translate(1190 + dx, 630 + dy);
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     },
     near(ctx, v) {
-      // Cables por el suelo
-      ctx.strokeStyle = '#0c1c26';
-      ctx.lineWidth = 9;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(v.x0, 712);
-      ctx.bezierCurveTo(200, 690, 300, 730, 520, 706);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(v.x1, 706);
-      ctx.bezierCurveTo(1100, 690, 1000, 730, 820, 712);
-      ctx.stroke();
-      ctx.lineCap = 'butt';
-      // Brazo robótico en la esquina
-      ctx.save();
-      ctx.translate(v.x1 - 70, 720);
-      ctx.fillStyle = '#2a4a5c';
-      ctx.fillRect(-30, -24, 60, 24);
-      ctx.rotate(-0.5);
-      ctx.fillStyle = '#ffb627';
-      ctx.fillRect(-10, -150, 20, 130);
-      ctx.translate(0, -150);
-      ctx.rotate(1.1);
-      ctx.fillRect(-8, -100, 16, 100);
-      ctx.fillStyle = '#2a4a5c';
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(-16, -112, 32, 14);
-      ctx.restore();
+      // Primer plano limpio: solo un borde suave de luz en el suelo
+      const g = ctx.createLinearGradient(0, 690, 0, 720);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, 'rgba(200,230,240,0.6)');
+      ctx.fillStyle = g;
+      ctx.fillRect(v.x0, 690, v.x1 - v.x0, 30);
     },
   };
 

@@ -1071,6 +1071,7 @@
   G.startDaily = daily;
   G.startEndless = endless;
   G.goMenu = goMenu;
+  G.loadSecret = loadSecret;
   BC.game = G;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

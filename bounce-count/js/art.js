@@ -162,9 +162,9 @@
     },
     {
       key: 'lab', name: 'Laboratorio',
-      sky: ['#061520', '#0c2c3c', '#134a5e'], ground: '#0c1c26', ambient: 'lab', night: true,
-      mat: { kind: 'steel', top: '#5ef0ff', top2: '#2bb6d6', body: '#3a5a6e', body2: '#1c3444', speck: 'rgba(255,255,255,0.12)', dust: '#9ff6ff' },
-      ui: ['#061520', '#5ef0ff'],
+      sky: ['#eaf6fb', '#cfe6f0', '#a9cddd'], ground: '#b9ccd8', ambient: 'lab',
+      mat: { kind: 'lab', top: '#ffffff', top2: '#dfeef5', body: '#e9f2f7', body2: '#b7c9d5', speck: 'rgba(40,80,100,0.15)', dust: '#bff6ff' },
+      ui: ['#2a5a70', '#3fd6ff'],
     },
   ];
 
@@ -327,35 +327,31 @@
         break;
       }
       case 'lab': {
-        // Barrido de holograma y partículas flotantes
+        // El núcleo del reactor late y sus anillos giran; motas de luz flotan
+        const dx = ((BC.Scenery && BC.Scenery.midDx) || 0) * 0.45;
+        const cx = 640 + dx;
+        const cy = 250;
         ctx.globalCompositeOperation = 'lighter';
-        const sy = ((t * 120) % 900) - 90;
-        const g = ctx.createLinearGradient(0, sy - 40, 0, sy + 40);
-        g.addColorStop(0, 'rgba(90,240,255,0)');
-        g.addColorStop(0.5, 'rgba(90,240,255,0.10)');
-        g.addColorStop(1, 'rgba(90,240,255,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-40, sy - 40, 1360, 80);
+        const pul = 0.75 + 0.25 * Math.sin(t * 2.2);
+        glow(ctx, cx, cy, 120, 'rgba(90,220,255,0.45)', pul);
+        ctx.strokeStyle = 'rgba(120,235,255,0.55)';
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          const a0 = t * (0.5 + k * 0.25) * (k % 2 ? -1 : 1) + k;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 70 + k * 16, a0, a0 + 1.6);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy, 70 + k * 16, a0 + Math.PI, a0 + Math.PI + 1.6);
+          ctx.stroke();
+        }
         for (const p of amb.parts) {
           const x = (p.x % 1280) + Math.sin(t * 0.5 * p.v + p.p) * 20;
-          const y = ((p.y - t * 14 * p.v) % 720 + 720) % 720;
-          ctx.fillStyle = 'rgba(120,240,255,' + (0.25 + 0.35 * Math.abs(Math.sin(t * 2 * p.v + p.p))).toFixed(2) + ')';
-          ctx.fillRect(x, y, 2 + p.s * 2, 2 + p.s * 2);
-        }
-        // Burbujas dentro de los tanques
-        const dx = (BC.Scenery && BC.Scenery.midDx) || 0;
-        ctx.globalCompositeOperation = 'source-over';
-        for (const [tx, col] of [[140, '180,255,200'], [1140, '170,240,255']]) {
-          for (let i = 0; i < 7; i++) {
-            const k = ((t * (0.25 + i * 0.04) + i * 0.37) % 1 + 1) % 1;
-            const by = 640 - k * 330;
-            const bx = tx + dx + Math.sin(t * 3 + i * 2) * 14 + (i - 3) * 8;
-            ctx.strokeStyle = 'rgba(' + col + ',' + (0.8 * Math.sin(k * Math.PI)).toFixed(2) + ')';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.arc(bx, by, 3 + (i % 3) * 2, 0, Math.PI * 2);
-            ctx.stroke();
-          }
+          const y = ((p.y - t * 12 * p.v) % 720 + 720) % 720;
+          ctx.fillStyle = 'rgba(80,200,240,' + (0.15 + 0.3 * Math.abs(Math.sin(t * 2 * p.v + p.p))).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2 + p.s * 1.4, 0, Math.PI * 2);
+          ctx.fill();
         }
         break;
       }
@@ -546,6 +542,30 @@
           ctx.bezierCurveTo(w * 0.3, y - 2, w * 0.6, y + 3, w, y);
           ctx.stroke();
         }
+        break;
+      }
+      case 'lab': {
+        // Panel blanco de laboratorio con juntas y una franja de luz
+        ctx.strokeStyle = 'rgba(70,110,130,0.25)';
+        ctx.lineWidth = 1.2;
+        const step = vertical ? 60 : 80;
+        for (let x = step; x < (vertical ? h : w); x += step) {
+          ctx.beginPath();
+          if (vertical) {
+            ctx.moveTo(0, x);
+            ctx.lineTo(w, x);
+          } else {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(63,214,255,0.85)';
+        if (vertical) ctx.fillRect(w / 2 - 1.5, 8, 3, h - 16);
+        else ctx.fillRect(8, h * 0.58, w - 16, 3);
+        ctx.fillStyle = 'rgba(63,214,255,0.25)';
+        if (vertical) ctx.fillRect(w / 2 - 4, 8, 8, h - 16);
+        else ctx.fillRect(8, h * 0.58 - 3, w - 16, 9);
         break;
       }
       case 'neon':
