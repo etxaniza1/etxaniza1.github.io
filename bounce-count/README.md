@@ -26,7 +26,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## La copa, repeticiones y GIF
 
-- **La copa tiene cara:** sigue la pelota con los ojos, parpadea, abre la boca cuando la pelota se acerca, se alegra al ganar, se pone triste si entra con los rebotes equivocados y se duerme si tardas mucho en tirar. Habla con bocadillos («¡Ñam!», «¡Me falta 1!», «¡Te pasaste!»).
+- **Copas de cada mundo:** cada mundo tiene su propia copa y un habitante dentro: conejito en una maceta (Pradera), serpiente en una cesta (Desierto), tortuguita en un cubo de playa (Costa), mapache en una papelera (Ciudad), robot en un bidón (Fábrica), pingüino en un cuenco de hielo (Hielo), extraterrestre en una cápsula (Espacio), rana en un coco (Jungla), pollito en un nido (Cielo), bichito de píxeles en un cubo de neón (Arcade), topo minero en una vagoneta (Mina), cangrejo con agua en un cuenco de coral (Océano), panda rojo en un cuenco lacado (Templo) y ajolote en un vaso de precipitados (Laboratorio). Miran la pelota, se emocionan cuando llega, saltan al ganar, se esconden si fallas y se duermen si tardas en tirar. En la tienda se puede cambiar el material de la copa; el habitante se queda.
 - **Repetición:** tras ganar, «Ver repetición» vuelve a jugar tu tiro a cámara lenta (las físicas son deterministas, así que es exactamente el mismo).
 - **GIF:** el botón «GIF» graba la repetición y crea un GIF animado (480 × 270) para compartir o descargar. El codificador está hecho a mano (paleta adaptada a cada escena y LZW), sin bibliotecas.
 
@@ -102,6 +102,7 @@ bounce-count/
 │   ├── collisions.js     Colisiones: círculo contra rectángulo orientado y geometría de la copa
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
+│   ├── cups.js           Copas de cada mundo y sus habitantes animados
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
 │   ├── levels.js         Los 70 niveles, los 5 secretos y los 14 mundos, como datos
 │   ├── pack.js           Los 60 niveles de Expedición (GENERADO por tools/build-pack.js)

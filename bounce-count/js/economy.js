@@ -35,7 +35,8 @@
       { id: 'fireworks', name: 'Fuegos artificiales', price: 650, desc: 'Cohetes que estallan en el cielo' },
     ],
     cup: [
-      { id: 'gold', name: 'Oro', price: 0, desc: 'La copa de siempre' },
+      { id: 'world', name: 'Del mundo', price: 0, desc: 'Cada mundo con su copa y su habitante' },
+      { id: 'gold', name: 'Oro', price: 0, desc: 'La copa dorada clásica' },
       { id: 'silver', name: 'Plata', price: 150, desc: 'Elegante y brillante' },
       { id: 'wood', name: 'Madera', price: 200, desc: 'Hecha a mano' },
       { id: 'ruby', name: 'Rubí', price: 300, desc: 'Roja como el fuego' },
@@ -99,7 +100,14 @@
     e.gems = e.gems || {}; // nivel → máscara de gemas recogidas
     e.clean = e.clean || {}; // nivel → true
     e.owned = e.owned || ['trail:classic', 'win:confetti', 'cup:gold'];
-    e.equip = Object.assign({ trail: 'classic', win: 'confetti', cup: 'gold' }, e.equip || {});
+    e.equip = Object.assign({ trail: 'classic', win: 'confetti', cup: 'world' }, e.equip || {});
+    // Copas de cada mundo: nueva copa por defecto (la dorada sigue disponible)
+    if (!e.cupWorld) {
+      e.cupWorld = true;
+      if (e.owned.indexOf('cup:world') < 0) e.owned.push('cup:world');
+      if (e.owned.indexOf('cup:gold') < 0) e.owned.push('cup:gold');
+      if (e.equip.cup === 'gold') e.equip.cup = 'world';
+    }
     e.earned = e.earned || 0; // total ganado (estadística)
     return e;
   }

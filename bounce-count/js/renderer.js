@@ -116,6 +116,11 @@
   /** Reinicia efectos de un intento (conserva la trayectoria anterior como guía) */
   R.resetAttempt = function () {
     R.idleT = 0;
+    if (R.fx) {
+      R.fx.cupSee = 0;
+      R.fx.catchT = null;
+      R.fx.wasInside = false;
+    }
     const f = R.fx;
     R.tfx = BC.FX ? BC.FX.state() : null;
     if (f.shot.length > 4) f.ghost = f.shot;
@@ -717,50 +722,6 @@
     return { lx: dx / d, ly: dy / d, mood: mood };
   }
 
-  /** Bocadillo de la copa */
-  R.cupSay = function (text, col) {
-    R.fx.say = { text: text, t: 0, col: col || '#2a1d3e' };
-  };
-  function drawSay(ctx, x, y0) {
-    const s = R.fx.say;
-    if (!s) return;
-    if (s.t > 1.8) {
-      R.fx.say = null;
-      return;
-    }
-    const k = s.t < 0.15 ? s.t / 0.15 : s.t > 1.5 ? 1 - (s.t - 1.5) / 0.3 : 1;
-    const sc = s.t < 0.15 ? 0.6 + 0.5 * k : 1;
-    ctx.save();
-    ctx.font = '700 22px Fredoka, system-ui, sans-serif';
-    const w = ctx.measureText(s.text).width + 28;
-    const bx = Math.max(w / 2 + 10, Math.min(1270 - w / 2, x));
-    const by = y0 - 64;
-    ctx.translate(bx, by);
-    ctx.scale(sc, sc);
-    ctx.globalAlpha = Math.max(0, k);
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(30,20,70,0.25)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const r = 16;
-    ctx.moveTo(-w / 2 + r, -20);
-    ctx.arcTo(w / 2, -20, w / 2, 20, r);
-    ctx.arcTo(w / 2, 20, -w / 2, 20, r);
-    ctx.lineTo(x - bx + 8, 20);
-    ctx.lineTo(x - bx, 34);
-    ctx.lineTo(x - bx - 6, 20);
-    ctx.arcTo(-w / 2, 20, -w / 2, -20, r);
-    ctx.arcTo(-w / 2, -20, w / 2, -20, r);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = s.col;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s.text, 0, 1);
-    ctx.restore();
-  }
-
   function drawCup(ctx, sim, back) {
     const cup = sim.cup;
     const inn = cup.inner;
@@ -771,8 +732,30 @@
     const y0 = cup.mouth.y;
     const y1 = y0 + inn.depth;
     if (BC.Art) {
-      if (back) BC.Art.drawCupBack(ctx, cup, f.cupGlow, f.cupColor, R.time, sim.state === 'aim');
-      else {
+      if (BC.Art.setCupWorld) BC.Art.setCupWorld(R.worldIdx || 0);
+      const face = cupFace(sim, y0);
+      face.creature = true;
+      if (back) {
+        // Frontal translúcido cuando la pelota está entrando o dentro, para ver si entra
+        const b = sim.ball;
+        const dtc = Math.max(0, Math.min(0.1, R.time - (f.seeT || R.time)));
+        f.seeT = R.time;
+        const inside = b.y > y0 - 2 && b.y < y1 + 4 && Math.abs(b.x - inn.x) < inn.half + 2;
+        const near = sim.state === 'flying' && Math.abs(b.x - inn.x) < inn.half + T + 70 && b.y > y0 - 110 && b.y < y1 && (b.vy > -200 || inside);
+        const target = sim.state !== 'aim' && (near || inside) ? 1 : 0;
+        f.cupSee = (f.cupSee || 0) + (target - (f.cupSee || 0)) * Math.min(1, dtc * (target ? 10 : 3));
+        if (sim.state === 'aim') f.cupSee = 0;
+        // Al entrar la pelota el habitante la «atrapa»
+        if (inside && !f.wasInside && sim.state !== 'aim') f.catchT = R.time;
+        f.wasInside = inside;
+      }
+      face.see = f.cupSee || 0;
+      face.catchK = f.catchT != null ? Math.max(0, 1 - (R.time - f.catchT) / 0.55) : 0;
+      if (face.catchK > 0 && face.mood === 'idle') face.mood = 'wow';
+      if (back) {
+        BC.Art.drawCupBack(ctx, cup, f.cupGlow, f.cupColor, R.time, sim.state === 'aim');
+        if (BC.Cups) BC.Cups.drawCreature(ctx, cup, R.time, face, R.worldIdx || 0);
+      } else {
         // Salto de alegría de la copa al ganar
         const joy = f.cupJoy || 0;
         ctx.save();
@@ -782,9 +765,8 @@
           ctx.scale(1 + k * 0.08, 1 - k * 0.1);
           ctx.translate(-inn.x, -y1);
         }
-        BC.Art.drawCupFront(ctx, cup, sim.required, R.time, f.cupGlow > 0.3 ? f.cupColor : null, cupFace(sim, y0));
+        BC.Art.drawCupFront(ctx, cup, sim.required, R.time, f.cupGlow > 0.3 ? f.cupColor : null, face);
         ctx.restore();
-        drawSay(ctx, inn.x, y0);
         if (sim.state === 'aim') {
           const by = y0 - 50 + Math.sin(R.time * 4) * 7;
           ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -2105,7 +2087,6 @@
     f.shake = Math.max(0, f.shake - dt * 40);
     f.squash = Math.max(0, f.squash - dt * 6);
     f.cupJoy = Math.max(0, (f.cupJoy || 0) - dt * 1.2);
-    if (f.say) f.say.t += dt;
     f.cupGlow = sim.state === 'done' && sim.inCup ? Math.max(0.55, f.cupGlow - dt * 0.6) : Math.max(0, f.cupGlow - dt * 1.5);
     for (const body of sim.bodies) {
       body.flash = Math.max(0, (body.flash || 0) - dt * 5);
@@ -2138,12 +2119,22 @@
 
     // Trayectoria del intento anterior
     if (f.ghost.length > 1 && opts.ghost !== false) {
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      for (const pt of f.ghost) {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Solo la línea del tiro anterior (discontinua y suave), sin bola que la recorra
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([2, 9]);
+      ctx.beginPath();
+      f.ghost.forEach((pt, i) => {
+        const prev = f.ghost[i - 1];
+        if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 120) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     if (BC.Art) for (const body of sim.bodies) BC.Art.drawSupport(ctx, body, R.worldIdx || 0, R.time);
@@ -2157,31 +2148,6 @@
     // Gemas
     if (sim.coins && BC.Art) sim.coins.forEach((c, i) => !c.taken && BC.Art.drawGem(ctx, c.x, c.y, R.time, i));
 
-    // Fantasma del mejor intento: avanza a la vez que la pelota
-    if (f.ghost.length > 3 && f.ghost[0].t != null && sim.state === 'flying' && opts.ghost !== false) {
-      let i = 0;
-      while (i < f.ghost.length - 1 && f.ghost[i + 1].t < sim.t) i++;
-      const g0 = f.ghost[i];
-      const g1 = f.ghost[Math.min(i + 1, f.ghost.length - 1)];
-      const k = g1.t > g0.t ? Math.max(0, Math.min(1, (sim.t - g0.t) / (g1.t - g0.t))) : 0;
-      if (i < f.ghost.length - 1 || sim.t - g0.t < 0.4) {
-        const gx = g0.x + (g1.x - g0.x) * k;
-        const gy = g0.y + (g1.y - g0.y) * k;
-        ctx.save();
-        ctx.globalAlpha = 0.32;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(gx, gy, P.BALL_R, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 0.7;
-        ctx.strokeStyle = '#ffffff';
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-      }
-    }
 
     // Estela (estilo de la tienda) y sus partículas
     if (BC.FX) {

@@ -1668,132 +1668,13 @@
   }
   let cupStyle = CUP_STYLES.gold;
 
-  /**
-   * Cara de la copa («Copi»): mira a la pelota, parpadea y reacciona.
-   * face = {lx, ly (-1..1), mood: idle|wow|happy|sad|worried}
-   */
-  function drawCupFace(ctx, cx, y, t, face) {
-    const mood = face.mood || 'idle';
-    const lx = Math.max(-1, Math.min(1, face.lx || 0));
-    const ly = Math.max(-1, Math.min(1, face.ly || 0));
-    const blinkT = (t + (cx % 7)) % 3.4;
-    const blink = mood === 'idle' && blinkT < 0.14 ? Math.sin((blinkT / 0.14) * Math.PI) : 0;
-    ctx.save();
-    for (const sx of [-1, 1]) {
-      const ex = cx + sx * 15;
-      if (mood === 'sleepy') {
-        // Ojos cerrados de sueño (– –)
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, y - 2, 6, Math.PI * 0.2, Math.PI * 0.8);
-        ctx.stroke();
-        continue;
-      }
-      if (mood === 'happy') {
-        // Ojos cerrados de alegría (^ ^)
-        ctx.strokeStyle = '#3a1d00';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(ex, y + 3, 6, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
-        continue;
-      }
-      const big = mood === 'wow' ? 1.25 : 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(ex, y, 7.5 * big, 8.5 * big * (1 - blink * 0.9), 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(60,30,0,0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      if (blink < 0.6) {
-        ctx.fillStyle = '#1d1030';
-        ctx.beginPath();
-        ctx.arc(ex + lx * 2.8, y + ly * 3, 3.6 * big, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(ex + lx * 2.8 - 1.2, y + ly * 3 - 1.4, 1.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (mood === 'sad' || mood === 'worried') {
-        // Cejas
-        ctx.strokeStyle = '#3a1d00';
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        if (mood === 'sad') {
-          ctx.moveTo(ex - 6 * sx, y - 9);
-          ctx.lineTo(ex + 5 * sx, y - 12);
-        } else {
-          ctx.moveTo(ex - 6 * sx, y - 13);
-          ctx.lineTo(ex + 5 * sx, y - 10);
-        }
-        ctx.stroke();
-      }
-    }
-    // Mejillas
-    ctx.fillStyle = 'rgba(255,110,120,0.35)';
-    for (const sx of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(cx + sx * 26, y + 10, 4.5, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Boca
-    const my = y + 13;
-    ctx.strokeStyle = '#3a1d00';
-    ctx.fillStyle = '#5a1a20';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    if (mood === 'wow') {
-      ctx.ellipse(cx, my + 1, 4.5, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (mood === 'happy') {
-      ctx.moveTo(cx - 9, my - 2);
-      ctx.quadraticCurveTo(cx, my + 12, cx + 9, my - 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ff7a8a';
-      ctx.beginPath();
-      ctx.ellipse(cx, my + 4, 4, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (mood === 'sleepy') {
-      const o = 2.2 + Math.sin(t * 2) * 1.2;
-      ctx.ellipse(cx, my, o, o + 0.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Zzz que suben
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      for (let i = 0; i < 3; i++) {
-        const k = (t * 0.45 + i / 3) % 1;
-        ctx.globalAlpha = Math.sin(k * Math.PI) * 0.9;
-        ctx.font = '700 ' + Math.round(13 + k * 12) + 'px Fredoka, system-ui, sans-serif';
-        const zx = cx + 30 + k * 20 + Math.sin(k * 6) * 3;
-        const zy = y - 18 - k * 46;
-        ctx.strokeStyle = 'rgba(40,20,80,0.6)';
-        ctx.lineWidth = 3;
-        ctx.strokeText('z', zx, zy);
-        ctx.fillText('z', zx, zy);
-      }
-      ctx.globalAlpha = 1;
-    } else if (mood === 'sad') {
-      ctx.arc(cx, my + 7, 6, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.stroke();
-    } else if (mood === 'worried') {
-      ctx.moveTo(cx - 6, my + 2);
-      for (let i = 1; i <= 4; i++) ctx.lineTo(cx - 6 + i * 3, my + 2 + (i % 2 ? -2 : 0));
-      ctx.stroke();
-    } else {
-      ctx.arc(cx, my - 2, 5, Math.PI * 0.2, Math.PI * 0.8);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+  let cupStyleId = 'world';
+  let cupWorld = 0;
 
+  /**
+   * Frontal de la copa (opaco): material del mundo o de la tienda, borde, medallón con el número
+   * y las manitas del habitante sobre el borde. face = {lx, ly, mood, creature}
+   */
   function drawCupFront(ctx, cup, required, t, lit, face) {
     const inn = cup.inner;
     const T = BC.Collisions.CUP.WALL;
@@ -1801,94 +1682,141 @@
     const x1 = inn.x + inn.half + T;
     const y0 = cup.mouth.y;
     const y1 = y0 + inn.depth;
-    ctx.save();
-    ctx.fillStyle = 'rgba(10,5,30,0.3)';
-    rr(ctx, x0 + 4, y0 + 8, x1 - x0, inn.depth, 12);
-    ctx.fill();
-    const CS = cupStyle;
-    const g = ctx.createLinearGradient(x0, 0, x1, 0);
-    [0, 0.18, 0.35, 0.55, 1].forEach((k, i) => g.addColorStop(k, CS.stops[i]));
-    ctx.fillStyle = g;
-    if (CS.glow) {
-      ctx.shadowColor = CS.glow;
-      ctx.shadowBlur = 14 + Math.sin(t * 4) * 4;
-    }
+    const W = BC.Cups ? BC.Cups.of(cupWorld) : null;
+    const useWorld = (cupStyleId === 'world' || !CUP_STYLES[cupStyleId]) && W;
+    const CS = useWorld ? null : cupStyle;
     const shape = () => {
       ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x0 + T, y0);
-      ctx.lineTo(x0 + T, y1 - T);
-      ctx.lineTo(x1 - T, y1 - T);
-      ctx.lineTo(x1 - T, y0);
-      ctx.lineTo(x1, y0);
+      ctx.moveTo(x0 + 1, y0 + 3);
+      ctx.lineTo(x1 - 1, y0 + 3);
       ctx.lineTo(x1 - 4, y1 - 12);
       ctx.quadraticCurveTo(x1 - 6, y1, x1 - 18, y1);
       ctx.lineTo(x0 + 18, y1);
       ctx.quadraticCurveTo(x0 + 6, y1, x0 + 4, y1 - 12);
       ctx.closePath();
     };
-    if (CS.pattern) cupBelow(ctx, CS.pattern, x0, x1, y1, t);
-    shape();
+    ctx.save();
+    // Sombra
+    ctx.fillStyle = 'rgba(10,5,30,0.3)';
+    rr(ctx, x0 + 4, y0 + 8, x1 - x0, inn.depth, 12);
     ctx.fill();
-    ctx.shadowBlur = 0;
-    if (CS.pattern) {
+    // Ruedas de la vagoneta
+    if (useWorld && W.wheels) {
+      for (const wx of [x0 + 24, x1 - 24]) {
+        ctx.fillStyle = '#2a1a12';
+        ctx.beginPath();
+        ctx.arc(wx, y1 + 2, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#8a8a96';
+        ctx.beginPath();
+        ctx.arc(wx, y1 + 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const pat = useWorld ? W.drips : CS.pattern;
+    if (pat === 'honey' || pat === 'ice') cupBelow(ctx, pat, x0, x1, y1, t);
+    // Translúcido mientras la pelota entra (para ver si entra)
+    const see = face && face.see ? face.see : 0;
+    ctx.globalAlpha = 1 - see * 0.62;
+    const glowCol = useWorld ? W.glow : CS.glow;
+    if (glowCol) {
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur = 14 + Math.sin(t * 4) * 4;
+    }
+    shape();
+    if (useWorld) {
+      ctx.fillStyle = W.glass ? 'rgba(230,245,255,0.18)' : W.lip;
+      ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.save();
       shape();
       ctx.clip();
-      cupPattern(ctx, CS.pattern, x0, y0, x1, y1, t);
-      // Volumen: sombra a los lados y brillo en el centro
-      const vg2 = ctx.createLinearGradient(x0, 0, x1, 0);
-      vg2.addColorStop(0, 'rgba(0,0,0,0.25)');
-      vg2.addColorStop(0.32, 'rgba(255,255,255,0.18)');
-      vg2.addColorStop(0.5, 'rgba(255,255,255,0)');
-      vg2.addColorStop(1, 'rgba(0,0,0,0.3)');
-      ctx.fillStyle = vg2;
+      W.body(ctx, x0, y0, x1, y1, t);
+      const vol = ctx.createLinearGradient(x0, 0, x1, 0);
+      vol.addColorStop(0, 'rgba(0,0,0,0.22)');
+      vol.addColorStop(0.3, 'rgba(255,255,255,0.12)');
+      vol.addColorStop(0.55, 'rgba(255,255,255,0)');
+      vol.addColorStop(1, 'rgba(0,0,0,0.28)');
+      ctx.fillStyle = vol;
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
       ctx.restore();
       shape();
+      ctx.strokeStyle = 'rgba(20,10,10,0.35)';
+    } else {
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      [0, 0.18, 0.35, 0.55, 1].forEach((k, i) => g.addColorStop(k, CS.stops[i]));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (CS.pattern) {
+        ctx.save();
+        shape();
+        ctx.clip();
+        cupPattern(ctx, CS.pattern, x0, y0, x1, y1, t);
+        const vg2 = ctx.createLinearGradient(x0, 0, x1, 0);
+        vg2.addColorStop(0, 'rgba(0,0,0,0.25)');
+        vg2.addColorStop(0.32, 'rgba(255,255,255,0.18)');
+        vg2.addColorStop(0.5, 'rgba(255,255,255,0)');
+        vg2.addColorStop(1, 'rgba(0,0,0,0.3)');
+        ctx.fillStyle = vg2;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.restore();
+        shape();
+      }
+      ctx.strokeStyle = CS.line;
     }
-    ctx.strokeStyle = CS.line;
+    ctx.shadowBlur = 0;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    // Banda frontal con el número de rebotes
-    const by = y1 - T - 2;
-    ctx.fillStyle = 'rgba(150,80,0,0.35)';
-    ctx.fillRect(x0 + T, by - 4, x1 - x0 - 2 * T, 4);
-    ctx.restore();
-    // Bordes de la boca
-    for (const x of [x0 + T / 2, x1 - T / 2]) {
-      ctx.fillStyle = CS.edge;
-      ctx.beginPath();
-      ctx.arc(x, y0, T / 2 + 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = CS.line;
-      ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 1;
+    if (see > 0.02) {
+      // Contorno claro para que se siga viendo la forma de la copa
+      shape();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * see).toFixed(2) + ')';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
-    // Medallón con el número (más abajo si la copa tiene cara)
+    // Borde (labio) de la copa
+    const lip = useWorld ? W.lip : CS.edge;
+    const lipHi = useWorld ? W.lipHi : '#ffffff';
+    ctx.fillStyle = lip;
+    rr(ctx, x0 - 4, y0 - 3, x1 - x0 + 8, 11, 5.5);
+    ctx.fill();
+    ctx.strokeStyle = useWorld ? 'rgba(20,10,10,0.3)' : CS.line;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = lipHi;
+    ctx.globalAlpha = 0.7;
+    rr(ctx, x0 + 2, y0 - 1.5, x1 - x0 - 4, 2.6, 1.3);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    // Manitas del habitante sobre el borde
+    if (face && face.creature && BC.Cups) BC.Cups.drawFront(ctx, cup, t, face, cupWorld);
+    // Medallón con el número
     const mx = inn.x;
-    const hasFace = !!face && inn.depth >= 60;
-    const my = hasFace ? y0 + inn.depth - T - 15 : y0 + (inn.depth - T) * 0.55;
-    const mr = hasFace ? 13.5 : 17;
-    if (hasFace) drawCupFace(ctx, mx, y0 + 15, t, face);
+    const my = y0 + inn.depth * 0.6;
+    const mr = Math.min(17, inn.half * 0.4 + 4);
+    ctx.globalAlpha = 1 - see * 0.35;
     ctx.fillStyle = lit || '#ffffff';
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = CS.medal;
+    ctx.strokeStyle = useWorld ? W.medal : CS.medal;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = CS.text;
-    ctx.font = '700 ' + (hasFace ? 18 : 22) + 'px Fredoka, system-ui, sans-serif';
+    ctx.fillStyle = useWorld ? W.text : CS.text;
+    ctx.font = '700 ' + Math.round(mr * 1.3) + 'px Fredoka, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(required), mx, my + 1);
-    // Destellos
+    ctx.globalAlpha = 1;
+    // Destello
     const k = (t * 0.8) % 3;
     if (k < 1) {
       ctx.fillStyle = 'rgba(255,255,255,' + (1 - Math.abs(k - 0.5) * 2).toFixed(2) + ')';
-      const sx = x0 + 8;
-      const sy = y0 + 14;
+      const sx = x0 + 10;
+      const sy = y0 + 16;
       ctx.beginPath();
       ctx.moveTo(sx, sy - 7);
       ctx.lineTo(sx + 2, sy - 2);
@@ -2132,7 +2060,11 @@
     drawGem,
     CUP_STYLES,
     setCupStyle(id) {
+      cupStyleId = id || 'world';
       cupStyle = CUP_STYLES[id] || CUP_STYLES.gold;
+    },
+    setCupWorld(w) {
+      cupWorld = w || 0;
     },
     surfaceBelow,
     world: (i) => WORLDS[((i || 0) % WORLDS.length + WORLDS.length) % WORLDS.length],
