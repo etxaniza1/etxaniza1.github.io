@@ -86,3 +86,16 @@ button{font-family:inherit;font-weight:900;color:#fff;border:0;background:none;c
 .recs .empty{justify-content:center;color:#9fb4ff;font-size:14px}
 .recs .empty:before{content:""}
 @media (min-height:760px){.logo span{font-size:74px}.logo .l2{font-size:84px}}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 58%,rgba(10,0,30,.42) 100%)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tab{padding:7px 11px;border-radius:12px;background:rgba(18,26,58,.8);border:2px solid #18213d;font-size:14px;color:#cfe3ff}
+.tab.on{background:linear-gradient(#fff27a,#ffae00);color:#fff;-webkit-text-stroke:3px #18213d;paint-order:stroke fill}
+.drift{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:rgba(18,26,58,.8);border:2px solid #18213d;border-radius:14px;padding:6px 14px;width:200px;text-align:center;font-size:18px;color:#ffd21f}
+.drift span{color:#fff}
+.drift i{display:block;height:8px;border-radius:5px;margin-top:5px;background:linear-gradient(90deg,#ffd21f,#ff3df2);transform-origin:left}
+.pop.t{font-size:34px;top:29%;color:#fff;-webkit-text-stroke:6px #2a1a6e}
+.tip{font-size:13px;color:#e8f4ff;text-align:center;-webkit-text-stroke:3px #18213d;paint-order:stroke fill;max-width:340px}
+.help{font-size:13.5px;line-height:1.4;width:100%}
+.help h3{font-size:15px;color:#7fe3ff;margin:8px 0 3px}
+.help p{margin:3px 0;font-weight:700}
+.help b{color:#ffd21f}

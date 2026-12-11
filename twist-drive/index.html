@@ -9,13 +9,14 @@
 <meta name="description" content="TWIST DRIVE: conduce sin fin alrededor de una carretera-tubo en el cielo.">
 <title>TWIST DRIVE</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
 </script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="vig"></div>
 
 <div id="hud" class="hidden">
   <div class="hTop">
@@ -30,7 +31,8 @@
   <div id="combo" class="combo txt"></div>
   <div id="popups"></div>
   <div id="banner" class="banner txt"></div>
-  <div id="hint" class="hint txt hidden">&larr; Desliza para girar alrededor del tubo &rarr;</div>
+  <div id="hint" class="hint txt hidden"></div>
+  <div id="drift" class="drift hidden"><b>¡DERRAPE!</b> <span id="dPts">+0</span><i></i></div>
   <div id="pw" class="pw">
     <div class="chip n hidden" id="pwN"><b>NITRO</b><i></i></div>
     <div class="chip s hidden" id="pwS"><b>ESCUDO</b><i></i></div>
@@ -45,11 +47,13 @@
   <div class="bestRow txt">Récord: <b id="tBest">0</b> pts &nbsp;·&nbsp; <i class="coin"></i> <b id="tCoins">0</b></div>
   <div class="spacer"></div>
   <div class="panel" id="tMissions"></div>
+  <div class="tip">Arrastra para girar · toca para saltar · desliza en el aire para trucos · 2 dedos para derrapar</div>
   <button class="btn big" id="bPlay">JUGAR</button>
   <div class="row">
     <button class="btn" id="bGarage">GARAJE</button>
     <button class="btn" id="bRecords">RÉCORDS</button>
     <button class="btn" id="bSound">SONIDO: SÍ</button>
+    <button class="btn" id="bHelp">CONTROLES</button>
   </div>
 </div>
 
@@ -59,6 +63,7 @@
     <div class="pill"><i class="coin"></i> <span id="gCoins">0</span></div>
   </div>
   <h2 class="h2 txt">GARAJE</h2>
+  <div class="tabs" id="gTabs"></div>
   <div class="spacer"></div>
   <div class="gNav">
     <button class="btn arrow" id="gPrev">&lsaquo;</button>
@@ -74,6 +79,8 @@
   <button class="btn big" id="pResume">CONTINUAR</button>
   <button class="btn" id="pRestart">REINICIAR</button>
   <button class="btn" id="pSound">SONIDO: SÍ</button>
+  <button class="btn" id="pHelp">CONTROLES</button>
+  <button class="btn" id="pGfx">GRÁFICOS: AUTO</button>
   <button class="btn" id="pMenu">MENÚ</button>
 </div>
 
@@ -104,6 +111,28 @@
   <button class="btn" id="rBack">VOLVER</button>
 </div>
 
-<script type="module" src="main.js?v=1"></script>
+<div id="help" class="screen dim hidden">
+  <div class="panel card">
+    <h2 class="h2 txt">CONTROLES</h2>
+    <div class="help">
+      <h3>MÓVIL</h3>
+      <p><b>1 dedo:</b> arrastra &larr; &rarr; para girar alrededor del tubo</p>
+      <p><b>Toque rápido</b> o <b>desliza &uarr;</b>: saltar</p>
+      <p><b>En el aire:</b> desliza &larr; &rarr; = barrel roll · &darr; = mortal · &uarr; o toque = truco especial</p>
+      <p><b>2 dedos en pantalla:</b> ¡derrape! Suelta para cobrar puntos y nitro</p>
+      <h3>PC</h3>
+      <p><b>&larr; &rarr; / A D:</b> girar · <b>&uarr; / W / Espacio:</b> saltar</p>
+      <p><b>En el aire:</b> &larr; &rarr; barrel roll · &darr; / S mortal · &uarr; / W / Espacio truco especial</p>
+      <p><b>Shift mantenido:</b> derrape · <b>Esc / P:</b> pausa</p>
+      <h3>TRUCOS ESPECIALES</h3>
+      <p>Coche: Trompo 360 · Moto: Superman · Bici: Tailwhip · Skate: Kickflip</p>
+      <p>Aterriza limpio para sumar puntos, combo y nitro. Si aterrizas a medio truco, ¡te la pegas!</p>
+    </div>
+  </div>
+  <button class="btn" id="hGfx">GRÁFICOS: AUTO</button>
+  <button class="btn" id="hBack">VOLVER</button>
+</div>
+
+<script type="module" src="main.js?v=2"></script>
 </body>
 </html>
