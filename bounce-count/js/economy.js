@@ -81,6 +81,7 @@
     { key: 'endless', text: 'Llega a la fase {n} en supervivencia', ns: [3, 5], coins: [50, 80], max: true },
     { key: 'gate', text: 'Abre {n} puertas numeradas', ns: [2, 4], coins: [50, 70], min: 61 },
     { key: 'plusminus', text: 'Toca {n} bloques +2 o −1', ns: [3, 6], coins: [50, 70], min: 66 },
+    { key: 'cannon', text: 'Sal disparado de {n} cañones', ns: [2, 4], coins: [50, 70], min: 81 },
   ];
 
   function hash(str) {

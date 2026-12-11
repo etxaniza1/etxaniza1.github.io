@@ -166,6 +166,24 @@
       mat: { kind: 'lab', top: '#ffffff', top2: '#dfeef5', body: '#e9f2f7', body2: '#b7c9d5', speck: 'rgba(40,80,100,0.15)', dust: '#bff6ff' },
       ui: ['#2a5a70', '#3fd6ff'],
     },
+    {
+      key: 'volcano', name: 'Volcán',
+      sky: ['#1a0610', '#5a1420', '#e0582a'], ground: '#2a1410', ambient: 'ash', night: true,
+      mat: { kind: 'basalt', top: '#6a5a58', top2: '#3e3230', body: '#3a2e2e', body2: '#1e1616', speck: 'rgba(255,110,40,0.8)', dust: '#ffb070' },
+      ui: ['#5a1420', '#ff7a2a'],
+    },
+    {
+      key: 'storm', name: 'Tormenta',
+      sky: ['#121826', '#2c3750', '#5c6d88'], ground: '#1a2230', ambient: 'rain', night: true,
+      mat: { kind: 'volt', top: '#ffe14d', top2: '#d9a91a', body: '#3d4656', body2: '#232a36', speck: 'rgba(255,225,77,0.9)', dust: '#d8e6ff' },
+      ui: ['#2c3750', '#ffd23f'],
+    },
+    {
+      key: 'castle', name: 'Castillo',
+      sky: ['#4a7fd0', '#a3c8f0', '#ffe0b0'], ground: '#5f8a3e', ambient: 'birds',
+      mat: { kind: 'brick', top: '#d9d2c4', top2: '#aaa192', body: '#9b9384', body2: '#6b6457', speck: 'rgba(40,35,25,0.35)', dust: '#e8e0cc' },
+      ui: ['#4a7fd0', '#e0b050'],
+    },
   ];
 
   // El paisaje de cada mundo está en scenery.js (por capas, con paralaje)
@@ -177,7 +195,7 @@
     const r = rng(900 + world);
     amb.world = world;
     amb.parts = [];
-    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30 }[W.ambient] || 0;
+    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30, ash: 60, rain: 110, birds: 5 }[W.ambient] || 0;
     for (let i = 0; i < n; i++) amb.parts.push({ x: r() * 1500 - 110, y: r() * 720, s: 0.5 + r(), p: r() * 6.28, v: 0.5 + r() });
   }
   function ambient(ctx, world, t) {
@@ -198,6 +216,7 @@
           ctx.fillRect(x, y, 2 + p.s * 2, 2 + p.s * 2);
         }
         break;
+      case 'birds':
       case 'gulls':
         ctx.strokeStyle = 'rgba(40,60,90,0.7)';
         ctx.lineWidth = 3;
@@ -211,6 +230,7 @@
           ctx.quadraticCurveTo(x + 6, y - 8, x + 14, y - f);
           ctx.stroke();
         }
+        if (W.ambient === 'birds') break;
         for (let i = 0; i < 18; i++) {
           const x = ((i * 97 + t * 12) % 1400) - 60;
           ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * Math.sin(t * 3 + i)).toFixed(2) + ')';
@@ -369,6 +389,71 @@
           ctx.arc(x, y, 1.2 + p.s * 1.4, 0, Math.PI * 2);
           ctx.fill();
         }
+        break;
+      }
+      case 'ash': {
+        // Ceniza que cae y chispas que suben desde la lava; el cráter late
+        const dx = ((BC.Scenery && BC.Scenery.midDx) || 0) * 0.45;
+        ctx.globalCompositeOperation = 'lighter';
+        glow(ctx, 430 + dx, 250, 170, 'rgba(255,110,40,0.5)', 0.55 + 0.45 * Math.sin(t * 1.7) * Math.sin(t * 0.63));
+        for (const [i, p] of amb.parts.entries()) {
+          if (i % 3) continue;
+          const k = ((t * 0.12 * p.v + p.p) % 1 + 1) % 1;
+          const x = (p.x % 1280) + Math.sin(t * 1.3 + p.p) * 16;
+          const y = 700 - k * 640;
+          ctx.fillStyle = 'rgba(255,' + Math.round(140 + 80 * p.s / 1.5) + ',60,' + (0.9 * (1 - k)).toFixed(2) + ')';
+          ctx.fillRect(x, y, 2 + p.s, 2 + p.s);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(70,60,62,0.55)';
+        for (const [i, p] of amb.parts.entries()) {
+          if (!(i % 3)) continue;
+          const y = ((p.y + t * 26 * p.v) % 760) - 20;
+          const x = wrap(p.x - t * 14 * p.v + Math.sin(t * 0.7 + p.p) * 24);
+          ctx.beginPath();
+          ctx.ellipse(x, y, 2 + p.s * 1.6, 1.2 + p.s, p.p + t, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'rain': {
+        // Lluvia inclinada y relámpagos de vez en cuando (el cielo se ilumina)
+        const cyc = t % 7.3;
+        const flash = cyc < 0.09 ? 1 : cyc > 0.16 && cyc < 0.24 ? 0.7 : cyc < 0.5 ? Math.max(0, 0.35 - (cyc - 0.24)) : 0;
+        if (flash > 0) {
+          ctx.fillStyle = 'rgba(220,230,255,' + (0.28 * flash).toFixed(3) + ')';
+          ctx.fillRect(-120, -40, 1520, 800);
+          if (cyc < 0.3) {
+            // Rayo lejano entre las nubes
+            const bx = 860 + Math.sin(Math.floor(t / 7.3) * 3.1) * 300;
+            const rr2 = rng(Math.floor(t / 7.3) + 5);
+            ctx.strokeStyle = 'rgba(235,240,255,' + (0.9 * flash).toFixed(2) + ')';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#9fc0ff';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            let x = bx;
+            let y = 40;
+            ctx.moveTo(x, y);
+            while (y < 520) {
+              x += (rr2() - 0.5) * 60;
+              y += 30 + rr2() * 40;
+              ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+        }
+        ctx.strokeStyle = 'rgba(190,210,240,0.42)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (const p of amb.parts) {
+          const y = ((p.y + t * 900 * (0.8 + p.v * 0.3)) % 800) - 40;
+          const x = wrap(p.x - y * 0.25 - t * 40);
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - 7, y + 22 + p.s * 8);
+        }
+        ctx.stroke();
         break;
       }
       case 'embers': {
@@ -648,6 +733,92 @@
           ctx.stroke();
         }
         break;
+      case 'basalt': {
+        // Basalto oscuro con grietas de lava que brillan
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        for (let i = 0; i < (w * h) / 300 + 2; i++) ctx.fillRect(r() * w, r() * h, 2 + r() * 4, 1.5);
+        ctx.save();
+        ctx.shadowColor = '#ff6a1a';
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = 'rgba(255,120,40,0.85)';
+        ctx.lineWidth = 1.6;
+        const n = Math.max(1, Math.round((vertical ? h : w) / 70));
+        for (let i = 0; i < n; i++) {
+          let x = vertical ? r() * w : (i + 0.3 + r() * 0.4) * (w / n);
+          let y = vertical ? (i + 0.3 + r() * 0.4) * (h / n) : 4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          for (let k = 0; k < 5; k++) {
+            x += vertical ? (r() - 0.5) * 10 : (r() - 0.5) * 14;
+            y += vertical ? (r() - 0.5) * 12 : h / 5;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+        break;
+      }
+      case 'volt': {
+        // Chapa oscura con franjas de aviso y una línea eléctrica
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        for (let x = -h; x < w; x += 12) {
+          ctx.beginPath();
+          ctx.moveTo(x, h);
+          ctx.lineTo(x + h, 0);
+          ctx.lineTo(x + h + 4, 0);
+          ctx.lineTo(x + 4, h);
+          ctx.fill();
+        }
+        if (!vertical && w > 60) {
+          ctx.fillStyle = 'rgba(255,214,60,0.85)';
+          for (const ex of [0, w - 18]) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ex, 0, 18, h);
+            ctx.clip();
+            for (let x = ex - h; x < ex + 18; x += 9) {
+              ctx.beginPath();
+              ctx.moveTo(x, h);
+              ctx.lineTo(x + h, 0);
+              ctx.lineTo(x + h + 4.5, 0);
+              ctx.lineTo(x + 4.5, h);
+              ctx.fillStyle = 'rgba(20,20,24,0.9)';
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+        ctx.fillStyle = 'rgba(30,35,45,0.8)';
+        for (let x = 24; x < w - 20; x += 32) {
+          ctx.beginPath();
+          ctx.arc(x, h - 6, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'brick': {
+        // Sillares de piedra con juntas de mortero
+        const bh = vertical ? 22 : Math.max(10, Math.min(18, (h - 6) / 2));
+        const bw = vertical ? Math.max(18, w) : 44;
+        let row = 0;
+        for (let y = 5; y < h; y += bh, row++) {
+          const off = row % 2 ? bw / 2 : 0;
+          for (let x = -off; x < w; x += bw) {
+            const tone = 0.86 + r() * 0.24;
+            ctx.fillStyle = 'rgba(' + Math.round(150 * tone) + ',' + Math.round(143 * tone) + ',' + Math.round(128 * tone) + ',0.55)';
+            ctx.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            ctx.fillRect(x + 1.5, y + 1.5, bw - 3, 2);
+          }
+        }
+        ctx.fillStyle = 'rgba(80,110,50,0.45)';
+        for (let i = 0; i < w / 60; i++) {
+          ctx.beginPath();
+          ctx.ellipse(r() * w, h - 3, 6 + r() * 8, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
       case 'moss':
         ctx.strokeStyle = 'rgba(30,40,25,0.4)';
         ctx.lineWidth = 2;
@@ -712,6 +883,25 @@
         ctx.lineTo(x + 3, h);
         ctx.fill();
       }
+    } else if (m.kind === 'volt') {
+      ctx.save();
+      ctx.shadowColor = '#ffd23f';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffe14d';
+      ctx.fillRect(rad, 0, Math.max(0, w - rad * 2), 2.5);
+      ctx.restore();
+    } else if (m.kind === 'brick' && !vertical && w > 80) {
+      // Almenas pequeñas en el borde superior
+      ctx.fillStyle = m.top2;
+      for (let x = 8; x < w - 20; x += 36) {
+        ctx.fillRect(x, -6, 16, 7);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x, -6, 16, 1.5);
+        ctx.fillStyle = m.top2;
+      }
+    } else if (m.kind === 'basalt') {
+      ctx.fillStyle = 'rgba(255,140,60,0.35)';
+      for (let x = 10; x < w - 10; x += 30 + r() * 30) ctx.fillRect(x, 1, 6 + r() * 10, 2);
     } else if (m.kind === 'neon') {
       ctx.save();
       ctx.shadowColor = m.top;
@@ -898,6 +1088,8 @@
         break;
       case 'factory':
       case 'mine':
+      case 'castle':
+      case 'volcano':
         for (const [x, y] of ends) rope(ctx, x, y, 'chain', t);
         break;
       case 'jungle':
@@ -905,9 +1097,10 @@
         break;
       case 'city':
       case 'lab':
+      case 'storm':
       case 'arcade': {
         // Propulsores bajo la plataforma
-        const col = W.key === 'arcade' ? '255,79,216' : '94,243,255';
+        const col = W.key === 'arcade' ? '255,79,216' : W.key === 'storm' ? '255,214,60' : '94,243,255';
         for (const lx of [-r.hw * 0.6, r.hw * 0.6]) {
           const [x, y] = localToWorld(r, lx, r.hh);
           const fl = 0.75 + 0.25 * Math.sin(t * 30 + lx);

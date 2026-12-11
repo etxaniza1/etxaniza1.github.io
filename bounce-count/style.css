@@ -895,6 +895,9 @@ body.seen-new .new-tag { display: none; }
 .ed-piece .sw-fan { width: 22px; height: 26px; background: repeating-linear-gradient(0deg, rgba(154, 215, 255, 0.8) 0 4px, rgba(154, 215, 255, 0.25) 4px 8px); }
 .ed-piece .sw-hazard { background: linear-gradient(90deg, #ff4d4d, #ffb627); }
 .ed-piece .sw-conveyor { background: repeating-linear-gradient(90deg, #2b2d33 0 6px, #ffc23a 6px 10px); }
+.ed-piece .sw-geyser { width: 14px; height: 26px; border-radius: 6px 6px 2px 2px; background: linear-gradient(0deg, #5a3a32 0 28%, #ffd2b0 28%, rgba(255,255,255,0.85)); }
+.ed-piece .sw-magnet { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9d3e0 35%, #4b5668); box-shadow: 0 0 0 3px #4cbcff; }
+.ed-piece .sw-cannon { width: 30px; height: 14px; border-radius: 4px 7px 7px 4px; background: linear-gradient(180deg, #6f7a88, #171b23); transform: rotate(-30deg); }
 .ed-ctx { position: fixed; z-index: 12; display: none; gap: 4px; padding: 5px; border-radius: 14px; background: rgba(14, 8, 36, 0.92); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
 .ed-ctx.show { display: flex; }
 .ed-ctx button { min-width: 36px; height: 36px; padding: 0 8px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, 0.1); font-size: 17px; font-weight: 700; white-space: nowrap; }
@@ -911,6 +914,9 @@ body.mode-custom .only-custom { display: block; }
   .ed-piece .sw { width: 28px; }
   .ed-piece .sw-wall, .ed-piece .sw-gate { width: 9px; height: 22px; }
   .ed-piece .sw-fan { width: 20px; height: 22px; }
+  .ed-piece .sw-geyser { width: 12px; height: 22px; }
+  .ed-piece .sw-magnet { width: 18px; height: 18px; }
+  .ed-piece .sw-cannon { width: 24px; height: 12px; }
   .ed-piece .sw-bumper, .ed-piece .sw-portal { width: 20px; height: 20px; }
   .ed-count { margin-left: auto; }
 }

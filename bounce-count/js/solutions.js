@@ -302,6 +302,66 @@
     "Jardín oculto": {
       "angle": 44,
       "power": 0.806
+    },
+    "Erupción": {
+      "angle": -43.5,
+      "power": 0.816
+    },
+    "Chimenea": {
+      "angle": -119,
+      "power": 0.666
+    },
+    "Columnas": {
+      "angle": 142.5,
+      "power": 0.976
+    },
+    "Caldera": {
+      "angle": 132,
+      "power": 0.966
+    },
+    "Corazón del volcán": {
+      "angle": -115,
+      "power": 0.556
+    },
+    "Atracción": {
+      "angle": -32.5,
+      "power": 0.966
+    },
+    "Repulsión": {
+      "angle": -180,
+      "power": 0.736
+    },
+    "Órbita": {
+      "angle": -154,
+      "power": 0.866
+    },
+    "Campo eléctrico": {
+      "angle": -133.5,
+      "power": 0.906
+    },
+    "Ojo de la tormenta": {
+      "angle": -30,
+      "power": 0.946
+    },
+    "Cañonazo": {
+      "angle": -43.5,
+      "power": 0.526
+    },
+    "Muralla": {
+      "angle": -43.5,
+      "power": 0.526
+    },
+    "Batería": {
+      "angle": -155,
+      "power": 0.676
+    },
+    "Péndulo": {
+      "angle": -37.5,
+      "power": 0.596
+    },
+    "Asedio": {
+      "angle": -18,
+      "power": 0.716
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

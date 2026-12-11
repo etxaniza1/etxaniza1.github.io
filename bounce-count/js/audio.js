@@ -235,6 +235,13 @@
       tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.2 });
       tone(600, 0.2, { type: 'triangle', to: 150, vol: 0.1, delay: 0.08 });
     },
+    cannonIn() {
+      tone(180, 0.12, { type: 'square', to: 90, vol: 0.12 });
+    },
+    cannonFire() {
+      noise(0.45, { from: 900, to: 120, vol: 0.4 });
+      tone(90, 0.3, { type: 'sine', to: 40, vol: 0.35 });
+    },
     glass() {
       noise(0.25, { from: 6000, to: 2500, vol: 0.28, filter: 'highpass' });
       [2200, 2900, 3700].forEach((f, i) => tone(f, 0.12, { type: 'sine', vol: 0.07, delay: i * 0.03 }));

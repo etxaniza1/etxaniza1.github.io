@@ -21,6 +21,11 @@
  *  - target.cycle [a, b, c] + target.every (s): el número pedido cambia con el tiempo (jefe)
  *  - level.coins [{x, y}]: gemas que se recogen al pasar (no cuentan como rebote)
  *  - level.secret {x, y, id}: copa secreta pequeña; entrar en ella abre un nivel oculto
+ *  - geysers [{x, y, w, h, on, off, phase, force}]: chorro hacia arriba que se enciende y apaga
+ *    (y = boca del géiser, h = altura del chorro; el ciclo arranca al lanzar). No cuenta rebote.
+ *  - magnets [{x, y, r, force, pol}]: imán que atrae (pol 1) o repele (pol -1) dentro de su radio
+ *  - cannons [{x, y, angle, speed, sweep, period, phase}]: atrapa la pelota y la dispara en su
+ *    dirección; con sweep (grados) el cañón oscila. No cuenta rebote.
  */
 (function (root) {
   'use strict';
@@ -133,8 +138,23 @@
       for (const b of this.bodies) if (b.type === 'conveyor') b.belt = b.def.speed || 240;
       this.fans = (level.fans || []).map((f) => {
         const a = ((f.angle == null ? -90 : f.angle) * Math.PI) / 180;
-        return { x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2, ax: Math.cos(a) * (f.force || 2600), ay: Math.sin(a) * (f.force || 2600), def: f };
+        return { x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2, ax: Math.cos(a) * (f.force || 2600), ay: Math.sin(a) * (f.force || 2600), def: f, on: true };
       });
+      // Géiseres: zonas de empuje hacia arriba que se encienden y se apagan
+      for (const g of level.geysers || []) {
+        const h = g.h || 380;
+        const w = g.w || 90;
+        const force = g.force || 3600;
+        this.fans.push({
+          x0: g.x - w / 2, x1: g.x + w / 2, y0: g.y - h, y1: g.y, ax: 0, ay: -force, def: g, geyser: true,
+          pulse: { on: g.on || 1.2, off: g.off || 1.2, phase: g.phase || 0 }, on: false, cyc: 0,
+        });
+      }
+      this.magnets = (level.magnets || []).map((m) => ({ x: m.x, y: m.y, r: m.r || 210, force: m.force || 2600, pol: m.pol === -1 ? -1 : 1, def: m }));
+      this.cannons = (level.cannons || []).map((c) => ({
+        x: c.x, y: c.y, base: ((c.angle == null ? -45 : c.angle) * Math.PI) / 180, angle: 0, speed: c.speed || 1000,
+        sweep: ((c.sweep || 0) * Math.PI) / 180, period: c.period || 2.4, phase: c.phase || 0, def: c, kick: 0,
+      }));
       this.cup = C.cupGeometry(level.target);
       this.cupBase = { mouth: Object.assign({}, this.cup.mouth), inner: Object.assign({}, this.cup.inner) };
       this.cupMove = level.target.move || null;
@@ -172,6 +192,9 @@
       this.required = this.cycle ? this.cycle[0] : this.level.bounces;
       this.coins = this.coinDefs.map((c) => ({ x: c.x, y: c.y, taken: false }));
       this.coinsTaken = 0;
+      this.held = null; // cañón que tiene la pelota dentro
+      this.cannonLock = null;
+      this._timed(0);
       for (const b of this.bodies) {
         b.lastTouch = -1;
         b.broken = false;
@@ -198,6 +221,18 @@
       mo.y = B.mouth.y + oy;
       this.cup.inner.x = B.inner.x + ox;
       this.cup.offset = { x: ox, y: oy };
+    }
+
+    /** Géiseres y cañones dependen del tiempo desde el lanzamiento */
+    _timed(t) {
+      for (const f of this.fans) {
+        if (!f.pulse) continue;
+        const P = f.pulse;
+        const T = P.on + P.off;
+        f.cyc = (((t + P.phase) % T) + T) % T;
+        f.on = f.cyc < P.on;
+      }
+      for (const c of this.cannons) c.angle = c.base + (c.sweep ? c.sweep * Math.sin(((2 * Math.PI) / c.period) * t + c.phase) : 0);
     }
 
     /** Número pedido en el instante t (copas con número cambiante) */
@@ -229,12 +264,36 @@
       this.t += dt;
       for (const body of this.bodies) if (body.dynamic) placeBody(body, this.t);
       if (this.cupMove) this._placeCup(this.t);
+      this._timed(this.t);
       if (this.cycle && live) {
         const req = this.requiredAt(this.t);
         if (req !== this.required) {
           this.required = req;
           events.push({ type: 'required', required: req });
         }
+      }
+
+      // Dentro de un cañón: espera un instante y sale disparada
+      if (this.held) {
+        const c = this.held.c;
+        b.x = c.x;
+        b.y = c.y;
+        b.vx = 0;
+        b.vy = 0;
+        this.held.t -= dt;
+        if (this.held.t <= 0) {
+          const ux = Math.cos(c.angle);
+          const uy = Math.sin(c.angle);
+          b.x = c.x + ux * 46;
+          b.y = c.y + uy * 46;
+          b.vx = ux * c.speed;
+          b.vy = uy * c.speed;
+          c.kick = 1;
+          this.cannonLock = c;
+          this.held = null;
+          events.push({ type: 'fire', x: b.x, y: b.y, nx: ux, ny: uy });
+        }
+        return;
       }
 
       b.vy += this.g * dt;
@@ -245,14 +304,43 @@
       }
       // Zonas de viento
       for (const f of this.fans) {
+        if (!f.on) continue;
         if (b.x > f.x0 && b.x < f.x1 && b.y > f.y0 && b.y < f.y1) {
           b.vx += f.ax * dt;
           b.vy += f.ay * dt;
         }
       }
+      // Imanes: atraen o repelen dentro de su radio (más fuerte cuanto más cerca)
+      for (const m of this.magnets) {
+        const dx = m.x - b.x;
+        const dy = m.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < m.r && d > 0.5) {
+          const k = (m.pol * m.force * (1 - d / m.r) * Math.min(1, d / 40)) / d;
+          b.vx += dx * k * dt;
+          b.vy += dy * k * dt;
+        }
+      }
       const prevY = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+
+      // Cañones: la pelota entra por la recámara y queda atrapada
+      if (this.cannons.length && live) {
+        const L = this.cannonLock;
+        if (L && Math.hypot(b.x - L.x, b.y - L.y) > 60) this.cannonLock = null;
+        for (const c of this.cannons) {
+          if (c !== this.cannonLock && Math.hypot(b.x - c.x, b.y - c.y) < 30) {
+            this.held = { c: c, t: 0.32 };
+            b.x = c.x;
+            b.y = c.y;
+            b.vx = 0;
+            b.vy = 0;
+            events.push({ type: 'cannon', x: c.x, y: c.y });
+            return;
+          }
+        }
+      }
 
       // Portales
       if (this.portals.length) this._portals(events);

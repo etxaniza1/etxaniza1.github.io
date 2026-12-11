@@ -226,7 +226,7 @@
   function goLevels(tab) {
     if (typeof tab !== 'string') tab = null;
     try {
-      localStorage.setItem('bouncecount.seenWorlds', '14');
+      localStorage.setItem('bouncecount.seenWorlds', '17');
     } catch (e) {}
     document.body.classList.add('seen-new');
     setScreen('levels');
@@ -593,6 +593,16 @@
           track('portal');
           R.fxPortal(ev);
           Audio.portal();
+          break;
+        case 'cannon':
+          track('cannon');
+          R.fxCannon(ev);
+          Audio.cannonIn();
+          break;
+        case 'fire':
+          R.fxFire(ev);
+          Audio.cannonFire();
+          vibrate(30);
           break;
         case 'coin':
           track('gems');
@@ -1333,7 +1343,7 @@
       if (kind === 'buy' || kind === 'equip') applyCosmetics();
     });
     try {
-      if (localStorage.getItem('bouncecount.seenWorlds') === '14') document.body.classList.add('seen-new');
+      if (localStorage.getItem('bouncecount.seenWorlds') === '17') document.body.classList.add('seen-new');
     } catch (e) {}
     document.getElementById('btnPause').addEventListener('click', () => {
       Audio.click();

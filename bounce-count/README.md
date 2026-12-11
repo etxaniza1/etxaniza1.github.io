@@ -6,8 +6,9 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 70 niveles en 14 mundos de 5. Los niveles 65 y 70 son jefes: una copa que se mueve y una copa cuyo número cambia con el tiempo.
-- **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 14 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
+- **Niveles:** 85 niveles en 17 mundos de 5. El último nivel de cada mundo es un jefe (copa que se mueve o cuyo número cambia con el tiempo).
+- **Mundos 15-17 (nuevos):** Volcán con **géiseres** que entran en erupción cada pocos segundos (un reloj indica cuándo), Tormenta con **imanes** que atraen (azules) o repelen (rojos) la pelota, y Castillo con **cañones** que atrapan la pelota y la disparan hacia donde apuntan (algunos oscilan). Cada mundo tiene su escenario, su copa y su habitante: un dragoncito, una nubecita y un caballerito.
+- **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 17 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
 - **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Expedición:** 60 niveles extra en 3 expediciones de 20 (Valle de los rebotes, Cumbres y El abismo), dentro del mapa en la pestaña «Expedición». Están generados por ordenador, mezclan mecánicas (bumpers, bloques ±, puertas, copas móviles) y se han verificado uno a uno. La primera se abre al superar 10 niveles de la campaña y cada una de las siguientes al superar 12 de la anterior; dentro de cada expedición siempre hay 3 niveles abiertos por delante.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
@@ -22,7 +23,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Monedas:** se ganan al superar niveles (20 la primera vez), con gemas nuevas (10), tiros limpios (15), el desafío diario (40), la supervivencia y las misiones.
 - **Misiones diarias:** 3 cada día (por ejemplo «Rompe 3 cristales»), más un premio si se completan todas.
 - **Tienda:** 43 bolas, 15 estelas, 8 efectos de victoria y 14 copas. Las bolas de la colección «Maravillas» (gatito, pecera, bola mágica, Tierra, mini sol, huevo de dragón…) se ganan con logros, estrellas y niveles de Expedición.
-- **Logros:** 37 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
+- **Logros:** 38 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
 
 ## La copa, repeticiones y GIF
 
@@ -71,7 +72,7 @@ En Ajustes → «Pasar mi progreso a otro móvil» se copia un código de texto 
 - Esquirlas cuando se rompe el cristal y confeti al ganar.
 - Música: «Puzzle Porch» (creada con MusicCreator.ai) en `assets/music/menu.mp3`, suena en bucle en el menú y en la partida; si falta el archivo se usa una música procedural. Se puede desactivar.
 
-**Colección:** 36 bolas de cuatro rarezas (común, rara, épica y legendaria); 19 de ellas están animadas (lava que fluye, galaxia que gira, ojo que parpadea, plasma, agujero negro…). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
+**Colección:** 39 bolas de cuatro rarezas (común, rara, épica y legendaria); 19 de ellas están animadas (lava que fluye, galaxia que gira, ojo que parpadea, plasma, agujero negro…). Se desbloquean con estrellas, al completar mundos, con la racha del desafío diario o en supervivencia.
 
 **Mundo submarino:** el océano tiene gravedad reducida y frenado del agua (`gravity` y `drag` en el nivel).
 
@@ -101,10 +102,11 @@ bounce-count/
 ├── js/
 │   ├── collisions.js     Colisiones: círculo contra rectángulo orientado y geometría de la copa
 │   ├── physics.js        Físicas con paso fijo, piezas móviles, cristal, portales y contador de rebotes
+│   ├── mechanics.js      Dibujo de géiseres, imanes y cañones
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
 │   ├── cups.js           Copas de cada mundo y sus habitantes animados
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
-│   ├── levels.js         Los 70 niveles, los 5 secretos y los 14 mundos, como datos
+│   ├── levels.js         Los 85 niveles, los 5 secretos y los 17 mundos, como datos
 │   ├── pack.js           Los 60 niveles de Expedición (GENERADO por tools/build-pack.js)
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)

@@ -208,6 +208,20 @@
     f.rings.push({ x: ev.tx, y: ev.ty, t: 0, col: COLORS.portalOut });
     f.trail = [];
   };
+  R.fxCannon = function (ev) {
+    R.fx.rings.push({ x: ev.x, y: ev.y, t: 0, col: '#ffd23f' });
+    R.fx.shake = 3;
+  };
+  R.fxFire = function (ev) {
+    const f = R.fx;
+    f.shake = 9;
+    for (let i = 0; i < 22; i++) {
+      const a = Math.atan2(ev.ny, ev.nx) + (Math.random() - 0.5) * 1.3;
+      const sp = 80 + Math.random() * 320;
+      const smoke = i % 3 !== 0;
+      f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: smoke ? 0.9 : 0.4, t: 0, col: smoke ? 'rgba(220,220,230,0.8)' : '#ffb02e', r: smoke ? 8 + Math.random() * 9 : 3, add: !smoke });
+    }
+  };
   R.fxCoin = function (ev) {
     const f = R.fx;
     f.rings.push({ x: ev.x, y: ev.y, t: 0, col: '#7ff3ff' });
@@ -2155,7 +2169,11 @@
 
     if (BC.Art) for (const body of sim.bodies) BC.Art.drawSupport(ctx, body, R.worldIdx || 0, R.time);
     for (const body of sim.bodies) drawRails(ctx, body);
-    if (BC.Art && sim.fans) for (const fan of sim.fans) BC.Art.drawFan(ctx, fan, R.time, R.worldIdx || 0);
+    if (BC.Art && sim.fans) for (const fan of sim.fans) if (!fan.geyser) BC.Art.drawFan(ctx, fan, R.time, R.worldIdx || 0);
+    if (BC.Mech) {
+      for (const fan of sim.fans || []) if (fan.geyser) BC.Mech.drawGeyser(ctx, fan, R.time, R.worldIdx || 0);
+      for (const m of sim.magnets || []) BC.Mech.drawMagnet(ctx, m, R.time);
+    }
     drawPortals(ctx, sim);
     if (sim.cupMove) drawCupRail(ctx, sim);
     drawCup(ctx, sim, true);
@@ -2171,7 +2189,7 @@
       if (R.tfx) BC.FX.draw(ctx, R.tfx, dt, R.time);
     }
 
-    const hidden = sim.result && sim.result.reason === 'hazard';
+    const hidden = (sim.result && sim.result.reason === 'hazard') || !!sim.held;
     if (!hidden) {
       const bx = sim.ball.x;
       const by = sim.ball.y;
@@ -2195,6 +2213,8 @@
       drawBallSkin(ctx, bx, by, P.BALL_R, skin, f.spin, sq, !!BC.Art);
       R.ballVel = null;
     }
+    // Cañones por encima de la pelota (cuando la tienen dentro no se ve)
+    if (BC.Mech) for (const c of sim.cannons || []) BC.Mech.drawCannon(ctx, c, R.time, sim.held && sim.held.c === c);
     drawCup(ctx, sim, false);
     if (sim.cycle) drawCycle(ctx, sim);
 

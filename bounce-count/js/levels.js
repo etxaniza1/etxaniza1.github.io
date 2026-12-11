@@ -11,6 +11,9 @@
  *   portals:   [{a, b}] entrada a → salida b (no cuentan como rebote)
  *   bumpers:   [{x, y, r}] setas redondas: cuentan rebote y lanzan con fuerza
  *   fans:      [{x, y, w, h, angle, force}] zona de viento (angle -90 = hacia arriba); no cuenta
+ *   geysers:   [{x, y, w, h, force, on, off, phase}] chorro intermitente hacia arriba (y = boca)
+ *   magnets:   [{x, y, r, force, pol}] imán: pol 1 atrae, pol -1 repele
+ *   cannons:   [{x, y, angle, speed, sweep, period}] atrapa la pelota y la dispara
  *   hint:      texto opcional que aparece al empezar
  */
 (function (root) {
@@ -18,6 +21,9 @@
   const BC = (root.BC = root.BC || {});
 
   const FLOOR = { x: 640, y: 680, w: 1280, h: 40 }; // parte superior en y = 660
+  const WALL_L = { x: 15, y: 400, w: 30, h: 560 };
+  const WALL_R = { x: 1265, y: 400, w: 30, h: 560 };
+  const ROOF = { x: 640, y: 50, w: 1280, h: 40 }; // techo: limita la altura de los tiros
 
   const LEVELS = [
     // 1
@@ -890,6 +896,151 @@
       target: { x: 1060, y: 576, cycle: [2, 3, 4], every: 1.4 },
       platforms: [FLOOR, { x: 15, y: 400, w: 30, h: 560 }, { x: 1265, y: 400, w: 30, h: 560 }, { x: 520, y: 470, w: 220, h: 24, type: 'plus' }, { x: 820, y: 330, w: 200, h: 24, type: 'minus' }],
     },
+
+    // ───────── Mundo 15 · Volcán: géiseres ─────────
+    {
+      name: 'Erupción',
+      bounces: 1,
+      hint: 'Los géiseres lanzan un chorro hacia arriba cada pocos segundos. Mira su reloj.',
+      ball: { x: 160, y: 420 },
+      target: { x: 1080, y: 576 },
+      platforms: [{ x: 230, y: 680, w: 460, h: 40 }, { x: 1050, y: 680, w: 460, h: 40 }, WALL_L, WALL_R],
+      hazards: [{ x: 640, y: 680, w: 360, h: 40 }],
+      geysers: [{ x: 640, y: 660, w: 120, h: 460, force: 3800, on: 1, off: 1, phase: 0 }],
+    },
+    {
+      name: 'Chimenea',
+      bounces: 2,
+      ball: { x: 160, y: 460 },
+      target: { x: 1080, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 530, w: 40, h: 260 }],
+      geysers: [{ x: 520, y: 660, w: 110, h: 520, force: 4200, on: 1.0, off: 1.2, phase: 0.6 }],
+    },
+    {
+      name: 'Columnas',
+      bounces: 3,
+      ball: { x: 140, y: 300 },
+      target: { x: 1110, y: 576 },
+      platforms: [{ x: 140, y: 680, w: 280, h: 40 }, { x: 1110, y: 680, w: 340, h: 40 }, WALL_L, WALL_R, { x: 480, y: 520, w: 100, h: 24 }, { x: 760, y: 440, w: 100, h: 24 }],
+      hazards: [{ x: 610, y: 680, w: 660, h: 40 }],
+      geysers: [
+        { x: 360, y: 660, h: 400, on: 0.9, off: 0.9, phase: 0 },
+        { x: 860, y: 660, h: 400, on: 0.9, off: 0.9, phase: 0.9 },
+      ],
+    },
+    {
+      name: 'Caldera',
+      bounces: 3,
+      ball: { x: 150, y: 180 },
+      target: { x: 640, y: 576 },
+      platforms: [{ x: 640, y: 680, w: 260, h: 40 }, { x: 110, y: 680, w: 220, h: 40 }, { x: 1170, y: 680, w: 220, h: 40 }, WALL_L, WALL_R, ROOF, { x: 150, y: 260, w: 200, h: 24 }, { x: 1080, y: 360, w: 180, h: 24, type: 'soft' }],
+      hazards: [{ x: 365, y: 680, w: 290, h: 40 }, { x: 915, y: 680, w: 290, h: 40 }],
+      geysers: [{ x: 365, y: 660, h: 500, on: 1.2, off: 1.0, phase: 0.3 }, { x: 915, y: 660, h: 500, on: 1.2, off: 1.0, phase: 1.4 }],
+    },
+    {
+      name: 'Corazón del volcán',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! La copa se mueve sobre la lava y los géiseres no paran.',
+      ball: { x: 150, y: 300 },
+      target: { x: 760, y: 576, move: { x: 220, period: 3.6 } },
+      platforms: [{ x: 760, y: 680, w: 680, h: 40 }, { x: 110, y: 680, w: 220, h: 40 }, WALL_L, WALL_R, { x: 150, y: 380, w: 180, h: 24 }],
+      hazards: [{ x: 320, y: 680, w: 200, h: 40 }, { x: 1180, y: 680, w: 140, h: 40 }],
+      geysers: [{ x: 320, y: 660, h: 520, on: 0.8, off: 1.0, phase: 0.1 }],
+    },
+
+    // ───────── Mundo 16 · Tormenta: imanes ─────────
+    {
+      name: 'Atracción',
+      bounces: 1,
+      hint: 'El imán azul atrae la pelota y el rojo la empuja. Úsalos para curvar el tiro.',
+      ball: { x: 160, y: 420 },
+      target: { x: 1060, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 540, w: 40, h: 240 }],
+      magnets: [{ x: 640, y: 250, r: 230, force: 2600, pol: 1 }],
+    },
+    {
+      name: 'Repulsión',
+      bounces: 2,
+      ball: { x: 160, y: 300 },
+      target: { x: 900, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 1080, y: 500, w: 40, h: 320 }],
+      magnets: [{ x: 900, y: 410, r: 220, force: 5200, pol: -1 }],
+    },
+    {
+      name: 'Órbita',
+      bounces: 3,
+      ball: { x: 160, y: 200 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 640, y: 560, w: 40, h: 200 }, { x: 900, y: 340, w: 40, h: 320 }],
+      magnets: [{ x: 640, y: 290, r: 240, force: 3000, pol: 1 }],
+    },
+    {
+      name: 'Campo eléctrico',
+      bounces: 2,
+      ball: { x: 150, y: 520 },
+      target: { x: 1120, y: 576 },
+      platforms: [{ x: 360, y: 680, w: 720, h: 40 }, { x: 1120, y: 680, w: 320, h: 40 }, WALL_L, WALL_R, { x: 560, y: 360, w: 240, h: 20, type: 'glass' }],
+      hazards: [{ x: 840, y: 680, w: 240, h: 40 }],
+      magnets: [{ x: 360, y: 220, r: 200, force: 2600, pol: 1 }, { x: 820, y: 470, r: 180, force: 3000, pol: -1 }],
+    },
+    {
+      name: 'Ojo de la tormenta',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! El número de la copa cambia y los imanes desvían todo.',
+      ball: { x: 160, y: 300 },
+      target: { x: 1060, y: 576, cycle: [2, 3, 4], every: 1.5 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 560, w: 30, h: 200 }],
+      magnets: [{ x: 420, y: 380, r: 170, force: 3400, pol: -1 }, { x: 800, y: 290, r: 220, force: 3200, pol: 1 }],
+    },
+
+    // ───────── Mundo 17 · Castillo: cañones ─────────
+    {
+      name: 'Cañonazo',
+      bounces: 1,
+      hint: 'Mete la pelota en el cañón: la atrapa y la dispara hacia donde apunta la flecha.',
+      ball: { x: 140, y: 590 },
+      target: { x: 1170, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 300, y: 470, w: 600, h: 30 }, { x: 880, y: 520, w: 50, h: 280 }],
+      cannons: [{ x: 720, y: 590, angle: -70, speed: 1000 }],
+    },
+    {
+      name: 'Muralla',
+      bounces: 2,
+      ball: { x: 140, y: 590 },
+      target: { x: 1150, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 300, y: 470, w: 600, h: 30 }, { x: 860, y: 460, w: 50, h: 400 }],
+      cannons: [{ x: 720, y: 590, angle: -82, speed: 1125 }],
+    },
+    {
+      name: 'Batería',
+      bounces: 3,
+      ball: { x: 140, y: 590 },
+      target: { x: 1130, y: 330 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 300, y: 470, w: 600, h: 30 }, { x: 1130, y: 426, w: 220, h: 24 }],
+      hazards: [{ x: 900, y: 680, w: 500, h: 40 }],
+      cannons: [{ x: 700, y: 590, angle: -90, speed: 1000 }, { x: 700, y: 240, angle: -8, speed: 900 }],
+    },
+    {
+      name: 'Péndulo',
+      bounces: 2,
+      ball: { x: 140, y: 590 },
+      target: { x: 1150, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 300, y: 470, w: 600, h: 30 }, { x: 880, y: 470, w: 50, h: 380 }],
+      cannons: [{ x: 720, y: 590, angle: -74, speed: 1225, sweep: 5, period: 2.2 }],
+    },
+    {
+      name: 'Asedio',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! La copa se mueve tras la muralla y el cañón no para quieto.',
+      ball: { x: 140, y: 590 },
+      target: { x: 1080, y: 576, move: { x: 110, period: 3 } },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 300, y: 470, w: 600, h: 30 }, { x: 860, y: 450, w: 50, h: 420 }],
+      hazards: [{ x: 1080, y: 76, w: 300, h: 12 }],
+      cannons: [{ x: 720, y: 590, angle: -81, speed: 1340, sweep: 8, period: 1.8 }],
+    },
   ];
 
   // Un mundo cada 5 niveles: nombre y mecánica que presenta
@@ -908,6 +1059,9 @@
     { name: 'Océano', desc: 'Gravedad baja, corrientes y medusas', physics: { gravity: 0.55, drag: 0.35 } },
     { name: 'Templo', desc: 'Puertas que se abren con su número' },
     { name: 'Laboratorio', desc: 'Bloques que suman y restan' },
+    { name: 'Volcán', desc: 'Géiseres que entran en erupción' },
+    { name: 'Tormenta', desc: 'Imanes que atraen y repelen' },
+    { name: 'Castillo', desc: 'Cañones que atrapan y disparan' },
   ];
 
   LEVELS.forEach((l, i) => {

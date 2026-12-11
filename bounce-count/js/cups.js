@@ -694,6 +694,146 @@
         if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 20 * s, t, s);
       },
     },
+
+    // Volcán: dragoncito que echa humo por la nariz
+    dragon: {
+      draw(ctx, x, y, s, t, f) {
+        // Cuernos
+        for (const sx of [-1, 1]) {
+          ctx.fillStyle = '#ffe6b0';
+          ctx.beginPath();
+          ctx.moveTo(x + sx * 9 * s, y - 16 * s);
+          ctx.quadraticCurveTo(x + sx * 18 * s, y - 30 * s, x + sx * 22 * s, y - 34 * s);
+          ctx.quadraticCurveTo(x + sx * 18 * s, y - 22 * s, x + sx * 17 * s, y - 13 * s);
+          ctx.fill();
+          // Orejas aleta
+          ell(ctx, x + sx * 24 * s, y - 4 * s, 9 * s, 5 * s, '#c9381e', sx * -0.6);
+        }
+        // Cresta
+        for (let k = -1; k <= 1; k++) {
+          ctx.fillStyle = '#ffb02e';
+          ctx.beginPath();
+          ctx.moveTo(x + k * 6 * s - 4 * s, y - 19 * s);
+          ctx.lineTo(x + k * 6 * s, y - (27 - Math.abs(k) * 4) * s);
+          ctx.lineTo(x + k * 6 * s + 4 * s, y - 19 * s);
+          ctx.fill();
+        }
+        ell(ctx, x, y, 25 * s, 21 * s, '#e8552a');
+        ell(ctx, x - 7 * s, y - 9 * s, 10 * s, 6 * s, 'rgba(255,200,150,0.35)', -0.3);
+        // Hocico
+        ell(ctx, x, y + 8 * s, 15 * s, 9 * s, '#ff8a52');
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 5 * s, y + 5 * s, 1.8 * s, 1.3 * s, '#7a1a0a');
+        eyes(ctx, x, y - 5 * s, f, t, { gap: 10 * s, r: 5 * s, pupil: '#2a0a04', iris: '#ffb02e', lid: '#a8301a', line: '#5a1a0a' });
+        mouth(ctx, x, y + 12 * s, s * 0.8, f, t, '#5a1a0a', '#7a1a10');
+        // Humo por la nariz (más fuerte cuando se emociona)
+        for (let i = 0; i < 3; i++) {
+          const k = (t * 0.7 + i / 3) % 1;
+          const big = f.mood === 'happy' || f.mood === 'wow' ? 1.6 : 1;
+          for (const sx of [-1, 1]) circ(ctx, x + sx * (5 + k * 6) * s, y + 2 * s - k * 30 * s, (1.5 + k * 3.5) * s * big, 'rgba(200,190,190,' + (0.55 * (1 - k)).toFixed(2) + ')');
+        }
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+    },
+    // Tormenta: nubecita con un rayo de flequillo
+    cloudy: {
+      draw(ctx, x, y, s, t, f) {
+        const sad = f.mood === 'sad';
+        const top = sad ? '#9aa6b8' : '#f4f7fc';
+        const bot = sad ? '#6d7a8e' : '#c9d4e6';
+        ctx.fillStyle = vg(ctx, y - 26 * s, y + 20 * s, [top, bot]);
+        ctx.beginPath();
+        for (const [dx, dy, r] of [[0, -8, 18], [-16, -2, 14], [16, -2, 14], [-22, 8, 11], [22, 8, 11], [-8, 10, 14], [8, 10, 14], [-6, -16, 12], [8, -15, 11]]) {
+          ctx.moveTo(x + (dx + r) * s, y + dy * s);
+          ctx.arc(x + dx * s, y + dy * s, r * s, 0, TAU);
+        }
+        ctx.fill();
+        // Rayo de flequillo
+        ctx.fillStyle = '#ffd23f';
+        ctx.strokeStyle = '#c99a10';
+        ctx.lineWidth = 1 * s;
+        ctx.beginPath();
+        ctx.moveTo(x + 3 * s, y - 30 * s);
+        ctx.lineTo(x - 5 * s, y - 18 * s);
+        ctx.lineTo(x + 1 * s, y - 18 * s);
+        ctx.lineTo(x - 4 * s, y - 8 * s);
+        ctx.lineTo(x + 8 * s, y - 21 * s);
+        ctx.lineTo(x + 2 * s, y - 21 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (f.mood === 'happy' || f.mood === 'wow') {
+          // Chispitas alrededor del rayo
+          ctx.strokeStyle = '#ffd23f';
+          ctx.lineWidth = 1.6 * s;
+          ctx.lineCap = 'round';
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.6 + t * 4;
+            const r0 = 13 * s;
+            ctx.beginPath();
+            ctx.moveTo(x + 1 * s + Math.cos(a) * r0, y - 19 * s + Math.sin(a) * r0 * 0.7);
+            ctx.lineTo(x + 1 * s + Math.cos(a) * (r0 + 4 * s), y - 19 * s + Math.sin(a) * (r0 + 4 * s) * 0.7);
+            ctx.stroke();
+          }
+        }
+        eyes(ctx, x, y + 1 * s, f, t, { gap: 9 * s, r: 4.2 * s, white: false, pupil: '#28324a', line: '#28324a' });
+        cheeks(ctx, x, y + 7 * s, 14 * s, s, 'rgba(140,170,255,0.5)');
+        mouth(ctx, x, y + 9 * s, s * 0.75, f, t, '#28324a', '#4a5a80');
+        // Gotas de lluvia si está triste
+        if (sad) {
+          for (let i = 0; i < 3; i++) {
+            const k = (t * 1.3 + i / 3) % 1;
+            ell(ctx, x + (i - 1) * 9 * s, y + 18 * s + k * 18 * s, 1.6 * s, 3 * s, 'rgba(120,180,255,' + (1 - k).toFixed(2) + ')');
+          }
+        }
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+    },
+    // Castillo: caballerito con yelmo y penacho
+    knight: {
+      draw(ctx, x, y, s, t, f) {
+        // Penacho
+        const wv = Math.sin(t * 3) * 0.12;
+        ctx.save();
+        ctx.translate(x, y - 22 * s);
+        ctx.rotate(wv - 0.2);
+        for (let k = 0; k < 5; k++) ell(ctx, -4 * s - k * 4 * s, -6 * s - k * 2 * s, 7 * s, 4.5 * s, k % 2 ? '#c8282e' : '#e8444a', -0.5 - k * 0.15);
+        ctx.restore();
+        // Yelmo
+        ctx.fillStyle = vg(ctx, y - 26 * s, y + 20 * s, ['#eef2f7', '#a8b2c0', '#7a8494']);
+        ctx.beginPath();
+        ctx.moveTo(x - 24 * s, y + 18 * s);
+        ctx.lineTo(x - 24 * s, y - 4 * s);
+        ctx.quadraticCurveTo(x - 24 * s, y - 26 * s, x, y - 26 * s);
+        ctx.quadraticCurveTo(x + 24 * s, y - 26 * s, x + 24 * s, y - 4 * s);
+        ctx.lineTo(x + 24 * s, y + 18 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#5a6272';
+        ctx.lineWidth = 1.4 * s;
+        ctx.stroke();
+        // Abertura de la cara
+        ctx.fillStyle = '#ffd9bf';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 16 * s, y - 12 * s, 32 * s, 22 * s, 7 * s) : ctx.rect(x - 16 * s, y - 12 * s, 32 * s, 22 * s);
+        ctx.fill();
+        ctx.strokeStyle = '#6a7282';
+        ctx.lineWidth = 2 * s;
+        ctx.stroke();
+        eyes(ctx, x, y - 3 * s, f, t, { gap: 7 * s, r: 3.8 * s, white: false, pupil: '#2a1a14', line: '#2a1a14' });
+        cheeks(ctx, x, y + 3 * s, 10 * s, s * 0.8);
+        mouth(ctx, x, y + 5 * s, s * 0.65, f, t, '#5a2a1a');
+        // Visera levantada
+        ctx.fillStyle = vg(ctx, y - 22 * s, y - 12 * s, ['#c9d0da', '#8a94a4']);
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 19 * s, y - 21 * s, 38 * s, 8 * s, 3 * s) : ctx.rect(x - 19 * s, y - 21 * s, 38 * s, 8 * s);
+        ctx.fill();
+        ctx.fillStyle = '#4a5262';
+        for (let k = -2; k <= 2; k++) ctx.fillRect(x + k * 6 * s - 1.5 * s, y - 19 * s, 3 * s, 4 * s);
+        // Remaches
+        for (const sx of [-1, 1]) circ(ctx, x + sx * 20 * s, y + 12 * s, 1.6 * s, '#e8edf3');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+    },
   };
 
   // ───────────── materiales de cada copa ─────────────
@@ -1027,6 +1167,110 @@
         ctx.fillRect(x1 - 16, y0 + 10, 4, y1 - y0 - 20);
       },
     },
+
+    // 14 Volcán: caldero de obsidiana con grietas de lava
+    {
+      creature: 'dragon', lip: '#2a1a1a', lipHi: '#6a4a40', medal: '#ff7a2a', text: '#3a0a00',
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#140a0a', '#3a2826', '#54403c', '#2e201e', '#100808']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        const pu = 0.7 + 0.3 * Math.sin((t || 0) * 2.4);
+        ctx.save();
+        ctx.shadowColor = '#ff6a1a';
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = 'rgba(255,' + Math.round(110 + 40 * pu) + ',40,' + (0.75 + 0.25 * pu).toFixed(2) + ')';
+        ctx.lineWidth = 1.8;
+        for (const [ax, segs] of [[0.18, [[4, 14], [-5, 26], [6, 40]]], [0.78, [[-6, 12], [4, 28], [-3, 46]]], [0.5, [[3, 50], [-6, 62]]]]) {
+          let px = x0 + (x1 - x0) * ax;
+          let py = y0 + 8;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          for (const [dx, dy] of segs) {
+            px += dx;
+            ctx.lineTo(px, Math.min(y1 - 4, y0 + dy));
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+        // Brasas al fondo
+        ctx.fillStyle = 'rgba(255,120,40,0.4)';
+        ctx.fillRect(x0, y1 - 8, x1 - x0, 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(x0 + 10, y0 + 8, 4, y1 - y0 - 18);
+      },
+    },
+    // 15 Tormenta: frasco de cristal con un rayo dentro y aros de cobre
+    {
+      creature: 'cloudy', lip: '#b86a2a', lipHi: '#f0b070', medal: '#ffd23f', text: '#3a2a00', glass: true,
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = 'rgba(150,180,230,0.28)';
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        // Rayo que chisporrotea dentro del frasco
+        const fl = ((t || 0) * 3) % 1 < 0.5;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = fl ? 'rgba(255,230,120,0.9)' : 'rgba(170,210,255,0.7)';
+        ctx.shadowColor = '#ffe14d';
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const mx = (x0 + x1) / 2 + (fl ? 6 : -4);
+        ctx.moveTo(mx - 14, y0 + 18);
+        ctx.lineTo(mx + 4, y0 + 34);
+        ctx.lineTo(mx - 6, y0 + 40);
+        ctx.lineTo(mx + 14, y1 - 10);
+        ctx.stroke();
+        ctx.restore();
+        // Aros de cobre
+        ctx.fillStyle = hg(ctx, x0, x1, ['#7a3a14', '#d88a4a', '#f0b070', '#c8763a', '#6a3010']);
+        ctx.fillRect(x0, y0 + 10, x1 - x0, 6);
+        ctx.fillRect(x0, y1 - 14, x1 - x0, 6);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillRect(x1 - 16, y0 + 20, 4, y1 - y0 - 38);
+      },
+    },
+    // 16 Castillo: torreón de piedra con almenas y estandarte
+    {
+      creature: 'knight', lip: '#b8ae9c', lipHi: '#ece4d4', medal: '#2d6ad8', text: '#0a1e4a',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#8a8270', '#c4bba8', '#d8d0bc', '#b4aa96', '#7a7262']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.strokeStyle = 'rgba(70,60,45,0.35)';
+        ctx.lineWidth = 1.2;
+        let row = 0;
+        for (let y = y0 + 10; y < y1; y += 11, row++) {
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x1, y);
+          for (let x = x0 + (row % 2) * 11; x < x1; x += 22) {
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + 11);
+          }
+          ctx.stroke();
+        }
+        // Estandarte azul con flor de lis dorada
+        const bx = x0 + (x1 - x0) * 0.2;
+        ctx.fillStyle = '#2d5ec0';
+        ctx.beginPath();
+        ctx.moveTo(bx - 9, y0 + 14);
+        ctx.lineTo(bx + 9, y0 + 14);
+        ctx.lineTo(bx + 9, y0 + 50);
+        ctx.lineTo(bx, y0 + 44);
+        ctx.lineTo(bx - 9, y0 + 50);
+        ctx.fill();
+        ctx.fillStyle = '#e8c050';
+        ctx.beginPath();
+        ctx.moveTo(bx, y0 + 22);
+        ctx.lineTo(bx + 4, y0 + 30);
+        ctx.lineTo(bx, y0 + 38);
+        ctx.lineTo(bx - 4, y0 + 30);
+        ctx.fill();
+        // Aspillera
+        ctx.fillStyle = '#2a2218';
+        ctx.fillRect(x1 - 24, y0 + 20, 4, 20);
+        ctx.fillRect(x1 - 27, y0 + 27, 10, 4);
+      },
+    },
   ];
 
   // ───────────── cuerpos (debajo de la cabeza) ─────────────
@@ -1356,6 +1600,96 @@
         for (let q = 0; q < 3; q++) circ(ctx, x + sx * (21 + q * 1.5) * s, y + (dy - 2 + q * 2) * s, 1.4 * s, '#ff9cc4');
       }
     },
+
+    dragon(ctx, x, y, s, t, f, g) {
+      // Alitas
+      for (const sx of [-1, 1]) {
+        const fl = Math.sin(t * (f.mood === 'happy' ? 18 : 3) + sx) * 0.2;
+        ctx.save();
+        ctx.translate(x + sx * 16 * s, g.neck + 10 * s);
+        ctx.rotate(sx * (-0.5 + fl));
+        ctx.fillStyle = '#b8301a';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(sx * 26 * s, -18 * s);
+        ctx.lineTo(sx * 22 * s, -4 * s);
+        ctx.lineTo(sx * 28 * s, 4 * s);
+        ctx.lineTo(sx * 12 * s, 10 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Cola con punta de flecha
+      ctx.save();
+      ctx.translate(x + 16 * s, g.fb - 10 * s);
+      ctx.rotate(-0.6 + Math.sin(t * 2) * 0.2);
+      ctx.strokeStyle = '#e8552a';
+      ctx.lineWidth = 7 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(14 * s, -6 * s, 22 * s, -20 * s);
+      ctx.stroke();
+      ctx.fillStyle = '#ffb02e';
+      ctx.beginPath();
+      ctx.moveTo(22 * s, -30 * s);
+      ctx.lineTo(28 * s, -16 * s);
+      ctx.lineTo(16 * s, -18 * s);
+      ctx.fill();
+      ctx.restore();
+      feet(ctx, x, g, s, 11, 9, 5, '#d84a22', '#e8552a', '#fff0d0');
+      torso(ctx, x, g.ty, 20 * s, g.ry, '#e8552a');
+      // Barriga con placas
+      ell(ctx, x, g.ty + 3 * s, 12 * s, g.ry * 0.78, '#ffd27a');
+      ctx.strokeStyle = 'rgba(200,120,40,0.6)';
+      ctx.lineWidth = 1.2 * s;
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x - 10 * s, g.ty + k * 7 * s);
+        ctx.quadraticCurveTo(x, g.ty + k * 7 * s + 3 * s, x + 10 * s, g.ty + k * 7 * s);
+        ctx.stroke();
+      }
+      armsTo(ctx, x, g, s, 24, 9, '#e8552a');
+    },
+    cloudy(ctx, x, y, s, t, f, g) {
+      // Cuerpo de nube que se estira hacia el fondo, con un rayito de cola
+      const sad = f.mood === 'sad';
+      const col = sad ? '#8c98ac' : '#dfe6f2';
+      for (let k = 0; k < 4; k++) {
+        const yy = g.neck + 6 * s + k * ((g.fb - g.neck) / 4);
+        const wob = Math.sin(t * 2 + k) * 2 * s;
+        for (const dx of [-12, 0, 12]) circ(ctx, x + dx * s + wob, yy, (12 - k * 1.2) * s, col);
+      }
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath();
+      ctx.moveTo(x + 2 * s, g.fb - 10 * s);
+      ctx.lineTo(x - 4 * s, g.fb - 2 * s);
+      ctx.lineTo(x + 1 * s, g.fb - 2 * s);
+      ctx.lineTo(x - 2 * s, g.fb + 6 * s);
+      ctx.lineTo(x + 6 * s, g.fb - 4 * s);
+      ctx.lineTo(x + 2 * s, g.fb - 4 * s);
+      ctx.fill();
+      armsTo(ctx, x, g, s, 24, 9, col);
+    },
+    knight(ctx, x, y, s, t, f, g) {
+      // Botas de metal
+      feet(ctx, x, g, s, 11, 8, 5, '#8a94a4', '#5a6272', null);
+      // Cota de malla y sobreveste
+      torso(ctx, x, g.ty, 20 * s, g.ry, '#aab3c0');
+      ctx.fillStyle = '#c8282e';
+      ctx.beginPath();
+      ctx.moveTo(x - 14 * s, g.neck + 6 * s);
+      ctx.lineTo(x + 14 * s, g.neck + 6 * s);
+      ctx.lineTo(x + 12 * s, g.hip + 2 * s);
+      ctx.lineTo(x - 12 * s, g.hip + 2 * s);
+      ctx.fill();
+      ctx.fillStyle = '#e8c050';
+      ctx.fillRect(x - 2 * s, g.neck + 10 * s, 4 * s, Math.max(6 * s, g.hip - g.neck - 14 * s));
+      ctx.fillRect(x - 8 * s, g.neck + 16 * s, 16 * s, 4 * s);
+      ctx.fillStyle = '#5a3a20';
+      ctx.fillRect(x - 15 * s, g.hip - 4 * s, 30 * s, 4 * s);
+      armsTo(ctx, x, g, s, 24, 9, '#9aa4b2');
+    },
   };
 
   // Manitas sobre el borde (coinciden con el final de los brazos)
@@ -1369,6 +1703,9 @@
     mole: { hx: 24, col: '#e8b8a0', claws: '#f6f2e8' },
     redpanda: { hx: 24, col: '#2a120a', toe: '#120604' },
     axolotl: { hx: 22, col: '#ffb3d1', fingers: '#ffb3d1' },
+    dragon: { hx: 24, col: '#e8552a', claws: '#fff0d0' },
+    cloudy: { hx: 24, col: '#e8eef8' },
+    knight: { hx: 24, col: '#b8c0cc', grip: true },
   };
   function paws(ctx, x, y0, s, P) {
     for (const sx of [-1, 1]) {
