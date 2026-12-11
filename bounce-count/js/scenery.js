@@ -1479,25 +1479,178 @@
     },
     mid(ctx, v) {
       const r = rng(82);
-      // Copas de árboles en capas
-      for (let layer = 0; layer < 2; layer++) {
-        const base = 580 + layer * 50;
-        const col = layer ? '#1f5a3a' : '#2c7449';
-        const hi = layer ? '#2f7a4c' : '#3f9358';
-        for (let x = v.x0 - 40; x < v.x1 + 40; x += 50 + r() * 40) {
-          const s = 0.8 + r() * 0.6;
-          ctx.fillStyle = col;
+      // ── Selva en capas: árboles altos al fondo, palmeras y árboles de copa ancha, y sotobosque ──
+      /** Copa hecha de racimos de hojas, con luz arriba y sombra abajo */
+      const crown = (cx, cy, w, h, dark, mid, light, seed) => {
+        const q = rng(seed);
+        const blobs = [];
+        for (let k = 0; k < 16; k++) {
+          const a = q() * Math.PI * 2;
+          const d = Math.sqrt(q());
+          blobs.push([cx + Math.cos(a) * w * 0.5 * d, cy + Math.sin(a) * h * 0.5 * d, (0.22 + q() * 0.16) * w]);
+        }
+        blobs.sort((p1, p2) => p1[1] - p2[1]);
+        for (const [bx, by, br] of blobs) {
+          ctx.fillStyle = dark;
           ctx.beginPath();
-          ctx.arc(x, base - 20 * s, 46 * s, 0, Math.PI * 2);
-          ctx.arc(x + 30 * s, base, 36 * s, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = hi;
-          ctx.beginPath();
-          ctx.arc(x - 12 * s, base - 34 * s, 22 * s, 0, Math.PI * 2);
+          ctx.ellipse(bx, by + br * 0.15, br, br * 0.78, 0, 0, Math.PI * 2);
           ctx.fill();
         }
+        for (const [bx, by, br] of blobs) {
+          ctx.fillStyle = mid;
+          ctx.beginPath();
+          ctx.ellipse(bx, by - br * 0.08, br * 0.86, br * 0.62, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = light;
+          ctx.beginPath();
+          ctx.ellipse(bx - br * 0.2, by - br * 0.3, br * 0.42, br * 0.26, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Hojitas sueltas en el borde
+        ctx.fillStyle = mid;
+        for (let k = 0; k < 10; k++) {
+          const a = q() * Math.PI * 2;
+          const lx = cx + Math.cos(a) * w * 0.55;
+          const ly = cy + Math.sin(a) * h * 0.5;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(a);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 7, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      };
+      /** Árbol tropical: tronco con raíces tablares, ramas y copa ancha */
+      const jtree = (x, base, h, w, trunk, dark, mid, light, seed) => {
+        ctx.fillStyle = trunk;
+        ctx.beginPath();
+        ctx.moveTo(x - 22, base);
+        ctx.quadraticCurveTo(x - 9, base - 18, x - 7, base - h * 0.4);
+        ctx.lineTo(x - 5, base - h * 0.82);
+        ctx.lineTo(x + 5, base - h * 0.82);
+        ctx.lineTo(x + 7, base - h * 0.4);
+        ctx.quadraticCurveTo(x + 9, base - 18, x + 22, base);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = trunk;
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(x, base - h * 0.7);
+          ctx.quadraticCurveTo(x + sx * w * 0.2, base - h * 0.78, x + sx * w * 0.34, base - h * 0.86);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.12)';
+        ctx.fillRect(x + 1, base - h * 0.8, 5, h * 0.8);
+        crown(x - w * 0.22, base - h * 0.9, w * 0.62, h * 0.24, dark, mid, light, seed);
+        crown(x + w * 0.24, base - h * 0.88, w * 0.58, h * 0.22, dark, mid, light, seed + 1);
+        crown(x, base - h, w * 0.7, h * 0.26, dark, mid, light, seed + 2);
+      };
+      /** Helecho: abanico de frondas arqueadas con foliolos */
+      const fern = (x, base, sz, col) => {
+        ctx.strokeStyle = col;
         ctx.fillStyle = col;
-        ctx.fillRect(v.x0, base, v.x1 - v.x0, 200);
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 7; k++) {
+          const a = -Math.PI / 2 + (k - 3) * 0.38;
+          const len = sz * (0.8 + (3 - Math.abs(k - 3)) * 0.1);
+          const ex = x + Math.cos(a) * len;
+          const ey = base + Math.sin(a) * len * 0.8;
+          const mx = x + Math.cos(a) * len * 0.55 + Math.cos(a) * 6;
+          const my = base + Math.sin(a) * len * 0.75 - len * 0.12;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, base);
+          ctx.quadraticCurveTo(mx, my, ex, ey + len * 0.2);
+          ctx.stroke();
+          for (let t = 0.2; t < 1; t += 0.12) {
+            const px = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * mx + t * t * ex;
+            const py = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * my + t * t * (ey + len * 0.2);
+            const ls = sz * 0.1 * (1 - t * 0.6);
+            ctx.beginPath();
+            ctx.ellipse(px, py, ls, ls * 0.35, a + 1.2, 0, Math.PI * 2);
+            ctx.ellipse(px, py, ls, ls * 0.35, a - 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      };
+      /** Hoja grande de plátano con nervio y cortes */
+      const banana = (x, y, len, ang, col, vein) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(len * 0.3, -len * 0.22, len * 0.75, -len * 0.2, len, 0);
+        ctx.bezierCurveTo(len * 0.75, len * 0.18, len * 0.3, len * 0.2, 0, 0);
+        ctx.fill();
+        ctx.strokeStyle = vein;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(len * 0.96, 0);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = 1.5;
+        for (let t = 0.2; t < 0.9; t += 0.14) {
+          ctx.beginPath();
+          ctx.moveTo(len * t, 0);
+          ctx.lineTo(len * (t + 0.08), -len * 0.15);
+          ctx.moveTo(len * t, 0);
+          ctx.lineTo(len * (t + 0.08), len * 0.14);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      // Capa 1 (fondo): árboles altos difuminados
+      for (const [x, h, w, sd] of [[60, 230, 150, 851], [300, 260, 170, 852], [470, 200, 130, 853], [830, 240, 150, 854], [1240, 240, 160, 856], [v.x0 - 30, 220, 150, 857], [v.x1 + 30, 230, 150, 858]])
+        jtree(x, 600, h, w, '#2f5a44', '#2c6a4a', '#3b7f58', '#4f9468', sd);
+      fog(ctx, v, 520, 70, 'rgba(200,250,200,0.22)');
+      // Capa 2: palmeras y árboles de copa ancha
+      palm(ctx, 180, 640, 1.15, '#6b5232', '#2a8a4e', '#1f6e3e');
+      palm(ctx, 470, 650, 0.95, '#6b5232', '#2a8a4e', '#1f6e3e');
+      palm(ctx, 760, 655, 0.85, '#6b5232', '#2a8a4e', '#1f6e3e');
+      palm(ctx, 1290, 640, 1.05, '#6b5232', '#2a8a4e', '#1f6e3e');
+      for (const [x, h, w, sd] of [[60, 170, 170, 861], [330, 190, 180, 862], [900, 180, 170, 864], [v.x1 - 20, 170, 170, 865]])
+        jtree(x, 660, h, w, '#4a3a28', '#1f6a3c', '#2f8a4e', '#56b46a', sd);
+      // Lianas que cuelgan de las copas
+      ctx.strokeStyle = '#1f6a3c';
+      ctx.lineWidth = 2;
+      for (const [lx, ly, l] of [[40, 520, 70], [95, 515, 50], [310, 500, 80], [360, 505, 55], [880, 515, 75], [935, 520, 50]]) {
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.quadraticCurveTo(lx + 6, ly + l * 0.5, lx - 3, ly + l);
+        ctx.stroke();
+        ctx.fillStyle = '#2f8a4e';
+        for (let k = 12; k < l; k += 14) {
+          ctx.beginPath();
+          ctx.ellipse(lx + 3, ly + k, 4, 2, 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Suelo de selva
+      const fl = hills(ctx, v, { y: 630, amp: 10, freq: 0.012, seed: 870, grad: ['#2a7a46', '#1b5a34'] });
+      void fl;
+      // Capa 3: sotobosque de helechos, hojas de plátano y matas con flores
+      // (usa el mismo generador r de la capa)
+      for (let x = v.x0 + 20; x < v.x1; x += 70 + r() * 50) fern(x, 646 + r() * 10, 40 + r() * 22, r() < 0.5 ? '#2f9a52' : '#3fae62');
+      for (const [x, a, l] of [[120, -2.4, 90], [140, -0.9, 80], [600, -2.3, 70], [620, -0.8, 85], [980, -2.5, 80], [1000, -0.7, 90]]) banana(x, 668, l, a, '#38a85c', '#6fd08a');
+      for (let k = 0; k < 16; k++) {
+        const x = v.x0 + r() * (v.x1 - v.x0);
+        const y = 650 + r() * 14;
+        ctx.fillStyle = r() < 0.5 ? '#ff5d8f' : '#ffb13d';
+        for (let p = 0; p < 5; p++) {
+          ctx.beginPath();
+          ctx.ellipse(x + Math.cos(p * 1.26) * 3.5, y + Math.sin(p * 1.26) * 3.5, 3, 1.8, p * 1.26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fff2a8';
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
       }
       // Acantilado de roca con musgo y cascada que cae a una poza
       const cx = 1130;
