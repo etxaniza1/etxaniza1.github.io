@@ -1398,7 +1398,7 @@ function showcase(dt) {
 }
 
 // ---------------------------------------------------------------- pantallas
-const SCREENS = ['title', 'garage', 'pause', 'over', 'records', 'help', 'settings'];
+const SCREENS = ['title', 'garage', 'pause', 'over', 'records', 'help', 'settings', 'duo', 'room', 'duoover'];
 function showScreen(id) { for (const s of SCREENS) $('#' + s).classList.toggle('hidden', s !== id); }
 function refreshTitle() {
   $('#tBest').textContent = fmt(save.best || 0); $('#tCoins').textContent = fmt(save.coins);
@@ -1406,7 +1406,7 @@ function refreshTitle() {
   $('#tWho').textContent = charDef().name + ' · ' + carDef().name;
 }
 function goTitle() {
-  state = 'title'; clearWorld(); run = null; carDist = 0; theta = thetaT = thetaV = 0; jumpH = 0; twSegs = []; twBase = 0; gYaw = 0;
+  state = 'title'; tube.visible = true; slI.visible = false; clearWorld(); run = null; carDist = 0; theta = thetaT = thetaV = 0; jumpH = 0; twSegs = []; twBase = 0; gYaw = 0;
   setBiome(0, true); setCarModel(save.car); carSpin.rotation.set(0, 0, 0); carRoot.visible = true; ensureShowChar(save.char);
   $('#hud').classList.add('hidden'); showScreen('title'); refreshTitle();
 }
@@ -1473,7 +1473,7 @@ function refreshSettings() {
   const g = $('#sGfx'); if (g) g.querySelector('.val').textContent = (save.gfx || 'auto').toUpperCase();
 }
 const on = (id, fn) => $('#' + id).addEventListener('click', e => { e.stopPropagation(); audioInit(); SFX.click(); fn(); });
-on('bPlay', startRun); on('bGarage', openGarage); on('bRecords', openRecords); on('bSettings', openSettings); on('bHelp', () => { backTo = 'title'; showScreen('help'); });
+on('bPlay', startRun); on('bDuo', () => openDuo()); on('bGarage', openGarage); on('bRecords', openRecords); on('bSettings', openSettings); on('bHelp', () => { backTo = 'title'; showScreen('help'); });
 on('gBack', () => { setCarModel(save.car); goTitle(); });
 on('gPrev', () => { if (gmode === 'char') gci = (gci + CHARS.length - 1) % CHARS.length; else { const n = catList().length; gi = (gi + n - 1) % n; } renderGarage(); });
 on('gNext', () => { if (gmode === 'char') gci = (gci + 1) % CHARS.length; else gi = (gi + 1) % catList().length; renderGarage(); });
@@ -1546,6 +1546,7 @@ const endPtr = e => {
 };
 window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
 window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   const k = e.code;
   if (k === 'ShiftLeft' || k === 'ShiftRight') { keys.shift = true; return; }
   if (k === 'ArrowLeft' || k === 'KeyA') { keys.l = true; if (!e.repeat && air) startTrick('roll', -1); }
@@ -1581,6 +1582,7 @@ function frame(now) {
   if (!(rdt > 0)) rdt = 0.001; if (rdt > 0.1) rdt = 0.1;
   fpsAcc += rdt; fpsN++; if (fpsAcc >= 1) { fpsAvg = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
   if (state === 'play' && (save.gfx || 'auto') === 'auto' && !QS.has('hq')) { if (fpsAvg < 32) GFX.lowT += rdt; else GFX.lowT = Math.max(0, GFX.lowT - rdt * 0.5); if (GFX.lowT > 3 && GFX.prAuto > 1) { GFX.prAuto = Math.max(1, GFX.prAuto - 0.5); GFX.lowT = 0; applyGfx(); } }
+  if (state === 'duo') { paletteStep(rdt); if (DUO.m) DUO.m.frame(rdt); musicStep(); return; }
   if (state === 'play' || state === 'crash') step(rdt);
   else if (state === 'title' || state === 'garage') showcase(rdt);
   else if (state === 'over') updateParticles(rdt);
@@ -1588,6 +1590,27 @@ function frame(now) {
   if (carModel && carModel.userData.riderObj && carRoot.visible) updateRider(carModel.userData.riderObj, riderCtx(rdt));
   if (showCh && showCh.visible && showCh.parent) idleStep(showCh, rdt);
   renderer.render(scene, camera);
+}
+
+
+// ---------------------------------------------------------------- TWIST DUO (módulo aparte, se carga al entrar)
+const DUO = { m: null, p: null };
+function duoAPI() {
+  return {
+    THREE, renderer, scene, BEND, bendMat, glGeo, GL, CARS, CHARS, TRICKS, BIOMES, R, TAU, save, persist, SFX, audioInit, vib, flash, toast, fmt, dayKey, hash,
+    buildVehicle, loadChar, charReady, updateRider, playClip, roadTex, lineTex, setBiome, hemi, sun, sky, softTex, dotTex, buildPow,
+    bldGeos: bldIs.map(I => I.geometry), bldMat, barGeo: barI.geometry, barMat, debGeo: debI.geometry, debMat, coinGeo: coinI.geometry, coinMat,
+    shadowGeo: shadowI.geometry, shadowMat, aoGeo: aoI.geometry, aoMat: aoI.material, heartG: glGeo('plat/heart'),
+    updateBackground, updateClouds, showScreen, goTitle,
+    get biome() { return curBiome; }, get fps() { return fpsAvg; },
+    enter() { state = 'duo'; clearWorld(); syncWorld(); tube.visible = false; carRoot.visible = false; if (showCh) showCh.visible = false; slI.visible = false; $('#hud').classList.add('hidden'); for (const t in powPool) for (const g of powPool[t]) g.visible = false; },
+    leave() { goTitle(); },
+  };
+}
+function openDuo(ghost) {
+  audioInit();
+  if (!DUO.p) DUO.p = import('./duo.js?v=6').then(m => { m.init(duoAPI()); DUO.m = m; window.TD.duo = m.TEST; return m; });
+  return DUO.p.then(m => m.open(ghost)).catch(e => { console.error(e); toast('No se pudo cargar TWIST DUO'); DUO.p = null; });
 }
 
 // ganchos de prueba (no afectan al juego normal)
@@ -1611,4 +1634,6 @@ ensureMissions();
 goTitle();
 requestAnimationFrame(frame);
 $('#loading').classList.add('done'); setTimeout(() => $('#loading').remove(), 700); window.TD.ready = true;
+window.TD.openDuo = openDuo;
+if (QS.has('ghost')) openDuo(QS.get('ghost'));
 setTimeout(() => CHARS.reduce((p, c) => p.then(() => loadChar(c.id).catch(() => {})), Promise.resolve()).then(() => { window.TD.allChars = true; }), 1200);

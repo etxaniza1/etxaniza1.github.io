@@ -31,4 +31,6 @@ Quaternius (https://quaternius.com) - Licencia CC0 1.0 Universal (dominio públi
 Código de terceros
   - three.js r187 y addons (GLTFLoader, SkeletonUtils, BufferGeometryUtils) en vendor/ - Licencia MIT, (c) three.js authors
 
+  - PeerJS 1.5.4 (vendor/peerjs.min.js, WebRTC P2P para TWIST DUO online) - Licencia MIT, (c) 2015 Michelle Bu y Eric Zhang. El apretón de manos usa el broker público gratuito de PeerJS (0.peerjs.com); el juego va directo entre móviles.
+
 Música y efectos de sonido: generados en tiempo real con WebAudio (código propio).
