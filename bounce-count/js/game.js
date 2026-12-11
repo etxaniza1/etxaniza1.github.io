@@ -388,6 +388,8 @@
   function startLevel(level, intro) {
     dropReplay();
     G.level = level;
+    if (G.mode === 'endless' && G.endless) UI.setHearts(G.endless.lives, ENDLESS_LIVES, G.endless.stage > 1 ? 'refill' : null);
+    else UI.setHearts(0, 0);
     if (!level.custom && !level.coins) Economy.placeGems(level, solutionFor(level));
     G.sim = new Simulation(level);
     G.attempts = 0;
@@ -463,7 +465,7 @@
 
   function hudLabel() {
     if (G.mode === 'daily') return 'DESAFÍO ' + prettyDate(G.daily.date).toUpperCase();
-    if (G.mode === 'endless') return 'FASE ' + G.endless.stage + ' · ' + '❤'.repeat(G.endless.lives);
+    if (G.mode === 'endless') return 'FASE ' + G.endless.stage;
     if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     if (G.mode === 'secret') return '★ SECRETO';
@@ -965,6 +967,7 @@
     if (G.mode === 'endless') {
       const E = G.endless;
       E.lives--;
+      UI.setHearts(E.lives, ENDLESS_LIVES, 'break');
       if (E.lives <= 0) {
         const record = Storage.endlessScore(E.score);
         if (E.score) Economy.add(E.score * Economy.REWARD.endlessStage, 'endless');
@@ -974,7 +977,7 @@
       }
       G.pending = {
         t: delay,
-        fn: () => UI.showLose({ title: title, reason: reason, info: info + ' · Te quedan ' + '❤'.repeat(E.lives), hint: hintAvail, retryLabel: 'REINTENTAR' }),
+        fn: () => UI.showLose({ title: title, reason: reason, info: info + ' · Te quedan ' + E.lives + (E.lives === 1 ? ' vida en esta fase' : ' vidas en esta fase'), hint: hintAvail, retryLabel: 'REINTENTAR' }),
       };
       return;
     }
@@ -1055,7 +1058,7 @@
       world: first ? 'SUPERVIVENCIA · ' + ENDLESS_LIVES + ' VIDAS' : '',
       label: 'FASE ' + E.stage,
       name: lv.name,
-      hint: first ? 'Supera fases seguidas. Cada fallo cuesta una vida.' : '',
+      hint: first ? 'Tienes 3 vidas en cada fase. Si la superas, se recargan.' : '',
       quick: !first,
     });
     // Prepara la siguiente fase mientras se juega esta
@@ -1065,6 +1068,8 @@
   function nextEndlessStage() {
     const E = G.endless;
     E.stage++;
+    // Las vidas se recargan en cada fase nueva
+    E.lives = ENDLESS_LIVES;
     let ready = false;
     E.next.then((lv) => {
       ready = true;

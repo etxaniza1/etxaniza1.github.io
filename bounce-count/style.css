@@ -759,13 +759,13 @@ body.hud-side .hud-right { position: absolute; top: calc(10px + var(--safe-top))
 body.seen-new .new-tag { display: none; }
 
 .scene-nav {
-  position: absolute; left: 50%; bottom: calc(14px + var(--safe-bottom, 0px)); transform: translateX(-50%); z-index: 3;
+  position: absolute; left: calc(22px + var(--safe-left, 0px)); bottom: calc(14px + var(--safe-bottom, 0px)); z-index: 3;
   display: flex; align-items: center; gap: 12px; padding: 7px 12px 7px 14px; border-radius: 999px;
   background: rgba(14, 8, 36, 0.38); border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   animation: sceneIn 0.7s 0.5s both;
 }
-@keyframes sceneIn { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes sceneIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .scene-name { display: flex; flex-direction: column; line-height: 1; min-width: 70px; }
 .scene-name small { font-size: 8.5px; letter-spacing: 0.22em; color: rgba(255, 255, 255, 0.55); font-weight: 600; }
 .scene-name b { font-size: 13px; font-weight: 600; color: #fff; margin-top: 2px; text-shadow: 0 0 12px var(--sc, #fff); }
@@ -1080,4 +1080,74 @@ body.mode-custom .only-custom { display: block; }
 @media (max-height: 500px) {
   .seg button { padding: 6px 12px; font-size: 13.5px; }
   .exp-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}
+
+/* ───── Vidas de Supervivencia (arriba a la derecha) ───── */
+.hud-right { position: relative; }
+.hearts { position: absolute; top: 50%; right: calc(100% + 10px); transform: translateY(-24px); display: none; gap: 5px; padding: 7px 11px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: none; }
+.hud-right .hearts { top: 0; transform: none; }
+body.mode-endless .hearts { display: flex; }
+.heart { width: 24px; height: 22px; color: #ff3b5c; filter: drop-shadow(0 2px 3px rgba(120, 0, 30, 0.45)); transition: transform 0.25s, opacity 0.25s; }
+.heart svg { width: 100%; height: 100%; display: block; }
+.heart.lost { color: rgba(255, 255, 255, 0.22); filter: none; }
+.heart.break { animation: heartBreak 0.6s ease-out; }
+.heart.refill { animation: heartRefill 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes heartBreak { 0% { transform: scale(1.35); color: #ff3b5c; } 40% { transform: scale(0.7) rotate(-12deg); } 100% { transform: scale(1); } }
+@keyframes heartRefill { 0% { transform: scale(0.3); } 100% { transform: scale(1); } }
+body.hud-side .hearts { padding: 6px 9px; }
+body.hud-side .heart { width: 21px; height: 19px; }
+
+/* ───── Menú v9: logo y JUGAR en el centro; desafío diario junto a los botones de la esquina ───── */
+.menu-main { display: block; padding: 0; }
+.menu-hero {
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  align-items: center; text-align: center; gap: clamp(10px, 2.4vh, 22px); width: max-content; max-width: 92vw;
+}
+.menu-hero::before { left: 10%; width: 80%; top: 0; height: 60%; }
+.logo { align-items: center; }
+.logo-1 { justify-content: center; }
+.logo-2 { text-align: center; }
+.menu-hero .cta { display: flex; justify-content: center; }
+.menu-hero .progress { justify-content: center; }
+.menu-scrim {
+  background:
+    radial-gradient(ellipse 52% 62% at 50% 46%, rgba(10, 6, 30, 0.55) 0%, rgba(10, 6, 30, 0.22) 60%, rgba(10, 6, 30, 0) 100%),
+    linear-gradient(180deg, rgba(10, 6, 30, 0.3) 0%, rgba(10, 6, 30, 0) 24%, rgba(10, 6, 30, 0) 70%, rgba(10, 6, 30, 0.55) 100%);
+}
+.menu-side {
+  position: absolute; right: calc(18px + var(--safe-right)); bottom: calc(16px + var(--safe-bottom)); width: auto; gap: 0;
+}
+.menu .dock { grid-template-columns: repeat(5, clamp(78px, 9.2vw, 104px)); gap: 8px; }
+.menu .dock-btn { min-height: clamp(78px, 13vh, 96px); justify-content: flex-end; }
+/* Ficha del desafío diario: miniatura del mundo de hoy de fondo */
+.daily-tile { overflow: hidden; padding: 0 !important; justify-content: flex-end; border-color: rgba(255, 210, 120, 0.45) !important; }
+.daily-tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); transition: transform 0.6s; }
+.daily-tile:hover canvas { transform: scale(1.3); }
+.daily-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 6, 30, 0) 20%, rgba(16, 11, 40, 0.92) 100%); pointer-events: none; }
+.daily-tile .feature-badge { top: 6px; left: 6px; font-size: 9px; padding: 3px 7px; letter-spacing: 0.1em; }
+.daily-info { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 1px; padding: 0 8px 8px; width: 100%; }
+.daily-info > b { font-size: clamp(12px, 1.6vw, 15px); font-weight: 600; margin: 0 !important; }
+.daily-info small { display: flex; gap: 6px; align-items: center; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.daily-info .flame { gap: 2px; }
+.daily-info .flame-ico, .daily-info .timer svg { font-size: 11px; width: 11px; height: 11px; }
+.daily-info .timer { gap: 3px; }
+.daily-tile.done { border-color: rgba(61, 220, 132, 0.55) !important; }
+@media (max-height: 520px) {
+  .menu-hero { top: 47%; gap: 8px; }
+  .menu-side { bottom: calc(10px + var(--safe-bottom)); right: calc(12px + var(--safe-right)); }
+  .menu .dock { grid-template-columns: repeat(5, clamp(70px, 10.5vw, 92px)); gap: 6px; }
+  .menu .dock-btn { min-height: 70px; padding: 7px 8px; }
+  .logo-1 { font-size: clamp(48px, 15vh, 80px); }
+}
+@media (max-aspect-ratio: 5/4) {
+  .menu-hero { top: 38%; }
+  .menu-side { left: 50%; right: auto; transform: translateX(-50%); }
+}
+.menu-hero .logo-2 { padding-left: 0.42em; }
+.menu .dock-btn b { font-size: clamp(11px, 1.35vw, 14px); letter-spacing: -0.02em; text-overflow: clip; }
+@media (min-width: 1500px) { .menu .dock { grid-template-columns: repeat(5, clamp(78px, 6.4vw, 124px)); } .menu .dock-btn { min-height: 104px; } }
+/* Si no hay botón de pista, «Reintentar» ocupa todo el ancho */
+@media (orientation: landscape) and (max-height: 480px) {
+  .card.lose:not(:has(#btnLoseHint.show)) #btnRetry { grid-column: 1 / -1; }
 }
