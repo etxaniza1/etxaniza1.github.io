@@ -117,7 +117,6 @@
       $('menuStarsMax').textContent = info.maxStars;
       $('levelsStars').textContent = info.stars + ' / ' + info.maxStars;
       $('collStars').textContent = info.stars;
-      $('eyebrowLevels').textContent = info.levels;
       $('streakNum').textContent = info.streak;
       $('chipStreak').classList.toggle('zero', !info.streak);
       $('chipStreak').title = 'Racha del desafío diario';
@@ -127,7 +126,7 @@
       // Tarjeta del desafío diario
       $('rowDaily').classList.toggle('done', info.dailyDone);
       const badge = $('dailyBadgeMenu');
-      badge.textContent = info.dailyDone ? 'COMPLETADO' : 'HOY';
+      badge.textContent = info.dailyDone ? '✓ HECHO' : 'HOY';
       badge.classList.toggle('done', info.dailyDone);
       $('dailyDiff').textContent = info.dailyDiff;
       $('dailyStreak').textContent = info.streak;
@@ -416,7 +415,34 @@
       sec -= h * 3600;
       const m = Math.floor(sec / 60);
       const ss = sec - m * 60;
-      $('dailyTimer').textContent = 'Nuevo en ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+      $('dailyTimer').textContent = h + 'h ' + String(m).padStart(2, '0') + 'm';
+      void ss;
+    },
+
+    /** Corazones de Supervivencia: n de max; anim = 'break' | 'refill' */
+    setHearts(n, max, anim) {
+      const box = $('hearts');
+      if (!box) return;
+      document.body.classList.toggle('mode-endless', max > 0);
+      if (!max) return;
+      if (box.children.length !== max) {
+        box.innerHTML = '';
+        for (let i = 0; i < max; i++) {
+          const h = document.createElement('span');
+          h.className = 'heart';
+          h.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21s-9-5.6-9-12.1C3 5.5 5.5 3 8.6 3c1.6 0 2.7.7 3.4 1.8C12.7 3.7 13.8 3 15.4 3 18.5 3 21 5.5 21 8.9 21 15.4 12 21 12 21z" fill="currentColor"/><path d="M7.2 6.2c-1 .4-1.6 1.3-1.7 2.4" stroke="rgba(255,255,255,0.7)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+          box.appendChild(h);
+        }
+      }
+      [...box.children].forEach((h, i) => {
+        const was = !h.classList.contains('lost');
+        const on = i < n;
+        h.classList.toggle('lost', !on);
+        h.classList.remove('break', 'refill');
+        void h.offsetWidth;
+        if (anim === 'break' && was && !on) h.classList.add('break');
+        if (anim === 'refill' && on) h.classList.add('refill');
+      });
     },
 
     setHud(label, attemptText) {

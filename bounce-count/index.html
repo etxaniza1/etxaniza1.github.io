@@ -71,6 +71,7 @@
     <div id="gems" class="gems"></div>
   </div>
   <div class="hud-right">
+    <div id="hearts" class="hearts" aria-label="Vidas"></div>
     <button class="icon-btn" id="btnRestart" aria-label="Reiniciar intento"><svg><use href="#i-retry"/></svg></button>
     <button class="icon-btn hint-btn" id="btnHint" aria-label="Ver pista"><svg><use href="#i-bulb"/></svg></button>
   </div>
@@ -108,12 +109,10 @@
   </header>
   <div class="menu-main">
     <div class="menu-hero">
-      <span class="eyebrow" style="--i:0">Puzle de física · <span id="eyebrowLevels">50</span> niveles</span>
       <h1 class="logo" aria-label="BOUNCE COUNT" style="--i:1">
         <span class="logo-1">B<span class="logo-ball"><i><canvas id="logoBall" aria-hidden="true"></canvas></i></span>UNCE</span>
         <span class="logo-2">COUNT</span>
       </h1>
-      <p class="tagline" style="--i:2">Haz que la pelota rebote el número <b>exacto</b> de veces.</p>
       <div class="cta" style="--i:3">
         <button class="play-btn" data-action="play">
           <span class="play-ico"><svg><use href="#i-play"/></svg></span>
@@ -126,15 +125,16 @@
       </div>
     </div>
     <aside class="menu-side">
-      <button class="feature" data-action="daily" id="rowDaily" style="--i:2">
-        <span class="feature-art"><canvas id="dailyThumb" aria-hidden="true"></canvas><span class="feature-badge" id="dailyBadgeMenu">HOY</span></span>
-        <span class="feature-body">
-          <span class="feature-top"><b>Desafío diario</b><span class="pill" id="dailyDiff">Medio</span></span>
-          <small id="dailySub">Un nivel nuevo cada día, el mismo para todos</small>
-          <span class="feature-foot"><span class="flame"><svg class="flame-ico"><use href="#i-flame"/></svg><b id="dailyStreak">0</b> días</span><span class="timer"><svg><use href="#i-clock"/></svg><span id="dailyTimer">00:00:00</span></span></span>
-        </span>
-      </button>
       <nav class="dock" style="--i:3">
+        <button class="dock-btn daily-tile" data-action="daily" id="rowDaily">
+          <canvas id="dailyThumb" aria-hidden="true"></canvas>
+          <span class="feature-badge" id="dailyBadgeMenu">HOY</span>
+          <span class="daily-info">
+            <b>Diario</b>
+            <small><span class="flame"><svg class="flame-ico"><use href="#i-flame"/></svg><b id="dailyStreak">0</b></span><span class="timer"><svg><use href="#i-clock"/></svg><span id="dailyTimer">00:00</span></span></small>
+          </span>
+          <span class="hide" id="dailyDiff"></span><span class="hide" id="dailySub"></span>
+        </button>
         <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
         <button class="dock-btn" data-action="endless"><span class="dock-ico ico-endless"><svg><use href="#i-heart"/></svg></span><b>Supervivencia</b><small id="endlessSub">Récord: 0</small></button>
         <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-bag"/></svg><i class="dot" id="collDot"></i></span><b>Tienda</b><small id="collSub">1 / 30</small></button>

@@ -1032,6 +1032,136 @@
     },
   };
 
+  /**
+   * Montaña alpina: cresta irregular, cara iluminada (luz de la luna, a la derecha) y cara en sombra,
+   * nieve que sigue la cresta y baja en lenguas por las canales, y vetas de roca.
+   * c = {rock, rockSh, snow, snowSh, line}
+   */
+  function alpMountain(ctx, x, base, w, h, seed, c) {
+    const r = rng(seed);
+    const px = x + (r() - 0.5) * w * 0.12;
+    const py = base - h;
+    // Cresta: de la base izquierda a la cumbre y a la base derecha, con hombros y picos secundarios
+    const ridge = [];
+    const n = 7;
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      const xx = x - w / 2 + (px - (x - w / 2)) * k;
+      const yy = base - h * Math.pow(k, 1.25) + (i > 0 && i < n ? (r() - 0.35) * h * 0.09 : 0);
+      ridge.push([xx, yy]);
+    }
+    for (let i = 1; i <= n; i++) {
+      const k = 1 - i / n;
+      const xx = px + (x + w / 2 - px) * (i / n);
+      const yy = base - h * Math.pow(k, 1.15) + (i < n ? (r() - 0.35) * h * 0.09 : 0);
+      ridge.push([xx, yy]);
+    }
+    const outline = () => {
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, base + 2);
+      for (const [a, b] of ridge) ctx.lineTo(a, b);
+      ctx.lineTo(x + w / 2, base + 2);
+      ctx.closePath();
+    };
+    // Espina: línea quebrada de la cumbre a la base que separa luz y sombra
+    const spine = [[px, py]];
+    let sx = px;
+    for (let i = 1; i <= 9; i++) {
+      sx += (r() - 0.5) * w * 0.07 - w * 0.01;
+      spine.push([sx, py + (h * i) / 9]);
+    }
+    ctx.save();
+    outline();
+    ctx.fillStyle = vg(ctx, py, base, [c.rock, c.rockLo || c.rock]);
+    ctx.fill();
+    outline();
+    ctx.clip();
+    // Cara en sombra (izquierda)
+    ctx.fillStyle = c.rockSh;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 10, base + 4);
+    ctx.lineTo(x - w / 2 - 10, py - 10);
+    for (const [a, b] of spine) ctx.lineTo(a, b);
+    ctx.lineTo(spine[spine.length - 1][0], base + 4);
+    ctx.closePath();
+    ctx.fill();
+    // Vetas de roca hacia abajo
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const t = r();
+      const sxx = x - w * 0.4 + t * w * 0.8;
+      const syy = base - h * (0.25 + r() * 0.35);
+      ctx.beginPath();
+      ctx.moveTo(sxx, syy);
+      ctx.lineTo(sxx + (sxx < px ? -1 : 1) * (8 + r() * 14), syy + 26 + r() * 40);
+      ctx.stroke();
+    }
+    // Nieve: por encima de una línea irregular con lenguas que bajan por las canales
+    const snowTop = py - 20;
+    const line = [];
+    const steps = 26;
+    for (let i = 0; i <= steps; i++) {
+      const xx = x - w / 2 + (w * i) / steps + (i > 0 && i < steps ? (r() - 0.5) * (w / steps) * 0.6 : 0);
+      const d = Math.abs(xx - px) / (w / 2);
+      let yy = py + h * (0.3 + d * 0.2) + (r() - 0.5) * h * 0.05;
+      // Lenguas de nieve de distinta longitud por las canales
+      if (r() < 0.42) yy += h * (0.05 + r() * 0.2) * (1 - d * 0.6);
+      line.push([xx, yy]);
+    }
+    const snowPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2 - 10, snowTop);
+      ctx.lineTo(x + w / 2 + 10, snowTop);
+      ctx.lineTo(x + w / 2 + 10, line[steps][1]);
+      for (let i = steps; i >= 0; i--) ctx.lineTo(line[i][0], line[i][1]);
+      ctx.lineTo(x - w / 2 - 10, line[0][1]);
+      ctx.closePath();
+    };
+    snowPath();
+    ctx.fillStyle = c.snow;
+    ctx.fill();
+    // Sombra sobre la nieve (lado izquierdo de la espina)
+    ctx.save();
+    snowPath();
+    ctx.clip();
+    ctx.fillStyle = c.snowSh;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 10, base);
+    ctx.lineTo(x - w / 2 - 10, py - 30);
+    for (const [a, b] of spine) ctx.lineTo(a, b);
+    ctx.closePath();
+    ctx.fill();
+    // Grietas suaves en la nieve iluminada
+    ctx.strokeStyle = c.crack || 'rgba(150,180,215,0.45)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      const sxx = px + 8 + r() * w * 0.22;
+      const syy = py + h * (0.1 + r() * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(sxx, syy);
+      ctx.lineTo(sxx + 6 + r() * 10, syy + 14 + r() * 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+    // Brillo en la cresta iluminada
+    ctx.strokeStyle = c.rim || 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (const [a, b] of ridge) {
+      if (a < px) continue;
+      if (!started) {
+        ctx.moveTo(a, b);
+        started = true;
+      } else ctx.lineTo(a, b);
+      if (b > py + h * 0.45) break;
+    }
+    ctx.stroke();
+  }
+
   SC.ice = {
     sky(ctx, v) {
       glow(ctx, 900, 160, 260, 'rgba(255,255,255,0.7)');
@@ -1041,40 +1171,24 @@
       ctx.fill();
     },
     far(ctx, v) {
-      const sky = '#dbeeff';
-      const pts = hills(ctx, v, { y: 470, amp: 190, freq: 0.0042, seed: 61, sharp: true, color: mix('#8fb2d6', sky, 0.4) });
-      snowCaps(ctx, pts, 470, 60, 'rgba(255,255,255,0.85)');
-      fog(ctx, v, 500, 70, 'rgba(255,255,255,0.6)');
+      // Cordillera lejana, azulada por la distancia
+      const far = { rock: '#a9c3e0', rockLo: '#b9d0e8', rockSh: '#93b0d2', snow: '#eef6ff', snowSh: '#cddff2', line: 'rgba(120,150,190,0.25)', crack: 'rgba(170,195,225,0.4)', rim: 'rgba(255,255,255,0.6)' };
+      alpMountain(ctx, 80, 520, 420, 230, 611, far);
+      alpMountain(ctx, 470, 520, 380, 200, 612, far);
+      alpMountain(ctx, 820, 520, 460, 260, 613, far);
+      alpMountain(ctx, 1210, 520, 420, 220, 614, far);
+      alpMountain(ctx, v.x0 - 60, 520, 380, 200, 615, far);
+      alpMountain(ctx, v.x1 + 60, 520, 380, 210, 616, far);
+      fog(ctx, v, 505, 80, 'rgba(240,248,255,0.75)');
     },
     mid(ctx, v) {
-      const peak = (x, w, h, base) => {
-        ctx.fillStyle = '#cfe3f5';
-        ctx.beginPath();
-        ctx.moveTo(x - w / 2, base);
-        ctx.lineTo(x, base - h);
-        ctx.lineTo(x + w / 2, base);
-        ctx.fill();
-        ctx.fillStyle = '#9fc0de';
-        ctx.beginPath();
-        ctx.moveTo(x, base - h);
-        ctx.lineTo(x + w / 2, base);
-        ctx.lineTo(x + w * 0.08, base);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(x - w * 0.16, base - h * 0.68);
-        ctx.lineTo(x, base - h);
-        ctx.lineTo(x + w * 0.16, base - h * 0.68);
-        ctx.lineTo(x + w * 0.06, base - h * 0.74);
-        ctx.lineTo(x - w * 0.02, base - h * 0.64);
-        ctx.lineTo(x - w * 0.08, base - h * 0.72);
-        ctx.fill();
-      };
-      peak(240, 520, 320, 640);
-      peak(640, 620, 380, 660);
-      peak(1060, 540, 300, 650);
-      peak(-160, 460, 260, 650);
-      peak(1400, 480, 330, 650);
+      const near = { rock: '#7f9cc0', rockLo: '#93add0', rockSh: '#5d789e', snow: '#ffffff', snowSh: '#c6d9ee', line: 'rgba(40,60,100,0.25)', crack: 'rgba(140,170,210,0.5)' };
+      alpMountain(ctx, 250, 650, 540, 330, 621, near);
+      alpMountain(ctx, 1060, 655, 560, 310, 623, near);
+      alpMountain(ctx, 650, 665, 600, 380, 622, near);
+      alpMountain(ctx, -170, 650, 460, 260, 624, near);
+      alpMountain(ctx, 1440, 650, 480, 300, 625, near);
+      fog(ctx, v, 600, 60, 'rgba(240,248,255,0.55)');
       hills(ctx, v, { y: 630, amp: 18, freq: 0.009, seed: 62, grad: ['#ffffff', '#d6ebfa'], rim: 'rgba(255,255,255,1)' });
       const r = rng(63);
       for (let i = 0; i < 26; i++) {
