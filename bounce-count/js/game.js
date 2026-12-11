@@ -452,7 +452,7 @@
     const path = R.fx.shot;
     if (!sim.result || path.length < 4) return;
     const score = Math.abs(sim.result.bounces - sim.required) * 400 + Math.min(600, sim.nearMissD);
-    if (!G.best || score <= G.best.score) G.best = { score: score, path: path.slice() };
+    if (!G.best || score <= G.best.score) G.best = { score: score, path: R.firstSegment(path) };
   }
 
   /** Gemas del HUD: las de este intento y las ya conseguidas antes */
@@ -1035,10 +1035,30 @@
   }
 
   // ───────────── supervivencia ─────────────
+  /**
+   * Curva de dificultad de Supervivencia: las primeras fases son fáciles (pocos rebotes,
+   * muchos tiros posibles y fiables) y se van endureciendo poco a poco.
+   */
+  function endlessParams(stage) {
+    if (stage <= 2) return { diff: 0, target: 1, maxBounces: 2, win: [0.04, 1], minRel: 9 };
+    if (stage <= 4) return { diff: 0.1, target: 2, maxBounces: 2, win: [0.025, 1], minRel: 8 };
+    if (stage <= 7) return { diff: 0.3, target: 2, maxBounces: 3, win: [0.015, 0.2], minRel: 6 };
+    if (stage <= 10) return { diff: 0.5, target: 3, maxBounces: 3, win: [0.008, 0.08], minRel: 5 };
+    if (stage <= 14) return { diff: 0.7, target: 3, maxBounces: 4, win: [0.005, 0.05], minRel: 4 };
+    if (stage <= 19) return { diff: 0.85, target: 4, maxBounces: 5, win: [0.003, 0.03], minRel: 4 };
+    return { diff: 1, target: 4 + (stage % 2), maxBounces: 6, win: [0.002, 0.02], minRel: 3 };
+  }
   function endlessLevel(stage, base) {
-    const diff = Math.min(1, (stage - 1) / 14);
-    const target = Math.min(5, 1 + Math.ceil(stage / 3));
-    return Generator.generate({ seed: (base + stage * 7919) >>> 0, difficulty: diff, targetBounces: target, world: (stage - 1) % BC.WORLDS.length });
+    const P2 = endlessParams(stage);
+    return Generator.generate({
+      seed: (base + stage * 7919) >>> 0,
+      difficulty: P2.diff,
+      targetBounces: P2.target,
+      maxBounces: P2.maxBounces,
+      win: P2.win,
+      minRel: P2.minRel,
+      world: (stage - 1) % BC.WORLDS.length,
+    });
   }
 
   function endless() {
@@ -1399,6 +1419,7 @@
   G.startDaily = daily;
   G.startEndless = endless;
   G.goMenu = goMenu;
+  G.playCustom = playCustom;
   G.loadSecret = loadSecret;
   BC.game = G;
 

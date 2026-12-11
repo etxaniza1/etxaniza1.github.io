@@ -1012,33 +1012,70 @@
     ctx.translate(r.cx, r.cy);
     ctx.rotate(r.angle);
     if (onGround) {
-      // Charco de lava
-      ctx.fillStyle = vgrad(ctx, -r.hh, r.hh, ['#ff3d2e', '#b3121f', '#5c0710']);
-      rr(ctx, -r.hw, -r.hh, w, h, 6);
+      // Charco de lava: llena el hueco hasta abajo (sin dejar ver el fondo), con costra en los bordes
+      const bot = r.hh + 14;
+      ctx.fillStyle = vgrad(ctx, -r.hh, bot, ['#ff4a2e', '#c0161f', '#6a0812', '#3a0408']);
+      ctx.beginPath();
+      ctx.moveTo(-r.hw, -r.hh + 4);
+      ctx.lineTo(-r.hw, bot);
+      ctx.lineTo(r.hw, bot);
+      ctx.lineTo(r.hw, -r.hh + 4);
+      ctx.closePath();
       ctx.fill();
+      // Superficie fundida que se mueve
       ctx.fillStyle = '#ffb347';
       ctx.beginPath();
-      ctx.moveTo(-r.hw, -r.hh + 6);
-      for (let x = -r.hw; x <= r.hw; x += 6) ctx.lineTo(x, -r.hh + 3 + Math.sin(x * 0.09 + t * 3) * 2.5 + Math.sin(x * 0.21 - t * 2) * 1.5);
+      ctx.moveTo(-r.hw, -r.hh + 7);
+      for (let x = -r.hw; x <= r.hw; x += 5) ctx.lineTo(x, -r.hh + 3 + Math.sin(x * 0.09 + t * 3) * 2 + Math.sin(x * 0.21 - t * 2) * 1.2);
       ctx.lineTo(r.hw, -r.hh + 9);
       ctx.lineTo(-r.hw, -r.hh + 9);
+      ctx.closePath();
       ctx.fill();
+      // Manchas claras que fluyen dentro
+      ctx.fillStyle = 'rgba(255,170,60,0.45)';
+      for (let i = 0; i < w / 50; i++) {
+        const x = -r.hw + ((((i * 61.3 + t * 18) % w) + w) % w);
+        ctx.beginPath();
+        ctx.ellipse(x, -r.hh + 16 + (i % 3) * 4, 10 + (i % 4) * 3, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Burbujas que revientan en la superficie
       ctx.fillStyle = 'rgba(255,230,120,0.9)';
       for (let i = 0; i < w / 40; i++) {
         const k = ((t * 0.7 + i * 0.37) % 1 + 1) % 1;
-        const x = -r.hw + ((i * 53.7) % w);
+        const x = -r.hw + 8 + ((i * 53.7) % Math.max(1, w - 16));
         ctx.globalAlpha = 1 - k;
         ctx.beginPath();
-        ctx.arc(x, -r.hh + 4 - k * 14, 2 + k * 3, 0, Math.PI * 2);
+        ctx.arc(x, -r.hh + 3 - k * 12, 1.5 + k * 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      // Costra oscura donde la lava toca el suelo
+      for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#3a1a12';
+        ctx.beginPath();
+        ctx.ellipse(sx * r.hw, -r.hh + 6, 6, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Resplandor suave (sin bordes rectos): manchas de luz a lo largo del charco
       ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createLinearGradient(0, -r.hh - 40, 0, -r.hh);
-      g.addColorStop(0, 'rgba(255,80,40,0)');
-      g.addColorStop(1, 'rgba(255,90,40,' + (0.35 + 0.1 * Math.sin(t * 4)).toFixed(2) + ')');
-      ctx.fillStyle = g;
-      ctx.fillRect(-r.hw, -r.hh - 40, w, 40);
+      const step = 46;
+      for (let x = -r.hw + step / 2; x < r.hw; x += step) {
+        const pul = 0.22 + 0.06 * Math.sin(t * 3 + x * 0.05);
+        const g = ctx.createRadialGradient(x, -r.hh, 0, x, -r.hh, 44);
+        g.addColorStop(0, 'rgba(255,110,40,' + pul.toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,80,30,0)');
+        ctx.fillStyle = g;
+        ctx.save();
+        ctx.translate(x, -r.hh);
+        ctx.scale(1, 0.75);
+        ctx.translate(-x, r.hh);
+        ctx.beginPath();
+        ctx.arc(x, -r.hh, 44, Math.PI, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'source-over';
     } else {
       // Barrera láser: emisores en los extremos del lado largo
       const horiz = w >= h;
