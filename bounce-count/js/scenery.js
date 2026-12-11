@@ -288,10 +288,33 @@
     },
     far(ctx, v) {
       const sky = '#cfeaff';
-      const pts = hills(ctx, v, { y: 470, amp: 170, freq: 0.0045, seed: 11, sharp: true, color: mix('#7f9fc0', sky, 0.45) });
-      snowCaps(ctx, pts, 470, 46, 'rgba(255,255,255,0.88)');
-      hills(ctx, v, { y: 520, amp: 70, freq: 0.006, seed: 12, color: mix('#7fb98a', sky, 0.5) });
-      fog(ctx, v, 520, 50, 'rgba(255,255,255,0.45)');
+      // Cordillera con nieve: la lejana más azulada y la cercana con más contraste (sol a la derecha)
+      const far = { rock: '#a9c2dc', rockLo: '#b8cfe6', rockSh: '#93aecd', snow: '#f7fbff', snowSh: '#d6e4f3', line: 'rgba(110,140,180,0.22)', crack: 'rgba(170,195,225,0.35)', rim: 'rgba(255,255,255,0.65)' };
+      alpMountain(ctx, 170, 520, 440, 230, 111, far);
+      alpMountain(ctx, 980, 520, 520, 250, 112, far);
+      alpMountain(ctx, v.x1 + 40, 520, 420, 200, 113, far);
+      const nearM = { rock: '#8aa6c6', rockLo: '#9fb9d4', rockSh: '#6f8db2', snow: '#ffffff', snowSh: '#d0dff0', line: 'rgba(60,80,120,0.22)', crack: 'rgba(150,175,210,0.45)' };
+      alpMountain(ctx, 470, 540, 520, 300, 114, nearM);
+      alpMountain(ctx, 760, 545, 440, 240, 115, nearM);
+      alpMountain(ctx, v.x0 - 40, 540, 420, 230, 116, nearM);
+      fog(ctx, v, 500, 60, 'rgba(255,255,255,0.5)');
+      // Colinas verdes con bosquecillos al pie de las montañas
+      const fh = hills(ctx, v, { y: 530, amp: 34, freq: 0.006, seed: 12, grad: [mix('#8cc98a', sky, 0.35), mix('#6fae6e', sky, 0.35)], rim: 'rgba(255,255,230,0.5)', rimW: 2 });
+      const r = rng(117);
+      for (let i = 0; i < 40; i++) {
+        const x = v.x0 + r() * (v.x1 - v.x0);
+        const y = yAt(fh, x) + 4 + r() * 10;
+        const sz = 7 + r() * 7;
+        ctx.fillStyle = mix('#4f8f5a', sky, 0.35);
+        ctx.beginPath();
+        ctx.arc(x, y - sz * 0.6, sz, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = mix('#76b874', sky, 0.35);
+        ctx.beginPath();
+        ctx.arc(x - sz * 0.3, y - sz, sz * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      fog(ctx, v, 560, 30, 'rgba(255,255,255,0.3)');
     },
     mid(ctx, v) {
       const back = hills(ctx, v, { y: 575, amp: 50, freq: 0.007, seed: 13, grad: ['#93d67c', '#5fae55'], rim: 'rgba(240,255,200,0.7)', speck: 'rgba(40,100,40,0.18)' });
@@ -1319,14 +1342,140 @@
     },
     far(ctx, v) {
       const sky = '#bfe8b0';
-      const c = mix('#2f6e55', sky, 0.5);
-      ctx.fillStyle = c;
-      for (let i = 0; i < 6; i++) ctx.fillRect(640 - 220 + i * 30, 620 - (i + 1) * 46, 440 - i * 60, 46);
-      ctx.fillRect(640 - 30, 620 - 6 * 46 - 52, 60, 52);
-      ctx.fillStyle = mix('#1d4a3a', sky, 0.5);
-      ctx.fillRect(640 - 14, 620 - 6 * 46 - 32, 28, 32);
-      hills(ctx, v, { y: 520, amp: 50, freq: 0.012, seed: 81, color: mix('#2f7a52', sky, 0.45) });
-      fog(ctx, v, 540, 60, 'rgba(220,255,210,0.5)');
+      // Montañas kársticas: paredes de roca que se estrechan hacia arriba y cimas cubiertas de selva
+      const karst = (x, base, w, h, k, seed) => {
+        const r = rng(seed);
+        const rock = mix('#6f8f7a', sky, k);
+        const rockSh = mix('#4f6f5c', sky, k);
+        const veg = mix('#2f8a4e', sky, k);
+        const vegHi = mix('#55b46c', sky, k);
+        const lean = (r() - 0.5) * w * 0.12;
+        const shape = () => {
+          ctx.beginPath();
+          ctx.moveTo(x - w / 2, base);
+          ctx.bezierCurveTo(x - w * 0.36, base - h * 0.3, x - w * 0.34 + lean, base - h * 0.75, x - w * 0.24 + lean, base - h * 0.95);
+          ctx.quadraticCurveTo(x + lean, base - h * 1.08, x + w * 0.24 + lean, base - h * 0.93);
+          ctx.bezierCurveTo(x + w * 0.34 + lean, base - h * 0.7, x + w * 0.38, base - h * 0.3, x + w / 2, base);
+          ctx.closePath();
+        };
+        shape();
+        ctx.fillStyle = rock;
+        ctx.fill();
+        ctx.save();
+        shape();
+        ctx.clip();
+        // Lado en sombra y vetas verticales
+        ctx.fillStyle = rockSh;
+        ctx.fillRect(x + w * 0.08 + lean, base - h * 1.1, w, h * 1.2);
+        ctx.strokeStyle = mix('#3f5f4c', sky, k);
+        ctx.lineWidth = 2;
+        for (let q = 0; q < 6; q++) {
+          const xx = x - w * 0.3 + r() * w * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(xx, base - h * (0.5 + r() * 0.35));
+          ctx.lineTo(xx + (r() - 0.5) * 8, base - h * (0.05 + r() * 0.25));
+          ctx.stroke();
+        }
+        // Repisas con matorral
+        for (let q = 0; q < 4; q++) {
+          const yy = base - h * (0.2 + r() * 0.5);
+          const xx = x + (r() - 0.5) * w * 0.5;
+          ctx.fillStyle = veg;
+          ctx.beginPath();
+          ctx.ellipse(xx, yy, w * (0.08 + r() * 0.06), h * 0.025, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        // Selva en la cima: racimos de copas
+        const n = 7;
+        for (let q = 0; q < n; q++) {
+          const t = q / (n - 1);
+          const xx = x - w * 0.26 + lean + t * w * 0.52;
+          const yy = base - h * (1 - 0.1 * Math.pow(Math.abs(t - 0.5) * 2, 2)) + 4;
+          const rr = w * (0.09 + r() * 0.05);
+          ctx.fillStyle = veg;
+          ctx.beginPath();
+          ctx.arc(xx, yy + rr * 0.3, rr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = vegHi;
+          ctx.beginPath();
+          ctx.arc(xx - rr * 0.3, yy - rr * 0.1, rr * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Lianas que cuelgan de la cima
+        ctx.strokeStyle = veg;
+        ctx.lineWidth = 2.5;
+        for (let q = 0; q < 3; q++) {
+          const xx = x - w * 0.2 + lean + r() * w * 0.4;
+          const l = h * (0.15 + r() * 0.25);
+          ctx.beginPath();
+          ctx.moveTo(xx, base - h * 0.95);
+          ctx.quadraticCurveTo(xx + 5, base - h * 0.95 + l * 0.5, xx - 2, base - h * 0.95 + l);
+          ctx.stroke();
+        }
+      };
+      // Al fondo, más pálidas; delante, más verdes
+      karst(260, 520, 150, 210, 0.72, 806);
+      karst(1060, 520, 160, 240, 0.72, 807);
+      karst(820, 520, 120, 170, 0.72, 808);
+      karst(130, 545, 200, 300, 0.55, 801);
+      karst(400, 545, 160, 220, 0.55, 802);
+      karst(960, 545, 190, 320, 0.55, 803);
+      karst(1210, 545, 180, 250, 0.55, 804);
+      karst(v.x0 - 40, 545, 150, 210, 0.55, 805);
+      karst(v.x1 + 40, 545, 150, 230, 0.55, 809);
+      fog(ctx, v, 500, 70, 'rgba(225,255,215,0.35)');
+      // Pirámide escalonada con escalinata y templo
+      const P = mix('#6f8a6a', sky, 0.42);
+      const Pl = mix('#93ad8a', sky, 0.42);
+      const Pd = mix('#4f6a50', sky, 0.42);
+      const px = 640;
+      const pb = 600;
+      for (let i = 0; i < 6; i++) {
+        const w = 440 - i * 62;
+        const y = pb - (i + 1) * 40;
+        ctx.fillStyle = P;
+        ctx.fillRect(px - w / 2, y, w, 40);
+        ctx.fillStyle = Pl;
+        ctx.fillRect(px - w / 2, y, w, 5);
+        ctx.fillStyle = Pd;
+        ctx.fillRect(px + w / 2 - 18, y + 5, 18, 35);
+        ctx.fillStyle = 'rgba(0,0,0,0.08)';
+        for (let k = px - w / 2 + 20; k < px + w / 2 - 20; k += 34) ctx.fillRect(k, y + 18, 16, 3);
+      }
+      // Escalinata central
+      ctx.fillStyle = Pd;
+      ctx.beginPath();
+      ctx.moveTo(px - 46, pb);
+      ctx.lineTo(px - 24, pb - 240);
+      ctx.lineTo(px + 24, pb - 240);
+      ctx.lineTo(px + 46, pb);
+      ctx.fill();
+      ctx.fillStyle = Pl;
+      for (let y = pb - 6; y > pb - 240; y -= 10) {
+        const k = (pb - y) / 240;
+        const hw = 46 - k * 22;
+        ctx.fillRect(px - hw + 4, y, hw * 2 - 8, 3);
+      }
+      // Templo de arriba
+      ctx.fillStyle = P;
+      ctx.fillRect(px - 44, pb - 300, 88, 60);
+      ctx.fillStyle = Pl;
+      ctx.fillRect(px - 52, pb - 306, 104, 10);
+      ctx.fillRect(px - 36, pb - 322, 72, 16);
+      ctx.fillStyle = mix('#1d3a2a', sky, 0.4);
+      ctx.fillRect(px - 15, pb - 282, 30, 42);
+      // Lianas colgando de la pirámide
+      ctx.strokeStyle = mix('#3f8a4a', sky, 0.35);
+      ctx.lineWidth = 3;
+      for (const [vx, vy, l] of [[px - 160, pb - 80, 60], [px + 120, pb - 120, 70], [px - 80, pb - 200, 50], [px + 60, pb - 240, 40]]) {
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.quadraticCurveTo(vx + 8, vy + l * 0.5, vx - 2, vy + l);
+        ctx.stroke();
+      }
+      hills(ctx, v, { y: 540, amp: 40, freq: 0.012, seed: 81, color: mix('#2f7a52', sky, 0.45) });
+      fog(ctx, v, 560, 50, 'rgba(220,255,210,0.5)');
     },
     mid(ctx, v) {
       const r = rng(82);
@@ -1350,41 +1499,88 @@
         ctx.fillStyle = col;
         ctx.fillRect(v.x0, base, v.x1 - v.x0, 200);
       }
-      // Acantilado con cascada
-      ctx.fillStyle = vg(ctx, 360, 660, ['#5f6f5a', '#3c4a3a']);
-      ctx.beginPath();
-      ctx.moveTo(1040, 660);
-      ctx.lineTo(1050, 420);
-      ctx.lineTo(1075, 372);
-      ctx.lineTo(1150, 360);
-      ctx.lineTo(1210, 380);
-      ctx.lineTo(1240, 660);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(30,40,30,0.4)';
-      ctx.lineWidth = 2;
-      for (let y = 400; y < 640; y += 34) {
+      // Acantilado de roca con musgo y cascada que cae a una poza
+      const cx = 1130;
+      const top = 372;
+      const cliff = () => {
         ctx.beginPath();
-        ctx.moveTo(1052, y);
-        ctx.lineTo(1230, y + 8);
+        ctx.moveTo(1020, 660);
+        ctx.bezierCurveTo(1030, 560, 1010, 470, 1046, top + 14);
+        ctx.quadraticCurveTo(1090, top - 8, 1150, top - 4);
+        ctx.quadraticCurveTo(1218, top, 1236, top + 30);
+        ctx.bezierCurveTo(1262, 470, 1248, 570, 1270, 660);
+        ctx.closePath();
+      };
+      cliff();
+      ctx.fillStyle = vg(ctx, top, 660, ['#7d8a6e', '#55634e', '#3c4a3a']);
+      ctx.fill();
+      ctx.save();
+      cliff();
+      ctx.clip();
+      // Estratos y grietas
+      const rr = rng(84);
+      ctx.strokeStyle = 'rgba(30,40,30,0.35)';
+      ctx.lineWidth = 2;
+      for (let y = top + 40; y < 650; y += 30 + rr() * 16) {
+        ctx.beginPath();
+        ctx.moveTo(1010, y);
+        ctx.bezierCurveTo(1080, y + 8, 1160, y - 6, 1270, y + 6);
         ctx.stroke();
       }
-      ctx.fillStyle = '#3f9358';
+      ctx.fillStyle = 'rgba(255,255,220,0.12)';
+      ctx.fillRect(1010, top, 70, 300);
+      ctx.fillStyle = 'rgba(0,20,10,0.22)';
+      ctx.fillRect(1200, top, 80, 300);
+      // Manchas de musgo
+      for (let k = 0; k < 14; k++) {
+        ctx.fillStyle = 'rgba(70,140,70,' + (0.35 + rr() * 0.3).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.ellipse(1040 + rr() * 200, top + 40 + rr() * 230, 10 + rr() * 16, 5 + rr() * 6, rr(), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      // Vegetación encima
+      for (const [bx, by, br, col] of [[1060, top + 6, 26, '#2f7a4c'], [1110, top - 6, 30, '#3f9358'], [1170, top - 4, 32, '#2f7a4c'], [1222, top + 14, 24, '#3f9358'], [1140, top - 18, 22, '#56ad66']]) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Cascada con franjas de agua
+      const wx = 1092;
+      const wg = ctx.createLinearGradient(0, top, 0, 650);
+      wg.addColorStop(0, 'rgba(225,250,255,0.95)');
+      wg.addColorStop(1, 'rgba(190,235,250,0.85)');
+      ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.ellipse(1140, 366, 80, 18, -0.08, 0, Math.PI * 2);
+      ctx.moveTo(wx - 14, top + 2);
+      ctx.quadraticCurveTo(wx - 22, top + 20, wx - 24, top + 60);
+      ctx.lineTo(wx - 30, 640);
+      ctx.lineTo(wx + 30, 640);
+      ctx.lineTo(wx + 24, top + 60);
+      ctx.quadraticCurveTo(wx + 22, top + 20, wx + 14, top + 2);
+      ctx.closePath();
       ctx.fill();
-      const wf = ctx.createLinearGradient(0, 372, 0, 660);
-      wf.addColorStop(0, 'rgba(235,252,255,0.95)');
-      wf.addColorStop(1, 'rgba(200,240,255,0.65)');
-      ctx.fillStyle = wf;
+      ctx.strokeStyle = 'rgba(150,210,235,0.7)';
+      ctx.lineWidth = 2;
+      for (const dx of [-16, -6, 4, 14, 22]) {
+        ctx.beginPath();
+        ctx.moveTo(wx + dx * 0.6, top + 10);
+        ctx.lineTo(wx + dx, 636);
+        ctx.stroke();
+      }
+      // Poza y espuma
+      ctx.fillStyle = 'rgba(120,210,220,0.85)';
       ctx.beginPath();
-      ctx.moveTo(1064, 384);
-      ctx.quadraticCurveTo(1050, 400, 1046, 430);
-      ctx.lineTo(1040, 660);
-      ctx.lineTo(1072, 660);
-      ctx.lineTo(1080, 430);
-      ctx.quadraticCurveTo(1082, 400, 1090, 380);
+      ctx.ellipse(wx, 648, 80, 14, 0, 0, Math.PI * 2);
       ctx.fill();
-      glow(ctx, 1056, 650, 70, 'rgba(255,255,255,0.55)');
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (const [fx, fr] of [[-26, 12], [-8, 15], [10, 13], [28, 10], [0, 9]]) {
+        ctx.beginPath();
+        ctx.arc(wx + fx, 640, fr, Math.PI, 0);
+        ctx.fill();
+      }
+      glow(ctx, wx, 630, 90, 'rgba(255,255,255,0.5)');
     },
     near(ctx, v) {
       const r = rng(83);

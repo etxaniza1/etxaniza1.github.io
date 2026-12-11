@@ -1151,3 +1151,60 @@ body.hud-side .heart { width: 21px; height: 19px; }
 @media (orientation: landscape) and (max-height: 480px) {
   .card.lose:not(:has(#btnLoseHint.show)) #btnRetry { grid-column: 1 / -1; }
 }
+
+/* ───── Menú v10: botones centrados, de colores y con relieve ───── */
+.menu-side { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(18px + var(--safe-bottom)); }
+.scene-nav { left: auto; right: calc(22px + var(--safe-right, 0px)); }
+.menu .dock { grid-template-columns: repeat(5, clamp(86px, 9vw, 118px)); gap: clamp(8px, 1.1vw, 14px); }
+.menu .dock-btn {
+  min-height: clamp(84px, 13.5vh, 112px);
+  align-items: center; justify-content: center; text-align: center; gap: 3px;
+  padding: 10px 6px 9px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(160deg, var(--c1, #6a5acd), var(--c2, #3b2a8a));
+  box-shadow: 0 12px 26px rgba(10, 5, 30, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  overflow: visible;
+}
+.menu .dock-btn::after {
+  content: ""; position: absolute; left: 6px; right: 6px; top: 4px; height: 42%; border-radius: 18px 18px 40% 40%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+}
+.menu .dock-btn:hover { filter: brightness(1.08); border-color: rgba(255, 255, 255, 0.55); }
+.menu .dock-btn:active { transform: translateY(2px) scale(0.97); box-shadow: 0 6px 14px rgba(10, 5, 30, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.16); }
+.menu .dock-btn[data-action="levels"] { --c1: #ffc93c; --c2: #ff7a2a; }
+.menu .dock-btn[data-action="endless"] { --c1: #ff7a9a; --c2: #e0305f; }
+.menu .dock-btn[data-action="collection"] { --c1: #a98bff; --c2: #6643e0; }
+.menu .dock-btn[data-action="editor"] { --c1: #4fe39a; --c2: #12a46a; }
+.menu .dock-ico {
+  width: clamp(34px, 4.4vh, 44px); height: clamp(34px, 4.4vh, 44px); border-radius: 14px; font-size: clamp(18px, 2.4vh, 23px);
+  background: rgba(255, 255, 255, 0.24) !important; color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+.menu .dock-btn b { color: #fff; text-shadow: 0 1px 2px rgba(60, 20, 40, 0.45); margin-top: 3px; max-width: 100%; }
+.menu .dock-btn small { color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 2px rgba(60, 20, 40, 0.35); max-width: 100%; }
+/* Desafío diario: misma forma, con el mundo de hoy de fondo */
+.menu .daily-tile { align-items: stretch; justify-content: flex-end; border-color: rgba(255, 214, 120, 0.7) !important; overflow: hidden; }
+.menu .daily-tile::after { left: 0; right: 0; top: 0; height: 100%; border-radius: inherit; background: linear-gradient(180deg, rgba(10, 6, 30, 0) 25%, rgba(16, 11, 40, 0.88) 100%); }
+.menu .daily-tile .daily-info { text-align: left; }
+.menu .daily-tile .daily-info > b { color: #fff; }
+@media (max-height: 520px) {
+  .menu-side { bottom: calc(10px + var(--safe-bottom)); }
+  .menu .dock { grid-template-columns: repeat(5, clamp(78px, 9.8vw, 92px)); gap: 8px; }
+  .menu .dock-btn { min-height: 74px; padding: 7px 4px 6px; border-radius: 18px; }
+  .menu .dock-btn small { display: none; }
+  .menu .dock-ico { width: 32px; height: 32px; font-size: 17px; border-radius: 11px; }
+  .menu-hero { top: 44%; }
+}
+@media (max-aspect-ratio: 5/4) {
+  .scene-nav { display: none; }
+}
+@media (max-height: 520px) {
+  .scene-nav { right: calc(10px + var(--safe-right, 0px)); padding: 5px 8px; }
+  .scene-dots { gap: 3px; }
+  .sdot { width: 5px; height: 5px; }
+  .sdot.on { width: 16px; }
+}
+.scene-name { display: none; }
+.scene-nav { padding: 7px 12px; }
