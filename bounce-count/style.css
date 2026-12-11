@@ -883,7 +883,10 @@ body.seen-new .new-tag { display: none; }
   background: linear-gradient(0deg, rgba(12, 7, 32, 0.88), rgba(12, 7, 32, 0.6));
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); scrollbar-width: thin;
 }
-.ed-piece { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; min-width: 66px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); font-size: 11.5px; font-weight: 600; }
+.ed-piece { flex: none; display: grid; grid-template-rows: 26px auto; justify-items: center; align-items: center; gap: 3px; padding: 6px 8px; min-width: 66px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); font-size: 11.5px; font-weight: 600; }
+.ed-step:disabled { opacity: 0.35; }
+.ed-hist { gap: 2px; }
+.ed-count { font-size: 12px; font-weight: 700; color: var(--dim); padding: 4px 8px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
 .ed-piece:active { transform: scale(0.95); }
 .ed-piece .sw { width: 36px; height: 12px; border-radius: 4px; background: var(--c); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2); }
 .ed-piece .sw-wall, .ed-piece .sw-gate { width: 10px; height: 26px; }
@@ -904,8 +907,12 @@ body.mode-custom .only-custom { display: block; }
   .ed-state { display: none; }
   .ed-group small { display: none; }
   .ed-btn { padding: 7px 10px; font-size: 13px; }
-  .ed-piece { min-width: 56px; padding: 4px 6px; font-size: 10.5px; }
+  .ed-piece { min-width: 56px; padding: 4px 6px; font-size: 10.5px; grid-template-rows: 22px auto; }
   .ed-piece .sw { width: 28px; }
+  .ed-piece .sw-wall, .ed-piece .sw-gate { width: 9px; height: 22px; }
+  .ed-piece .sw-fan { width: 20px; height: 22px; }
+  .ed-piece .sw-bumper, .ed-piece .sw-portal { width: 20px; height: 20px; }
+  .ed-count { margin-left: auto; }
 }
 @media (max-width: 700px) {
   .ed-btn.ghost { display: none; }

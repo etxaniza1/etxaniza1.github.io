@@ -116,6 +116,35 @@
       }
     }
     if (Math.hypot(ball.x - cup.x, ball.y - cup.y) < 250) return null;
+    // Lava del suelo: es un hueco en el suelo a ras (no un bloque encima) y nunca bajo la copa
+    for (let i = L.hazards.length - 1; i >= 0; i--) {
+      const hz = L.hazards[i];
+      if (hz.y !== 1160) continue;
+      const cupL = cup.x - 74;
+      const cupR = cup.x + 74;
+      let x0 = hz.x - hz.w / 2;
+      let x1 = hz.x + hz.w / 2;
+      if (!floating && x1 > cupL && x0 < cupR) {
+        // Se aparta a la izquierda de la copa
+        x1 = Math.min(x1, cupL - 10);
+        x0 = Math.min(x0, x1 - 60);
+      }
+      const fl = L.platforms.find((p) => p.y === floorY && p.h === 40 && p.x - p.w / 2 <= x0 + 1 && p.x + p.w / 2 >= x1 - 1);
+      if (!fl || x1 - x0 < 50 || x0 < ball.x + 40) {
+        L.hazards.splice(i, 1);
+        continue;
+      }
+      hz.x = Math.round((x0 + x1) / 2);
+      hz.w = Math.round(x1 - x0);
+      hz.y = floorY;
+      hz.h = 40;
+      // Partir el suelo en dos trozos alrededor de la lava
+      const fx0 = fl.x - fl.w / 2;
+      const fx1 = fl.x + fl.w / 2;
+      L.platforms.splice(L.platforms.indexOf(fl), 1);
+      if (x0 - fx0 > 4) L.platforms.push({ x: (fx0 + x0) / 2, y: floorY, w: x0 - fx0, h: 40 });
+      if (fx1 - x1 > 4) L.platforms.push({ x: (x1 + fx1) / 2, y: floorY, w: fx1 - x1, h: 40 });
+    }
     L.ball = ball;
     L.target = cup;
     // Espejo horizontal para variar
@@ -224,6 +253,7 @@
     let probe = null; // {L, i, counts:{k:[shots]}}
     let tries = 0;
     let done = false;
+    let closest = null; // el candidato más cercano a la dificultad pedida
 
     return new Promise((resolve) => {
       function slice() {
@@ -231,6 +261,10 @@
         while (Date.now() - t0 < 14) {
           if (!probe) {
             tries++;
+            if (opts.win && closest && tries > 28) {
+              candidate = closest.cand;
+              return finish(closest.res);
+            }
             if (tries > 400) return finishFallback();
             candidate = layout(r, diff);
             if (!candidate) continue;
@@ -260,6 +294,13 @@
         ks.sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt) || b - a);
         const k = ks[0];
         if (Math.abs(k - tgt) > 2) return null;
+        // Dificultad pedida: % de tiros de la rejilla que entran
+        let off = 0;
+        if (opts.win) {
+          const frac = pr.counts[k].length / GRID.length;
+          off = frac < opts.win[0] ? opts.win[0] / Math.max(frac, 1e-4) : frac > opts.win[1] ? frac / opts.win[1] : 0;
+          if (opts.maxBounces && k > opts.maxBounces) off += 10 * (k - opts.maxBounces);
+        }
         // Lanzamiento más fiable alrededor de las soluciones encontradas
         const L = Object.assign({}, pr.L, { bounces: k });
         let best = null;
@@ -283,7 +324,16 @@
           }
         }
         if (!best || bestScore < 3) return null;
-        return { k: k, solution: { angle: +best[0].toFixed(2), power: +best[1].toFixed(3) }, reliability: bestScore };
+        const res = { k: k, solution: { angle: +best[0].toFixed(2), power: +best[1].toFixed(3) }, reliability: bestScore };
+        if (opts.win) {
+          if (opts.minRel && bestScore < opts.minRel) off += (opts.minRel - bestScore) * 0.5;
+          if (off > 0) {
+            // No encaja: se guarda el más parecido por si no aparece otro mejor
+            if (!closest || off < closest.off) closest = { off: off, res: res, cand: candidate };
+            return null;
+          }
+        }
+        return res;
       }
 
       function finish(res) {

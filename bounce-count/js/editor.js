@@ -63,7 +63,13 @@
       fans: [],
       portals: [],
     };
+    const holes = groundHoles();
     for (const it of st.items) {
+      if (holes.cut.has(it)) {
+        // Suelo con lava: se parte en trozos alrededor del charco
+        for (const pc of holes.cut.get(it)) L.platforms.push({ x: pc.x, y: it.y, w: pc.w, h: it.h, angle: 0 });
+        continue;
+      }
       const base = { x: it.x, y: it.y, w: it.w, h: it.h, angle: it.a || 0 };
       switch (it.t) {
         case 'plat':
@@ -93,6 +99,57 @@
       }
     }
     return L;
+  }
+
+  /** Suelo (plataforma normal y recta) sobre el que descansa una lava, si lo hay */
+  function floorUnder(it) {
+    if (it.t !== 'hazard' || Math.abs(it.a || 0) > 0.5 || it.w < it.h) return null;
+    const bot = it.y + it.h / 2;
+    for (const p of st.items) {
+      if (p.t !== 'plat' || Math.abs(p.a || 0) > 0.5 || p.w < 200) continue;
+      const top = p.y - p.h / 2;
+      if (bot < top - 24 || it.y - it.h / 2 >= p.y + p.h / 2) continue;
+      if (it.x < p.x - p.w / 2 || it.x > p.x + p.w / 2) continue;
+      return p;
+    }
+    return null;
+  }
+  /** La lava pegada al suelo se mete DENTRO del suelo (a ras), como un charco */
+  function seatLava(it) {
+    const p = floorUnder(it);
+    if (!p) return false;
+    const x0 = Math.max(p.x - p.w / 2, it.x - it.w / 2);
+    const x1 = Math.min(p.x + p.w / 2, it.x + it.w / 2);
+    it.x = Math.round((x0 + x1) / 2);
+    it.w = Math.max(40, Math.round(x1 - x0));
+    it.y = p.y;
+    it.h = p.h;
+    return true;
+  }
+  /** Huecos que abren las lavas en los suelos: Map(suelo → trozos que quedan) */
+  function groundHoles() {
+    const cut = new Map();
+    for (const it of st.items) {
+      const p = it.t === 'hazard' && floorUnder(it);
+      if (!p || Math.abs(it.y - p.y) > 1) continue;
+      let pieces = cut.get(p) || [{ x: p.x, w: p.w }];
+      const x0 = it.x - it.w / 2;
+      const x1 = it.x + it.w / 2;
+      const next = [];
+      for (const pc of pieces) {
+        const a = pc.x - pc.w / 2;
+        const b = pc.x + pc.w / 2;
+        if (x1 <= a || x0 >= b) {
+          next.push(pc);
+          continue;
+        }
+        if (x0 - a > 4) next.push({ x: (a + x0) / 2, w: x0 - a });
+        if (b - x1 > 4) next.push({ x: (x1 + b) / 2, w: b - x1 });
+      }
+      pieces = next;
+      cut.set(p, pieces);
+    }
+    return { cut: cut };
   }
 
   // Codificación compacta para la URL
@@ -147,8 +204,9 @@
   function levelFromCode(code) {
     const d = decode(code);
     if (!d) return null;
-    const keep = JSON.parse(JSON.stringify({ items: st.items, bounces: st.bounces, world: st.world, ball: st.ball, cup: st.cup }));
-    Object.assign(st, d);
+    const keep = { items: st.items, bounces: st.bounces, world: st.world, ball: st.ball, cup: st.cup };
+    Object.assign(st, { items: d.items, bounces: d.bounces, world: d.world, ball: d.ball, cup: d.cup });
+    for (const it of st.items) if (it.t === 'hazard') seatLava(it);
     const L = toLevel();
     Object.assign(st, keep);
     L.name = 'Nivel de un amigo';
@@ -160,7 +218,51 @@
   function saveDraft() {
     try {
       localStorage.setItem(DRAFT, encode());
+      localStorage.setItem(DRAFT + '.ok', st.verified ? String(st.attempts || 1) : '');
     } catch (e) {}
+  }
+
+  // Historial para deshacer / rehacer
+  const undoStack = [];
+  const redoStack = [];
+  let lastSnap = null;
+  function snapshot() {
+    return encode();
+  }
+  function pushHistory() {
+    if (lastSnap != null) {
+      undoStack.push(lastSnap);
+      if (undoStack.length > 60) undoStack.shift();
+      redoStack.length = 0;
+    }
+    lastSnap = snapshot();
+  }
+  function restore(code) {
+    const d = decode(code);
+    if (!d) return;
+    st.items = d.items;
+    st.bounces = d.bounces;
+    st.world = d.world;
+    st.ball = d.ball;
+    st.cup = d.cup;
+    st.sel = null;
+    st.verified = false;
+    lastSnap = code;
+    saveDraft();
+    rebuild();
+    updateCtx();
+  }
+  function undo() {
+    if (!undoStack.length) return BC.UI.toast('Nada que deshacer');
+    redoStack.push(lastSnap);
+    restore(undoStack.pop());
+    BC.Audio.click();
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(lastSnap);
+    restore(redoStack.pop());
+    BC.Audio.click();
   }
   function loadDraft() {
     try {
@@ -169,13 +271,18 @@
       if (d) {
         Object.assign(st, d);
         st.sel = null;
+        const ok = localStorage.getItem(DRAFT + '.ok');
+        st.verified = !!ok;
+        st.attempts = parseInt(ok, 10) || 0;
         return true;
       }
     } catch (e) {}
     return false;
   }
   function changed() {
+    for (const it of st.items) if (it.t === 'hazard') seatLava(it);
     st.verified = false;
+    pushHistory();
     saveDraft();
     rebuild();
   }
@@ -270,6 +377,11 @@
     }
     const P = PIECES[t];
     const it = { t: t, x: 640, y: 360, a: 0 };
+    // Si ya hay algo en el centro, se desplaza en diagonal hasta un hueco libre
+    for (let k = 0; k < 8 && st.items.some((o) => Math.abs(o.x - it.x) < 30 && Math.abs(o.y - it.y) < 30); k++) {
+      it.x += 60;
+      it.y -= 40;
+    }
     if (t === 'bumper') it.r = P.r;
     else if (t === 'portal') {
       it.x = 480;
@@ -316,7 +428,7 @@
         }
         break;
       case 'num':
-        if (it.t === 'gate') it.n = (it.n % 9) + 1;
+        if (it.t === 'gate') it.n = (it.n % Math.max(1, st.bounces)) + 1;
         if (it.t === 'conveyor') it.s = -(it.s || 260);
         break;
       case 'dup':
@@ -336,6 +448,12 @@
 
   function updateTop() {
     $('edBounces').textContent = st.bounces;
+    const cnt = $('edCount');
+    if (cnt) cnt.textContent = st.items.length + '/' + MAX_ITEMS;
+    const u = $('edUndo');
+    if (u) u.disabled = !undoStack.length;
+    const r = $('edRedo');
+    if (r) r.disabled = !redoStack.length;
     $('edWorld').textContent = BC.Art ? BC.Art.world(st.world).name : BC.WORLDS[st.world].name;
     $('edShare').classList.toggle('ready', st.verified);
     $('edState').textContent = st.verified ? '✓ Superado: listo para compartir' : 'Pruébalo y supéralo para poder compartirlo';
@@ -465,7 +583,6 @@
       st.world = (st.world + d + BC.WORLDS.length) % BC.WORLDS.length;
       BC.Audio.click();
       changed();
-      BC.Renderer.setLevel(toLevel());
     };
     $('edWPrev').addEventListener('click', () => wsel(-1));
     $('edWNext').addEventListener('click', () => wsel(1));
@@ -494,6 +611,46 @@
       changed();
       updateCtx();
     });
+    $('edUndo').addEventListener('click', undo);
+    $('edRedo').addEventListener('click', redo);
+    document.addEventListener('keydown', (e) => {
+      if (document.body.dataset.screen !== 'editor' || e.target.closest('input,textarea')) return;
+      const k = e.key;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (k === 'z' || k === 'Z')) {
+        e.preventDefault();
+        return e.shiftKey ? redo() : undo();
+      }
+      if (mod && (k === 'y' || k === 'Y')) {
+        e.preventDefault();
+        return redo();
+      }
+      if (k === 'Escape') {
+        st.sel = null;
+        return updateCtx();
+      }
+      const s = st.sel;
+      if (!s) return;
+      if (s.kind === 'item' && (k === 'Delete' || k === 'Backspace')) return e.preventDefault(), act('del');
+      if (s.kind === 'item' && (k === 'r' || k === 'R')) return act('rot');
+      if (s.kind === 'item' && mod && (k === 'd' || k === 'D')) return e.preventDefault(), act('dup');
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+      if (dir) {
+        e.preventDefault();
+        const step = e.shiftKey ? 50 : SNAP;
+        const o = s.kind === 'ball' ? st.ball : s.kind === 'cup' ? st.cup : st.items[s.i];
+        const bx = s.end === 'b' ? 'x2' : 'x';
+        const by = s.end === 'b' ? 'y2' : 'y';
+        o[bx] = Math.max(0, Math.min(1280, o[bx] + dir[0] * step));
+        o[by] = Math.max(0, Math.min(s.kind === 'ball' ? 660 : 720, o[by] + dir[1] * step));
+        if (s.kind === 'cup') {
+          o.x = Math.max(70, Math.min(1210, o.x));
+          o.y = Math.max(80, Math.min(620, o.y));
+        }
+        changed();
+        updateCtx();
+      }
+    });
     const cv = BC.Renderer.canvas;
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);
@@ -505,6 +662,7 @@
     init(h) {
       hooks = h;
       if (!loadDraft()) defaults();
+      lastSnap = snapshot();
       buildUI();
     },
     open() {
@@ -523,6 +681,7 @@
     verified(attempts) {
       st.verified = true;
       st.attempts = attempts;
+      saveDraft();
       updateTop();
     },
     /** Abre un nivel compartido en el editor (para remezclarlo) */
@@ -530,6 +689,7 @@
       const d = decode(code);
       if (!d) return false;
       Object.assign(st, d);
+      delete st.extra;
       st.sel = null;
       changed();
       return true;

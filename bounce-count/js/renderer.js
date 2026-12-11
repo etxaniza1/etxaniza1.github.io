@@ -123,7 +123,7 @@
     }
     const f = R.fx;
     R.tfx = BC.FX ? BC.FX.state() : null;
-    if (f.shot.length > 4) f.ghost = f.shot;
+    if (f.shot.length > 4) f.ghost = R.firstSegment(f.shot);
     f.shot = [];
     f.trail = [];
     f.particles = [];
@@ -137,8 +137,17 @@
   };
 
   // ───────────── efectos ─────────────
+  /** Del tiro anterior solo se guarda el tramo principal: del lanzamiento al primer rebote */
+  R.firstSegment = function (path) {
+    if (!path) return [];
+    return path.firstB ? path.slice(0, path.firstB) : path.slice();
+  };
   R.fxBounce = function (ev) {
     const f = R.fx;
+    if (f.shot && f.shot.firstB == null) {
+      f.shot.push({ x: ev.x, y: ev.y, t: 0 });
+      f.shot.firstB = f.shot.length;
+    }
     const exact = ev.count === ev.required;
     const over = ev.count > ev.required;
     const col = over ? COLORS.bad : exact ? COLORS.ok : '#ffffff';
@@ -2134,6 +2143,13 @@
       });
       ctx.stroke();
       ctx.setLineDash([]);
+      // Punto donde dio el primer rebote
+      const end = f.ghost[f.ghost.length - 1];
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(end.x, end.y, 6, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
