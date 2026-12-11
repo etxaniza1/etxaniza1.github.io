@@ -1,0 +1,24 @@
+TWIST DRIVE - CRÉDITOS DE ASSETS 3D
+====================================
+
+Todos los modelos 3D están incluidos en esta carpeta (no se cargan desde URLs externas).
+
+Kenney (https://kenney.nl) - Licencia CC0 1.0 Universal (dominio público)
+  - Car Kit            -> assets/cars/   (coches: sedan-sports, hatchback-sports, race, race-future, suv, police)
+  - Mini Characters    -> assets/chars/  (personajes animados: Álex, Lucía, Nuria, Dani, Robo, Zorp)
+  - Mini Skate         -> assets/skate/  (skateboard, rampa, personajes skater Marta e Iker)
+  - City Kit (Commercial) -> assets/city/ (edificios, rascacielos y ciudad lejana)
+  - Platformer Kit     -> assets/plat/   (monedas, rocas, islas, árboles, corazón del escudo)
+  - Racing Kit         -> assets/extra/barrierRed.glb (barreras)
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+"Cartoony Purple Motorcycle" - AliceCassie (https://poly.pizza/m/j20srJUjpB)
+  - assets/moto/moto.glb - Licencia CC0 1.0 (recoloreada en el juego)
+
+"Pickup Thunder" - Quaternius (https://poly.pizza/m/fUfTnyvYdl)
+  - assets/extra/pickup-thunder.glb - Licencia CC0 1.0 (pickup de nitro)
+
+Código de terceros
+  - three.js r187 y addons (GLTFLoader, SkeletonUtils, BufferGeometryUtils) en vendor/ - Licencia MIT, (c) three.js authors
+
+Música y efectos de sonido: generados en tiempo real con WebAudio (código propio).

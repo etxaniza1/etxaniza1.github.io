@@ -3,30 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#2f9bff">
+<meta name="theme-color" content="#1b2a6b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="TWIST DRIVE: conduce sin fin alrededor de una carretera-tubo en el cielo.">
 <title>TWIST DRIVE</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="vig"></div>
 
+<div id="loading">
+  <div class="logo"><span class="l1">TWIST</span><span class="l2">DRIVE</span></div>
+  <div class="lbar"><i id="loadBar"></i></div>
+  <div class="ltxt" id="loadTxt">Cargando… 0%</div>
+  <div class="ltip">Consejo: con 2 dedos derrapas. Mueve un dedo hacia un lado y el derrape cambia de sentido al instante.</div>
+</div>
+
 <div id="hud" class="hidden">
   <div class="hTop">
-    <div class="pill"><i class="coin"></i> <span id="hCoins">0</span></div>
+    <div class="pill"><i class="coin"></i><span id="hCoins">0</span></div>
     <div class="distBox">
-      <div class="dist txt"><span id="hDist">0</span><small> m</small></div>
-      <div class="spd"><span id="hSpd">0</span> km/h</div>
-      <div class="score txt"><span id="hScore">0</span> pts</div>
+      <div class="dist txt"><span id="hDist">0</span><small>m</small></div>
+      <div class="sub"><span class="score"><span id="hScore">0</span> pts</span><span class="spd"><span id="hSpd">0</span> km/h</span></div>
     </div>
-    <button id="bPause" class="pauseBtn" aria-label="Pausa"><i></i><i></i></button>
+    <button id="bPause" class="pauseBtn" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.3"/><rect x="14" y="4.5" width="4" height="15" rx="1.3"/></svg></button>
   </div>
   <div id="combo" class="combo txt"></div>
   <div id="popups"></div>
@@ -34,72 +40,80 @@
   <div id="hint" class="hint txt hidden"></div>
   <div id="drift" class="drift hidden"><b>¡DERRAPE!</b> <span id="dPts">+0</span><i></i></div>
   <div id="pw" class="pw">
-    <div class="chip n hidden" id="pwN"><b>NITRO</b><i></i></div>
-    <div class="chip s hidden" id="pwS"><b>ESCUDO</b><i></i></div>
-    <div class="chip m hidden" id="pwM"><b>IMÁN</b><i></i></div>
+    <div class="chip n hidden" id="pwN"><b>⚡ NITRO</b><i></i></div>
+    <div class="chip s hidden" id="pwS"><b>♥ ESCUDO</b><i></i></div>
+    <div class="chip m hidden" id="pwM"><b>◆ IMÁN</b><i></i></div>
   </div>
 </div>
 <div id="flash"></div>
-<div id="toast" class="toast txt"></div>
+<div id="toast" class="toast"></div>
 
 <div id="title" class="screen">
+  <div class="topbar">
+    <div class="pill"><i class="coin"></i><b id="tCoins">0</b></div>
+    <div class="pill gold"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 3h10v2h3a1 1 0 0 1 1 1v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3a1 1 0 0 1 1 1v3H7v-3a1 1 0 0 1 1-1h3v-2.1A5 5 0 0 1 7.3 12H7a4 4 0 0 1-4-4V6a1 1 0 0 1 1-1h3zm10 4v3a2 2 0 0 0 2-2V7zM5 7v1a2 2 0 0 0 2 2V7z"/></svg></span><b id="tBest">0</b></div>
+  </div>
   <div class="logo"><span class="l1">TWIST</span><span class="l2">DRIVE</span></div>
-  <div class="bestRow txt">Récord: <b id="tBest">0</b> pts &nbsp;·&nbsp; <i class="coin"></i> <b id="tCoins">0</b></div>
+  <div class="who" id="tWho"></div>
   <div class="spacer"></div>
-  <div class="panel" id="tMissions"></div>
-  <div class="tip">Arrastra para girar · toca para saltar · desliza en el aire para trucos · 2 dedos para derrapar</div>
-  <button class="btn big" id="bPlay">JUGAR</button>
-  <div class="row">
-    <button class="btn" id="bGarage">GARAJE</button>
-    <button class="btn" id="bRecords">RÉCORDS</button>
-    <button class="btn" id="bSound">SONIDO: SÍ</button>
-    <button class="btn" id="bHelp">CONTROLES</button>
+  <div class="panel glass" id="tMissions"></div>
+  <button class="btn big play" id="bPlay"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></span>JUGAR</button>
+  <div class="iconrow">
+    <button class="ibtn" id="bGarage"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11zm2.2 0h9.6l-1.1-3.1a.6.6 0 0 0-.6-.4H8.9a.6.6 0 0 0-.6.4z"/></svg></span><small>GARAJE</small></button>
+    <button class="ibtn" id="bRecords"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 3h10v2h3a1 1 0 0 1 1 1v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3a1 1 0 0 1 1 1v3H7v-3a1 1 0 0 1 1-1h3v-2.1A5 5 0 0 1 7.3 12H7a4 4 0 0 1-4-4V6a1 1 0 0 1 1-1h3zm10 4v3a2 2 0 0 0 2-2V7zM5 7v1a2 2 0 0 0 2 2V7z"/></svg></span><small>RÉCORDS</small></button>
+    <button class="ibtn" id="bSettings"><span class="ic"><svg viewBox="0 0 24 24"><path d="M13.6 2l.5 2.4c.6.2 1.2.5 1.7.9l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2.2l1.8 1.6-1.6 2.8-2.3-.8c-.5.4-1.1.7-1.7.9l-.5 2.4h-3.2l-.5-2.4c-.6-.2-1.2-.5-1.7-.9l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2.2L2.3 7.3l1.6-2.8 2.3.8c.5-.4 1.1-.7 1.7-.9L8.4 2zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></span><small>AJUSTES</small></button>
+    <button class="ibtn" id="bHelp"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 14.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM12 5.5a4 4 0 0 0-4 4h2.3A1.7 1.7 0 1 1 12 11.2c-.7 0-1.2.5-1.2 1.2V14h2.4v-.8A4 4 0 0 0 12 5.5z"/></svg></span><small>CONTROLES</small></button>
   </div>
 </div>
 
 <div id="garage" class="screen hidden">
   <div class="gTop">
-    <button class="btn sm" id="gBack">&lsaquo; VOLVER</button>
-    <div class="pill"><i class="coin"></i> <span id="gCoins">0</span></div>
+    <button class="btn sm" id="gBack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15.5 4.5L8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>VOLVER</button>
+    <h2 class="h2 txt">GARAJE</h2>
+    <div class="pill"><i class="coin"></i><span id="gCoins">0</span></div>
   </div>
-  <h2 class="h2 txt">GARAJE</h2>
+  <div class="tabs mode" id="gMode"></div>
   <div class="tabs" id="gTabs"></div>
-  <div class="spacer"></div>
+  <div class="spacer"><div class="drag">⟲ Arrastra para girar</div></div>
   <div class="gNav">
-    <button class="btn arrow" id="gPrev">&lsaquo;</button>
+    <button class="btn arrow" id="gPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15.5 4.5L8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="gName"><b id="gName" class="txt">RAYO</b><small id="gDesc"></small></div>
-    <button class="btn arrow" id="gNext">&rsaquo;</button>
+    <button class="btn arrow" id="gNext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M8.5 4.5L16 12l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
-  <div class="panel" id="gStats"></div>
+  <div class="panel glass" id="gStats"></div>
   <button class="btn big" id="gAct">ELEGIR</button>
 </div>
 
 <div id="pause" class="screen dim hidden">
   <h2 class="h2 txt">PAUSA</h2>
-  <button class="btn big" id="pResume">CONTINUAR</button>
-  <button class="btn" id="pRestart">REINICIAR</button>
-  <button class="btn" id="pSound">SONIDO: SÍ</button>
-  <button class="btn" id="pHelp">CONTROLES</button>
-  <button class="btn" id="pGfx">GRÁFICOS: AUTO</button>
-  <button class="btn" id="pMenu">MENÚ</button>
+  <button class="btn big play" id="pResume"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></span>CONTINUAR</button>
+  <div class="menu">
+    <button class="btn wide" id="pRestart"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H7a6 6 0 1 0 1.8-3.2L11 8H4V1l2.3 2.3A8 8 0 0 1 12 4z"/></svg></span>REINICIAR</button>
+    <button class="btn wide" id="pSettings"><span class="ic"><svg viewBox="0 0 24 24"><path d="M13.6 2l.5 2.4c.6.2 1.2.5 1.7.9l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2.2l1.8 1.6-1.6 2.8-2.3-.8c-.5.4-1.1.7-1.7.9l-.5 2.4h-3.2l-.5-2.4c-.6-.2-1.2-.5-1.7-.9l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2.2L2.3 7.3l1.6-2.8 2.3.8c.5-.4 1.1-.7 1.7-.9L8.4 2zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></span>AJUSTES</button>
+    <button class="btn wide" id="pHelp"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 14.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM12 5.5a4 4 0 0 0-4 4h2.3A1.7 1.7 0 1 1 12 11.2c-.7 0-1.2.5-1.2 1.2V14h2.4v-.8A4 4 0 0 0 12 5.5z"/></svg></span>CONTROLES</button>
+    <button class="btn wide" id="pMenu"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z"/></svg></span>MENÚ</button>
+  </div>
 </div>
 
 <div id="over" class="screen dim hidden">
-  <div class="panel card">
+  <div class="panel card" id="oCard">
     <h2 class="h2 red txt">¡CHOQUE!</h2>
     <div id="oNew" class="newrec txt hidden">¡NUEVO RÉCORD!</div>
-    <div class="oDist txt"><span id="oDist">0</span> m</div>
-    <div class="oRow">
-      <div><small>PUNTOS</small><b id="oScore">0</b></div>
+    <div class="oDist txt"><span id="oDist">0</span><small>m</small></div>
+    <div class="oScore"><span id="oScore">0</span> pts <em>· mejor <b id="oBest">0</b></em></div>
+    <div class="oGrid">
+      <div><small>TRUCOS</small><b id="oTricks">0</b></div>
+      <div><small>MEJOR COMBO</small><b id="oCombo">x1</b></div>
       <div><small>MONEDAS</small><b id="oCoins">+0</b></div>
       <div><small>ROCES</small><b id="oNear">0</b></div>
+      <div class="w2"><small>PUNTOS DE DERRAPE</small><b id="oDrift">0</b></div>
     </div>
     <div id="oMissions"></div>
   </div>
-  <button class="btn big" id="oAgain">OTRA VEZ</button>
-  <div class="row">
-    <button class="btn" id="oGarage">GARAJE</button>
-    <button class="btn" id="oMenu">MENÚ</button>
+  <button class="btn big play" id="oAgain"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H7a6 6 0 1 0 1.8-3.2L11 8H4V1l2.3 2.3A8 8 0 0 1 12 4z"/></svg></span>OTRA VEZ</button>
+  <div class="iconrow">
+    <button class="ibtn" id="oGarage"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11zm2.2 0h9.6l-1.1-3.1a.6.6 0 0 0-.6-.4H8.9a.6.6 0 0 0-.6.4z"/></svg></span><small>GARAJE</small></button>
+    <button class="ibtn" id="oMenu"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z"/></svg></span><small>MENÚ</small></button>
   </div>
 </div>
 
@@ -108,7 +122,19 @@
     <h2 class="h2 txt">RÉCORDS</h2>
     <ol id="recList" class="recs"></ol>
   </div>
-  <button class="btn" id="rBack">VOLVER</button>
+  <button class="btn" id="rBack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15.5 4.5L8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>VOLVER</button>
+</div>
+
+<div id="settings" class="screen dim hidden">
+  <div class="panel card">
+    <h2 class="h2 txt">AJUSTES</h2>
+    <button class="opt" id="sSound"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zm12.5-.8a5 5 0 0 1 0 7.6l-1.4-1.4a3 3 0 0 0 0-4.8zm2.6-2.6a8.6 8.6 0 0 1 0 12.8l-1.4-1.4a6.6 6.6 0 0 0 0-10z"/></svg></span><b>SONIDO</b><span class="val">SÍ</span></button>
+    <button class="opt" id="sMusic"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 17.5V6.2a1 1 0 0 1 .8-1l9-2A1 1 0 0 1 20 4.2v11.3a3 3 0 1 1-2-2.8V7.4l-7 1.6v8.5a3 3 0 1 1-2-2.8z"/></svg></span><b>MÚSICA</b><span class="val">SÍ</span></button>
+    <button class="opt" id="sVib"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7.5" y="3" width="9" height="18" rx="2"/><path d="M4.5 8v8M2 10v4M19.5 8v8M22 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><b>VIBRACIÓN</b><span class="val">SÍ</span></button>
+    <button class="opt cyc" id="sGfx"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zm2 2v8h14V7zM8 19h8v2H8z"/><path d="M7 13l3-3 2 2 2-3 3 4z"/></svg></span><b>CALIDAD GRÁFICA</b><span class="val">AUTO</span></button>
+    <p class="note">AUTO baja la resolución sola si el móvil va lento. BAJO quita el fondo lejano.</p>
+  </div>
+  <button class="btn" id="sBack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15.5 4.5L8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>VOLVER</button>
 </div>
 
 <div id="help" class="screen dim hidden">
@@ -116,23 +142,22 @@
     <h2 class="h2 txt">CONTROLES</h2>
     <div class="help">
       <h3>MÓVIL</h3>
-      <p><b>1 dedo:</b> arrastra &larr; &rarr; para girar alrededor del tubo</p>
+      <p><b>1 dedo:</b> desliza &larr; &rarr; para girar alrededor del tubo (cuenta el movimiento del dedo, no la zona de la pantalla)</p>
       <p><b>Toque rápido</b> o <b>desliza &uarr;</b>: saltar</p>
       <p><b>En el aire:</b> desliza &larr; &rarr; = barrel roll · &darr; = mortal · &uarr; o toque = truco especial</p>
-      <p><b>2 dedos en pantalla:</b> ¡derrape! Suelta para cobrar puntos y nitro</p>
+      <p><b>2 dedos:</b> ¡derrape! En cuanto muevas un dedo un poco a la izquierda derrapas a la izquierda; a la derecha, a la derecha. Suelta para cobrar puntos y nitro</p>
       <h3>PC</h3>
       <p><b>&larr; &rarr; / A D:</b> girar · <b>&uarr; / W / Espacio:</b> saltar</p>
       <p><b>En el aire:</b> &larr; &rarr; barrel roll · &darr; / S mortal · &uarr; / W / Espacio truco especial</p>
-      <p><b>Shift mantenido:</b> derrape · <b>Esc / P:</b> pausa</p>
+      <p><b>Shift mantenido:</b> derrape (cambia el sentido con &larr; &rarr;) · <b>Esc / P:</b> pausa</p>
       <h3>TRUCOS ESPECIALES</h3>
       <p>Coche: Trompo 360 · Moto: Superman · Bici: Tailwhip · Skate: Kickflip</p>
       <p>Aterriza limpio para sumar puntos, combo y nitro. Si aterrizas a medio truco, ¡te la pegas!</p>
     </div>
   </div>
-  <button class="btn" id="hGfx">GRÁFICOS: AUTO</button>
-  <button class="btn" id="hBack">VOLVER</button>
+  <button class="btn" id="hBack"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15.5 4.5L8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>VOLVER</button>
 </div>
 
-<script type="module" src="main.js?v=2"></script>
+<script type="module" src="main.js?v=3"></script>
 </body>
 </html>
