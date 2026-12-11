@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2f9bff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="TWIST DRIVE: conduce sin fin alrededor de una carretera-tubo en el cielo.">
+<title>TWIST DRIVE</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hTop">
+    <div class="pill"><i class="coin"></i> <span id="hCoins">0</span></div>
+    <div class="distBox">
+      <div class="dist txt"><span id="hDist">0</span><small> m</small></div>
+      <div class="spd"><span id="hSpd">0</span> km/h</div>
+      <div class="score txt"><span id="hScore">0</span> pts</div>
+    </div>
+    <button id="bPause" class="pauseBtn" aria-label="Pausa"><i></i><i></i></button>
+  </div>
+  <div id="combo" class="combo txt"></div>
+  <div id="popups"></div>
+  <div id="banner" class="banner txt"></div>
+  <div id="hint" class="hint txt hidden">&larr; Desliza para girar alrededor del tubo &rarr;</div>
+  <div id="pw" class="pw">
+    <div class="chip n hidden" id="pwN"><b>NITRO</b><i></i></div>
+    <div class="chip s hidden" id="pwS"><b>ESCUDO</b><i></i></div>
+    <div class="chip m hidden" id="pwM"><b>IMÁN</b><i></i></div>
+  </div>
+</div>
+<div id="flash"></div>
+<div id="toast" class="toast txt"></div>
+
+<div id="title" class="screen">
+  <div class="logo"><span class="l1">TWIST</span><span class="l2">DRIVE</span></div>
+  <div class="bestRow txt">Récord: <b id="tBest">0</b> pts &nbsp;·&nbsp; <i class="coin"></i> <b id="tCoins">0</b></div>
+  <div class="spacer"></div>
+  <div class="panel" id="tMissions"></div>
+  <button class="btn big" id="bPlay">JUGAR</button>
+  <div class="row">
+    <button class="btn" id="bGarage">GARAJE</button>
+    <button class="btn" id="bRecords">RÉCORDS</button>
+    <button class="btn" id="bSound">SONIDO: SÍ</button>
+  </div>
+</div>
+
+<div id="garage" class="screen hidden">
+  <div class="gTop">
+    <button class="btn sm" id="gBack">&lsaquo; VOLVER</button>
+    <div class="pill"><i class="coin"></i> <span id="gCoins">0</span></div>
+  </div>
+  <h2 class="h2 txt">GARAJE</h2>
+  <div class="spacer"></div>
+  <div class="gNav">
+    <button class="btn arrow" id="gPrev">&lsaquo;</button>
+    <div class="gName"><b id="gName" class="txt">RAYO</b><small id="gDesc"></small></div>
+    <button class="btn arrow" id="gNext">&rsaquo;</button>
+  </div>
+  <div class="panel" id="gStats"></div>
+  <button class="btn big" id="gAct">ELEGIR</button>
+</div>
+
+<div id="pause" class="screen dim hidden">
+  <h2 class="h2 txt">PAUSA</h2>
+  <button class="btn big" id="pResume">CONTINUAR</button>
+  <button class="btn" id="pRestart">REINICIAR</button>
+  <button class="btn" id="pSound">SONIDO: SÍ</button>
+  <button class="btn" id="pMenu">MENÚ</button>
+</div>
+
+<div id="over" class="screen dim hidden">
+  <div class="panel card">
+    <h2 class="h2 red txt">¡CHOQUE!</h2>
+    <div id="oNew" class="newrec txt hidden">¡NUEVO RÉCORD!</div>
+    <div class="oDist txt"><span id="oDist">0</span> m</div>
+    <div class="oRow">
+      <div><small>PUNTOS</small><b id="oScore">0</b></div>
+      <div><small>MONEDAS</small><b id="oCoins">+0</b></div>
+      <div><small>ROCES</small><b id="oNear">0</b></div>
+    </div>
+    <div id="oMissions"></div>
+  </div>
+  <button class="btn big" id="oAgain">OTRA VEZ</button>
+  <div class="row">
+    <button class="btn" id="oGarage">GARAJE</button>
+    <button class="btn" id="oMenu">MENÚ</button>
+  </div>
+</div>
+
+<div id="records" class="screen dim hidden">
+  <div class="panel card">
+    <h2 class="h2 txt">RÉCORDS</h2>
+    <ol id="recList" class="recs"></ol>
+  </div>
+  <button class="btn" id="rBack">VOLVER</button>
+</div>
+
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
