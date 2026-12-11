@@ -116,6 +116,11 @@
   /** Reinicia efectos de un intento (conserva la trayectoria anterior como guía) */
   R.resetAttempt = function () {
     R.idleT = 0;
+    if (R.fx) {
+      R.fx.cupSee = 0;
+      R.fx.catchT = null;
+      R.fx.wasInside = false;
+    }
     const f = R.fx;
     R.tfx = BC.FX ? BC.FX.state() : null;
     if (f.shot.length > 4) f.ghost = f.shot;
@@ -730,6 +735,23 @@
       if (BC.Art.setCupWorld) BC.Art.setCupWorld(R.worldIdx || 0);
       const face = cupFace(sim, y0);
       face.creature = true;
+      if (back) {
+        // Frontal translúcido cuando la pelota está entrando o dentro, para ver si entra
+        const b = sim.ball;
+        const dtc = Math.max(0, Math.min(0.1, R.time - (f.seeT || R.time)));
+        f.seeT = R.time;
+        const inside = b.y > y0 - 2 && b.y < y1 + 4 && Math.abs(b.x - inn.x) < inn.half + 2;
+        const near = sim.state === 'flying' && Math.abs(b.x - inn.x) < inn.half + T + 70 && b.y > y0 - 110 && b.y < y1 && (b.vy > -200 || inside);
+        const target = sim.state !== 'aim' && (near || inside) ? 1 : 0;
+        f.cupSee = (f.cupSee || 0) + (target - (f.cupSee || 0)) * Math.min(1, dtc * (target ? 10 : 3));
+        if (sim.state === 'aim') f.cupSee = 0;
+        // Al entrar la pelota el habitante la «atrapa»
+        if (inside && !f.wasInside && sim.state !== 'aim') f.catchT = R.time;
+        f.wasInside = inside;
+      }
+      face.see = f.cupSee || 0;
+      face.catchK = f.catchT != null ? Math.max(0, 1 - (R.time - f.catchT) / 0.55) : 0;
+      if (face.catchK > 0 && face.mood === 'idle') face.mood = 'wow';
       if (back) {
         BC.Art.drawCupBack(ctx, cup, f.cupGlow, f.cupColor, R.time, sim.state === 'aim');
         if (BC.Cups) BC.Cups.drawCreature(ctx, cup, R.time, face, R.worldIdx || 0);

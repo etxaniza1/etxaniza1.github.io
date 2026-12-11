@@ -1715,6 +1715,9 @@
     }
     const pat = useWorld ? W.drips : CS.pattern;
     if (pat === 'honey' || pat === 'ice') cupBelow(ctx, pat, x0, x1, y1, t);
+    // Translúcido mientras la pelota entra (para ver si entra)
+    const see = face && face.see ? face.see : 0;
+    ctx.globalAlpha = 1 - see * 0.62;
     const glowCol = useWorld ? W.glow : CS.glow;
     if (glowCol) {
       ctx.shadowColor = glowCol;
@@ -1765,6 +1768,14 @@
     ctx.shadowBlur = 0;
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (see > 0.02) {
+      // Contorno claro para que se siga viendo la forma de la copa
+      shape();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * see).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     // Borde (labio) de la copa
     const lip = useWorld ? W.lip : CS.edge;
     const lipHi = useWorld ? W.lipHi : '#ffffff';
@@ -1786,6 +1797,7 @@
     const mx = inn.x;
     const my = y0 + inn.depth * 0.6;
     const mr = Math.min(17, inn.half * 0.4 + 4);
+    ctx.globalAlpha = 1 - see * 0.35;
     ctx.fillStyle = lit || '#ffffff';
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
@@ -1798,6 +1810,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(required), mx, my + 1);
+    ctx.globalAlpha = 1;
     // Destello
     const k = (t * 0.8) % 3;
     if (k < 1) {

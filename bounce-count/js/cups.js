@@ -1118,7 +1118,9 @@
       st.last = t;
       const target = riseTarget(face, t);
       st.rise += (target - st.rise) * Math.min(1, dt * (face.mood === 'happy' ? 18 : 7));
-      const cy = cup.mouth.y - 19 * s - st.rise * s;
+      // Al entrar la pelota, se agacha un instante como si la atrapara
+      const ck = face.catchK || 0;
+      const cy = cup.mouth.y - 19 * s - st.rise * s + Math.sin(ck * Math.PI) * 12 * s;
       ctx.save();
       // El habitante solo asoma por la boca: lo que queda dentro lo tapa el frontal
       ctx.beginPath();
