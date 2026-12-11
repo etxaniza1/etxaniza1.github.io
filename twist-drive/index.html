@@ -9,7 +9,7 @@
 <meta name="description" content="TWIST DRIVE: conduce sin fin alrededor de una carretera-tubo en el cielo.">
 <title>TWIST DRIVE</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -172,7 +172,7 @@
     <p>Mismo tubo y mismo mundo. Tu rival gira a tu alrededor y cada roce o truco le lanza escombros.</p>
     <div class="row"><button class="btn sm pink" id="dVsOnline">ONLINE</button><button class="btn sm" id="dVsLocal">MISMO MÓVIL</button><button class="btn sm gold" id="dDaily">RETO DIARIO</button></div>
     <div class="dGhost" id="dGhostInfo"></div>
-    <div class="rmJoin sm"><input id="dGhostCode" placeholder="Código de fantasma de un amigo" autocomplete="off" spellcheck="false"><button class="btn sm" id="dGhostLoad">CARGAR</button></div>
+    <div class="rmJoin sm"><button class="btn sm" id="dGhostLoad">PEGAR FANTASMA DE UN AMIGO</button></div>
   </div>
   <div class="panel dset">
     <button class="opt cyc" id="dFace"><b>PANTALLA DIVIDIDA</b><span class="val">CARA A CARA</span></button>
@@ -187,10 +187,13 @@
   <div class="panel card">
     <h2 class="h2 txt" id="rmTitle">ONLINE</h2>
     <div class="rmDesc" id="rmDesc"></div>
+    <div class="duoNote">TWIST DRIVE es un juego gratuito. Las salas solo conectan a dos jugadores: no pide datos personales, contraseñas ni pagos.</div>
     <div id="rmChoose" class="rmBox">
       <button class="btn big" id="rmCreate">CREAR SALA</button>
       <div class="rmOr">o únete con el código de tu amigo</div>
-      <div class="rmJoin"><input id="rmCode" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" id="rmJoinB">UNIRSE</button></div>
+      <div class="rmSlots txt" id="rmSlots" aria-label="Código de sala"><span>·</span><span>·</span><span>·</span><span>·</span></div>
+      <div class="rmKeys" id="rmKeys"></div>
+      <div class="row"><button class="btn sm" id="rmDel">BORRAR</button><button class="btn" id="rmJoinB">UNIRSE</button></div>
     </div>
     <div id="rmWait" class="rmBox hidden">
       <small class="rmLbl">CÓDIGO DE SALA</small>
@@ -219,6 +222,6 @@
 
 <div id="duohud" class="hidden"></div>
 
-<script type="module" src="main.js?v=6"></script>
+<script type="module" src="main.js?v=7"></script>
 </body>
 </html>

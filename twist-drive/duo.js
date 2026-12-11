@@ -1,6 +1,6 @@
 // TWIST DUO: BIFURCACIÓN (cooperativo) y CARRERA FANTASMA (versus online/local + reto diario con fantasma)
 import * as THREE from 'three';
-import { Net, cleanCode } from './net.js?v=6';
+import { Net, cleanCode, CODE_CH } from './net.js?v=7';
 
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -871,15 +871,32 @@ function loadGhostCode(code, silent) {
   if (!A.CARS.some(c => c.id === g.meta.c)) g.meta.c = 'rayo';
   friendGhost = g; refreshMenu(); A.toast('¡Fantasma cargado: ' + g.meta.m + ' m!'); return true;
 }
+// El fantasma se comparte como texto (código del juego), no como enlace con una cadena larga en la URL.
+const ghostText = mg => 'Juego TWIST DRIVE · Reto diario: ¡supera mi fantasma (' + mg.dist + ' m)! Copia este código y, en TWIST DUO, pulsa PEGAR FANTASMA DE UN AMIGO:\n' + mg.code;
 async function shareGhost() {
   const mg = myGhost(); if (!mg) return;
-  const url = location.origin + location.pathname + '?ghost=' + mg.code;
-  let done = false;
-  try { if (navigator.share) { await navigator.share({ title: 'TWIST DRIVE · Reto diario', text: '¡Supera mi fantasma: ' + mg.dist + ' m en TWIST DRIVE!', url }); done = true; } } catch (e) { }
-  if (!done) { try { await navigator.clipboard.writeText(url); A.toast('Enlace copiado: pásaselo a tus amigos'); } catch (e) { } }
-  const box = $('#doMsg'); box.textContent = 'Enlace de tu fantasma (' + mg.dist + ' m):';
-  const inp = document.createElement('input'); inp.readOnly = true; inp.value = url; inp.addEventListener('focus', () => inp.select()); box.appendChild(inp);
+  const text = ghostText(mg); let done = false;
+  try { if (navigator.share) { await navigator.share({ title: 'TWIST DRIVE · Reto diario', text }); done = true; } } catch (e) { }
+  if (!done) { try { await navigator.clipboard.writeText(text); A.toast('Fantasma copiado: pásaselo a tus amigos'); } catch (e) { } }
+  const box = $('#doMsg'); box.textContent = 'Código de tu fantasma (' + mg.dist + ' m), para pegar en TWIST DUO:';
+  const code = document.createElement('div'); code.className = 'ghostCode'; code.textContent = mg.code; box.appendChild(code);
 }
+async function pasteGhost() {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch (e) { A.toast('No se pudo leer el portapapeles. Copia antes el código del fantasma.'); return; }
+  const m = (t || '').match(/TD1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);
+  if (!m) { A.toast('El portapapeles no tiene un fantasma de TWIST DRIVE'); return; }
+  loadGhostCode(m[0]);
+}
+
+// Código de sala con botones de letras (sin casilla de texto)
+let typedCode = '';
+function renderSlots() { const el = $('#rmSlots'); [...el.children].forEach((c, i) => { c.textContent = typedCode[i] || '·'; }); }
+function buildKeys() {
+  const box = $('#rmKeys'); if (box.children.length) return;
+  for (const ch of CODE_CH) { const b = document.createElement('button'); b.className = 'kbtn'; b.textContent = ch; b.addEventListener('click', e => { e.stopPropagation(); A.audioInit(); sfx('click'); if (typedCode.length < 4) typedCode += ch; renderSlots(); }); box.appendChild(b); }
+}
+function resetCode() { typedCode = ''; buildKeys(); renderSlots(); }
 
 // ---------------------------------------------------------------- salas online
 function status(t, cls) { const el = $('#rmStatus'); el.textContent = t || ''; el.className = 'rmStatus' + (cls ? ' ' + cls : ''); }
@@ -898,6 +915,7 @@ function openRoom(kind) {
   $('#rmTitle').textContent = KIND[kind] + ' ONLINE';
   $('#rmDesc').textContent = kind === 'coop' ? 'Cooperativo: cada uno en su móvil, una rama para cada uno.' : 'Versus: el mismo tubo para los dos. ¡El primero que choca pierde!';
   $('#rmChoose').classList.remove('hidden'); $('#rmWait').classList.add('hidden'); $('#rmStart').classList.add('hidden'); $('#rmPeers').textContent = ''; $('#rmCodeBig').textContent = '····'; status('');
+  resetCode();
   A.showScreen('room');
 }
 function createRoom() {
@@ -973,10 +991,8 @@ function bindUI() {
   on('dP2', () => { const o = A.save.owned, q = p2(); dsave.p2car = o[(o.indexOf(q.car) + 1) % o.length]; dpersist(); refreshMenu(); });
   on('dP2c', () => { const o = A.save.chars, q = p2(); dsave.p2char = o[(o.indexOf(q.char) + 1) % o.length]; dpersist(); refreshMenu(); });
   on('dBack', () => { closeNet(); A.goTitle(); });
-  on('dGhostLoad', () => loadGhostCode($('#dGhostCode').value));
-  on('rmCreate', createRoom); on('rmJoinB', () => joinRoom($('#rmCode').value));
-  $('#rmCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#rmCode').value); });
-  $('#rmCode').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
+  on('dGhostLoad', pasteGhost);
+  on('rmCreate', createRoom); on('rmJoinB', () => joinRoom(typedCode)); on('rmDel', () => { typedCode = typedCode.slice(0, -1); renderSlots(); });
   on('rmCopy', async () => { try { await navigator.clipboard.writeText($('#rmCodeBig').textContent); A.toast('Código copiado'); } catch (e) { A.toast('Código: ' + $('#rmCodeBig').textContent); } });
   on('rmStart', hostStart); on('rmBack', () => { closeNet(); refreshMenu(); A.showScreen('duo'); });
   on('doAgain', again); on('doMenu', () => { closeNet(); backToMenu(); }); on('doShare', shareGhost);

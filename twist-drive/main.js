@@ -1609,7 +1609,7 @@ function duoAPI() {
 }
 function openDuo(ghost) {
   audioInit();
-  if (!DUO.p) DUO.p = import('./duo.js?v=6').then(m => { m.init(duoAPI()); DUO.m = m; window.TD.duo = m.TEST; return m; });
+  if (!DUO.p) DUO.p = import('./duo.js?v=7').then(m => { m.init(duoAPI()); DUO.m = m; window.TD.duo = m.TEST; return m; });
   return DUO.p.then(m => m.open(ghost)).catch(e => { console.error(e); toast('No se pudo cargar TWIST DUO'); DUO.p = null; });
 }
 
