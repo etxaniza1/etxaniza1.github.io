@@ -160,13 +160,60 @@
     ell(ctx, x + gap, y, 4.5 * s, 3 * s, col || 'rgba(255,110,130,0.4)');
   }
 
+  // ───────────── piezas de cuerpo ─────────────
+  /** Brazo redondeado desde el hombro hasta la mano sobre el borde */
+  function arm(ctx, x0, y0, x1, y1, w, col) {
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2 + (x1 > x0 ? 4 : -4) * (w / 8), (y0 + y1) / 2 + w * 0.4, x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+  /** Torso con sombreado lateral */
+  function torso(ctx, x, y, rx, ry, col, shade) {
+    ell(ctx, x, y, rx, ry, col);
+    const g = ctx.createLinearGradient(x - rx, 0, x + rx, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.65, 'rgba(0,0,0,0)');
+    g.addColorStop(1, shade || 'rgba(0,0,0,0.18)');
+    ell(ctx, x, y, rx, ry, g);
+  }
+  /** Brazos hasta las manitas del borde (posición fija de las manos) */
+  let curMood = 'idle';
+  function armsToRim(ctx, x, sy, y0, s, hx, w, col) {
+    for (const sx of [-1, 1]) {
+      if (curMood === 'happy') {
+        // Brazos arriba celebrando
+        arm(ctx, x + sx * 13 * s, sy, x + sx * 30 * s, sy - 30 * s, w * s, col);
+        circ(ctx, x + sx * 30 * s, sy - 30 * s, w * 0.75 * s, col);
+      } else arm(ctx, x + sx * 13 * s, sy, x + sx * hx * s, y0 + 1 * s, w * s, col);
+    }
+  }
+
   // ───────────── habitantes ─────────────
   // draw(ctx, cx, cy, s, t, face): cy = centro de la cabeza. front(): manitas sobre el borde.
   const CREATURES = {
     // Pradera: conejito
     bunny: {
-      body: '#efe9e4',
-      belly: '#ffffff',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Colita
+        circ(ctx, x + 19 * s, fb - 18 * s, 7 * s, '#ffffff');
+        // Patas traseras grandes
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 13 * s, fb - 10 * s, 10 * s, 13 * s, '#efe9e4');
+          ell(ctx, x + sx * 15 * s, fb, 13 * s, 5.5 * s, '#f6f2ee');
+          for (let k = 0; k < 3; k++) circ(ctx, x + sx * (9 + k * 4.5) * s, fb + 2 * s, 1.6 * s, '#ffb3c1');
+        }
+        torso(ctx, x, y + 44 * s, 19 * s, 31 * s, '#f1ece7');
+        ell(ctx, x, y + 50 * s, 12 * s, 22 * s, '#ffffff');
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 26 * s, y0, s, 17, 9, '#efe9e4');
+        else for (const sx of [-1, 1]) ell(ctx, x + sx * 10 * s, y + 42 * s, 5 * s, 9 * s, '#efe9e4', sx * 0.3);
+      },
       draw(ctx, x, y, s, t, f) {
         const tw = Math.max(0, Math.sin(t * 1.3)) > 0.97 ? Math.sin(t * 40) * 0.12 : 0;
         for (const sx of [-1, 1]) {
@@ -197,19 +244,49 @@
     },
     // Desierto: serpiente de encantador que se mece
     snake: {
+      lower(ctx, x, y, s, t, f) {
+        // Enroscada en el fondo de la cesta, con la cola asomando
+        const fb = y + 84 * s;
+        for (let k = 2; k >= 0; k--) {
+          const cy = fb - k * 11 * s;
+          const rx = (30 - k * 5) * s;
+          ell(ctx, x, cy, rx, 8 * s, k % 2 ? '#3aa35a' : '#45b866');
+          ctx.strokeStyle = 'rgba(242,215,107,0.9)';
+          ctx.lineWidth = 2.5 * s;
+          ctx.setLineDash([3 * s, 6 * s]);
+          ctx.beginPath();
+          ctx.ellipse(x, cy - 2 * s, rx * 0.8, 4 * s, 0, Math.PI * 1.05, Math.PI * 1.95);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.strokeStyle = '#3aa35a';
+        ctx.lineWidth = 6 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x + 28 * s, fb);
+        ctx.quadraticCurveTo(x + 40 * s, fb - 6 * s, x + 36 * s + Math.sin(t * 3) * 3 * s, fb - 14 * s);
+        ctx.stroke();
+      },
       draw(ctx, x, y, s, t, f) {
         const sw = Math.sin(t * 1.6) * 7 * s * (f.mood === 'sleepy' ? 0.2 : 1);
+        // Cuello que sale de las vueltas del fondo
         ctx.save();
         ctx.lineCap = 'round';
         ctx.strokeStyle = '#3aa35a';
         ctx.lineWidth = 15 * s;
         ctx.beginPath();
-        ctx.moveTo(x, y + 44 * s);
-        ctx.bezierCurveTo(x - 14 * s, y + 30 * s, x + 14 * s + sw, y + 18 * s, x + sw, y + 4 * s);
+        ctx.moveTo(x - 8 * s, y + 64 * s);
+        ctx.bezierCurveTo(x - 18 * s, y + 40 * s, x + 14 * s + sw, y + 20 * s, x + sw, y + 4 * s);
         ctx.stroke();
         ctx.strokeStyle = '#f2d76b';
-        ctx.lineWidth = 5 * s;
-        ctx.setLineDash([3 * s, 6 * s]);
+        ctx.lineWidth = 6 * s;
+        ctx.beginPath();
+        ctx.moveTo(x - 8 * s, y + 64 * s);
+        ctx.bezierCurveTo(x - 18 * s, y + 40 * s, x + 14 * s + sw, y + 20 * s, x + sw, y + 4 * s);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(30,110,50,0.6)';
+        ctx.lineWidth = 2 * s;
+        ctx.setLineDash([2 * s, 7 * s]);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
@@ -236,15 +313,44 @@
     },
     // Costa: tortuguita
     turtle: {
-      body: '#8cd18a',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 84 * s;
+        // De pie sobre la arena del cubo: patas, plastrón y caparazón a la espalda
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 14 * s, fb - 4 * s, 8 * s, 10 * s, '#8cd18a');
+          ell(ctx, x + sx * 16 * s, fb + 2 * s, 9 * s, 4 * s, '#7ac078');
+        }
+        ell(ctx, x, y + 48 * s, 28 * s, 30 * s, '#5a8a3a');
+        ctx.strokeStyle = '#3f6a28';
+        ctx.lineWidth = 2 * s;
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.arc(x + sx * 24 * s, y + 48 * s, 6 * s, 0, TAU);
+          ctx.stroke();
+        }
+        ell(ctx, x, y + 50 * s, 19 * s, 25 * s, '#e8d68a');
+        ctx.strokeStyle = 'rgba(150,120,40,0.6)';
+        ctx.lineWidth = 1.5 * s;
+        for (const dy of [36, 48, 60]) {
+          ctx.beginPath();
+          ctx.moveTo(x - 16 * s, y + dy * s);
+          ctx.lineTo(x + 16 * s, y + dy * s);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(x, y + 27 * s);
+        ctx.lineTo(x, y + 74 * s);
+        ctx.stroke();
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 30 * s, y0, s, 22, 8, '#8cd18a');
+      },
       draw(ctx, x, y, s, t, f) {
-        // Caparazón detrás
-        ell(ctx, x, y + 16 * s, 30 * s, 18 * s, '#5a8a3a');
+        // Borde del caparazón alrededor del cuello
+        ell(ctx, x, y + 20 * s, 26 * s, 9 * s, '#5a8a3a');
         ctx.strokeStyle = '#3f6a28';
         ctx.lineWidth = 2 * s;
         for (const dx of [-14, 0, 14]) {
           ctx.beginPath();
-          ctx.ellipse(x + dx * s, y + 12 * s, 7 * s, 6 * s, 0, 0, TAU);
+          ctx.ellipse(x + dx * s, y + 18 * s, 6 * s, 4 * s, 0, 0, TAU);
           ctx.stroke();
         }
         // Cabeza que se estira
@@ -270,8 +376,22 @@
     },
     // Ciudad: mapache con la tapa de la papelera de sombrero
     raccoon: {
-      body: '#8a909c',
-      belly: '#d8dbe2',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Cola de anillos enroscada
+        ctx.save();
+        ctx.translate(x + 22 * s, fb - 16 * s);
+        ctx.rotate(-0.9 + Math.sin(t * 2) * 0.12);
+        for (let k = 0; k < 6; k++) ell(ctx, k * 6 * s, -k * 1.5 * s, 8 * s, 7 * s, k % 2 ? '#2b2d36' : '#9aa0ad');
+        ctx.restore();
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 11 * s, fb - 8 * s, 8 * s, 12 * s, '#7a7f8c');
+          ell(ctx, x + sx * 12 * s, fb + 1 * s, 9 * s, 4.5 * s, '#2b2d36');
+        }
+        torso(ctx, x, y + 44 * s, 20 * s, 30 * s, '#8f95a2');
+        ell(ctx, x, y + 50 * s, 12 * s, 21 * s, '#dfe2e8');
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 26 * s, y0, s, 18, 9, '#5d616e');
+      },
       draw(ctx, x, y, s, t, f) {
         for (const sx of [-1, 1]) {
           ell(ctx, x + sx * 17 * s, y - 15 * s, 7 * s, 8 * s, '#7a7f8c', sx * 0.4);
@@ -311,7 +431,36 @@
     },
     // Fábrica: robotito
     robot: {
-      body: '#8d97a8',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Cuello de muelle
+        ctx.strokeStyle = '#5d6372';
+        ctx.lineWidth = 2.5 * s;
+        ctx.beginPath();
+        for (let k = 0; k <= 6; k++) ctx.lineTo(x + (k % 2 ? 6 : -6) * s, y + (20 + k * 2.5) * s);
+        ctx.stroke();
+        // Orugas
+        ctx.fillStyle = '#3a3f4a';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 28 * s, fb - 12 * s, 56 * s, 14 * s, 7 * s) : ctx.rect(x - 28 * s, fb - 12 * s, 56 * s, 14 * s);
+        ctx.fill();
+        for (let k = -2; k <= 2; k++) circ(ctx, x + k * 10 * s, fb - 5 * s, 3.5 * s, '#8d97a8');
+        // Torso con panel de luces
+        ctx.fillStyle = vg(ctx, y + 34 * s, y + 76 * s, ['#d6dde8', '#8d97a8']);
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x - 21 * s, y + 34 * s, 42 * s, 42 * s, 8 * s) : ctx.rect(x - 21 * s, y + 34 * s, 42 * s, 42 * s);
+        ctx.fill();
+        ctx.fillStyle = '#2a3140';
+        ctx.fillRect(x - 13 * s, y + 42 * s, 26 * s, 16 * s);
+        for (let k = 0; k < 3; k++) {
+          const on = 0.5 + 0.5 * Math.sin(t * 3 + k * 2);
+          circ(ctx, x + (k - 1) * 8 * s, y + 50 * s, 2.6 * s, ['rgba(255,90,90,', 'rgba(255,210,60,', 'rgba(90,255,150,'][k] + (0.4 + on * 0.6).toFixed(2) + ')');
+        }
+        ctx.fillStyle = '#5d6372';
+        ctx.fillRect(x - 4 * s, y + 76 * s, 8 * s, fb - 12 * s - y - 76 * s);
+        // Brazos articulados hasta las pinzas del borde
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 40 * s, y0, s, 20, 5, '#7d8696');
+      },
       draw(ctx, x, y, s, t, f) {
         ctx.strokeStyle = '#5d6372';
         ctx.lineWidth = 2.5 * s;
@@ -376,8 +525,17 @@
     },
     // Hielo: pingüino
     penguin: {
-      body: '#1f2638',
-      belly: '#ffffff',
+      keepFront: true,
+      lower(ctx, x, y, s, t, f) {
+        const fb = y + 86 * s;
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 10 * s, fb, 10 * s, 4.5 * s, '#ffb23a', sx * 0.15);
+        torso(ctx, x, y + 46 * s, 24 * s, 38 * s, '#1f2638', 'rgba(0,0,0,0.3)');
+        ell(ctx, x, y + 50 * s, 17 * s, 31 * s, '#ffffff');
+        // Bufanda
+        ctx.fillStyle = '#e84a5f';
+        ctx.fillRect(x - 18 * s, y + 14 * s, 36 * s, 7 * s);
+        ctx.fillRect(x + 6 * s, y + 18 * s, 7 * s, 18 * s);
+      },
       draw(ctx, x, y, s, t, f) {
         ell(ctx, x, y + 6 * s, 26 * s, 26 * s, '#1f2638');
         ell(ctx, x, y + 2 * s, 19 * s, 17 * s, '#ffffff');
@@ -421,7 +579,29 @@
     },
     // Espacio: extraterrestre de tres ojos
     alien: {
-      body: '#6ad04f',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Tres patitas
+        for (const dx of [-12, 0, 12]) {
+          ctx.strokeStyle = '#5cc046';
+          ctx.lineWidth = 6 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x + dx * 0.6 * s, y + 70 * s);
+          ctx.lineTo(x + dx * s, fb - 2 * s);
+          ctx.stroke();
+          ell(ctx, x + dx * s, fb, 6 * s, 3.5 * s, '#4aa838');
+        }
+        // Traje espacial con cinturón
+        torso(ctx, x, y + 46 * s, 18 * s, 28 * s, '#c8cfff', 'rgba(40,30,90,0.3)');
+        ctx.fillStyle = '#7b5cff';
+        ctx.fillRect(x - 18 * s, y + 52 * s, 36 * s, 6 * s);
+        circ(ctx, x, y + 55 * s, 4 * s, '#ffde59');
+        ctx.fillStyle = 'rgba(123,92,255,0.6)';
+        ctx.fillRect(x - 3 * s, y + 22 * s, 6 * s, 30 * s);
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 30 * s, y0, s, 20, 6, '#7be05a');
+        for (const sx of [-1, 1]) if (f.mood !== 'sad' && f.mood !== 'sleepy' && f.mood !== 'happy') for (let k = -1; k <= 1; k++) circ(ctx, x + sx * 20 * s + k * 3 * s, y0 + 1 * s, 2.2 * s, '#7be05a');
+      },
       draw(ctx, x, y, s, t, f) {
         for (const sx of [-1, 1]) {
           const w = Math.sin(t * 2.6 + sx) * 3 * s;
@@ -444,8 +624,18 @@
     },
     // Jungla: rana de ojos rojos
     frog: {
-      body: '#43b552',
-      belly: '#d8f7b0',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Sentada: muslos plegados y pies palmeados
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 18 * s, fb - 14 * s, 13 * s, 16 * s, '#3eb04c', sx * 0.4);
+          ell(ctx, x + sx * 22 * s, fb, 14 * s, 4.5 * s, '#4cc45a');
+          for (let k = 0; k < 3; k++) circ(ctx, x + sx * (14 + k * 7) * s, fb + 2 * s, 2.4 * s, '#ff9a3a');
+        }
+        torso(ctx, x, y + 46 * s, 22 * s, 32 * s, '#43b552');
+        ell(ctx, x, y + 50 * s, 15 * s, 25 * s, '#d8f7b0');
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 30 * s, y0, s, 20, 7, '#3eb04c');
+      },
       draw(ctx, x, y, s, t, f) {
         const thr = 1 + Math.sin(t * 5) * 0.06;
         ell(ctx, x, y + 2 * s, 28 * s, 18 * s, '#4cc45a');
@@ -483,7 +673,29 @@
     },
     // Cielo: pollito en su nido
     chick: {
-      body: '#ffcc33',
+      lower(ctx, x, y, s, t, f) {
+        const fb = y + 86 * s;
+        // Cuerpo redondo saliendo de su cascarón
+        torso(ctx, x, y + 44 * s, 24 * s, 30 * s, '#ffd84a', 'rgba(200,120,0,0.25)');
+        for (const sx of [-1, 1]) {
+          ctx.strokeStyle = '#ff9a2a';
+          ctx.lineWidth = 3 * s;
+          ctx.beginPath();
+          ctx.moveTo(x + sx * 9 * s, y + 70 * s);
+          ctx.lineTo(x + sx * 10 * s, fb - 16 * s);
+          ctx.stroke();
+        }
+        // Medio cascarón con borde en zigzag
+        ctx.fillStyle = vg(ctx, fb - 26 * s, fb, ['#fffdf4', '#e8dcc0']);
+        ctx.beginPath();
+        ctx.moveTo(x - 30 * s, fb - 18 * s);
+        for (let k = 0; k <= 10; k++) ctx.lineTo(x - 30 * s + k * 6 * s, fb - (k % 2 ? 26 : 18) * s);
+        ctx.quadraticCurveTo(x + 32 * s, fb + 4 * s, x, fb + 4 * s);
+        ctx.quadraticCurveTo(x - 32 * s, fb + 4 * s, x - 30 * s, fb - 18 * s);
+        ctx.fill();
+        circ(ctx, x - 14 * s, fb - 8 * s, 2.5 * s, 'rgba(150,180,220,0.5)');
+        circ(ctx, x + 12 * s, fb - 4 * s, 2 * s, 'rgba(150,180,220,0.5)');
+      },
       draw(ctx, x, y, s, t, f) {
         ell(ctx, x, y + 4 * s, 23 * s, 21 * s, '#ffd84a');
         ell(ctx, x - 6 * s, y - 6 * s, 9 * s, 6 * s, 'rgba(255,255,255,0.35)', -0.4);
@@ -521,6 +733,37 @@
     },
     // Arcade: bichito de píxeles
     pixel: {
+      lower(ctx, x, y, s, t, f) {
+        // Cuerpo de píxeles con patitas que caminan
+        const P = 4 * s;
+        const hue = f.mood === 'happy' ? (t * 300) % 360 : 300;
+        const ox = x - 4 * P;
+        const top = y + 4 * P;
+        for (let j = 0; j < 12; j++) {
+          for (let i = 0; i < 8; i++) {
+            ctx.fillStyle = 'hsl(' + hue + ',80%,' + (i === 0 || i === 7 ? 48 : 56) + '%)';
+            ctx.fillRect(ox + i * P, top + j * P, P + 0.5, P + 0.5);
+          }
+        }
+        ctx.fillStyle = 'hsl(' + hue + ',90%,74%)';
+        ctx.fillRect(ox + 2 * P, top + 2 * P, 4 * P, 8 * P);
+        ctx.fillStyle = 'hsl(' + ((hue + 180) % 360) + ',90%,60%)';
+        ctx.fillRect(ox + 3 * P, top + 4 * P, 2 * P, P);
+        ctx.fillRect(ox + 3 * P, top + 7 * P, 2 * P, P);
+        // Brazos de píxeles (arriba si está contento)
+        ctx.fillStyle = 'hsl(' + hue + ',80%,50%)';
+        const up = f.mood === 'happy' ? Math.floor(t * 8) % 2 : 0;
+        for (const sx of [-1, 1]) {
+          const ax = sx < 0 ? ox - 2 * P : ox + 8 * P;
+          if (f.mood === 'happy') {
+            ctx.fillRect(ax, top - (2 + up) * P, 2 * P, 4 * P);
+          } else ctx.fillRect(ax, top + 2 * P, 2 * P, 4 * P);
+        }
+        const step = Math.floor(t * 6) % 2;
+        ctx.fillStyle = 'hsl(' + hue + ',80%,40%)';
+        ctx.fillRect(ox + P * (1 + step), top + 12 * P, 2 * P, 2 * P);
+        ctx.fillRect(ox + P * (5 - step), top + 12 * P, 2 * P, 2 * P);
+      },
       draw(ctx, x, y, s, t, f) {
         const P = 4 * s;
         const art = [
@@ -569,8 +812,35 @@
     },
     // Mina: topo minero con casco y linterna
     mole: {
-      body: '#5e4032',
-      belly: '#c79a7e',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Pico apoyado y montón de pepitas de oro
+        ctx.strokeStyle = '#8a5a30';
+        ctx.lineWidth = 3.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(x - 30 * s, fb);
+        ctx.lineTo(x - 18 * s, y + 30 * s);
+        ctx.stroke();
+        ctx.strokeStyle = '#9aa0ad';
+        ctx.lineWidth = 4 * s;
+        ctx.beginPath();
+        ctx.moveTo(x - 30 * s, y + 34 * s);
+        ctx.quadraticCurveTo(x - 18 * s, y + 24 * s, x - 6 * s, y + 32 * s);
+        ctx.stroke();
+        for (const [dx, dy, r] of [[18, -3, 6], [26, -1, 5], [22, -9, 4.5], [30, -6, 3.5]]) {
+          circ(ctx, x + dx * s, fb + dy * s, r * s, '#f2b233');
+          circ(ctx, x + dx * s - r * 0.3 * s, fb + dy * s - r * 0.3 * s, r * 0.35 * s, '#fff1a8');
+        }
+        for (const sx of [-1, 1]) ell(ctx, x + sx * 11 * s, fb, 10 * s, 5 * s, '#e8b8a0');
+        torso(ctx, x, y + 44 * s, 22 * s, 32 * s, '#6b4a3a');
+        ell(ctx, x, y + 50 * s, 14 * s, 24 * s, '#c79a7e');
+        // Peto de minero
+        ctx.fillStyle = '#3a5a8a';
+        ctx.fillRect(x - 14 * s, y + 52 * s, 28 * s, 22 * s);
+        ctx.fillRect(x - 12 * s, y + 30 * s, 4 * s, 24 * s);
+        ctx.fillRect(x + 8 * s, y + 30 * s, 4 * s, 24 * s);
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 28 * s, y0, s, 18, 9, '#6b4a3a');
+      },
       draw(ctx, x, y, s, t, f) {
         ell(ctx, x, y + 2 * s, 25 * s, 22 * s, '#6b4a3a');
         ell(ctx, x, y + 9 * s, 14 * s, 9 * s, '#c79a7e');
@@ -609,6 +879,35 @@
     },
     // Océano: cangrejo con agua y burbujas
     crab: {
+      keepFront: true,
+      lower(ctx, x, y, s, t, f, y0) {
+        // Agua que llena el cuenco, arena y patitas bajo el caparazón
+        ctx.fillStyle = vg(ctx, y0, y0 + 90 * s, ['rgba(70,180,235,0.85)', 'rgba(30,110,190,0.9)']);
+        ctx.fillRect(x - 60 * s, y0 - 2 * s, 120 * s, 100 * s);
+        ell(ctx, x, y0 + 74 * s, 56 * s, 10 * s, '#e8cf94');
+        circ(ctx, x - 30 * s, y0 + 70 * s, 3 * s, '#ffffff');
+        for (let i = 0; i < 3; i++) {
+          const k = (t * 0.4 + i * 0.33) % 1;
+          ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * (1 - k)).toFixed(2) + ')';
+          ctx.lineWidth = 1.2 * s;
+          ctx.beginPath();
+          ctx.arc(x + (i * 18 - 18) * s, y0 + 66 * s - k * 60 * s, 2 * s, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#d8402a';
+        ctx.lineWidth = 3.5 * s;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const sx of [-1, 1])
+          for (let k = 0; k < 3; k++) {
+            const wig = Math.sin(t * 6 + k + sx) * 2 * s;
+            ctx.beginPath();
+            ctx.moveTo(x + sx * (10 + k * 5) * s, y + 18 * s);
+            ctx.lineTo(x + sx * (26 + k * 4) * s, y + (26 + k * 6) * s + wig);
+            ctx.lineTo(x + sx * (22 + k * 6) * s, y + (40 + k * 8) * s + wig);
+            ctx.stroke();
+          }
+      },
       draw(ctx, x, y, s, t, f) {
         // Ojos en pedúnculos
         const st = f.mood === 'wow' ? 6 * s : f.mood === 'sad' ? -4 * s : 0;
@@ -692,8 +991,23 @@
     },
     // Templo: panda rojo
     redpanda: {
-      body: '#3a1a10',
-      belly: '#c2511f',
+      lower(ctx, x, y, s, t, f, y0) {
+        const fb = y + 86 * s;
+        // Cola grande de anillos
+        ctx.save();
+        ctx.translate(x - 20 * s, fb - 10 * s);
+        ctx.rotate(-1.1 + Math.sin(t * 1.8) * 0.12);
+        for (let k = 0; k < 7; k++) ell(ctx, k * 7 * s, 0, 10 * s, 9 * s, k % 2 ? '#9a3a14' : '#e0743a');
+        ctx.restore();
+        for (const sx of [-1, 1]) {
+          ell(ctx, x + sx * 11 * s, fb - 8 * s, 8 * s, 12 * s, '#2a120a');
+          ell(ctx, x + sx * 12 * s, fb + 1 * s, 9 * s, 4.5 * s, '#1a0a06');
+        }
+        // Panza y patas oscuras, espalda rojiza
+        torso(ctx, x, y + 44 * s, 21 * s, 31 * s, '#c2511f');
+        ell(ctx, x, y + 50 * s, 14 * s, 24 * s, '#3a1a10');
+        if (f.mood !== 'sad' && f.mood !== 'sleepy') armsToRim(ctx, x, y + 26 * s, y0, s, 18, 9, '#2a120a');
+      },
       draw(ctx, x, y, s, t, f) {
         for (const sx of [-1, 1]) {
           ell(ctx, x + sx * 18 * s, y - 15 * s, 8 * s, 9 * s, '#c2511f', sx * 0.3);
@@ -716,18 +1030,24 @@
     },
     // Laboratorio: ajolote en un vaso de precipitados
     axolotl: {
-      draw(ctx, x, y, s, t, f) {
-        // Cuerpo y cola (se ven a través del cristal)
+      lower(ctx, x, y, s, t, f) {
+        // Nadando en el líquido: cuerpo, aleta dorsal, cola ondulante y cuatro patitas
         const sw = Math.sin(t * 2.2) * 6 * s;
-        ctx.strokeStyle = '#ffb0cf';
-        ctx.lineWidth = 9 * s;
-        ctx.lineCap = 'round';
+        ctx.fillStyle = 'rgba(255,170,205,0.9)';
         ctx.beginPath();
-        ctx.moveTo(x, y + 30 * s);
-        ctx.quadraticCurveTo(x + 18 * s + sw, y + 46 * s, x + 30 * s + sw, y + 40 * s);
-        ctx.stroke();
-        ell(ctx, x, y + 26 * s, 17 * s, 20 * s, '#ffb8d6');
-        for (const sx of [-1, 1]) ell(ctx, x + sx * 16 * s, y + 36 * s, 6 * s, 3 * s, '#ff9cc4', sx * 0.6 + Math.sin(t * 3) * 0.2);
+        ctx.moveTo(x - 4 * s, y + 52 * s);
+        ctx.quadraticCurveTo(x + 22 * s + sw, y + 70 * s, x + 34 * s + sw, y + 58 * s);
+        ctx.quadraticCurveTo(x + 22 * s + sw, y + 80 * s, x - 6 * s, y + 66 * s);
+        ctx.fill();
+        torso(ctx, x, y + 40 * s, 15 * s, 26 * s, '#ffb8d6', 'rgba(200,60,120,0.25)');
+        ell(ctx, x, y + 44 * s, 9 * s, 18 * s, '#ffd6e8');
+        for (const [sx, dy] of [[-1, 28], [1, 28], [-1, 56], [1, 56]]) {
+          const k = Math.sin(t * 3 + dy) * 0.25;
+          ell(ctx, x + sx * 16 * s, y + dy * s, 7 * s, 3 * s, '#ff9cc4', sx * (0.5 + k));
+          for (let q = 0; q < 3; q++) circ(ctx, x + sx * (21 + q * 1.5) * s, y + (dy - 2 + q * 2) * s, 1.4 * s, '#ff9cc4');
+        }
+      },
+      draw(ctx, x, y, s, t, f) {
         // Branquias
         for (const sx of [-1, 1])
           for (let k = 0; k < 3; k++) {
@@ -1123,22 +1443,13 @@
       const cy = cup.mouth.y - 19 * s - st.rise * s + Math.sin(ck * Math.PI) * 12 * s;
       ctx.save();
       // El habitante solo asoma por la boca: lo que queda dentro lo tapa el frontal
+      // Por encima de la boca puede asomar a lo ancho; por dentro, solo el hueco de la copa
       ctx.beginPath();
-      ctx.rect(inn.x - inn.half - T - 40 * s, cup.mouth.y - 160 * s, inn.half * 2 + T * 2 + 80 * s, 160 * s + inn.depth);
+      ctx.rect(inn.x - inn.half - T - 40 * s, cup.mouth.y - 160 * s, inn.half * 2 + T * 2 + 80 * s, 160 * s);
+      ctx.rect(inn.x - inn.half, cup.mouth.y - 1, inn.half * 2, inn.depth - T + 1);
       ctx.clip();
-      if (C.body) {
-        // Cuerpo bajo la cabeza: se ve cuando salta
-        ctx.fillStyle = C.body;
-        ctx.beginPath();
-        ctx.ellipse(inn.x, cy + 34 * s, 19 * s, 30 * s, 0, 0, TAU);
-        ctx.fill();
-        if (C.belly) {
-          ctx.fillStyle = C.belly;
-          ctx.beginPath();
-          ctx.ellipse(inn.x, cy + 38 * s, 12 * s, 22 * s, 0, 0, TAU);
-          ctx.fill();
-        }
-      }
+      curMood = face.mood || 'idle';
+      if (C.lower) C.lower(ctx, inn.x, cy, s, t, face, cup.mouth.y);
       C.draw(ctx, inn.x, cy, s, t, face);
       ctx.restore();
     },
@@ -1150,7 +1461,8 @@
       const inn = cup.inner;
       const T = BC.Collisions.CUP.WALL;
       const s = (inn.half * 2 + T * 2) / 124;
-      if (face.mood === 'sad' || face.mood === 'sleepy') return; // escondido
+      // Escondido (triste o dormido) o con los brazos arriba (contento): sin manitas en el borde
+      if (face.mood === 'sad' || face.mood === 'sleepy' || (face.mood === 'happy' && !C.keepFront)) return;
       C.front(ctx, inn.x, cup.mouth.y, s, t, face);
     },
   };
