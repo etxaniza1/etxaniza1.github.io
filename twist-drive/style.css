@@ -83,7 +83,7 @@ button{font-family:inherit;font-weight:900;color:#fff;border:0;background:none;c
 .banner{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:34px;color:#fff;opacity:0;transform:scale(.7);transition:opacity .35s,transform .35s}
 .banner.show{opacity:1;transform:scale(1)}
 .banner small{display:block;font-size:16px;color:#bfefff;-webkit-text-stroke:4px var(--ink)}
-.hint{position:absolute;top:44%;left:8%;right:8%;text-align:center;font-size:17px;background:rgba(16,22,58,.55);border-radius:14px;padding:6px 10px;-webkit-text-stroke:0;animation:hint 1s ease-in-out infinite alternate}
+.hint{position:absolute;top:24%;left:8%;right:8%;text-align:center;font-size:17px;background:rgba(16,22,58,.55);border-radius:14px;padding:6px 10px;-webkit-text-stroke:0;animation:hint 1s ease-in-out infinite alternate}
 @keyframes hint{from{transform:translateY(-3px)}to{transform:translateY(3px)}}
 .pw{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 20px);left:0;right:0;display:flex;gap:8px;justify-content:center}
 .chip{background:var(--glass);border:2px solid var(--ink);border-radius:12px;padding:5px 9px;width:98px;font-size:12px;text-align:center}

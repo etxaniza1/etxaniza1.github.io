@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2, R = 6, CARW = 0.12, NEAR = 0.13;
 // orientación de los modelos GLB (el juego mira hacia -Z)
-const CAR_RY = Math.PI, MOTO_RY = Math.PI, CHAR_RY = Math.PI, RAMP_RY = 0;
+const CAR_RY = Math.PI, MOTO_RY = 0, CHAR_RY = Math.PI, RAMP_RY = 0;
 const ICON = {"car":"<span class=\"ic\"><svg viewBox=\"0 0 24 24\"><path d=\"M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1v-4.5A1.5 1.5 0 0 1 4.5 11zm2.2 0h9.6l-1.1-3.1a.6.6 0 0 0-.6-.4H8.9a.6.6 0 0 0-.6.4z\"/></svg></span>","user":"<span class=\"ic\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"7.5\" r=\"4.5\"/><path d=\"M3.5 21a8.5 8.5 0 0 1 17 0z\"/></svg></span>","lock":"<span class=\"ic\"><svg viewBox=\"0 0 24 24\"><path d=\"M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z\"/></svg></span>","check":"<span class=\"ic\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 12.5l5 5L20 6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>"};
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -459,9 +459,65 @@ function buildCarParts(def, parts, lights) {
 const _bb = new THREE.Box3(), _bs = new THREE.Vector3();
 function boxOf(o) { o.updateMatrixWorld(true); _bb.setFromObject(o); return _bb.getSize(_bs); }
 function recolor(root, map) { root.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = o.material.clone(); if (map[n]) o.material.color.set(map[n]); o.material.roughness = 0.45; o.material.metalness = 0.25; } }); }
-// piloto: personaje animado colocado en el vehículo
-function addRider(riderG, cid, anim, sc, x, y, z, ry = 0) {
-  const r = charModel(cid, anim); r.scale.setScalar(sc); r.position.set(x, y, z); r.rotation.y = CHAR_RY + ry; riderG.add(r); return r;
+// ---------------------------------------------------------------- pilotos: escala y postura por vehículo
+// h    = altura del piloto de pie / largo del vehículo (la escala sale del bounding box de cada personaje y de cada vehículo)
+// hip  = posición de la cadera [x, y, z] en fracción del largo del vehículo (y desde la base); foot = altura de los pies (solo skate)
+// ry   = giro extra del piloto; pose = postura de POSES (con su variante 'T' para el truco especial)
+const RIDE = {
+  lava:   { pose: 'sit',   h: 0.62, hip: [0, 0.150, 0.070] },
+  neon:   { pose: 'sit',   h: 0.62, hip: [0, 0.165, 0.060] },
+  trueno: { pose: 'moto',  h: 0.70, hip: [0, 0.385, 0.110] },
+  barro:  { pose: 'moto',  h: 0.70, hip: [0, 0.385, 0.110] },
+  bmx:    { pose: 'bmx',   h: 0.92, hip: [0, 0.490, 0.100] },
+  ruta:   { pose: 'road',  h: 0.90, hip: [0, 0.500, 0.100] },
+  tabla:  { pose: 'skate', h: 1.45, foot: 0.30, ry: -Math.PI / 2 },
+  long:   { pose: 'skate', h: 1.05, foot: 0.30, ry: -Math.PI / 2 },
+};
+// rotaciones de los huesos (x,y,z) en el espacio del personaje (mira a +Z, brazos en T de base): root.y, piernas, torso, cabeza, brazos
+const POSES = {
+  sit:   { y: -0.15, ll: [-1.5, 0, 0.12], lr: [-1.5, 0, -0.12], to: [0.1, 0, 0], he: [-0.1, 0, 0], al: [0, -1.25, -0.55], ar: [0, 1.25, 0.55] },
+  moto:  { y: -0.13, ll: [-1.35, 0, 0.12], lr: [-1.35, 0, -0.12], to: [0.7, 0, 0], he: [-0.65, 0, 0], al: [0, -1.2, -0.5], ar: [0, 1.2, 0.5] },
+  motoT: { y: -0.13, ll: [0.85, 0, 0.2], lr: [0.85, 0, -0.2], to: [1.35, 0, 0], he: [-1.2, 0, 0], al: [0, -1.45, -0.15], ar: [0, 1.45, 0.15] },
+  bmx:   { y: -0.13, ll: [-0.8, 0, 0.1], lr: [-0.8, 0, -0.1], to: [0.5, 0, 0], he: [-0.45, 0, 0], al: [0, -1.15, -0.5], ar: [0, 1.15, 0.5] },
+  bmxT:  { y: -0.13, ll: [-1.5, 0, 0.3], lr: [-1.5, 0, -0.3], to: [0.25, 0, 0], he: [-0.2, 0, 0], al: [0, -1.1, -0.5], ar: [0, 1.1, 0.5] },
+  road:  { y: -0.13, ll: [-0.8, 0, 0.08], lr: [-0.8, 0, -0.08], to: [0.95, 0, 0], he: [-0.9, 0, 0], al: [0, -1.1, -0.7], ar: [0, 1.1, 0.7] },
+  roadT: { y: -0.13, ll: [-1.5, 0, 0.3], lr: [-1.5, 0, -0.3], to: [0.4, 0, 0], he: [-0.3, 0, 0], al: [0, -1.1, -0.6], ar: [0, 1.1, 0.6] },
+  skate: { y: -0.03, ll: [-0.1, 0, 0.62], lr: [0.1, 0, -0.62], to: [0.14, 0, 0], he: [0, 0, 0], al: [0, 0, -0.32], ar: [0, 0, 0.32] },
+  skateT:{ y: -0.08, ll: [-0.5, 0, 0.8], lr: [-0.5, 0, -0.8], to: [0.3, 0, 0], he: [0, 0, 0], al: [0, 0, -0.9], ar: [0, 0, 0.9] },
+};
+const _bb2 = new THREE.Box3(), _sz2 = new THREE.Vector3(), charHCache = {};
+const charArmCache = {};
+function charH(cid) { // altura de pie del personaje medida con su bounding box (y largo de sus brazos, para igualarlos)
+  if (charHCache[cid]) return charHCache[cid];
+  const cd = CHARS.find(c => c.id === cid) || CHARS[0], sc = GL[cd.m].scene; sc.updateMatrixWorld(true);
+  const sz = _bb2.setFromObject(sc).getSize(_sz2); charArmCache[cid] = Math.min(1, 0.284 / Math.max(0.1, sz.x / 2 - 0.1));
+  return (charHCache[cid] = sz.y);
+}
+function addRider(riderG, cid, cfg, L) {
+  const r = charModel(cid, 'static'), u = r.userData, P = POSES[cfg.pose], k = cfg.h * L / charH(cid);
+  const bn = {}; r.traverse(o => { if (o.isBone) bn[o.name] = o; });
+  u.bones = { root: bn['root'], ll: bn['leg-left'], lr: bn['leg-right'], to: bn['torso'], he: bn['head'], al: bn['arm-left'], ar: bn['arm-right'] };
+  const hy = cfg.hip ? cfg.hip[1] * L : cfg.foot + 0.18 * k * Math.cos(P.ll[2]);
+  r.scale.setScalar(k); r.position.set((cfg.hip ? cfg.hip[0] : 0) * L, hy - (0.18 + P.y) * k, (cfg.hip ? cfg.hip[2] : 0) * L); r.rotation.y = CHAR_RY + (cfg.ry || 0);
+  u.cfg = cfg; u.k = k; u.t = 0; u.armK = charArmCache[cid] || 1; u.top = hy + 0.5 * k; riderG.add(r); return r;
+}
+const _pm = [0, 0, 0];
+function applyPose(o, dt) {
+  const u = o.userData; if (!u.bones || u.curName !== 'static') return;
+  u.t += dt; const c = u.cfg, b = u.bones, P = POSES[c.pose], T = POSES[c.pose + 'T'], play = state === 'play';
+  const s = T && trick && trick.kind === 'special' ? Math.sin(Math.PI * clamp(trick.p, 0, 1)) : 0;
+  const ph = play ? carDist * 1.7 : u.t * 2.4, pedal = (c.pose === 'bmx' || c.pose === 'road') && !air && !s ? 1 : 0;
+  const ln = play ? lean : 0, wob = Math.sin(u.t * 2.1) * 0.04;
+  const set = (bone, k, ex, ey, ez) => {
+    const a = P[k], t = T ? T[k] : a;
+    bone.rotation.set(a[0] + (t[0] - a[0]) * s + ex, a[1] + (t[1] - a[1]) * s + ey, a[2] + (t[2] - a[2]) * s + ez);
+  };
+  const sk = c.pose === 'skate', crouch = sk && (drifting || air) && play ? 0.25 : 0;
+  b.root.position.y = (P.y + ((T ? T.y : P.y) - P.y) * s) - crouch * 0.1;
+  set(b.ll, 'll', pedal ? Math.sin(ph) * 0.5 : crouch * 0.9, 0, 0); set(b.lr, 'lr', pedal ? Math.sin(ph + Math.PI) * 0.5 : crouch * 0.9, 0, 0);
+  set(b.to, 'to', crouch * 0.4, 0, ln * 0.18 + (sk ? 0 : 0)); set(b.he, 'he', -crouch * 0.3, 0, -ln * 0.3);
+  b.al.scale.x = b.ar.scale.x = u.armK;
+  set(b.al, 'al', 0, 0, sk ? wob + ln * 0.7 : 0); set(b.ar, 'ar', 0, 0, sk ? -wob + ln * 0.7 : 0);
 }
 function buildVehicle(def, cid) {
   const g = new THREE.Group(), bodyG = new THREE.Group(), riderG = new THREE.Group(), wheels = [], st = def.style;
@@ -471,13 +527,14 @@ function buildVehicle(def, cid) {
     const w = new THREE.Group(); w.add(m); const k = 2.7 / boxOf(w).z; w.scale.setScalar(k); L = boxOf(w).z;
     m.traverse(o => { if (/^wheel/.test(o.name)) wheels.push(o); if (o.isMesh) { o.material = o.material.clone(); o.material.roughness = 0.35; o.material.metalness = 0.3; } });
     bodyG.add(w);
-    if (def.open) rider = addRider(riderG, cid, 'drive', 0.9, 0, def.m === 'race' ? 0.42 : 0.47, 0.2);
+    if (def.open) rider = addRider(riderG, cid, RIDE[def.id], L);
   } else if (def.cat === 'moto') {
     const m = GL['moto/moto'].scene.clone(true); m.rotation.y = MOTO_RY;
     recolor(m, { LightPurple: def.body, DarkPurple: '#24262e', Yellow: def.stripe });
-    const w = new THREE.Group(); w.add(m); const k = 1.95 / boxOf(w).z; w.scale.setScalar(k); L = boxOf(w).z;
+    const w = new THREE.Group(); w.add(m); const k = 2.6 / boxOf(w).z; w.scale.setScalar(k); L = boxOf(w).z;
+    { const bx = new THREE.Box3().setFromObject(w); m.position.z -= (bx.min.z + bx.max.z) / 2 / k; m.position.y -= bx.min.y / k; }
     bodyG.add(w);
-    rider = addRider(riderG, cid, 'drive', 1.05, 0, MOTO_SEAT[1], MOTO_SEAT[2]);
+    rider = addRider(riderG, cid, RIDE[def.id], L);
   } else if (def.cat === 'bici') {
     const body = [], B = def.body, S = def.stripe || '#ffffff', K = '#16181d', M = '#c9d2dc';
     const road = st === 'road', r = road ? 0.36 : 0.26, zf = road ? -0.55 : -0.45, zr = road ? 0.5 : 0.42;
@@ -494,18 +551,17 @@ function buildVehicle(def, cid) {
     if (!road) body.push(P(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6), M, 0, r, zr, 0, 0, Math.PI / 2), P(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6), M, 0, r, zf, 0, 0, Math.PI / 2));
     const hy = stem[1];
     bodyG.add(new THREE.Mesh(mergeParts(body), carMat));
-    rider = addRider(riderG, cid, 'drive', 0.95, 0, road ? 0.5 : 0.36, road ? 0.12 : 0.1);
+    rider = addRider(riderG, cid, RIDE[def.id], L);
   } else {
     const lg = st === 'long', m = GL['skate/skateboard'].scene.clone(true);
-    const w = new THREE.Group(); w.add(m); const k = 0.85 / boxOf(w).z; w.scale.set(k * (lg ? 1.15 : 1), k, k * (lg ? 1.5 : 1)); L = boxOf(w).z;
+    const w = new THREE.Group(); w.add(m); const k = 1.05 / boxOf(w).z; w.scale.set(k * (lg ? 1.1 : 1), k, k * (lg ? 1.6 : 1)); L = boxOf(w).z;
     bodyG.add(w);
-    rider = addRider(riderG, cid, 'idle', 1.25, 0, 0.2, 0, -Math.PI / 2);
+    rider = addRider(riderG, cid, RIDE[def.id], L);
   }
   g.add(bodyG, riderG);
-  g.userData = { cat: def.cat, L, body: bodyG, rider: riderG, wheels, mixer: rider ? rider.userData.mixer : null, riderObj: rider, size: def.cat === 'coche' ? 3 : def.cat === 'skate' ? 1.8 : 2.2 };
+  g.userData = { cat: def.cat, L, body: bodyG, rider: riderG, wheels, mixer: rider ? rider.userData.mixer : null, riderObj: rider, size: def.cat === 'coche' ? (def.open ? 3.1 : 3) : def.cat === 'moto' ? 2.9 : def.cat === 'bici' ? 2.7 : 2.5, H: Math.max(boxOf(bodyG).y, rider ? rider.userData.top : 0) };
   return g;
 }
-const MOTO_SEAT = [0, 0.66, 0.12];
 const PIV = 0.6;
 const carCache = {};
 const carRoot = new THREE.Group(), carSpin = new THREE.Group(), leanG = new THREE.Group();
@@ -1056,9 +1112,9 @@ function trickPose() {
   if (trick.kind === 'roll') carSpin.rotation.z = -trick.dir * TAU * e;
   else if (trick.kind === 'flip') carSpin.rotation.x = TAU * e;
   else if (cat === 'coche') carSpin.rotation.y = TAU * e;
-  else if (cat === 'moto') { u.rider.position.set(0, s * 0.35, s * 0.5); u.rider.rotation.x = s * 1.15; u.body.rotation.x = -s * 0.25; }
-  else if (cat === 'bici') { u.body.rotation.y = TAU * e; u.rider.position.y = s * 0.4; }
-  else { u.body.rotation.z = TAU * e; u.body.position.y = s * 0.35; u.rider.position.y = s * 0.6; }
+  else if (cat === 'moto') { u.rider.position.set(0, s * 0.18 * u.L, s * 0.22 * u.L); u.body.rotation.x = -s * 0.12; }
+  else if (cat === 'bici') { u.body.rotation.y = TAU * e; u.rider.position.y = s * 0.3 * u.L; }
+  else { u.body.rotation.z = TAU * e; u.body.position.y = s * 0.35; u.rider.position.y = s * 0.4; }
 }
 function land() {
   if (trick) {
@@ -1270,9 +1326,7 @@ function quitRun() { if (run && (state === 'paused' || state === 'play')) { save
 
 function riderAnim() {
   const u = carModel && carModel.userData, ro = u && u.riderObj; if (!ro) return;
-  let a = u.cat === 'skate' ? (state === 'play' && (drifting || air) ? 'crouch' : 'idle') : 'drive';
-  if (state === 'crash' || state === 'over') a = 'die';
-  playAnim(ro, a, 0.15);
+  playAnim(ro, state === 'crash' || state === 'over' ? 'die' : 'static', 0.12);
 }
 // ---------------------------------------------------------------- cámara
 const _look = new THREE.Vector3();
@@ -1281,8 +1335,8 @@ function cameraStep(rdt) {
   camPhi += (phi - camPhi) * damp(7, rdt);
   camUp.set(Math.sin(camPhi), Math.cos(camPhi), 0); camRight.set(Math.cos(camPhi), -Math.sin(camPhi), 0);
   const nk = clamp(nitroT / 0.4, 0, 1);
-  const h = R + 3.9 + jumpH * 0.45;
-  camera.position.copy(camUp).multiplyScalar(h); camera.position.z = 8.6 + nk * 0.6;
+  const h = R + 3.1 + jumpH * 0.45;
+  camera.position.copy(camUp).multiplyScalar(h); camera.position.z = 6.7 + nk * 0.6;
   if (shake > 0.01) { camera.position.addScaledVector(camRight, (Math.random() - 0.5) * shake); camera.position.addScaledVector(camUp, (Math.random() - 0.5) * shake); }
   camera.up.copy(camUp);
   _look.copy(camUp).multiplyScalar(R + 0.7 + jumpH * 0.35); _look.z = -16; camera.lookAt(_look);
@@ -1303,6 +1357,7 @@ function cameraStep(rdt) {
   carShadow.visible = state === 'play'; carShadow.position.y = -jumpH + 0.03; const ss = 1 / (1 + jumpH * 0.25), SL0 = carModel ? carModel.userData.L : 2.8; carShadow.scale.set((two ? 0.45 : 1.05) * ss, 1, SL0 * 0.62 * ss);
   shieldMesh.visible = shieldOn && state === 'play'; if (shieldMesh.visible) { shieldMesh.rotation.y = gt * 1.5; shieldMesh.material.opacity = 0.5 + Math.sin(gt * 8) * 0.15 + (shieldT < 2 ? (Math.sin(gt * 30) > 0 ? 0.2 : -0.45) : 0); }
   for (const f of flames) { f.visible = nitroT > 0 && state === 'play'; f.scale.set(1, 1, 0.7 + Math.random() * 0.8); }
+  testCam(true);
   // luces orientadas con la cámara
   hemi.position.copy(camUp);
   sun.position.copy(camUp).multiplyScalar(40).addScaledVector(camRight, 14); sun.position.z = 25;
@@ -1318,6 +1373,13 @@ function cameraStep(rdt) {
     }
     slI.instanceMatrix.needsUpdate = true;
   }
+}
+const TCAM = { on: false }; // solo para pruebas: cámara pegada al vehículo (window.TD.cam)
+function testCam(game) {
+  const c = TCAM; if (!c.on) return;
+  if (game) { const a = Math.atan2(carRoot.position.x, carRoot.position.y), ux = Math.sin(a), uy = Math.cos(a); camUp.set(ux, uy, 0); camRight.set(uy, -ux, 0); camera.position.copy(carRoot.position).addScaledVector(camRight, c.x).addScaledVector(camUp, c.y); camera.position.z = c.z; _look.copy(carRoot.position).addScaledVector(camRight, c.lx || 0).addScaledVector(camUp, c.ly || 0); _look.z = c.lz || 0; }
+  else { camera.position.set(c.x, R + c.y, c.z); _look.set(c.lx || 0, R + (c.ly || 0), c.lz || 0); carRoot.rotation.y = c.yaw || 0; }
+  camera.up.copy(camUp); camera.fov = c.fov || 40; camera.updateProjectionMatrix(); camera.lookAt(_look); sky.position.copy(camera.position);
 }
 const showChCache = {}; let showCh = null;
 function ensureShowChar(id) {
@@ -1337,16 +1399,16 @@ function showcase(dt) {
   shieldMesh.visible = false; for (const f of flames) f.visible = false; slI.visible = false;
   riderAnim();
   if (showCh) {
-    showCh.visible = !g || gc;
+    showCh.visible = gc || (!g && !(carModel && carModel.userData.riderObj));
     if (gc) { showCh.position.set(0, R, 0); showCh.scale.setScalar(2.3); showCh.rotation.set(0, 0.35 + Math.sin(showT * 0.6) * 0.5 + gYaw, 0); }
     else { const k = sz < 3 ? 1.35 : 1.5; showCh.position.set(sz < 3 ? 1.35 : 1.95, R, sz < 3 ? 0.7 : 1.1); showCh.scale.setScalar(k); showCh.rotation.set(0, 0.25, 0); }
   }
   if (gc) { camera.position.set(0, R + 1.15, 4.4); _look.set(0, R + 0.72, 0); }
-  else if (g) { camera.position.set(0, R + 0.6 + sz * 0.45, 1.6 + sz * 1.25); _look.set(0, R + sz * 0.12, 0); }
-  else { const kk = 0.5 + sz / 3 * 0.55; camera.position.set(1.4 * kk + 0.9, R + 2.0 * kk, 6.8 * kk); _look.set(0.75, R - 0.1 * kk, -0.4); }
+  else if (g) { const HH = carModel ? carModel.userData.H : 1.5, LL = carModel ? carModel.userData.L : 2.5, M = Math.max(LL * 0.8, HH); camera.position.set(0, R + 0.5 + HH * 0.5, 2.4 + M * 2.3); _look.set(0, R + HH * 0.5 - 0.35 - M * 0.2, 0); }
+  else { const kk = 0.5 + sz / 3 * 0.55, HH = carModel ? carModel.userData.H : 1.5; camera.position.set(1.4 * kk + 0.9, R + 2.0 * kk, 6.8 * kk); _look.set(0.75, R - 0.1 * kk + Math.max(0, HH - 1.2) * 0.3, -0.4); }
   camera.up.set(0, 1, 0); camera.lookAt(_look); camera.fov = baseFov; camera.updateProjectionMatrix();
   BEND.uCamZ.value = camera.position.z; BEND.uBend.value.x = 0;
-  hemi.position.set(0, 1, 0); sun.position.set(14, 40, 25); sky.position.copy(camera.position);
+  hemi.position.set(0, 1, 0); sun.position.set(14, 40, 25); sky.position.copy(camera.position); testCam(false);
 }
 
 // ---------------------------------------------------------------- pantallas
@@ -1536,7 +1598,7 @@ function frame(now) {
   else if (state === 'title' || state === 'garage') showcase(rdt);
   else if (state === 'over') updateParticles(rdt);
   paletteStep(rdt); syncWorld(); engineUpdate(); musicStep();
-  if (carModel && carModel.userData.mixer && carRoot.visible) carModel.userData.mixer.update(rdt);
+  if (carModel && carModel.userData.mixer && carRoot.visible) { carModel.userData.mixer.update(rdt); applyPose(carModel.userData.riderObj, rdt); }
   if (showCh && showCh.visible && showCh.parent) showCh.userData.mixer.update(rdt);
   renderer.render(scene, camera);
 }
@@ -1551,7 +1613,9 @@ window.TD = {
   get driftDir() { return driftDir; }, get thetaV() { return thetaV; }, get flips() { return driftFlips; }, ready: false,
   setMode(m) { gmode = m; renderGarage(); }, setCat(c) { gcat = c; gi = 0; renderGarage(); },
   setCar(id) { if (!save.owned.includes(id)) save.owned.push(id); save.car = id; }, setChar(id) { if (!save.chars.includes(id)) save.chars.push(id); save.char = id; },
-  crash() { if (state === 'play') crash(false); }, get scene() { return scene; }, gyaw(v) { gYaw = v; showT = 0; },
+  crash() { if (state === 'play') crash(false); },
+  cam(o) { Object.assign(TCAM, o || {}); TCAM.on = !!o; }, setTrick(kind, p) { trick = kind ? { kind, dir: 1, p, dur: 1, name: kind, pts: 0 } : null; trickPose(); },
+  title() { goTitle(); }, anim(n) { const ro = carModel && carModel.userData.riderObj; if (ro) playAnim(ro, n, 0); }, hideBody(b) { if (carModel) carModel.userData.body.visible = !b; }, hideRider(b) { if (carModel) carModel.userData.rider.visible = !b; }, get H() { return carModel ? carModel.userData.H : 0; }, get L() { return carModel ? carModel.userData.L : 0; }, get scene() { return scene; }, gyaw(v) { gYaw = v; showT = 0; },
 };
 
 setSound(save.sound);
