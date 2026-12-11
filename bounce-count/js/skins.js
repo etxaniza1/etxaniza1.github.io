@@ -43,6 +43,9 @@
     // Animadas nuevas
     S('nugget', 'Pepita', 'epic', '#fff4c2', '#f5b82e', '#8a5a0a', '255,200,80', 'nugget', { world: 11 }),
     S('jelly', 'Medusa', 'epic', 'rgba(255,230,250,0.95)', '#ff8ce6', '#7b2fbf', '255,150,230', 'jelly', { world: 12 }),
+    S('magma', 'Magma', 'epic', '#ffe28a', '#ff4a14', '#3a0a06', '255,110,30', 'cracks', { world: 15 }),
+    S('spark', 'Chispa', 'epic', '#ffffff', '#ffe14d', '#3a4660', '255,225,80', 'plasma', { world: 16 }),
+    S('shield', 'Blasón', 'epic', '#fff4d6', '#2d6ad8', '#0a1e4a', '230,200,110', 'cross', { world: 17 }),
     S('heart', 'Latido', 'rare', '#ffe1ea', '#ff4d7d', '#a1123f', '255,110,150', 'heart', { stars: 158 }),
     S('clock', 'Reloj', 'rare', '#ffffff', '#f1efe8', '#b8b2a0', '240,235,220', 'clock', { stars: 165 }),
     S('plasma', 'Plasma', 'epic', '#e6fdff', '#38bdf8', '#1e1b6b', '140,240,255', 'plasma', { stars: 172 }),

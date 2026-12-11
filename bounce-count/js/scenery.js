@@ -3078,6 +3078,609 @@
     },
   };
 
+  // ───────────── Volcán ─────────────
+  function smoke(ctx, x, y, s, dark, lit, a) {
+    ctx.save();
+    ctx.globalAlpha = a == null ? 1 : a;
+    const blobs = [[0, 0, 70, 40], [-50, 14, 46, 30], [48, 10, 52, 34], [-14, -26, 46, 36], [30, -20, 40, 30]];
+    ctx.fillStyle = vg(ctx, y - 60 * s, y + 46 * s, [dark, dark, lit]);
+    ctx.beginPath();
+    for (const [dx, dy, rx, ry] of blobs) {
+      ctx.moveTo(x + dx * s + rx * s, y + dy * s);
+      ctx.ellipse(x + dx * s, y + dy * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+  function lavaFlow(ctx, pts, w) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+        const my = (pts[i][1] + pts[i + 1][1]) / 2;
+        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+      }
+      const l = pts[pts.length - 1];
+      ctx.lineTo(l[0], l[1]);
+    };
+    ctx.shadowColor = '#ff5a14';
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = '#b8240e';
+    ctx.lineWidth = w * 1.6;
+    path();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#ff7a1e';
+    ctx.lineWidth = w;
+    path();
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd56a';
+    ctx.lineWidth = w * 0.35;
+    path();
+    ctx.stroke();
+    ctx.restore();
+  }
+  function basaltColumns(ctx, x0, x1, base, hMin, hMax, seed, col, top, rise) {
+    const r = rng(seed);
+    const cols = [];
+    // Perfil en escalones: más altas hacia el borde de la pantalla (rise = 1 sube a la derecha)
+    for (let x = x0; x < x1; x += 18 + r() * 16) {
+      const k = (x - x0) / (x1 - x0);
+      const prof = rise > 0 ? k : 1 - k;
+      const h = hMin + (hMax - hMin) * (0.35 + 0.65 * prof) * (0.75 + r() * 0.3);
+      cols.push([x, h, 18 + r() * 14]);
+    }
+    // Las más altas detrás
+    cols.sort((a, b) => b[1] - a[1]);
+    for (const [x, h, w] of cols) {
+      const y = base - h;
+      const g = ctx.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, col[0]);
+      g.addColorStop(0.55, col[1]);
+      g.addColorStop(1, col[2]);
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h + 40);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x + w * 0.62, y, 1.5, h + 40);
+      // Grietas horizontales (las columnas se parten en tambores)
+      const rr2 = rng(Math.round(x * 7 + h));
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      for (let yy = y + 30 + rr2() * 40; yy < base; yy += 40 + rr2() * 60) ctx.fillRect(x, yy, w, 2);
+      ctx.fillStyle = 'rgba(255,110,40,0.16)';
+      ctx.fillRect(x, y, 2.5, h + 40);
+      // Cara superior hexagonal
+      ctx.fillStyle = top;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w * 0.25, y - 5);
+      ctx.lineTo(x + w * 0.75, y - 5);
+      ctx.lineTo(x + w, y);
+      ctx.lineTo(x + w * 0.75, y + 4);
+      ctx.lineTo(x + w * 0.25, y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,130,60,0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  SC.volcano = {
+    sky(ctx, v) {
+      stars(ctx, v, 50, 151, 220);
+      // Bancos de humo iluminados desde abajo por la lava
+      smoke(ctx, 180, 90, 1.5, 'rgba(40,14,22,0.9)', 'rgba(150,40,30,0.8)', 0.85);
+      smoke(ctx, 720, 60, 1.9, 'rgba(46,16,24,0.92)', 'rgba(170,50,34,0.75)', 0.85);
+      smoke(ctx, 1180, 110, 1.4, 'rgba(40,14,22,0.9)', 'rgba(150,40,30,0.8)', 0.8);
+      glow(ctx, 430, 300, 520, 'rgba(255,90,30,0.35)');
+    },
+    far(ctx, v) {
+      const sky = '#7a2424';
+      // Sierra lejana
+      hills(ctx, v, { y: 520, amp: 60, freq: 0.006, seed: 152, color: mix('#3a1418', sky, 0.35), rim: 'rgba(255,120,60,0.35)' });
+      // Volcán secundario humeante (derecha)
+      ctx.fillStyle = vg(ctx, 380, 600, ['#4a1c1e', '#2a1012']);
+      ctx.beginPath();
+      ctx.moveTo(840, 600);
+      ctx.quadraticCurveTo(980, 470, 1030, 395);
+      ctx.lineTo(1080, 392);
+      ctx.quadraticCurveTo(1140, 470, v.x1 + 60, 560);
+      ctx.lineTo(v.x1 + 60, 640);
+      ctx.lineTo(840, 640);
+      ctx.fill();
+      glow(ctx, 1055, 392, 50, 'rgba(255,120,40,0.6)');
+      for (let i = 0; i < 4; i++) smoke(ctx, 1060 + i * 46, 350 - i * 56, 0.45 + i * 0.16, 'rgba(70,40,44,0.6)', 'rgba(120,60,50,0.5)', 0.7 - i * 0.12);
+      // Gran volcán con cráter incandescente
+      const cx = 430;
+      const top = 232;
+      ctx.fillStyle = vg(ctx, top, 620, ['#4e1e1e', '#2e1214', '#1c0a0c']);
+      ctx.beginPath();
+      ctx.moveTo(-60, 640);
+      ctx.quadraticCurveTo(180, 560, 300, 380);
+      ctx.quadraticCurveTo(350, 290, cx - 52, top + 4);
+      ctx.lineTo(cx - 30, top + 12);
+      ctx.lineTo(cx + 30, top + 12);
+      ctx.lineTo(cx + 52, top + 4);
+      ctx.quadraticCurveTo(510, 290, 560, 380);
+      ctx.quadraticCurveTo(690, 560, 930, 640);
+      ctx.closePath();
+      ctx.fill();
+      // Cara en sombra (derecha) y luz de borde a la izquierda
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(cx + 10, top);
+      ctx.quadraticCurveTo(520, 420, 760, 660);
+      ctx.lineTo(960, 660);
+      ctx.lineTo(960, top);
+      ctx.fill();
+      // Vetas de roca
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+      ctx.lineWidth = 2;
+      const r = rng(153);
+      for (let i = 0; i < 14; i++) {
+        const x = 200 + r() * 460;
+        ctx.beginPath();
+        ctx.moveTo(x, 340 + r() * 60);
+        ctx.quadraticCurveTo(x + (x - cx) * 0.2, 480, x + (x - cx) * 0.5, 640);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Ríos de lava que bajan por la ladera
+      lavaFlow(ctx, [[cx - 12, top + 10], [cx - 30, 300], [cx - 70, 380], [cx - 60, 450], [cx - 120, 540], [cx - 140, 640]], 9);
+      lavaFlow(ctx, [[cx + 14, top + 10], [cx + 26, 320], [cx + 70, 400], [cx + 120, 500], [cx + 130, 640]], 7);
+      lavaFlow(ctx, [[cx - 4, top + 12], [cx + 4, 290], [cx - 8, 350], [cx + 18, 420]], 5);
+      // Cráter
+      ctx.fillStyle = '#ff8a2a';
+      ctx.beginPath();
+      ctx.ellipse(cx, top + 8, 34, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe08a';
+      ctx.beginPath();
+      ctx.ellipse(cx, top + 8, 18, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      glow(ctx, cx, top, 140, 'rgba(255,140,50,0.7)');
+      // Columna de humo
+      const rs = rng(158);
+      for (let i = 9; i >= 0; i--) {
+        const k = i / 9;
+        const sx = cx + 40 * k + 160 * k * k + (rs() - 0.5) * 30;
+        smoke(ctx, sx, top - 30 - i * 34 - k * k * 40, 0.42 + k * 0.75, 'rgba(58,34,38,0.9)', i < 4 ? 'rgba(220,90,40,0.9)' : 'rgba(110,52,48,0.75)', 0.95 - k * 0.3);
+      }
+      fog(ctx, v, 600, 70, 'rgba(255,90,40,0.28)');
+    },
+    mid(ctx, v) {
+      // Río de lava en el valle (detrás del suelo de juego)
+      const ly = 612;
+      ctx.save();
+      ctx.shadowColor = '#ff5a14';
+      ctx.shadowBlur = 30;
+      ctx.fillStyle = vg(ctx, ly - 14, ly + 50, ['#ffb23a', '#ff5a14', '#a8180e']);
+      ctx.beginPath();
+      ctx.moveTo(v.x0, ly + 6);
+      for (let x = v.x0; x <= v.x1 + 10; x += 20) ctx.lineTo(x, ly + Math.sin(x * 0.012) * 6 - 4);
+      ctx.lineTo(v.x1 + 10, 700);
+      ctx.lineTo(v.x0, 700);
+      ctx.fill();
+      ctx.restore();
+      // Costras flotando
+      const r = rng(154);
+      ctx.fillStyle = 'rgba(60,20,16,0.85)';
+      for (let i = 0; i < 26; i++) {
+        const x = v.x0 + r() * (v.x1 - v.x0);
+        const y = ly + 6 + r() * 40;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 10 + r() * 22, 3 + r() * 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,235,150,0.7)';
+      for (let i = 0; i < 30; i++) ctx.fillRect(v.x0 + r() * (v.x1 - v.x0), ly + 2 + r() * 40, 6 + r() * 14, 1.6);
+      // Acantilados de columnas de basalto a los lados
+      const colc = ['#3a2624', '#2a1c1c', '#140c0c'];
+      basaltColumns(ctx, v.x0 - 20, 230, 640, 60, 290, 155, colc, '#6a4a44', -1);
+      basaltColumns(ctx, 1040, v.x1 + 20, 640, 50, 250, 156, colc, '#6a4a44', 1);
+      // Luz de lava sobre la base de las columnas
+      const lg = ctx.createLinearGradient(0, 520, 0, 640);
+      lg.addColorStop(0, 'rgba(255,100,30,0)');
+      lg.addColorStop(1, 'rgba(255,100,30,0.35)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(v.x0, 520, v.x1 - v.x0, 120);
+      // Árboles calcinados
+      ctx.strokeStyle = '#140a0a';
+      ctx.lineCap = 'round';
+      for (const [x, s] of [[300, 1], [910, 0.8], [980, 1.1]]) {
+        ctx.lineWidth = 6 * s;
+        ctx.beginPath();
+        ctx.moveTo(x, 640);
+        ctx.lineTo(x + 4 * s, 560 - 30 * s);
+        ctx.stroke();
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        ctx.moveTo(x + 2 * s, 590);
+        ctx.lineTo(x - 26 * s, 556);
+        ctx.moveTo(x + 3 * s, 570);
+        ctx.lineTo(x + 30 * s, 540);
+        ctx.moveTo(x + 4 * s, 545);
+        ctx.lineTo(x - 14 * s, 520);
+        ctx.stroke();
+      }
+    },
+    near(ctx, v) {
+      // Rocas del primer plano con luz de lava en el borde
+      for (const [x, flip] of [[v.x0 - 10, 1], [v.x1 + 10, -1]]) {
+        ctx.save();
+        ctx.translate(x, 0);
+        ctx.scale(flip, 1);
+        ctx.fillStyle = '#120808';
+        ctx.beginPath();
+        ctx.moveTo(-20, 730);
+        ctx.lineTo(-20, 560);
+        ctx.lineTo(40, 590);
+        ctx.lineTo(70, 640);
+        ctx.lineTo(120, 660);
+        ctx.lineTo(150, 730);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,110,40,0.7)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-20, 560);
+        ctx.lineTo(40, 590);
+        ctx.lineTo(70, 640);
+        ctx.lineTo(120, 660);
+        ctx.stroke();
+        ctx.restore();
+      }
+    },
+  };
+
+  // ───────────── Tormenta ─────────────
+  function teslaTower(ctx, x, base, h) {
+    const top = base - h;
+    ctx.strokeStyle = '#4a5468';
+    ctx.lineWidth = 3;
+    // Celosía
+    ctx.beginPath();
+    ctx.moveTo(x - 40, base);
+    ctx.lineTo(x - 10, top + 40);
+    ctx.moveTo(x + 40, base);
+    ctx.lineTo(x + 10, top + 40);
+    for (let k = 0; k < 8; k++) {
+      const y0 = base - (k * (h - 40)) / 8;
+      const y1 = base - ((k + 1) * (h - 40)) / 8;
+      const w0 = 40 - (30 * k) / 8;
+      const w1 = 40 - (30 * (k + 1)) / 8;
+      ctx.moveTo(x - w0, y0);
+      ctx.lineTo(x + w1, y1);
+      ctx.moveTo(x + w0, y0);
+      ctx.lineTo(x - w1, y1);
+      ctx.moveTo(x - w1, y1);
+      ctx.lineTo(x + w1, y1);
+    }
+    ctx.stroke();
+    // Bobina de cobre
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = i % 2 ? '#b86a2a' : '#e0954a';
+      ctx.fillRect(x - 11, top + 30 - i * 5, 22, 5);
+    }
+    // Toroide
+    ctx.fillStyle = vg(ctx, top - 30, top, ['#e8edf5', '#8a96a8']);
+    ctx.beginPath();
+    ctx.ellipse(x, top - 14, 34, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(x - 8, top - 19, 16, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    glow(ctx, x, top - 14, 90, 'rgba(140,190,255,0.45)');
+  }
+  function pylon(ctx, x, base, h, col) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 22, base);
+    ctx.lineTo(x - 5, base - h);
+    ctx.lineTo(x + 5, base - h);
+    ctx.lineTo(x + 22, base);
+    for (let k = 1; k < 6; k++) {
+      const y = base - (h * k) / 6;
+      const w = 22 - (17 * k) / 6;
+      ctx.moveTo(x - w, y);
+      ctx.lineTo(x + w, y);
+    }
+    ctx.moveTo(x - 30, base - h * 0.78);
+    ctx.lineTo(x + 30, base - h * 0.78);
+    ctx.moveTo(x - 24, base - h * 0.92);
+    ctx.lineTo(x + 24, base - h * 0.92);
+    ctx.stroke();
+  }
+  SC.storm = {
+    sky(ctx, v) {
+      // Nubes pesadas por capas
+      const r = rng(161);
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 6; i++) {
+          const x = v.x0 + (i + r() * 0.6) * ((v.x1 - v.x0) / 5.5);
+          const y = 50 + row * 70 + r() * 30;
+          const s = 1.4 + r() * 0.8 - row * 0.2;
+          cloud(ctx, x, y, s, row === 2 ? '#5a6a84' : '#3a4660', row === 2 ? '#2e3a50' : '#1c2434', 0.92);
+        }
+      }
+      // Claro entre nubes con luz fría
+      glow(ctx, 880, 300, 260, 'rgba(170,200,255,0.25)');
+    },
+    far(ctx, v) {
+      const sky = '#4e5e78';
+      hills(ctx, v, { y: 520, amp: 46, freq: 0.005, seed: 162, color: mix('#24324a', sky, 0.4), rim: 'rgba(170,200,255,0.25)' });
+      // Molinos de viento lejanos
+      for (const [x, s, a] of [[720, 0.8, 0.3], [820, 0.6, 1.2], [1120, 0.9, 0.8]]) {
+        const y = 500 - 10 * s;
+        ctx.fillStyle = mix('#9aa6ba', sky, 0.35);
+        ctx.fillRect(x - 2 * s, y - 110 * s, 4 * s, 110 * s);
+        ctx.save();
+        ctx.translate(x, y - 110 * s);
+        for (let k = 0; k < 3; k++) {
+          ctx.save();
+          ctx.rotate(a + (k * Math.PI * 2) / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -3 * s);
+          ctx.quadraticCurveTo(30 * s, -6 * s, 62 * s, -1 * s);
+          ctx.lineTo(62 * s, 1 * s);
+          ctx.lineTo(0, 3 * s);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 4 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Pueblo con ventanas encendidas
+      const r = rng(163);
+      for (let i = 0; i < 9; i++) {
+        const x = 280 + i * 34 + r() * 10;
+        const h = 22 + r() * 26;
+        ctx.fillStyle = '#1a2232';
+        ctx.fillRect(x, 520 - h, 28, h + 20);
+        ctx.beginPath();
+        ctx.moveTo(x - 3, 520 - h);
+        ctx.lineTo(x + 14, 520 - h - 14);
+        ctx.lineTo(x + 31, 520 - h);
+        ctx.fill();
+        if (r() > 0.35) {
+          ctx.fillStyle = 'rgba(255,200,110,0.85)';
+          ctx.fillRect(x + 8, 528 - h, 6, 7);
+          glow(ctx, x + 11, 531 - h, 14, 'rgba(255,190,100,0.4)');
+        }
+      }
+      fog(ctx, v, 530, 50, 'rgba(120,140,175,0.4)');
+    },
+    mid(ctx, v) {
+      // Campo oscuro
+      hills(ctx, v, { y: 600, amp: 26, freq: 0.004, seed: 164, grad: ['#2c3a4a', '#18202c'], rim: 'rgba(150,190,240,0.35)' });
+      // Torres eléctricas con cables combados
+      const pts = [[v.x0 - 60, 470], [430, 452], [900, 470], [v.x1 + 60, 455]];
+      for (const [x, y] of pts.slice(1, 3)) pylon(ctx, x, 620, 620 - y + 20, '#3a4458');
+      ctx.strokeStyle = 'rgba(20,26,36,0.9)';
+      ctx.lineWidth = 1.5;
+      for (const dy of [0, 14]) {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x0, y0] = pts[i];
+          const [x1, y1] = pts[i + 1];
+          ctx.moveTo(x0, y0 + dy + 12);
+          ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + 60 + dy, x1, y1 + dy + 12);
+        }
+        ctx.stroke();
+      }
+      // Torre Tesla
+      teslaTower(ctx, 150, 640, 330);
+      // Pararrayos a la derecha
+      ctx.fillStyle = '#2a3242';
+      ctx.fillRect(1150, 420, 10, 220);
+      ctx.fillStyle = '#c9d2e0';
+      ctx.beginPath();
+      ctx.moveTo(1148, 420);
+      ctx.lineTo(1155, 384);
+      ctx.lineTo(1162, 420);
+      ctx.fill();
+      glow(ctx, 1155, 390, 40, 'rgba(170,200,255,0.5)');
+    },
+    near(ctx, v) {
+      // Hierba alta doblada por el viento
+      for (const [x0, x1] of [[v.x0 - 10, v.x0 + 170], [v.x1 - 170, v.x1 + 10]]) {
+        const r = rng(Math.round(x0) + 165);
+        ctx.fillStyle = '#0e141c';
+        for (let x = x0; x < x1; x += 5) {
+          const h = 40 + r() * 70;
+          ctx.beginPath();
+          ctx.moveTo(x - 3, 730);
+          ctx.quadraticCurveTo(x - 6, 730 - h * 0.6, x - 22 - r() * 12, 730 - h);
+          ctx.lineTo(x + 3, 730);
+          ctx.fill();
+        }
+      }
+    },
+  };
+
+  // ───────────── Castillo ─────────────
+  function tower(ctx, x, base, w, h, roof, stone, flag) {
+    const top = base - h;
+    ctx.fillStyle = vg(ctx, top, base, stone);
+    ctx.fillRect(x - w / 2, top, w, h + 40);
+    // Sombra cilíndrica
+    const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.12)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.3)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - w / 2, top, w, h + 40);
+    // Hiladas
+    ctx.strokeStyle = 'rgba(60,50,40,0.25)';
+    ctx.lineWidth = 1;
+    for (let y = top + 14; y < base; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y);
+      ctx.lineTo(x + w / 2, y);
+      ctx.stroke();
+    }
+    // Ventana con luz
+    ctx.fillStyle = '#2a1e18';
+    ctx.beginPath();
+    ctx.moveTo(x - 6, top + h * 0.35 + 18);
+    ctx.lineTo(x - 6, top + h * 0.35 + 6);
+    ctx.arc(x, top + h * 0.35 + 6, 6, Math.PI, 0);
+    ctx.lineTo(x + 6, top + h * 0.35 + 18);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,200,110,0.85)';
+    ctx.fillRect(x - 3, top + h * 0.35 + 6, 6, 10);
+    // Tejado cónico
+    ctx.fillStyle = vg(ctx, top - w * 1.3, top, roof);
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 8, top + 2);
+    ctx.lineTo(x, top - w * 1.3);
+    ctx.lineTo(x + w / 2 + 8, top + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x, top - w * 1.3);
+    ctx.lineTo(x + w / 2 + 8, top + 2);
+    ctx.lineTo(x + 4, top + 2);
+    ctx.fill();
+    // Bandera
+    if (flag) {
+      ctx.strokeStyle = '#4a3a2a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, top - w * 1.3);
+      ctx.lineTo(x, top - w * 1.3 - 30);
+      ctx.stroke();
+      ctx.fillStyle = flag;
+      ctx.beginPath();
+      ctx.moveTo(x, top - w * 1.3 - 30);
+      ctx.quadraticCurveTo(x + 14, top - w * 1.3 - 30, x + 28, top - w * 1.3 - 23);
+      ctx.lineTo(x, top - w * 1.3 - 17);
+      ctx.fill();
+    }
+  }
+  function battlement(ctx, x0, x1, y, h, stone) {
+    ctx.fillStyle = vg(ctx, y, y + h, stone);
+    ctx.fillRect(x0, y, x1 - x0, h + 40);
+    for (let x = x0; x < x1; x += 26) ctx.fillRect(x, y - 14, 15, 15);
+    ctx.strokeStyle = 'rgba(60,50,40,0.22)';
+    ctx.lineWidth = 1;
+    let row = 0;
+    for (let yy = y + 12; yy < y + h; yy += 12, row++) {
+      ctx.beginPath();
+      ctx.moveTo(x0, yy);
+      ctx.lineTo(x1, yy);
+      for (let x = x0 + (row % 2) * 16; x < x1; x += 32) {
+        ctx.moveTo(x, yy - 12);
+        ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+  }
+  SC.castle = {
+    sky(ctx, v) {
+      glow(ctx, 1080, 230, 360, 'rgba(255,230,170,0.7)');
+      ctx.fillStyle = '#fff4d6';
+      ctx.beginPath();
+      ctx.arc(1080, 230, 44, 0, Math.PI * 2);
+      ctx.fill();
+      cloud(ctx, 230, 110, 1, '#ffffff', '#f3dccf', 0.9);
+      cloud(ctx, 700, 70, 0.7, '#ffffff', '#f6e2d6', 0.8);
+      cloud(ctx, 1220, 150, 0.8, '#ffffff', '#f3dccf', 0.75);
+    },
+    far(ctx, v) {
+      const sky = '#c8dcf2';
+      const farM = { rock: '#9fb4d4', rockLo: '#b2c4de', rockSh: '#8aa0c4', snow: '#f7fbff', snowSh: '#d6e2f2', line: 'rgba(110,130,170,0.2)', crack: 'rgba(170,190,220,0.3)', rim: 'rgba(255,240,220,0.6)' };
+      alpMountain(ctx, 120, 500, 460, 220, 171, farM);
+      alpMountain(ctx, 1150, 500, 520, 240, 172, farM);
+      // Colina lejana con un castillo grande
+      const pts = hills(ctx, v, { y: 520, amp: 50, freq: 0.004, seed: 173, color: mix('#5d8a5a', sky, 0.45), rim: 'rgba(255,240,210,0.5)' });
+      const hx = 820;
+      const hy = yAt(pts, hx);
+      const st = [mix('#c9c0b0', sky, 0.35), mix('#9a907e', sky, 0.35)];
+      const rf = [mix('#3a68b8', sky, 0.3), mix('#25488a', sky, 0.3)];
+      ctx.fillStyle = vg(ctx, hy - 70, hy, st);
+      ctx.fillRect(hx - 90, hy - 60, 180, 70);
+      for (let x = hx - 90; x < hx + 90; x += 14) ctx.fillRect(x, hy - 68, 8, 8);
+      tower(ctx, hx - 90, hy + 4, 26, 110, rf, st, mix('#d8343a', sky, 0.3));
+      tower(ctx, hx + 90, hy + 4, 26, 100, rf, st, mix('#d8343a', sky, 0.3));
+      tower(ctx, hx, hy + 4, 34, 150, rf, st, mix('#e8b030', sky, 0.3));
+      tower(ctx, hx - 40, hy + 4, 20, 90, rf, st, null);
+      fog(ctx, v, 520, 50, 'rgba(255,245,230,0.5)');
+    },
+    mid(ctx, v) {
+      // Prado
+      hills(ctx, v, { y: 600, amp: 22, freq: 0.004, seed: 174, grad: ['#79b04e', '#4f8a34'], rim: 'rgba(255,250,200,0.6)' });
+      const stone = ['#cfc6b4', '#9a907e'];
+      const roof = ['#c94a3a', '#8a2a22'];
+      // Muralla con almenas y torres en los extremos
+      battlement(ctx, v.x0 - 20, 330, 470, 180, stone);
+      battlement(ctx, 950, v.x1 + 20, 480, 170, stone);
+      tower(ctx, 330, 640, 70, 230, roof, stone, '#2d6ad8');
+      tower(ctx, 950, 640, 70, 210, roof, stone, '#2d6ad8');
+      tower(ctx, 90, 640, 54, 260, ['#3a68b8', '#25488a'], stone, '#e8b030');
+      // Estandartes colgando de la muralla
+      for (const x of [170, 250, 1050, 1160]) {
+        ctx.fillStyle = '#b82a32';
+        ctx.beginPath();
+        ctx.moveTo(x - 16, 478);
+        ctx.lineTo(x + 16, 478);
+        ctx.lineTo(x + 16, 560);
+        ctx.lineTo(x, 548);
+        ctx.lineTo(x - 16, 560);
+        ctx.fill();
+        ctx.fillStyle = '#e8c050';
+        ctx.fillRect(x - 16, 478, 32, 4);
+        ctx.beginPath();
+        ctx.moveTo(x, 498);
+        ctx.lineTo(x + 8, 512);
+        ctx.lineTo(x, 526);
+        ctx.lineTo(x - 8, 512);
+        ctx.fill();
+      }
+      // Antorchas en las torres
+      for (const x of [330, 950]) {
+        ctx.fillStyle = '#4a3a2a';
+        ctx.fillRect(x - 46, 560, 6, 18);
+        glow(ctx, x - 43, 552, 40, 'rgba(255,170,70,0.7)');
+        ctx.fillStyle = '#ffcf5a';
+        ctx.beginPath();
+        ctx.ellipse(x - 43, 553, 4, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Arbustos al pie de la muralla
+      for (const [x, s] of [[30, 1], [400, 0.8], [880, 0.9], [1240, 1]]) tree(ctx, x, 640, s * 0.8, '#3f7a2e', '#62a046');
+    },
+    near(ctx, v) {
+      for (const [x0, flip] of [[v.x0, 1], [v.x1, -1]]) {
+        ctx.save();
+        ctx.translate(x0, 0);
+        ctx.scale(flip, 1);
+        ctx.fillStyle = '#2f5a24';
+        ctx.beginPath();
+        ctx.arc(10, 720, 70, Math.PI, 0);
+        ctx.arc(80, 730, 46, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffd6e8';
+        const r = rng(Math.round(x0) + 175);
+        for (let i = 0; i < 10; i++) {
+          ctx.beginPath();
+          ctx.arc(-40 + r() * 140, 670 + r() * 50, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+  };
+
   // ───────────── horneado por capas ─────────────
   const cache = { key: '', layers: null };
   const LAYERS = [

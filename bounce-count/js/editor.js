@@ -25,7 +25,14 @@
     gate: { name: 'Puerta', w: 26, h: 240, col: '#ffd23f' },
     plus: { name: '+2', w: 200, h: 24, col: '#3ddc84' },
     minus: { name: '−1', w: 200, h: 24, col: '#ff5d8f' },
+    geyser: { name: 'Géiser', w: 110, h: 440, col: '#ff8a3d' },
+    magnet: { name: 'Imán', r: 200, col: '#4cbcff' },
+    cannon: { name: 'Cañón', col: '#3a4250' },
   };
+  // Piezas "redondas" (se seleccionan por su centro)
+  const ROUND = { bumper: 1, magnet: 1, cannon: 1 };
+  const CANNON_SPEED = [0, 850, 1050, 1250];
+  const GEYSER_PHASE = [0, 0, 0.7, 1.4];
   const CODES = Object.keys(PIECES);
 
   const st = { items: [], bounces: 2, world: 0, ball: { x: 160, y: 360 }, cup: { x: 1100, y: 576 }, sel: null, verified: false, attempts: 0, drag: null };
@@ -62,6 +69,9 @@
       bumpers: [],
       fans: [],
       portals: [],
+      geysers: [],
+      magnets: [],
+      cannons: [],
     };
     const holes = groundHoles();
     for (const it of st.items) {
@@ -93,6 +103,16 @@
           break;
         case 'gate':
           L.platforms.push(Object.assign(base, { type: 'gate', open: it.n || 1 }));
+          break;
+        case 'geyser':
+          // En el editor la pieza se coloca por su centro; el géiser se define por su boca (abajo)
+          L.geysers.push({ x: it.x, y: it.y + it.h / 2, w: it.w, h: it.h, on: 1.1, off: 1.1, phase: GEYSER_PHASE[it.n || 1] });
+          break;
+        case 'magnet':
+          L.magnets.push({ x: it.x, y: it.y, r: it.r || 200, force: 3200, pol: it.n === 2 ? -1 : 1 });
+          break;
+        case 'cannon':
+          L.cannons.push({ x: it.x, y: it.y, angle: it.a == null ? -60 : it.a, speed: CANNON_SPEED[it.n || 2] });
           break;
         default:
           L.platforms.push(Object.assign(base, { type: it.t }));
@@ -158,10 +178,13 @@
     const items = st.items.map((it) => {
       const c = CODES.indexOf(it.t);
       if (it.t === 'bumper') return [c, it.x, it.y, it.r || 36];
+      if (it.t === 'magnet') return [c, it.x, it.y, it.r || 200, it.n || 1];
+      if (it.t === 'cannon') return [c, it.x, it.y, Math.round(it.a == null ? -60 : it.a), it.n || 2];
       if (it.t === 'portal') return [c, it.x, it.y, it.x2, it.y2];
       const row = [c, it.x, it.y, it.w, it.h, Math.round(it.a || 0)];
       if (it.t === 'gate') row.push(it.n || 1);
       if (it.t === 'conveyor') row.push(it.s || 260);
+      if (it.t === 'geyser') row.push(it.n || 1);
       if (it.t === 'fan') row[5] = it.a == null ? -90 : Math.round(it.a);
       return row;
     });
@@ -187,11 +210,14 @@
         const t = CODES[r[0]];
         if (!t) continue;
         if (t === 'bumper') out.items.push({ t: t, x: num(r[1], 0, 1280), y: num(r[2], 0, 720), r: num(r[3], 16, 80) });
+        else if (t === 'magnet') out.items.push({ t: t, x: num(r[1], 0, 1280), y: num(r[2], 0, 720), r: num(r[3], 100, 320), n: num(r[4], 1, 2) });
+        else if (t === 'cannon') out.items.push({ t: t, x: num(r[1], 0, 1280), y: num(r[2], 0, 720), a: num(r[3], -360, 360), n: num(r[4], 1, 3) });
         else if (t === 'portal') out.items.push({ t: t, x: num(r[1], 0, 1280), y: num(r[2], 0, 720), x2: num(r[3], 0, 1280), y2: num(r[4], 0, 720) });
         else {
           const it = { t: t, x: num(r[1], -200, 1480), y: num(r[2], -200, 920), w: num(r[3], 10, 1400), h: num(r[4], 10, 900), a: num(r[5], -360, 360) };
           if (t === 'gate') it.n = num(r[6], 1, 9);
           if (t === 'conveyor') it.s = num(r[6], -600, 600) || 260;
+          if (t === 'geyser') it.n = num(r[6], 1, 3);
           out.items.push(it);
         }
       }
@@ -307,8 +333,9 @@
         if (Math.hypot(p.x - it.x2, p.y - it.y2) < 40) return { kind: 'item', i: i, end: 'b' };
         continue;
       }
-      if (it.t === 'bumper') {
-        if (Math.hypot(p.x - it.x, p.y - it.y) < (it.r || 36) + 8) return { kind: 'item', i: i };
+      if (ROUND[it.t]) {
+        const rad = it.t === 'bumper' ? (it.r || 36) + 8 : 40;
+        if (Math.hypot(p.x - it.x, p.y - it.y) < rad) return { kind: 'item', i: i };
         continue;
       }
       const a = ((it.a || 0) * Math.PI) / 180;
@@ -383,7 +410,16 @@
       it.y -= 40;
     }
     if (t === 'bumper') it.r = P.r;
-    else if (t === 'portal') {
+    else if (t === 'magnet') {
+      it.r = P.r;
+      it.n = 1;
+      it.y = 300;
+    } else if (t === 'cannon') {
+      it.a = -60;
+      it.n = 2;
+      it.y = 560;
+      it.x = 400;
+    } else if (t === 'portal') {
       it.x = 480;
       it.x2 = 800;
       it.y2 = 260;
@@ -393,6 +429,10 @@
       if (t === 'fan') it.a = -90;
       if (t === 'gate') it.n = Math.max(1, Math.min(st.bounces, 2));
       if (t === 'conveyor') it.s = 260;
+      if (t === 'geyser') {
+        it.n = 1;
+        it.y = 660 - it.h / 2; // la boca sobre el suelo
+      }
     }
     st.items.push(it);
     st.sel = { kind: 'item', i: st.items.length - 1 };
@@ -407,21 +447,35 @@
     const it = st.items[s.i];
     switch (what) {
       case 'rot':
+        if (it.t === 'magnet' || it.t === 'geyser' || it.t === 'bumper' || it.t === 'portal') return;
         if (it.t === 'fan') it.a = ((it.a == null ? -90 : it.a) + 90 + 180) % 360 - 180;
+        else if (it.t === 'cannon') it.a = ((((it.a == null ? -60 : it.a) + 15 + 180) % 360) + 360) % 360 - 180;
         else it.a = (((it.a || 0) + 15 + 180) % 360) - 180;
         break;
       case 'grow':
         if (it.t === 'bumper') it.r = Math.min(80, (it.r || 36) + 6);
+        else if (it.t === 'magnet') it.r = Math.min(320, (it.r || 200) + 20);
+        else if (it.t === 'geyser') {
+          const bot = it.y + it.h / 2;
+          it.h = Math.min(640, it.h + 40);
+          it.y = bot - it.h / 2;
+        }
         else if (it.w >= it.h) it.w = Math.min(1280, it.w + 40);
         else it.h = Math.min(720, it.h + 40);
         break;
       case 'shrink':
         if (it.t === 'bumper') it.r = Math.max(18, (it.r || 36) - 6);
+        else if (it.t === 'magnet') it.r = Math.max(100, (it.r || 200) - 20);
+        else if (it.t === 'geyser') {
+          const bot = it.y + it.h / 2;
+          it.h = Math.max(160, it.h - 40);
+          it.y = bot - it.h / 2;
+        }
         else if (it.w >= it.h) it.w = Math.max(40, it.w - 40);
         else it.h = Math.max(40, it.h - 40);
         break;
       case 'turn': // apaisada ⇄ vertical
-        if (it.w != null) {
+        if (it.w != null && it.t !== 'geyser') {
           const w = it.w;
           it.w = it.h;
           it.h = w;
@@ -430,6 +484,8 @@
       case 'num':
         if (it.t === 'gate') it.n = (it.n % Math.max(1, st.bounces)) + 1;
         if (it.t === 'conveyor') it.s = -(it.s || 260);
+        if (it.t === 'magnet') it.n = it.n === 2 ? 1 : 2;
+        if (it.t === 'cannon' || it.t === 'geyser') it.n = ((it.n || (it.t === 'cannon' ? 2 : 1)) % 3) + 1;
         break;
       case 'dup':
         if (st.items.length >= MAX_ITEMS) return BC.UI.toast('Máximo ' + MAX_ITEMS + ' piezas');
@@ -471,13 +527,21 @@
     const R = BC.Renderer;
     const sx = R.ox + (s.end === 'b' ? it.x2 : it.x) * R.scale;
     const sy = R.oy + (s.end === 'b' ? it.y2 : it.y) * R.scale;
-    const half = it.t === 'bumper' ? it.r || 36 : it.t === 'portal' ? 40 : Math.max(it.w || 0, it.h || 0) / 2;
-    box.querySelector('[data-ed="num"]').style.display = it.t === 'gate' || it.t === 'conveyor' ? '' : 'none';
-    box.querySelector('[data-ed="num"]').textContent = it.t === 'gate' ? 'Abre con ' + (it.n || 1) : '⇄ Sentido';
-    box.querySelector('[data-ed="rot"]').style.display = it.t === 'bumper' || it.t === 'portal' ? 'none' : '';
-    box.querySelector('[data-ed="turn"]').style.display = it.w != null ? '' : 'none';
-    box.querySelector('[data-ed="grow"]').style.display = it.t === 'portal' ? 'none' : '';
-    box.querySelector('[data-ed="shrink"]').style.display = it.t === 'portal' ? 'none' : '';
+    const half = it.t === 'bumper' ? it.r || 36 : it.t === 'portal' || it.t === 'magnet' || it.t === 'cannon' ? 40 : Math.max(it.w || 0, it.h || 0) / 2;
+    const numBtn = box.querySelector('[data-ed="num"]');
+    const numText = {
+      gate: 'Abre con ' + (it.n || 1),
+      conveyor: '⇄ Sentido',
+      magnet: it.n === 2 ? '− Repele' : '+ Atrae',
+      cannon: 'Fuerza ' + (it.n || 2),
+      geyser: 'Ritmo ' + (it.n || 1),
+    }[it.t];
+    numBtn.style.display = numText ? '' : 'none';
+    numBtn.textContent = numText || '';
+    box.querySelector('[data-ed="rot"]').style.display = it.t === 'bumper' || it.t === 'portal' || it.t === 'magnet' || it.t === 'geyser' ? 'none' : '';
+    box.querySelector('[data-ed="turn"]').style.display = it.w != null && it.t !== 'geyser' ? '' : 'none';
+    box.querySelector('[data-ed="grow"]').style.display = it.t === 'portal' || it.t === 'cannon' ? 'none' : '';
+    box.querySelector('[data-ed="shrink"]').style.display = it.t === 'portal' || it.t === 'cannon' ? 'none' : '';
     box.classList.add('show');
     const bw = box.offsetWidth;
     const bh = box.offsetHeight;
@@ -536,9 +600,9 @@
           ctx.moveTo(it.x, it.y);
           ctx.lineTo(it.x2, it.y2);
           ctx.stroke();
-        } else if (it.t === 'bumper') {
+        } else if (ROUND[it.t]) {
           ctx.beginPath();
-          ctx.arc(it.x, it.y, (it.r || 36) + 8, 0, Math.PI * 2);
+          ctx.arc(it.x, it.y, it.t === 'bumper' ? (it.r || 36) + 8 : 40, 0, Math.PI * 2);
           ctx.stroke();
         } else {
           ctx.translate(it.x, it.y);
