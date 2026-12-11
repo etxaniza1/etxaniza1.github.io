@@ -1479,76 +1479,282 @@
     },
     mid(ctx, v) {
       const r = rng(82);
-      // ── Selva en capas: árboles altos al fondo, palmeras y árboles de copa ancha, y sotobosque ──
-      /** Copa hecha de racimos de hojas, con luz arriba y sombra abajo */
-      const crown = (cx, cy, w, h, dark, mid, light, seed) => {
+      const sky = '#bfe8b0';
+      // ── Capa de selva: borde de hojas irregular (copas que se juntan), relleno y textura de hojas ──
+      const canopy = (yBase, amp, cols, seed, dipAt, dipH) => {
         const q = rng(seed);
-        const blobs = [];
-        for (let k = 0; k < 16; k++) {
-          const a = q() * Math.PI * 2;
-          const d = Math.sqrt(q());
-          blobs.push([cx + Math.cos(a) * w * 0.5 * d, cy + Math.sin(a) * h * 0.5 * d, (0.22 + q() * 0.16) * w]);
+        const [dark, mid, light] = cols;
+        // Copas: bultos de distintos anchos que forman el borde
+        const crowns = [];
+        for (let x = v.x0 - 60; x < v.x1 + 60; x += 50 + q() * 70) crowns.push([x, 40 + q() * 60, yBase - q() * amp]);
+        const edgeY = (x) => {
+          let y = yBase + 60;
+          for (const [cx, cw, cy] of crowns) {
+            const d = (x - cx) / cw;
+            if (Math.abs(d) < 1) y = Math.min(y, cy + (1 - Math.sqrt(1 - d * d)) * cw * 0.7);
+          }
+          if (dipAt != null) y += Math.max(0, 1 - Math.abs(x - dipAt) / 160) * dipH;
+          return y;
+        };
+        ctx.fillStyle = dark;
+        ctx.beginPath();
+        ctx.moveTo(v.x0 - 20, 720);
+        for (let x = v.x0 - 20; x <= v.x1 + 20; x += 6) ctx.lineTo(x, edgeY(x));
+        ctx.lineTo(v.x1 + 20, 720);
+        ctx.closePath();
+        ctx.fill();
+        // Hojas a lo largo del borde, más claras por arriba (luz desde arriba)
+        for (let x = v.x0 - 20; x <= v.x1 + 20; x += 5) {
+          const y = edgeY(x);
+          for (let k = 0; k < 2; k++) {
+            const lx = x + (q() - 0.5) * 8;
+            const ly = y + q() * 14 - 2;
+            ctx.fillStyle = k === 0 ? mid : q() < 0.5 ? light : mid;
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(q() * Math.PI);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 5 + q() * 6, 2.5 + q() * 2.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
-        blobs.sort((p1, p2) => p1[1] - p2[1]);
-        for (const [bx, by, br] of blobs) {
-          ctx.fillStyle = dark;
-          ctx.beginPath();
-          ctx.ellipse(bx, by + br * 0.15, br, br * 0.78, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        for (const [bx, by, br] of blobs) {
-          ctx.fillStyle = mid;
-          ctx.beginPath();
-          ctx.ellipse(bx, by - br * 0.08, br * 0.86, br * 0.62, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = light;
-          ctx.beginPath();
-          ctx.ellipse(bx - br * 0.2, by - br * 0.3, br * 0.42, br * 0.26, -0.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // Hojitas sueltas en el borde
-        ctx.fillStyle = mid;
-        for (let k = 0; k < 10; k++) {
-          const a = q() * Math.PI * 2;
-          const lx = cx + Math.cos(a) * w * 0.55;
-          const ly = cy + Math.sin(a) * h * 0.5;
+        // Textura interior: racimos de hojas y sombras entre copas
+        for (let k = 0; k < 220; k++) {
+          const x = v.x0 + q() * (v.x1 - v.x0);
+          const y = edgeY(x) + 10 + q() * 70;
+          ctx.fillStyle = q() < 0.6 ? mid : 'rgba(0,30,15,0.25)';
           ctx.save();
-          ctx.translate(lx, ly);
-          ctx.rotate(a);
+          ctx.translate(x, y);
+          ctx.rotate(q() * Math.PI);
           ctx.beginPath();
-          ctx.ellipse(0, 0, 7, 3, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, 4 + q() * 7, 2 + q() * 3, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
+        return edgeY;
       };
-      /** Árbol tropical: tronco con raíces tablares, ramas y copa ancha */
-      const jtree = (x, base, h, w, trunk, dark, mid, light, seed) => {
+      /** Árbol emergente (ceiba): tronco recto con raíces tablares y copa plana en sombrilla */
+      const ceiba = (x, base, h, w, cols) => {
+        const [trunk, dark, mid, light] = cols;
         ctx.fillStyle = trunk;
         ctx.beginPath();
-        ctx.moveTo(x - 22, base);
-        ctx.quadraticCurveTo(x - 9, base - 18, x - 7, base - h * 0.4);
-        ctx.lineTo(x - 5, base - h * 0.82);
-        ctx.lineTo(x + 5, base - h * 0.82);
-        ctx.lineTo(x + 7, base - h * 0.4);
-        ctx.quadraticCurveTo(x + 9, base - 18, x + 22, base);
-        ctx.closePath();
+        ctx.moveTo(x - 34, base);
+        ctx.quadraticCurveTo(x - 12, base - 24, x - 11, base - 70);
+        ctx.lineTo(x - 7, base - h + 30);
+        ctx.lineTo(x + 7, base - h + 30);
+        ctx.lineTo(x + 11, base - 70);
+        ctx.quadraticCurveTo(x + 12, base - 24, x + 34, base);
         ctx.fill();
         ctx.strokeStyle = trunk;
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         for (const sx of [-1, 1]) {
           ctx.beginPath();
-          ctx.moveTo(x, base - h * 0.7);
-          ctx.quadraticCurveTo(x + sx * w * 0.2, base - h * 0.78, x + sx * w * 0.34, base - h * 0.86);
+          ctx.moveTo(x, base - h + 40);
+          ctx.quadraticCurveTo(x + sx * w * 0.2, base - h + 24, x + sx * w * 0.36, base - h + 14);
           ctx.stroke();
         }
-        ctx.fillStyle = 'rgba(0,0,0,0.12)';
-        ctx.fillRect(x + 1, base - h * 0.8, 5, h * 0.8);
-        crown(x - w * 0.22, base - h * 0.9, w * 0.62, h * 0.24, dark, mid, light, seed);
-        crown(x + w * 0.24, base - h * 0.88, w * 0.58, h * 0.22, dark, mid, light, seed + 1);
-        crown(x, base - h, w * 0.7, h * 0.26, dark, mid, light, seed + 2);
+        const q = rng(x | 0);
+        for (let k = 0; k < 26; k++) {
+          const t = q();
+          const cx = x + (t - 0.5) * w;
+          const cy = base - h + 4 - Math.sin(t * Math.PI) * 26 + q() * 14;
+          const rr = 14 + q() * 14;
+          ctx.fillStyle = dark;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 4, rr, rr * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = q() < 0.5 ? mid : light;
+          ctx.beginPath();
+          ctx.ellipse(cx - 2, cy - 2, rr * 0.7, rr * 0.38, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       };
-      /** Helecho: abanico de frondas arqueadas con foliolos */
+      // Capa lejana (deja ver la pirámide en el centro)
+      canopy(505, 40, [mix('#2f7a52', sky, 0.5), mix('#3f8f62', sky, 0.5), mix('#5aa878', sky, 0.5)], 871, 640, 40);
+      fog(ctx, v, 520, 50, 'rgba(210,250,205,0.28)');
+      // Árboles emergentes por encima de la selva
+      ceiba(200, 600, 290, 230, [mix('#4a3a2a', sky, 0.3), mix('#22603e', sky, 0.25), mix('#2f7a4c', sky, 0.25), mix('#4f9a64', sky, 0.25)]);
+      ceiba(870, 600, 260, 200, [mix('#4a3a2a', sky, 0.3), mix('#22603e', sky, 0.25), mix('#2f7a4c', sky, 0.25), mix('#4f9a64', sky, 0.25)]);
+      // Capa media
+      canopy(560, 45, ['#1d5e38', '#2a7a48', '#45a062'], 872, 640, 24);
+      // Palmeras que asoman
+      palm(ctx, 470, 640, 1.0, '#6b5232', '#2a8a4e', '#1f6e3e');
+      palm(ctx, 760, 645, 0.9, '#6b5232', '#2a8a4e', '#1f6e3e');
+      // Capa cercana con troncos que se ven por debajo
+      ctx.fillStyle = '#3a2e22';
+      for (const tx of [40, 150, 300, 560, 700, 960]) {
+        ctx.beginPath();
+        ctx.moveTo(tx - 9, 680);
+        ctx.lineTo(tx - 6, 600);
+        ctx.lineTo(tx + 6, 600);
+        ctx.lineTo(tx + 9, 680);
+        ctx.fill();
+      }
+      canopy(605, 35, ['#164f2e', '#1f6a3c', '#3a9456'], 873, null, 0);
+      // Lianas que cuelgan de la capa cercana
+      ctx.strokeStyle = '#1a5a34';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 12; k++) {
+        const lx = v.x0 + r() * (v.x1 - v.x0);
+        const ly = 610 + r() * 10;
+        const l = 25 + r() * 40;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.quadraticCurveTo(lx + 5, ly + l * 0.5, lx - 2, ly + l);
+        ctx.stroke();
+      }
+
+      // ── Acantilado a la derecha (sale por el borde) con cascada ──
+      const L = 1010;
+      const R = v.x1 + 30;
+      const top = 330;
+      const cliffPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(L - 20, 700);
+        ctx.lineTo(L, 610);
+        ctx.lineTo(L - 12, 540);
+        ctx.lineTo(L + 8, 470);
+        ctx.lineTo(L - 4, 410);
+        ctx.lineTo(L + 20, 352);
+        ctx.lineTo(L + 60, top);
+        ctx.lineTo(R, top - 30);
+        ctx.lineTo(R, 700);
+        ctx.closePath();
+      };
+      cliffPath();
+      ctx.fillStyle = vg(ctx, top, 700, ['#7a8770', '#5f6d58', '#46533f']);
+      ctx.fill();
+      ctx.save();
+      cliffPath();
+      ctx.clip();
+      // Facetas de roca: planos iluminados (arriba-izquierda) y en sombra
+      const facet = (pts, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(([a, b], k) => (k ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+        ctx.closePath();
+        ctx.fill();
+      };
+      facet([[L - 14, 540], [L + 40, 520], [L + 30, 600], [L, 612]], 'rgba(255,255,230,0.14)');
+      facet([[L + 8, 470], [L + 70, 440], [L + 60, 515], [L + 10, 528]], 'rgba(255,255,230,0.12)');
+      facet([[L + 20, 352], [L + 90, 340], [L + 80, 400], [L, 410]], 'rgba(255,255,230,0.16)');
+      facet([[L + 130, 360], [R, 350], [R, 480], [L + 150, 470]], 'rgba(0,20,10,0.18)');
+      facet([[L + 120, 520], [R, 500], [R, 700], [L + 140, 700]], 'rgba(0,20,10,0.22)');
+      facet([[L + 60, 560], [L + 120, 540], [L + 110, 640], [L + 50, 660]], 'rgba(0,20,10,0.12)');
+      // Grietas
+      ctx.strokeStyle = 'rgba(25,32,22,0.5)';
+      ctx.lineWidth = 2;
+      for (const pts of [[[L + 40, 380], [L + 55, 430], [L + 48, 470]], [[L + 150, 420], [L + 165, 480], [L + 158, 540], [L + 170, 600]], [[L + 30, 560], [L + 42, 620]], [[L + 200, 380], [L + 210, 440]]]) {
+        ctx.beginPath();
+        pts.forEach(([a, b], k) => (k ? ctx.lineTo(a, b) : ctx.moveTo(a, b)));
+        ctx.stroke();
+      }
+      // Musgo que cuelga por la pared
+      ctx.fillStyle = 'rgba(60,140,70,0.75)';
+      for (const [mx, my, mw, mh] of [[L + 26, 352, 34, 30], [L + 4, 420, 22, 26], [L + 180, 330, 60, 40], [L + 10, 480, 18, 30]]) {
+        ctx.beginPath();
+        ctx.moveTo(mx - mw / 2, my);
+        for (let k = 0; k <= 6; k++) ctx.lineTo(mx - mw / 2 + (mw * k) / 6, my + (k % 2 ? mh : mh * 0.5) * (0.6 + (k % 3) * 0.2));
+        ctx.lineTo(mx + mw / 2, my);
+        ctx.fill();
+      }
+      ctx.restore();
+      // Selva encima del acantilado, que rebosa por el borde
+      const q = rng(874);
+      for (let k = 0; k < 60; k++) {
+        const x = L + 20 + q() * (R - L);
+        const y = top - 16 - (x - L) * 0.06 + q() * 22;
+        const rr = 10 + q() * 16;
+        ctx.fillStyle = q() < 0.35 ? '#1f6a3c' : q() < 0.7 ? '#2f8a4e' : '#4fae66';
+        ctx.beginPath();
+        ctx.ellipse(x, y, rr, rr * 0.7, q(), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Plantas colgantes por el borde izquierdo
+      ctx.strokeStyle = '#1f6a3c';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 7; k++) {
+        const x = L + 20 + k * 14;
+        const l = 30 + q() * 60;
+        ctx.beginPath();
+        ctx.moveTo(x, top + 2);
+        ctx.quadraticCurveTo(x - 6, top + l * 0.5, x - 2, top + l);
+        ctx.stroke();
+        ctx.fillStyle = '#2f8a4e';
+        for (let y = top + 10; y < top + l; y += 9) {
+          ctx.beginPath();
+          ctx.ellipse(x - 3, y, 4, 2, -0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Cascada: sale de una muesca de la cima y cae por delante de la pared
+      const wx = 1112;
+      const wTop = top + 2;
+      const wBot = 652;
+      ctx.fillStyle = '#3a4535';
+      ctx.beginPath();
+      ctx.ellipse(wx, wTop + 4, 26, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const wg = ctx.createLinearGradient(wx - 30, 0, wx + 30, 0);
+      wg.addColorStop(0, 'rgba(170,225,245,0.92)');
+      wg.addColorStop(0.35, 'rgba(240,252,255,0.97)');
+      wg.addColorStop(1, 'rgba(150,210,235,0.92)');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.moveTo(wx - 20, wTop);
+      ctx.bezierCurveTo(wx - 26, wTop + 20, wx - 26, wTop + 60, wx - 28, wTop + 120);
+      ctx.lineTo(wx - 34, wBot);
+      ctx.lineTo(wx + 34, wBot);
+      ctx.lineTo(wx + 28, wTop + 120);
+      ctx.bezierCurveTo(wx + 26, wTop + 60, wx + 24, wTop + 20, wx + 20, wTop);
+      ctx.closePath();
+      ctx.fill();
+      // Hilos de agua
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.6;
+      for (const dx of [-18, -10, -3, 5, 12, 20]) {
+        ctx.beginPath();
+        ctx.moveTo(wx + dx * 0.8, wTop + 6);
+        ctx.bezierCurveTo(wx + dx, wTop + 120, wx + dx * 1.1, wTop + 220, wx + dx * 1.2, wBot);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(120,190,220,0.6)';
+      for (const dx of [-14, 1, 16]) {
+        ctx.beginPath();
+        ctx.moveTo(wx + dx, wTop + 30);
+        ctx.lineTo(wx + dx * 1.15, wBot);
+        ctx.stroke();
+      }
+      // Rocas, poza, espuma y bruma
+      ctx.fillStyle = 'rgba(110,200,215,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(wx, 662, 110, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(wx - 30, 660, 40, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const [rx, ry, rw, rh] of [[wx - 96, 660, 26, 14], [wx - 70, 666, 16, 9], [wx + 78, 658, 30, 16], [wx + 104, 664, 18, 10]]) {
+        ctx.fillStyle = '#4a5545';
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, rw, rh, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,230,0.2)';
+        ctx.beginPath();
+        ctx.ellipse(rx - rw * 0.2, ry - rh * 0.6, rw * 0.5, rh * 0.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (const [fx, fy, fr] of [[-30, 650, 13], [-14, 646, 17], [4, 644, 18], [22, 647, 15], [38, 652, 11], [-44, 656, 8], [50, 656, 8]]) {
+        ctx.beginPath();
+        ctx.arc(wx + fx, fy, fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      glow(ctx, wx, 636, 110, 'rgba(255,255,255,0.45)');
+
+      // ── Sotobosque delante ──
       const fern = (x, base, sz, col) => {
         ctx.strokeStyle = col;
         ctx.fillStyle = col;
@@ -1557,17 +1763,17 @@
           const a = -Math.PI / 2 + (k - 3) * 0.38;
           const len = sz * (0.8 + (3 - Math.abs(k - 3)) * 0.1);
           const ex = x + Math.cos(a) * len;
-          const ey = base + Math.sin(a) * len * 0.8;
-          const mx = x + Math.cos(a) * len * 0.55 + Math.cos(a) * 6;
+          const ey = base + Math.sin(a) * len * 0.8 + len * 0.2;
+          const mx = x + Math.cos(a) * len * 0.6;
           const my = base + Math.sin(a) * len * 0.75 - len * 0.12;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(x, base);
-          ctx.quadraticCurveTo(mx, my, ex, ey + len * 0.2);
+          ctx.quadraticCurveTo(mx, my, ex, ey);
           ctx.stroke();
           for (let t = 0.2; t < 1; t += 0.12) {
             const px = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * mx + t * t * ex;
-            const py = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * my + t * t * (ey + len * 0.2);
+            const py = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * my + t * t * ey;
             const ls = sz * 0.1 * (1 - t * 0.6);
             ctx.beginPath();
             ctx.ellipse(px, py, ls, ls * 0.35, a + 1.2, 0, Math.PI * 2);
@@ -1576,75 +1782,14 @@
           }
         }
       };
-      /** Hoja grande de plátano con nervio y cortes */
-      const banana = (x, y, len, ang, col, vein) => {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(ang);
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(len * 0.3, -len * 0.22, len * 0.75, -len * 0.2, len, 0);
-        ctx.bezierCurveTo(len * 0.75, len * 0.18, len * 0.3, len * 0.2, 0, 0);
-        ctx.fill();
-        ctx.strokeStyle = vein;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(len * 0.96, 0);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-        ctx.lineWidth = 1.5;
-        for (let t = 0.2; t < 0.9; t += 0.14) {
-          ctx.beginPath();
-          ctx.moveTo(len * t, 0);
-          ctx.lineTo(len * (t + 0.08), -len * 0.15);
-          ctx.moveTo(len * t, 0);
-          ctx.lineTo(len * (t + 0.08), len * 0.14);
-          ctx.stroke();
-        }
-        ctx.restore();
-      };
-      // Capa 1 (fondo): árboles altos difuminados
-      for (const [x, h, w, sd] of [[60, 230, 150, 851], [300, 260, 170, 852], [470, 200, 130, 853], [830, 240, 150, 854], [1240, 240, 160, 856], [v.x0 - 30, 220, 150, 857], [v.x1 + 30, 230, 150, 858]])
-        jtree(x, 600, h, w, '#2f5a44', '#2c6a4a', '#3b7f58', '#4f9468', sd);
-      fog(ctx, v, 520, 70, 'rgba(200,250,200,0.22)');
-      // Capa 2: palmeras y árboles de copa ancha
-      palm(ctx, 180, 640, 1.15, '#6b5232', '#2a8a4e', '#1f6e3e');
-      palm(ctx, 470, 650, 0.95, '#6b5232', '#2a8a4e', '#1f6e3e');
-      palm(ctx, 760, 655, 0.85, '#6b5232', '#2a8a4e', '#1f6e3e');
-      palm(ctx, 1290, 640, 1.05, '#6b5232', '#2a8a4e', '#1f6e3e');
-      for (const [x, h, w, sd] of [[60, 170, 170, 861], [330, 190, 180, 862], [900, 180, 170, 864], [v.x1 - 20, 170, 170, 865]])
-        jtree(x, 660, h, w, '#4a3a28', '#1f6a3c', '#2f8a4e', '#56b46a', sd);
-      // Lianas que cuelgan de las copas
-      ctx.strokeStyle = '#1f6a3c';
-      ctx.lineWidth = 2;
-      for (const [lx, ly, l] of [[40, 520, 70], [95, 515, 50], [310, 500, 80], [360, 505, 55], [880, 515, 75], [935, 520, 50]]) {
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.quadraticCurveTo(lx + 6, ly + l * 0.5, lx - 3, ly + l);
-        ctx.stroke();
-        ctx.fillStyle = '#2f8a4e';
-        for (let k = 12; k < l; k += 14) {
-          ctx.beginPath();
-          ctx.ellipse(lx + 3, ly + k, 4, 2, 0.6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      // Suelo de selva
-      const fl = hills(ctx, v, { y: 630, amp: 10, freq: 0.012, seed: 870, grad: ['#2a7a46', '#1b5a34'] });
-      void fl;
-      // Capa 3: sotobosque de helechos, hojas de plátano y matas con flores
-      // (usa el mismo generador r de la capa)
-      for (let x = v.x0 + 20; x < v.x1; x += 70 + r() * 50) fern(x, 646 + r() * 10, 40 + r() * 22, r() < 0.5 ? '#2f9a52' : '#3fae62');
-      for (const [x, a, l] of [[120, -2.4, 90], [140, -0.9, 80], [600, -2.3, 70], [620, -0.8, 85], [980, -2.5, 80], [1000, -0.7, 90]]) banana(x, 668, l, a, '#38a85c', '#6fd08a');
-      for (let k = 0; k < 16; k++) {
-        const x = v.x0 + r() * (v.x1 - v.x0);
-        const y = 650 + r() * 14;
+      for (let x = v.x0 + 20; x < L - 20; x += 80 + r() * 50) fern(x, 670 + r() * 8, 38 + r() * 20, r() < 0.5 ? '#2f9a52' : '#3fae62');
+      for (let k = 0; k < 14; k++) {
+        const x = v.x0 + r() * (L - v.x0 - 30);
+        const y = 668 + r() * 12;
         ctx.fillStyle = r() < 0.5 ? '#ff5d8f' : '#ffb13d';
-        for (let p = 0; p < 5; p++) {
+        for (let p2 = 0; p2 < 5; p2++) {
           ctx.beginPath();
-          ctx.ellipse(x + Math.cos(p * 1.26) * 3.5, y + Math.sin(p * 1.26) * 3.5, 3, 1.8, p * 1.26, 0, Math.PI * 2);
+          ctx.ellipse(x + Math.cos(p2 * 1.26) * 3.5, y + Math.sin(p2 * 1.26) * 3.5, 3, 1.8, p2 * 1.26, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.fillStyle = '#fff2a8';
@@ -1652,88 +1797,6 @@
         ctx.arc(x, y, 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Acantilado de roca con musgo y cascada que cae a una poza
-      const cx = 1130;
-      const top = 372;
-      const cliff = () => {
-        ctx.beginPath();
-        ctx.moveTo(1020, 660);
-        ctx.bezierCurveTo(1030, 560, 1010, 470, 1046, top + 14);
-        ctx.quadraticCurveTo(1090, top - 8, 1150, top - 4);
-        ctx.quadraticCurveTo(1218, top, 1236, top + 30);
-        ctx.bezierCurveTo(1262, 470, 1248, 570, 1270, 660);
-        ctx.closePath();
-      };
-      cliff();
-      ctx.fillStyle = vg(ctx, top, 660, ['#7d8a6e', '#55634e', '#3c4a3a']);
-      ctx.fill();
-      ctx.save();
-      cliff();
-      ctx.clip();
-      // Estratos y grietas
-      const rr = rng(84);
-      ctx.strokeStyle = 'rgba(30,40,30,0.35)';
-      ctx.lineWidth = 2;
-      for (let y = top + 40; y < 650; y += 30 + rr() * 16) {
-        ctx.beginPath();
-        ctx.moveTo(1010, y);
-        ctx.bezierCurveTo(1080, y + 8, 1160, y - 6, 1270, y + 6);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,220,0.12)';
-      ctx.fillRect(1010, top, 70, 300);
-      ctx.fillStyle = 'rgba(0,20,10,0.22)';
-      ctx.fillRect(1200, top, 80, 300);
-      // Manchas de musgo
-      for (let k = 0; k < 14; k++) {
-        ctx.fillStyle = 'rgba(70,140,70,' + (0.35 + rr() * 0.3).toFixed(2) + ')';
-        ctx.beginPath();
-        ctx.ellipse(1040 + rr() * 200, top + 40 + rr() * 230, 10 + rr() * 16, 5 + rr() * 6, rr(), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      // Vegetación encima
-      for (const [bx, by, br, col] of [[1060, top + 6, 26, '#2f7a4c'], [1110, top - 6, 30, '#3f9358'], [1170, top - 4, 32, '#2f7a4c'], [1222, top + 14, 24, '#3f9358'], [1140, top - 18, 22, '#56ad66']]) {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Cascada con franjas de agua
-      const wx = 1092;
-      const wg = ctx.createLinearGradient(0, top, 0, 650);
-      wg.addColorStop(0, 'rgba(225,250,255,0.95)');
-      wg.addColorStop(1, 'rgba(190,235,250,0.85)');
-      ctx.fillStyle = wg;
-      ctx.beginPath();
-      ctx.moveTo(wx - 14, top + 2);
-      ctx.quadraticCurveTo(wx - 22, top + 20, wx - 24, top + 60);
-      ctx.lineTo(wx - 30, 640);
-      ctx.lineTo(wx + 30, 640);
-      ctx.lineTo(wx + 24, top + 60);
-      ctx.quadraticCurveTo(wx + 22, top + 20, wx + 14, top + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(150,210,235,0.7)';
-      ctx.lineWidth = 2;
-      for (const dx of [-16, -6, 4, 14, 22]) {
-        ctx.beginPath();
-        ctx.moveTo(wx + dx * 0.6, top + 10);
-        ctx.lineTo(wx + dx, 636);
-        ctx.stroke();
-      }
-      // Poza y espuma
-      ctx.fillStyle = 'rgba(120,210,220,0.85)';
-      ctx.beginPath();
-      ctx.ellipse(wx, 648, 80, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      for (const [fx, fr] of [[-26, 12], [-8, 15], [10, 13], [28, 10], [0, 9]]) {
-        ctx.beginPath();
-        ctx.arc(wx + fx, 640, fr, Math.PI, 0);
-        ctx.fill();
-      }
-      glow(ctx, wx, 630, 90, 'rgba(255,255,255,0.5)');
     },
     near(ctx, v) {
       const r = rng(83);
