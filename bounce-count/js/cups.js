@@ -173,6 +173,45 @@
     ctx.stroke();
     ctx.restore();
   }
+  /** Pinza de cangrejo: palma redonda con dedo fijo abajo y dedo móvil arriba (open 0-1) */
+  function crabClaw(ctx, cx, cy, s, sx, open, rot) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sx, 1);
+    ctx.rotate(rot || 0);
+    // Muñeca
+    ell(ctx, -4 * s, 6 * s, 6 * s, 5 * s, '#d8402a');
+    // Dedo fijo (abajo)
+    ctx.fillStyle = '#c93722';
+    ctx.beginPath();
+    ctx.moveTo(6 * s, -2 * s);
+    ctx.quadraticCurveTo(18 * s, -3 * s, 21 * s, -10 * s);
+    ctx.quadraticCurveTo(16 * s, 3 * s, 4 * s, 4 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Palma
+    ctx.fillStyle = vg(ctx, -10 * s, 6 * s, ['#ff7a55', '#e8483a']);
+    ctx.beginPath();
+    ctx.ellipse(3 * s, -2 * s, 10 * s, 8 * s, -0.35, 0, TAU);
+    ctx.fill();
+    ell(ctx, 0, -6 * s, 4 * s, 2 * s, 'rgba(255,255,255,0.35)', -0.35);
+    // Dedo móvil (arriba): se abre y se cierra
+    ctx.save();
+    ctx.translate(9 * s, -7 * s);
+    ctx.rotate(-0.15 - open * 0.55);
+    ctx.fillStyle = '#e04a33';
+    ctx.beginPath();
+    ctx.moveTo(-2 * s, 2 * s);
+    ctx.quadraticCurveTo(6 * s, -6 * s, 15 * s, -3 * s);
+    ctx.quadraticCurveTo(8 * s, 1 * s, 0, 5 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // Dientecitos blancos dentro de la pinza
+    ctx.fillStyle = 'rgba(255,240,230,0.85)';
+    for (let k = 0; k < 2; k++) circ(ctx, (12 + k * 4) * s, (-4 - k * 2) * s, 0.9 * s, 'rgba(255,240,230,0.85)');
+    ctx.restore();
+  }
   /** Torso con sombreado lateral */
   function torso(ctx, x, y, rx, ry, col, shade) {
     ell(ctx, x, y, rx, ry, col);
@@ -579,24 +618,59 @@
     crab: {
       keepFront: true,
       draw(ctx, x, y, s, t, f) {
-        // Ojos en pedúnculos
-        const st = f.mood === 'wow' ? 6 * s : f.mood === 'sad' ? -4 * s : 0;
+        // Ojos sobre pedúnculos gruesos (siempre con su globo blanco)
+        const st = f.mood === 'wow' ? 6 * s : f.mood === 'sad' ? -5 * s : 0;
+        const sway = Math.sin(t * 2.2) * 1.2 * s;
+        const ey = y - 15 * s - st;
         for (const sx of [-1, 1]) {
-          ctx.strokeStyle = '#d8402a';
-          ctx.lineWidth = 3.5 * s;
+          ctx.strokeStyle = '#b8321e';
+          ctx.lineWidth = 5 * s;
+          ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(x + sx * 7 * s, y + 2 * s);
-          ctx.lineTo(x + sx * 9 * s, y - 14 * s - st);
+          ctx.quadraticCurveTo(x + sx * 7 * s, ey + 8 * s, x + sx * 9 * s + sway, ey + 3 * s);
+          ctx.stroke();
+          ctx.strokeStyle = '#e8553a';
+          ctx.lineWidth = 2.6 * s;
+          ctx.stroke();
+          circ(ctx, x + sx * 9 * s + sway, ey, 6.6 * s, '#ffffff');
+          ctx.strokeStyle = '#8a2414';
+          ctx.lineWidth = 1.2 * s;
+          ctx.beginPath();
+          ctx.arc(x + sx * 9 * s + sway, ey, 6.6 * s, 0, TAU);
           ctx.stroke();
         }
-        eyes(ctx, x, y - 16 * s - st, f, t, { gap: 9 * s, r: 5 * s, pupil: '#1d1030', line: '#7a1a10', lid: '#d8402a' });
-        // Cuerpo
-        ell(ctx, x, y + 8 * s, 26 * s, 15 * s, '#f0563e');
-        ell(ctx, x - 7 * s, y + 3 * s, 8 * s, 4 * s, 'rgba(255,255,255,0.3)', -0.2);
-        circ(ctx, x - 14 * s, y + 10 * s, 2 * s, 'rgba(150,30,20,0.4)');
-        circ(ctx, x + 12 * s, y + 13 * s, 1.6 * s, 'rgba(150,30,20,0.4)');
-        mouth(ctx, x, y + 11 * s, s * 0.75, f, t, '#7a1a10');
-        ctx.globalAlpha = 1;
+        eyes(ctx, x + sway, ey, f, t, { gap: 9 * s, r: 4.6 * s, pupil: '#1d1030', line: '#7a1a10', lid: '#e8553a' });
+        // Caparazón: ancho, con el borde delantero dentado
+        const cy = y + 9 * s;
+        ctx.fillStyle = vg(ctx, cy - 16 * s, cy + 14 * s, ['#ff7a55', '#f0563e', '#c23a24']);
+        ctx.beginPath();
+        ctx.moveTo(x - 30 * s, cy + 2 * s);
+        // Dientecitos a los lados
+        for (let k = 0; k < 3; k++) {
+          ctx.lineTo(x - (30 - k * 3) * s, cy - (3 + k * 4) * s);
+          ctx.lineTo(x - (26 - k * 3) * s, cy - (2 + k * 4) * s);
+        }
+        ctx.quadraticCurveTo(x, cy - 20 * s, x + 21 * s, cy - 10 * s);
+        for (let k = 2; k >= 0; k--) {
+          ctx.lineTo(x + (30 - k * 3) * s, cy - (3 + k * 4) * s);
+          ctx.lineTo(x + (26 - k * 3) * s, cy - (2 + k * 4) * s);
+        }
+        ctx.lineTo(x + 30 * s, cy + 2 * s);
+        ctx.quadraticCurveTo(x + 26 * s, cy + 14 * s, x, cy + 15 * s);
+        ctx.quadraticCurveTo(x - 26 * s, cy + 14 * s, x - 30 * s, cy + 2 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120,24,12,0.55)';
+        ctx.lineWidth = 1.2 * s;
+        ctx.stroke();
+        // Brillo y manchitas
+        ell(ctx, x - 9 * s, cy - 8 * s, 10 * s, 3.5 * s, 'rgba(255,255,255,0.35)', -0.15);
+        for (const [dx, dy, r] of [[-16, 1, 2.2], [15, -2, 1.8], [19, 5, 1.4], [-20, 7, 1.4]]) circ(ctx, x + dx * s, cy + dy * s, r * s, 'rgba(150,30,18,0.45)');
+        // Mejillas y boca bajo el borde
+        cheeks(ctx, x, cy + 4 * s, 15 * s, s, 'rgba(255,170,150,0.55)');
+        mouth(ctx, x, cy + 6 * s, s * 0.75, f, t, '#6a140a');
+        if (f.mood === 'sleepy') zzz(ctx, x + 26 * s, y - 24 * s, t, s);
       },
       front(ctx, x, y0, s, t, f) {
         // Agua hasta el borde, con olitas, burbujas y salpicaduras
@@ -639,25 +713,7 @@
         if (f.mood === 'sad' || f.mood === 'sleepy') return;
         // Pinzas sobre el borde: chasquean al ganar o cuando llega la pelota
         const snap = f.mood === 'happy' || f.mood === 'wow' ? Math.abs(Math.sin(t * 14)) : Math.max(0, Math.sin(t * 1.7)) > 0.96 ? 1 : 0.15;
-        for (const sx of [-1, 1]) {
-          ctx.save();
-          ctx.translate(x + sx * 30 * s, y0 - 4 * s);
-          ctx.scale(sx, 1);
-          ell(ctx, 0, 4 * s, 6 * s, 5 * s, '#e04a33');
-          ctx.fillStyle = '#f0563e';
-          ctx.beginPath();
-          ctx.ellipse(4 * s, -4 * s, 10 * s, 8 * s, -0.5, 0, TAU);
-          ctx.fill();
-          ctx.fillStyle = '#d8402a';
-          ctx.save();
-          ctx.translate(10 * s, -8 * s);
-          ctx.rotate(-0.4 - snap * 0.5);
-          ctx.beginPath();
-          ctx.ellipse(6 * s, 0, 8 * s, 4 * s, 0, 0, TAU);
-          ctx.fill();
-          ctx.restore();
-          ctx.restore();
-        }
+        for (const sx of [-1, 1]) crabClaw(ctx, x + sx * 32 * s, y0 - 2 * s, s, sx, snap, -0.35);
       },
     },
     // Templo: panda rojo
@@ -1493,20 +1549,6 @@
       const fl = f.mood === 'happy' || f.mood === 'wow' ? Math.sin(t * 22) * 0.6 : Math.sin(t * 2) * 0.08;
       ell(ctx, x - 17 * S, by - 2 * S, 5 * S, 9 * S, '#ffc21a', 0.5 + fl);
       ell(ctx, x + 17 * S, by - 2 * S, 5 * S, 9 * S, '#ffc21a', -0.5 - fl);
-      // Patitas cuando salta fuera del huevo
-      if (bot - top > 34 * S) {
-        ctx.strokeStyle = '#ff9a2a';
-        ctx.lineWidth = 2 * S;
-        ctx.lineCap = 'round';
-        for (const sx of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(x + sx * 6 * S, by + bry - 2 * S);
-          ctx.lineTo(x + sx * 7 * S, by + bry + 6 * S);
-          ctx.moveTo(x + sx * 3 * S, by + bry + 7 * S);
-          ctx.lineTo(x + sx * 11 * S, by + bry + 7 * S);
-          ctx.stroke();
-        }
-      }
       // Nido de pajitas bajo el huevo
       ctx.strokeStyle = '#c99a5a';
       ctx.lineWidth = 2 * s;
@@ -1606,20 +1648,47 @@
         ctx.arc(x + (i * 18 - 18) * s, g.fb - 6 * s - k * (g.fb - g.y0 - 10 * s), 2 * s, 0, TAU);
         ctx.stroke();
       }
-      // Patitas cortas que reman
-      ctx.strokeStyle = '#d8402a';
-      ctx.lineWidth = 3.5 * s;
+      const cy = y + 9 * s;
+      // Patas articuladas (3 por lado): suben hasta la rodilla y bajan en punta
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (const sx of [-1, 1])
         for (let k = 0; k < 3; k++) {
           const wig = Math.sin(t * 6 + k * 1.3 + sx) * 2.5 * s;
+          const hx = x + sx * (18 + k * 4) * s;
+          const hy = cy + (6 + k * 3) * s;
+          const kx = x + sx * (34 + k * 3) * s;
+          const ky = cy + (-2 + k * 5) * s + wig * 0.5;
+          const fx = x + sx * (38 + k * 4) * s;
+          const fy = cy + (18 + k * 6) * s + wig;
+          for (const [col, w] of [['#9a2a18', 5.6], ['#e8553a', 3.6]]) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = w * s;
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(kx, ky);
+            ctx.lineTo(fx, fy);
+            ctx.stroke();
+          }
+          circ(ctx, kx, ky, 2.2 * s, '#ff7a55');
+        }
+      // Brazos hacia las pinzas del borde (o pinzas recogidas si está triste o dormido)
+      const rim = !(f.mood === 'sad' || f.mood === 'sleepy');
+      for (const sx of [-1, 1]) {
+        const ax = x + sx * 22 * s;
+        const ay = cy + 2 * s;
+        const tx = rim ? x + sx * 30 * s : x + sx * 30 * s;
+        const ty = rim ? g.y0 + 4 * s : cy - 4 * s;
+        for (const [col, w] of [['#9a2a18', 8], ['#e8553a', 5.6]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = w * s;
           ctx.beginPath();
-          ctx.moveTo(x + sx * (14 + k * 3) * s, y + (16 + k * 3) * s);
-          ctx.lineTo(x + sx * (29 + k * 2) * s, y + (18 + k * 5) * s + wig);
-          ctx.lineTo(x + sx * (33 + k * 2) * s, y + (28 + k * 5) * s + wig);
+          ctx.moveTo(ax, ay);
+          ctx.quadraticCurveTo(x + sx * 36 * s, (ay + ty) / 2 + 4 * s, tx, ty);
           ctx.stroke();
         }
+        if (!rim) crabClaw(ctx, x + sx * 30 * s, cy - 2 * s, s * 0.85, sx, 0.1, 0.3);
+      }
     },
     redpanda(ctx, x, y, s, t, f, g) {
       ctx.save();

@@ -120,9 +120,6 @@
       $('streakNum').textContent = info.streak;
       $('chipStreak').classList.toggle('zero', !info.streak);
       $('chipStreak').title = 'Racha del desafío diario';
-      // Progreso
-      $('progBar').style.width = Math.round((info.done / info.levels) * 100) + '%';
-      $('progTxt').textContent = info.done + ' de ' + info.levels + ' niveles';
       // Tarjeta del desafío diario
       $('rowDaily').classList.toggle('done', info.dailyDone);
       const badge = $('dailyBadgeMenu');

@@ -474,9 +474,9 @@
       case 'bubbles': {
         // Cáusticas cerca de la superficie
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(220,255,255,0.12)';
-        ctx.lineWidth = 3;
-        for (let i = 0; i < 9; i++) {
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          ctx.strokeStyle = 'rgba(220,255,255,' + (0.11 - i * 0.025).toFixed(3) + ')';
           ctx.beginPath();
           for (let x = -40; x <= 1320; x += 40) {
             const y = 40 + i * 26 + Math.sin(x * 0.012 + t * 0.9 + i) * 10 + Math.sin(x * 0.03 - t * 1.3) * 4;
