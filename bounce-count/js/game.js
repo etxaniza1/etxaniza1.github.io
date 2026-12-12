@@ -1050,17 +1050,28 @@
    * muchos tiros posibles y fiables) y se van endureciendo poco a poco.
    */
   function endlessParams(stage) {
-    if (stage <= 2) return { diff: 0, target: 1, maxBounces: 2, win: [0.04, 1], minRel: 9 };
-    if (stage <= 4) return { diff: 0.1, target: 2, maxBounces: 2, win: [0.025, 1], minRel: 8 };
+    if (stage <= 2) return { diff: 0, target: 1, maxBounces: 2, win: [0.03, 1], minRel: 7 };
+    if (stage <= 4) return { diff: 0.1, target: 2, maxBounces: 2, win: [0.02, 1], minRel: 7 };
     if (stage <= 7) return { diff: 0.3, target: 2, maxBounces: 3, win: [0.015, 0.2], minRel: 6 };
     if (stage <= 10) return { diff: 0.5, target: 3, maxBounces: 3, win: [0.008, 0.08], minRel: 5 };
     if (stage <= 14) return { diff: 0.7, target: 3, maxBounces: 4, win: [0.005, 0.05], minRel: 4 };
     if (stage <= 19) return { diff: 0.85, target: 4, maxBounces: 5, win: [0.003, 0.03], minRel: 4 };
     return { diff: 1, target: 4 + (stage % 2), maxBounces: 6, win: [0.002, 0.02], minRel: 3 };
   }
-  function endlessLevel(stage, base) {
+  function endlessLevel(stage, base, budget, cancelled) {
+    // Fases 1-4: del banco de niveles fáciles ya verificados (entran al instante)
+    const pool = BC.ENDLESS_POOL && BC.ENDLESS_POOL[stage <= 2 ? 'a' : 'b'];
+    if (stage <= 4 && pool && pool.length) {
+      const i = (base + (stage % 2) * 7) % pool.length;
+      const lv = JSON.parse(JSON.stringify(pool[i]));
+      delete lv.pct;
+      lv.world = (stage - 1) % BC.WORLDS.length;
+      return Promise.resolve(lv);
+    }
     const P2 = endlessParams(stage);
     return Generator.generate({
+      budget: budget,
+      cancelled: cancelled,
       seed: (base + stage * 7919) >>> 0,
       difficulty: P2.diff,
       targetBounces: P2.target,
@@ -1075,11 +1086,16 @@
     G.mode = 'endless';
     const base = (Math.random() * 4294967295) >>> 0;
     G.endless = { stage: 1, lives: ENDLESS_LIVES, score: 0, base: base, next: null };
-    UI.loading(true, 'SUPERVIVENCIA', 0.3);
+    let ready = false;
     endlessLevel(1, base).then((lv) => {
+      ready = true;
       UI.loading(false);
-      beginEndlessStage(lv, true);
+      if (G.mode === 'endless' && G.endless && G.endless.base === base) beginEndlessStage(lv, true);
     });
+    // Solo se ve la pantalla de carga si de verdad hay que esperar
+    setTimeout(() => {
+      if (!ready) UI.loading(true, 'SUPERVIVENCIA', 0.3);
+    }, 120);
   }
 
   function beginEndlessStage(lv, first) {
@@ -1092,7 +1108,9 @@
       quick: !first,
     });
     // Prepara la siguiente fase mientras se juega esta
-    E.next = endlessLevel(E.stage + 1, E.base);
+    // (en trozos pequeños para no dar tirones mientras se juega)
+    // Si se sale de Supervivencia, se deja de generar
+    E.next = endlessLevel(E.stage + 1, E.base, 6, () => G.endless !== E || G.mode !== 'endless');
   }
 
   function nextEndlessStage() {
