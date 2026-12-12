@@ -26,14 +26,16 @@
     c.height = Math.max(1, Math.ceil(h));
     return c;
   }
+  /** Rectángulo redondeado; r puede ser un número o [arriba-izq, arriba-der, abajo-der, abajo-izq] */
   function rr(ctx, x, y, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    const lim = (v) => Math.max(0, Math.min(v, w / 2, h / 2));
+    const [a, b, c, d] = Array.isArray(r) ? r.map(lim) : [lim(r), lim(r), lim(r), lim(r)];
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
+    ctx.moveTo(x + a, y);
+    ctx.arcTo(x + w, y, x + w, y + h, b);
+    ctx.arcTo(x + w, y + h, x, y + h, c);
+    ctx.arcTo(x, y + h, x, y, d);
+    ctx.arcTo(x, y, x + w, y, a);
     ctx.closePath();
   }
   function vgrad(ctx, y0, y1, stops) {
@@ -555,10 +557,12 @@
   /** Sprite de una plataforma en su sistema local (sin girar). Devuelve {c, pad} en px de pantalla */
   function platformSprite(body, world, scale, dpr) {
     const r = body.rect;
-    const w = r.hw * 2;
-    const h = r.hh * 2;
+    const vis = body.vis; // forma visual si se une a otra pieza (ver juntas en el renderer)
+    const w = vis ? vis.x1 - vis.x0 : r.hw * 2;
+    const h = vis ? vis.y1 - vis.y0 : r.hh * 2;
+    const sq = vis ? vis.sq : null;
     const type = body.type || 'normal';
-    const key = [world, type, Math.round(w), Math.round(h), scale.toFixed(3), dpr, body.dynamic ? 1 : 0].join('|');
+    const key = [world, type, Math.round(w), Math.round(h), scale.toFixed(3), dpr, body.dynamic ? 1 : 0, sq ? sq.map(Number).join('') : ''].join('|');
     let s = spriteCache.get(key);
     if (s) return s;
     const k = scale * dpr;
@@ -569,7 +573,7 @@
     const W = WORLDS[world % WORLDS.length];
     if (type === 'bouncy') drawBouncy(ctx, w, h);
     else if (type === 'soft') drawSoft(ctx, w, h, world);
-    else drawMaterial(ctx, w, h, W.mat, world * 1000 + Math.round(w) * 7 + Math.round(h));
+    else drawMaterial(ctx, w, h, W.mat, world * 1000 + Math.round(w) * 7 + Math.round(h), sq);
     if (body.dynamic) {
       // Remaches de pieza móvil
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -590,9 +594,12 @@
     return s;
   }
 
-  function drawMaterial(ctx, w, h, m, seed) {
+  function drawMaterial(ctx, w, h, m, seed, sq) {
     const r = rng(seed);
-    const rad = Math.min(10, h / 2, w / 2);
+    // Esquinas rectas donde la pieza se une a otra (pared con suelo o techo)
+    const rad0 = Math.min(10, h / 2, w / 2);
+    const rad = sq ? sq.map((q) => (q ? 0 : rad0)) : rad0;
+    const radN = rad0;
     const vertical = h > w * 1.5;
     // Sombra proyectada
     ctx.fillStyle = 'rgba(10,5,30,0.38)';
@@ -808,6 +815,7 @@
         if (!vertical && w > 60) {
           ctx.fillStyle = 'rgba(255,214,60,0.85)';
           for (const ex of [0, w - 18]) {
+            if (sq && (ex === 0 ? sq[0] : sq[1])) continue; // extremo unido a una pared
             ctx.save();
             ctx.beginPath();
             ctx.rect(ex, 0, 18, h);
@@ -973,7 +981,7 @@
       ctx.shadowColor = '#ffd23f';
       ctx.shadowBlur = 8;
       ctx.fillStyle = '#ffe14d';
-      ctx.fillRect(rad, 0, Math.max(0, w - rad * 2), 2.5);
+      ctx.fillRect(sq && sq[0] ? 0 : radN, 0, Math.max(0, w - (sq && sq[0] ? 0 : radN) - (sq && sq[1] ? 0 : radN)), 2.5);
       ctx.restore();
     } else if (m.kind === 'brick' && !vertical && w > 80) {
       // Almenas pequeñas en el borde superior
@@ -1003,7 +1011,7 @@
     rr(ctx, 0.5, 0.5, w - 1, h - 1, rad);
     ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(rad, 1, Math.max(0, w - rad * 2), 1.5);
+    ctx.fillRect(sq && sq[0] ? 0 : radN, 1, Math.max(0, w - (sq && sq[0] ? 0 : radN) - (sq && sq[1] ? 0 : radN)), 1.5);
   }
 
   function drawBouncy(ctx, w, h) {
