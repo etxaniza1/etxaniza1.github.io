@@ -1263,7 +1263,10 @@
     const sideRs = { top: 0, left: SIDE + safe.left, right: SIDE * 0.75 + safe.right };
     document.body.classList.remove('hud-side');
     const topRs = { top: UI.hudHeight() + 2, left: 0, right: 0 };
-    const side = R.scaleFor(sideRs) > R.scaleFor(topRs) * 1.04;
+    // En horizontal el marcador va siempre en la columna de la izquierda (nunca arriba);
+    // en vertical solo si así el escenario queda más grande
+    const landscape = root.innerWidth > root.innerHeight;
+    const side = landscape || R.scaleFor(sideRs) > R.scaleFor(topRs) * 1.04;
     document.body.classList.toggle('hud-side', side);
     if (side) {
       // El HUD lateral nunca debe entrar en el cuadro de juego: se mide dónde acaba de verdad
