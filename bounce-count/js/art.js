@@ -151,7 +151,7 @@
     {
       key: 'ocean', name: 'Océano',
       sky: ['#6fe0ee', '#1f8fba', '#0c4774'], ground: '#d9c08a', ambient: 'bubbles',
-      mat: { kind: 'sandstone', top: '#ffd6c2', top2: '#ff9a8a', body: '#6b7fa8', body2: '#3d4c78', speck: 'rgba(255,255,255,0.18)', dust: '#bff6ff' },
+      mat: { kind: 'reef', top: '#ff9db0', top2: '#e8607e', body: '#2f7482', body2: '#143a4e', speck: 'rgba(255,255,255,0.18)', dust: '#bff6ff' },
       ui: ['#0c4774', '#3fe0d0'],
     },
     {
@@ -474,9 +474,9 @@
       case 'bubbles': {
         // Cáusticas cerca de la superficie
         ctx.globalCompositeOperation = 'lighter';
-        ctx.lineWidth = 2.5;
-        for (let i = 0; i < 4; i++) {
-          ctx.strokeStyle = 'rgba(220,255,255,' + (0.11 - i * 0.025).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(220,255,255,0.12)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
           ctx.beginPath();
           for (let x = -40; x <= 1320; x += 40) {
             const y = 40 + i * 26 + Math.sin(x * 0.012 + t * 0.9 + i) * 10 + Math.sin(x * 0.03 - t * 1.3) * 4;
@@ -614,6 +614,42 @@
           ctx.fill();
         }
         break;
+      case 'reef': {
+        // Roca de arrecife: hoyitos, percebes y manchas de alga coralina rosa
+        ctx.fillStyle = 'rgba(80,200,190,0.16)';
+        for (let i = 0; i < (w * h) / 900 + 1; i++) {
+          ctx.beginPath();
+          ctx.ellipse(r() * w, 8 + r() * h, 8 + r() * 14, 4 + r() * 6, r() * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(5,20,30,0.45)';
+        for (let i = 0; i < (w * h) / 260 + 2; i++) {
+          ctx.beginPath();
+          ctx.arc(r() * w, 6 + r() * h, 1.2 + r() * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let i = 0; i < (w * h) / 2600 + 1; i++) {
+          const bx = r() * w;
+          const by = 10 + r() * (h - 10);
+          const br = 2 + r() * 2;
+          ctx.fillStyle = 'rgba(200,220,214,0.8)';
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#5a7a7a';
+          ctx.beginPath();
+          ctx.arc(bx, by, br * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,140,170,0.45)';
+        for (let i = 0; i < (vertical ? h : w) / 70 + 1; i++) {
+          ctx.beginPath();
+          if (vertical) ctx.ellipse(r() * w, r() * h, 4 + r() * 3, 8 + r() * 8, 0, 0, Math.PI * 2);
+          else ctx.ellipse(r() * w, h - 4 - r() * 6, 8 + r() * 10, 3 + r() * 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
       case 'sandstone':
         for (let y = 6; y < h; y += 7) {
           ctx.fillStyle = (y / 7) % 2 ? 'rgba(255,230,190,0.25)' : 'rgba(150,70,30,0.18)';
@@ -849,7 +885,56 @@
     ctx.fillStyle = vgrad(ctx, 0, th, [m.top, m.top2]);
     ctx.fillRect(0, 0, w, th);
     ctx.restore();
-    if (m.kind === 'grass' || m.kind === 'moss') {
+    if (m.kind === 'reef') {
+      // Alga coralina rosa por encima con corales pequeños y hierba marina
+      ctx.fillStyle = m.top;
+      for (let x = 4; x < w - 4; x += 9) {
+        ctx.beginPath();
+        ctx.arc(x, 1, 4 + r() * 2.5, Math.PI, 0);
+        ctx.fill();
+      }
+      if (!vertical) {
+        for (let x = 14 + r() * 20; x < w - 14; x += 34 + r() * 46) {
+          const kind = Math.floor(r() * 3);
+          if (kind === 0) {
+            // Hierba marina
+            ctx.strokeStyle = r() > 0.5 ? '#3fbf7f' : '#2f9f6a';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            for (let k = -1; k <= 1; k++) {
+              ctx.beginPath();
+              ctx.moveTo(x + k * 3, 0);
+              ctx.quadraticCurveTo(x + k * 6, -6, x + k * 4 + 2, -11 - r() * 3);
+              ctx.stroke();
+            }
+          } else if (kind === 1) {
+            // Coralito ramificado
+            ctx.strokeStyle = r() > 0.5 ? '#ffb347' : '#c77dff';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, -7);
+            ctx.lineTo(x - 4, -11);
+            ctx.moveTo(x, -7);
+            ctx.lineTo(x + 4, -12);
+            ctx.stroke();
+          } else {
+            // Anémona mini
+            ctx.fillStyle = '#ff7aa8';
+            for (let k = -2; k <= 2; k++) {
+              ctx.beginPath();
+              ctx.ellipse(x + k * 2.4, -4, 1.4, 4.5, k * 0.35, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#ffd0e0';
+            ctx.beginPath();
+            ctx.arc(x, -1, 3, Math.PI, 0);
+            ctx.fill();
+          }
+        }
+      }
+    } else if (m.kind === 'grass' || m.kind === 'moss') {
       ctx.fillStyle = m.top2;
       for (let x = 3; x < w - 3; x += 7) {
         const hh = 3 + r() * 4;
@@ -1140,7 +1225,7 @@
         }
         ctx.lineTo(r.hw - 4, r.hh - 2);
         ctx.closePath();
-        const under = W.key === 'ice' ? ['#cbe8fb', '#7fb6dc'] : W.key === 'space' ? ['#5a4a8e', '#2a1f55'] : W.key === 'ocean' ? ['#c98a8a', '#7a4a5a'] : [m.body, m.body2];
+        const under = W.key === 'ice' ? ['#cbe8fb', '#7fb6dc'] : W.key === 'space' ? ['#5a4a8e', '#2a1f55'] : W.key === 'ocean' ? ['#245a68', '#0f2c3c'] : [m.body, m.body2];
         const g = ctx.createLinearGradient(0, r.hh, 0, r.hh + depth);
         g.addColorStop(0, under[0]);
         g.addColorStop(1, under[1]);
@@ -1174,16 +1259,24 @@
             ctx.fill();
           }
         } else if (W.key === 'ocean') {
-          ctx.strokeStyle = '#ff8fa3';
-          ctx.lineWidth = 3;
-          for (let i = 0; i < 3; i++) {
-            const x = -r.hw * 0.5 + i * r.hw * 0.5;
+          // Algas que cuelgan y se mecen, y percebes en la roca
+          ctx.lineCap = 'round';
+          for (let i = 0; i < 4; i++) {
+            const x = -r.hw * 0.7 + i * r.hw * 0.46 + rr() * 10;
+            const y0 = r.hh + depth * (0.35 + rr() * 0.3);
+            const len = 18 + rr() * 22;
+            ctx.strokeStyle = i % 2 ? '#3fbf7f' : '#2a9a64';
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.moveTo(x, r.hh + depth * 0.5);
-            ctx.lineTo(x - 6, r.hh + depth * 0.5 + 14);
-            ctx.moveTo(x, r.hh + depth * 0.5 + 6);
-            ctx.lineTo(x + 7, r.hh + depth * 0.5 + 18);
+            ctx.moveTo(x, y0);
+            ctx.quadraticCurveTo(x + Math.sin(t * 1.5 + i) * 6, y0 + len * 0.5, x + Math.sin(t * 1.5 + i + 1) * 9, y0 + len);
             ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(210,230,225,0.8)';
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.arc(-r.hw * 0.55 + rr() * r.hw * 1.1, r.hh + 5 + rr() * depth * 0.35, 2 + rr() * 1.6, 0, Math.PI * 2);
+            ctx.fill();
           }
         } else if (W.key === 'desert') {
           ctx.fillStyle = 'rgba(255,220,180,0.25)';
@@ -1365,43 +1458,87 @@
   }
 
   function drawJelly(ctx, x, y, r, t, flash) {
-    const pulse = 1 + Math.sin(t * 3 + x * 0.01) * 0.05 + flash * 0.15;
+    // Medusa: campana translúcida que late, brazos con volantes y tentáculos largos
+    const ph = t * 2.6 + x * 0.013;
+    const pulse = 1 + Math.sin(ph) * 0.06 + flash * 0.16;
+    const bob = Math.sin(ph) * 2;
+    y += bob;
+    const bw = r * 1.08 * pulse;
+    const bh = r * 0.92 / pulse;
     ctx.save();
-    // Tentáculos ondulantes
-    ctx.strokeStyle = 'rgba(255,170,230,0.75)';
+    // Halo suave
+    ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, x, y, r * 1.8, 'rgba(255,120,220,0.35)', 0.6 + flash * 0.4);
+    ctx.globalCompositeOperation = 'source-over';
+    // Tentáculos largos y finos
     ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      const tx = x + (i - 2.5) * r * 0.28;
-      ctx.lineWidth = i % 2 ? 2 : 3.5;
+    for (let i = 0; i < 7; i++) {
+      const tx = x + (i - 3) * bw * 0.24;
+      ctx.strokeStyle = 'rgba(255,190,240,0.55)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(tx, y + r * 0.2);
-      for (let k = 1; k <= 6; k++) ctx.lineTo(tx + Math.sin(t * 3 + k * 0.9 + i) * 5, y + r * 0.2 + k * r * 0.2);
+      ctx.moveTo(tx, y + r * 0.18);
+      for (let k = 1; k <= 8; k++) ctx.lineTo(tx + Math.sin(ph - k * 0.7 + i) * (2 + k * 0.9), y + r * 0.18 + k * r * 0.2);
       ctx.stroke();
     }
-    // Campana
-    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, 2, x, y, r * pulse);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.45, 'rgba(255,140,220,0.9)');
-    g.addColorStop(1, 'rgba(150,60,200,0.85)');
+    // Brazos con volantes (cintas onduladas más gruesas en el centro)
+    for (let i = 0; i < 3; i++) {
+      const tx = x + (i - 1) * bw * 0.26;
+      ctx.strokeStyle = i === 1 ? 'rgba(255,120,200,0.9)' : 'rgba(240,110,210,0.8)';
+      ctx.lineWidth = 4.5 - Math.abs(i - 1);
+      ctx.beginPath();
+      ctx.moveTo(tx, y + r * 0.15);
+      for (let k = 1; k <= 5; k++) ctx.lineTo(tx + Math.sin(ph * 1.3 - k + i * 2) * 4, y + r * 0.15 + k * r * 0.19);
+      ctx.stroke();
+    }
+    // Campana: cúpula translúcida con borde festoneado
+    const g = ctx.createRadialGradient(x - r * 0.25, y - r * 0.5, 2, x, y - r * 0.1, bw);
+    g.addColorStop(0, 'rgba(255,245,255,0.95)');
+    g.addColorStop(0.4, 'rgba(255,150,225,0.82)');
+    g.addColorStop(1, 'rgba(170,70,210,0.78)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.ellipse(x, y, r * pulse, r * 0.95 / pulse, 0, Math.PI, 0);
-    for (let i = 0; i <= 8; i++) {
-      const xx = x + r * pulse - (i / 8) * 2 * r * pulse;
-      ctx.lineTo(xx, y + (i % 2 ? r * 0.3 : r * 0.12));
+    ctx.moveTo(x - bw, y + r * 0.12);
+    ctx.bezierCurveTo(x - bw, y - bh * 1.25, x + bw, y - bh * 1.25, x + bw, y + r * 0.12);
+    const sc = 7;
+    for (let i = 0; i < sc; i++) {
+      const x0 = x + bw - (i / sc) * 2 * bw;
+      const x1 = x + bw - ((i + 1) / sc) * 2 * bw;
+      ctx.quadraticCurveTo((x0 + x1) / 2, y + r * 0.34, x1, y + r * 0.12);
     }
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(x - r * 0.3, y - r * 0.45, r * 0.28, r * 0.14, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Puntos bioluminiscentes
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI + (i + 0.5) * (Math.PI / 5);
-      const on = (Math.floor(t * 4) + i) % 2 === 0 || flash > 0.2;
-      ctx.fillStyle = on ? '#fff6b0' : 'rgba(255,255,255,0.4)';
+    ctx.strokeStyle = 'rgba(255,220,250,0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    // Órganos interiores en forma de trébol que brillan
+    ctx.fillStyle = 'rgba(255,240,170,' + (0.55 + 0.25 * Math.sin(ph * 2) + flash * 0.3).toFixed(2) + ')';
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
       ctx.beginPath();
-      ctx.arc(x + Math.cos(a) * r * 0.65, y + Math.sin(a) * r * 0.55, r * 0.07, 0, Math.PI * 2);
+      ctx.ellipse(x + Math.cos(a) * r * 0.2, y - r * 0.28 + Math.sin(a) * r * 0.1, r * 0.13, r * 0.08, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Brillo de la cúpula
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.38, y - r * 0.55, r * 0.22, r * 0.1, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Carita
+    const blink = (t + x * 0.003) % 3.4 < 0.12;
+    ctx.fillStyle = '#4a1450';
+    for (const sx of [-1, 1]) {
+      if (blink) ctx.fillRect(x + sx * r * 0.22 - r * 0.07, y - r * 0.06, r * 0.14, 1.6);
+      else {
+        ctx.beginPath();
+        ctx.arc(x + sx * r * 0.22, y - r * 0.05, r * 0.075, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,110,170,0.55)';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(x + sx * r * 0.38, y + r * 0.04, r * 0.09, r * 0.05, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     if (flash > 0) {
@@ -1564,43 +1701,56 @@
     ctx.restore();
   }
 
-  /** Lecho de erizos de mar (peligro en el océano) */
+  /** Lecho de erizos de mar (peligro en el océano): grieta oscura llena de erizos */
   function drawUrchins(ctx, r, t) {
     const w = r.hw * 2;
     ctx.save();
     ctx.translate(r.cx, r.cy);
-    ctx.fillStyle = 'rgba(40,10,40,0.35)';
-    rr(ctx, -r.hw, -r.hh + 6, w, r.hh * 2 - 6, 6);
-    ctx.fill();
-    const n = Math.max(2, Math.round(w / 34));
+    // Grieta en la roca: oscura hacia abajo
+    ctx.fillStyle = vgrad(ctx, -r.hh, r.hh + 16, ['#1c3c4c', '#0d1f2c', '#060e16']);
+    ctx.fillRect(-r.hw, -r.hh + 2, w, r.hh * 2 + 14);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(180,80,200,0.12)';
+    ctx.fillRect(-r.hw, -r.hh + 2, w, 18);
+    ctx.restore();
+    const n = Math.max(2, Math.round(w / 30));
     for (let i = 0; i < n; i++) {
-      const x = -r.hw + (i + 0.5) * (w / n);
-      const y = -r.hh + 10 + (i % 2) * 4;
-      const rad = 11 + (i % 3) * 2;
-      const wob = Math.sin(t * 2 + i) * 0.08;
-      ctx.strokeStyle = i % 2 ? '#3a1050' : '#5a1446';
-      ctx.lineWidth = 2;
+      const x = -r.hw + (i + 0.5) * (w / n) + ((i * 37) % 7) - 3;
+      const y = -r.hh + 9 + (i % 2) * 5;
+      const rad = 9 + (i % 3) * 2.2;
+      const wob = Math.sin(t * 2.2 + i * 1.7) * 0.09;
+      const dark = i % 2 ? '#2a0c3c' : '#3c0e34';
+      // Púas: largas arriba, finas, con puntas claras
       ctx.lineCap = 'round';
-      for (let k = 0; k < 16; k++) {
-        const a = Math.PI + (k / 15) * Math.PI + wob;
-        const l = rad + 8 + ((k * 7) % 5);
+      for (let k = 0; k < 22; k++) {
+        const a = Math.PI * 0.92 + (k / 21) * Math.PI * 1.16 + wob * (k % 2 ? 1 : -1);
+        const l = rad + 9 + ((k * 5) % 7);
+        ctx.strokeStyle = dark;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(x + Math.cos(a) * rad * 0.6, y + Math.sin(a) * rad * 0.6);
+        ctx.moveTo(x + Math.cos(a) * rad * 0.5, y + Math.sin(a) * rad * 0.5);
         ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255,150,220,' + (0.5 + 0.4 * Math.sin(t * 3 + k + i)).toFixed(2) + ')';
+        ctx.fillRect(x + Math.cos(a) * l - 0.9, y + Math.sin(a) * l - 0.9, 1.8, 1.8);
       }
-      const g = ctx.createRadialGradient(x - 3, y - 4, 1, x, y, rad);
-      g.addColorStop(0, '#d0609a');
-      g.addColorStop(1, '#4a0d3c');
+      const g = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, 1, x, y, rad);
+      g.addColorStop(0, '#d86aa8');
+      g.addColorStop(0.5, '#7a1a62');
+      g.addColorStop(1, '#2a0828');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x, y, rad, Math.PI, 0);
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,120,170,' + (0.4 + 0.3 * Math.sin(t * 3 + i)).toFixed(2) + ')';
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.beginPath();
-      ctx.arc(x, y - rad * 0.45, 2, 0, Math.PI * 2);
+      ctx.ellipse(x - rad * 0.35, y - rad * 0.45, rad * 0.25, rad * 0.14, -0.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Borde de aviso: puntitos rosas que laten en el borde de la grieta
+    ctx.fillStyle = 'rgba(255,90,150,' + (0.35 + 0.25 * Math.sin(t * 4)).toFixed(2) + ')';
+    ctx.fillRect(-r.hw, -r.hh, w, 2.5);
     ctx.restore();
   }
 
@@ -1615,12 +1765,36 @@
     const len = Math.abs(ux) > 0.5 ? fan.x1 - fan.x0 : fan.y1 - fan.y0;
     const wid = Math.abs(ux) > 0.5 ? fan.y1 - fan.y0 : fan.x1 - fan.x0;
     ctx.save();
-    ctx.fillStyle = 'rgba(160,250,255,0.12)';
-    ctx.fillRect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
+    // Zona de la corriente: más clara en el centro y difuminada a los lados
+    {
+      const gx = ctx.createLinearGradient(cx - uy * wid / 2, cy + ux * wid / 2, cx + uy * wid / 2, cy - ux * wid / 2);
+      gx.addColorStop(0, 'rgba(160,250,255,0)');
+      gx.addColorStop(0.5, 'rgba(160,250,255,0.16)');
+      gx.addColorStop(1, 'rgba(160,250,255,0)');
+      ctx.fillStyle = gx;
+      ctx.fillRect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
+    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(fan.x0, fan.y0, fan.x1 - fan.x0, fan.y1 - fan.y0);
     ctx.clip();
+    // Estelas de agua que fluyen en la dirección de la corriente
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const off = (i / 6 - 0.5) * wid * 0.8;
+      const k = ((t * 0.9 + i * 0.37) % 1 + 1) % 1;
+      const along = (k - 0.5) * len;
+      const sl = Math.min(60, len * 0.25);
+      const wob = Math.sin(t * 3 + i * 2) * 5;
+      const px = cx + ux * along - uy * (off + wob);
+      const py = cy + uy * along + ux * (off + wob);
+      ctx.strokeStyle = 'rgba(220,255,255,' + (Math.sin(k * Math.PI) * 0.5).toFixed(3) + ')';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(px - ux * sl, py - uy * sl);
+      ctx.quadraticCurveTo(px - ux * sl * 0.5 - uy * 5, py - uy * sl * 0.5 + ux * 5, px, py);
+      ctx.stroke();
+    }
     const n = Math.max(10, Math.round(wid / 9));
     for (let i = 0; i < n; i++) {
       const off = ((((i * 0.618) % 1) - 0.5) * wid * 0.9);
@@ -1647,16 +1821,36 @@
     ctx.translate(bx, by);
     ctx.rotate(ang - Math.PI / 2);
     const fw = Math.min(wid, 110);
-    ctx.fillStyle = '#4a5878';
+    // Chimenea de roca con percebes y algas
+    ctx.fillStyle = vgrad(ctx, -8, 20, ['#3f8894', '#1d4a5c']);
     ctx.beginPath();
-    ctx.moveTo(-fw / 2, 18);
-    ctx.lineTo(-fw / 4, -4);
-    ctx.lineTo(fw / 4, -4);
-    ctx.lineTo(fw / 2, 18);
+    ctx.moveTo(-fw / 2, 20);
+    ctx.quadraticCurveTo(-fw / 3, 8, -fw / 4, -6);
+    ctx.lineTo(fw / 4, -6);
+    ctx.quadraticCurveTo(fw / 3, 8, fw / 2, 20);
     ctx.fill();
-    ctx.fillStyle = '#2a3452';
+    ctx.fillStyle = 'rgba(210,230,225,0.85)';
+    for (const [bx, by] of [[-fw * 0.3, 12], [fw * 0.22, 8], [fw * 0.05, 14]]) {
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#3fbf7f';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * fw * 0.38, 16);
+      ctx.quadraticCurveTo(sx * fw * 0.48, 6, sx * fw * 0.44 + Math.sin(t * 2) * 3, -4);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#0e2432';
     ctx.beginPath();
-    ctx.ellipse(0, -3, fw / 4, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -5, fw / 4, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(200,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, -6, fw / 6, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ff8fa3';
     for (const dx of [-fw / 2.6, fw / 2.8]) {
