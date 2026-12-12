@@ -30,18 +30,19 @@ export class Hud {
       return `<div class="pl ${i === game.current ? 'cur' : ''} ${p.bot ? '' : 'me'}" style="--pc:${t.css};--pd:${t.dark}">
         <div class="pl-top"><span class="pl-ic">${c.icon}</span><b>${c.name}</b><span class="pl-lv">${p.level}</span></div>
         <div class="pl-xp"><i style="width:${xpk * 100}%"></i></div>
-        <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : `<i class="none">${ico('ui_walk')}</i>`}<span class="pl-co">${ico('ui_coin')}${p.coins}</span></div>
+        <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : `<i class="none">${ico('ui_walk')}</i>`}<span class="pl-co">${ico('ui_coin')}${p.coins}</span>${p.dbl ? `<span class="pl-st" title="Dado doble">${ico('ui_dice')}</span>` : ''}${p.shield ? `<span class="pl-st" title="Escudo">${ico('ui_shield')}</span>` : ''}</div>
         <div class="pl-lap"><i style="width:${lapK * 100}%"></i><span>${ico('ui_flag')} ${Math.min(game.goal, p.lap ?? 0)}/${game.goal}</span></div></div>`;
     }).join('');
-    $('#round').innerHTML = `Ronda ${game.round} · ${ico('ui_minigame')} en ${3 - ((game.round - 1) % 3)}`;
+    $('#round').innerHTML = `Ronda ${game.round} · ${ico('ui_minigame')} en ${3 - ((game.round - 1) % 3)}` + (game.finalLap ? ` · <b class="final-chip">${ico('ui_flag')} RECTA FINAL ×2${ico('ui_coin')}</b>` : '');
   }
   event(ev) {
     const el = $('#eventChip');
     el.classList.toggle('hidden', !ev);
     if (ev) el.innerHTML = ev.icon + ' ' + ev.name;
   }
-  dice({ d, carD, perkB, lvlB, turbo, total, car }) {
+  dice({ d, d2, carD, perkB, lvlB, turbo, total, car }) {
     const parts = [`<span class="dz">${ico('ui_dice')}${d}</span>`];
+    if (d2) parts.push(`<span class="dz">${ico('ui_dice')}${d2}</span>`);
     if (carD) parts.push(`<span class="dz car">${car.icon}${carD}</span>`);
     if (perkB) parts.push(`<span class="dz">${ico('ui_perk')}${perkB}</span>`);
     if (lvlB) parts.push(`<span class="dz">${ico('ui_xp')}${lvlB}</span>`);
