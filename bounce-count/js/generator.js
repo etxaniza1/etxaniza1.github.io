@@ -229,6 +229,11 @@
     return shots;
   }
   const GRID = shotGrid();
+  // Orden de exploración: primero un tercio repartido (criba rápida) y luego el resto
+  const ORDER = [];
+  for (let i = 0; i < GRID.length; i += 3) ORDER.push(i);
+  const COARSE = ORDER.length;
+  for (let i = 0; i < GRID.length; i++) if (i % 3) ORDER.push(i);
 
   function entryBounces(L, a, p) {
     const v = BC.shotVelocity(a, p);
@@ -257,11 +262,12 @@
 
     return new Promise((resolve) => {
       function slice() {
+        if (opts.cancelled && opts.cancelled()) return; // ya no hace falta (se salió de la partida)
         const t0 = Date.now();
-        while (Date.now() - t0 < 14) {
+        while (Date.now() - t0 < (opts.budget || 14)) {
           if (!probe) {
             tries++;
-            if (opts.win && closest && tries > 28) {
+            if (opts.win && closest && tries > 12) {
               candidate = closest.cand;
               return finish(closest.res);
             }
@@ -272,13 +278,18 @@
             const L = Object.assign({ bounces: 99 }, candidate);
             probe = { L: L, i: 0, counts: {} };
           }
-          // Explorar la rejilla
+          // Explorar la rejilla (primero la criba, luego el resto)
           for (let n = 0; n < 24 && probe.i < GRID.length; n++, probe.i++) {
-            const [a, p] = GRID[probe.i];
+            const gi = ORDER[probe.i];
+            const [a, p] = GRID[gi];
             const k = entryBounces(probe.L, a, p);
-            if (k >= 0) (probe.counts[k] = probe.counts[k] || []).push([a, p]);
+            if (k >= 0) (probe.counts[k] = probe.counts[k] || []).push([a, p, gi]);
           }
-          if (probe.i >= GRID.length) {
+          // Criba: con un tercio de la rejilla ya se ve si el candidato no sirve
+          if (probe.i === COARSE && opts.win && reject(probe, target)) probe = null;
+          else if (probe.i >= GRID.length) {
+            // Mismo orden que la rejilla original (el resultado no depende del orden de exploración)
+            for (const k in probe.counts) probe.counts[k].sort((u, w) => u[2] - w[2]);
             const res = choose(probe, target);
             if (res) return finish(res);
             probe = null;
@@ -286,6 +297,17 @@
         }
         if (onProgress) onProgress(Math.min(0.95, (tries - 1 + (probe ? probe.i / GRID.length : 0)) / 4));
         setTimeout(slice, 0);
+      }
+
+      /** Descarte rápido con la criba: no hay rebotes cerca del objetivo o la dificultad queda muy lejos */
+      function reject(pr, tgt) {
+        const ks = Object.keys(pr.counts).map(Number).filter((k) => k >= 1 && k <= 6 && Math.abs(k - tgt) <= 2);
+        if (!ks.length) return true;
+        ks.sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt) || b - a);
+        const k = ks[0];
+        if (opts.maxBounces && k > opts.maxBounces + 1) return true;
+        const frac = pr.counts[k].length / COARSE;
+        return frac < opts.win[0] / 3 || frac > opts.win[1] * 3;
       }
 
       function choose(pr, tgt) {
