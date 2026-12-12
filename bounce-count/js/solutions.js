@@ -168,8 +168,8 @@
       "power": 0.366
     },
     "Corriente": {
-      "angle": 151,
-      "power": 0.746
+      "angle": 164.5,
+      "power": 0.68
     },
     "Ascenso": {
       "angle": 54,
@@ -180,8 +180,8 @@
       "power": 0.616
     },
     "Tornado": {
-      "angle": 52.5,
-      "power": 0.666
+      "angle": 56.5,
+      "power": 0.77
     },
     "Bumper": {
       "angle": -60.5,

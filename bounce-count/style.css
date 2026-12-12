@@ -1221,3 +1221,35 @@ body.hud-side .heart { width: 21px; height: 19px; }
 }
 .scene-name { display: none; }
 .scene-nav { padding: 7px 12px; }
+
+/* ───── Menú v11: Supervivencia justo debajo de JUGAR (sin barra de progreso) ───── */
+.surv-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  padding: 6px 22px 6px 6px; border-radius: 999px; color: #fff;
+  border: 1px solid rgba(255, 120, 140, 0.55);
+  background: linear-gradient(180deg, rgba(60, 14, 40, 0.72), rgba(30, 8, 26, 0.72));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.15s, filter 0.15s, border-color 0.15s;
+}
+.surv-btn:hover { transform: translateY(-2px); border-color: #ff6b81; filter: brightness(1.1); }
+.surv-btn:active { transform: scale(0.97); }
+.surv-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.surv-ico {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ff8a9a, #e8213f 70%); color: #fff;
+  box-shadow: 0 3px 10px rgba(232, 33, 63, 0.5);
+}
+.surv-ico svg { width: 19px; height: 19px; animation: survBeat 1.6s ease-in-out infinite; }
+@keyframes survBeat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1.04); } 45% { transform: scale(1.14); } }
+.surv-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.surv-txt b { font-size: 15px; font-weight: 700; letter-spacing: 0.08em; }
+.surv-txt small { font-size: 11.5px; font-weight: 500; color: #ffc2cc; }
+@media (max-height: 460px) {
+  .surv-btn { padding: 4px 16px 4px 4px; gap: 8px; }
+  .surv-ico { width: 30px; height: 30px; }
+  .surv-ico svg { width: 16px; height: 16px; }
+  .surv-txt b { font-size: 13px; }
+  .surv-txt small { font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .surv-ico svg { animation: none; } }

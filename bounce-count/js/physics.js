@@ -116,6 +116,43 @@
     }
   }
 
+  /**
+   * Lava sobre el suelo: se mete DENTRO del suelo, a ras (el suelo se parte alrededor).
+   * Antes la lava quedaba encima de un suelo entero y la pelota rebotaba en el suelo sin quemarse.
+   */
+  function sinkLava(platforms, hazards) {
+    const plats = platforms.slice();
+    const out = [];
+    for (const h of hazards) {
+      const flat = !h.angle && !h.move && !h.path && h.w >= h.h;
+      const top = h.y - h.h / 2;
+      const bot = h.y + h.h / 2;
+      let done = null;
+      if (flat) {
+        for (let i = 0; i < plats.length; i++) {
+          const p = plats[i];
+          if (p.angle || p.move || p.path || (p.type && p.type !== 'soft')) continue;
+          const pt = p.y - p.h / 2;
+          if (top < pt - 26 || top > pt + 6 || bot < pt + 4 || p.h > 80) continue;
+          const px0 = p.x - p.w / 2;
+          const px1 = p.x + p.w / 2;
+          const x0 = Math.max(px0, h.x - h.w / 2);
+          const x1 = Math.min(px1, h.x + h.w / 2);
+          if (x1 - x0 < 20) continue;
+          const pieces = [];
+          if (x0 - px0 > 4) pieces.push(Object.assign({}, p, { x: (px0 + x0) / 2, w: x0 - px0 }));
+          if (px1 - x1 > 4) pieces.push(Object.assign({}, p, { x: (x1 + px1) / 2, w: px1 - x1 }));
+          plats.splice(i, 1, ...pieces);
+          done = Object.assign({}, h, { x: (x0 + x1) / 2, w: x1 - x0, y: p.y, h: p.h });
+          break;
+        }
+      }
+      out.push(done || h);
+    }
+    return { platforms: plats, hazards: out };
+  }
+  BC.sinkLava = sinkLava;
+
   class Simulation {
     constructor(level) {
       this.level = level;
@@ -126,8 +163,9 @@
       this.maxRequired = this.cycle ? Math.max.apply(null, this.cycle) : this.required;
       this.bodies = [];
       let id = 0;
-      for (const p of level.platforms || []) this.bodies.push(makeBody(id++, 'platform', p));
-      for (const h of level.hazards || [])
+      const sunk = sinkLava(level.platforms || [], level.hazards || []);
+      for (const p of sunk.platforms) this.bodies.push(makeBody(id++, 'platform', p));
+      for (const h of sunk.hazards)
         this.bodies.push(makeBody(id++, 'hazard', h, { type: 'hazard', counts: false, restitution: 0.5 }));
       for (const u of level.bumpers || [])
         this.bodies.push(
