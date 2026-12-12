@@ -39,11 +39,12 @@ export class Game {
       return {
         idx: i, key: s.key, arm: s.arm, bot: !!s.bot, name: c.name + (s.bot ? '' : ' (tú)'), short: c.name,
         pos: 0, maxLap: 0, xp: 0, level: 1, coins: 10,
-        weapon, car: s.car ? { id: s.car, lvl: 1 } : null, turbo: 0,
-        stats: { duelsWon: 0, boxes: 0, minis: 0, best: null },
+        weapon, car: s.car ? { id: s.car, lvl: 1 } : null, turbo: 0, dbl: false, shield: false,
+        stats: { duelsWon: 0, boxes: 0, minis: 0, legend: 0, buys: 0, best: null },
       };
     });
     this.round = 1; this.current = 0; this.over = false; this.winner = null;
+    this.finalLap = false; this.coinMul = 1;   // Recta final: ayuda al último y monedas dobles
   }
 
   // ---------- utilidades ----------
@@ -81,6 +82,7 @@ export class Game {
         this.current = i;
         this.hud.setPlayers(this);
         await this.playTurn(i);
+        if (!this.over && !this.finalLap && this.leaderInFinal()) await this.finalStretch();
       }
       if (this.over) break;
       if (this.round % MINI_EVERY === 0) await this.miniRound();
@@ -102,13 +104,15 @@ export class Game {
     // dado normal + dado del coche + ventajas
     const d = 1 + rnd(6);
     await this.view.rollDice(d, TEAMS[p.arm].hex);
+    let d2 = 0;
+    if (p.dbl) { p.dbl = false; d2 = 1 + rnd(6); await this.wait(250); await this.view.rollDice(d2, TEAMS[p.arm].hex); }
     let carD = 0;
     if (p.car) { const max = CAR[p.car.id].dice + p.car.lvl - 1; carD = 1 + rnd(max); }
     const perkB = this.perk(p) === 'piernas' ? 1 : 0;
     const lvlB = (p.level >= 4) + (p.level >= 7) + (p.level >= 10);
     const turbo = p.turbo; p.turbo = 0;
-    const total = d + carD + perkB + lvlB + turbo;
-    this.hud.dice({ d, carD, perkB, lvlB, turbo, total, car: p.car && CAR[p.car.id] });
+    const total = d + d2 + carD + perkB + lvlB + turbo;
+    this.hud.dice({ d, d2, carD, perkB, lvlB, turbo, total, car: p.car && CAR[p.car.id] });
     await this.wait(650);
     this.view.hideDice();
     await this.moveBy(pi, total);
@@ -172,7 +176,7 @@ export class Game {
     const rival = this.round > 1 ? this.players.find(q => q !== p && this.cellOf(q) === cell && type !== 'start') : null;   // la 1ª ronda, sin duelos por choque
     if (type !== 'duel' && type !== 'event' && type !== 'tele') this.say(`${C.icon} ${p.name}: ${C.name}.`);
     switch (type) {
-      case 'coins': { const n = 4 + rnd(5); await this.addCoins(pi, n); break; }
+      case 'coins': { const n = (4 + rnd(5)) * this.coinMul; await this.addCoins(pi, n); break; }
       case 'xp': await this.addXp(pi, 35); break;
       case 'box': await this.openBox(pi); break;
       case 'upgrade': await this.upgrade(pi, p.car && Math.random() < 0.4 ? 'car' : 'weapon'); break;
@@ -216,6 +220,7 @@ export class Game {
   async trap(pi) {
     const p = this.players[pi];
     if (this.perk(p) === 'pinchos') { this.float(pi, `${ico('ui_perk')} ¡Inmune!`, '#8cf03c', true); this.say(`${ico('ui_perk')} ${p.name} pisa la trampa… pero sus pinchos la rompen.`); return; }
+    if (p.shield) { p.shield = false; sfx('power'); this.float(pi, `${ico('ui_shield')} ¡Escudo!`, '#3b9bff', true); this.say(`${ico('ui_shield')} El escudo de ${p.name} para la trampa y se rompe.`); this.hud.setPlayers(this); return; }
     const [x, z] = this.view.cellPos(this.cellOf(p));
     this.view.boom(x, z, 0x5b5b6b);
     if (p.coins >= 4 && Math.random() < 0.5) { const n = Math.min(p.coins, 4 + rnd(4)); this.say(`${ico('ui_trap')} Trampa: ${p.name} pierde ${n} monedas.`); await this.addCoins(pi, -n); await this.view.act(pi, 'hit', 500); }
@@ -256,6 +261,7 @@ export class Game {
       await this.addCoins(pi, v);
       outcome = { kind: 'sell', text: `Peor que lo tuyo: lo vendes por ${v} ${ico('ui_coin')}.` };
     }
+    if (ord(it.rarity) >= 3) p.stats.legend++;
     const isNew = !p.bot ? unlock(it.type, it.id) : false;
     this.view.rarityBeam(pi, it.rarity);
     if (it.rarity === 'legendaria' || it.rarity === 'exclusiva') sfx('fanfare'); else sfx('power');
@@ -285,19 +291,27 @@ export class Game {
       { id: 'box', icon: `${ico('ui_box')}`, name: 'Caja', desc: 'Arma o coche al azar', cost: 12 },
       { id: 'wup', icon: `${ico('ui_upgrade')}`, name: 'Mejorar arma', desc: `${WEAPON[p.weapon.id].icon} a nivel ${Math.min(MAX_ITEM_LVL, p.weapon.lvl + 1)}`, cost: 15, off: p.weapon.lvl >= MAX_ITEM_LVL },
       { id: 'turbo', icon: `${ico('ui_turbo')}`, name: 'Turbo', desc: '+3 casillas en la próxima tirada', cost: 6 },
+      { id: 'dbl', icon: `${ico('ui_dice')}`, name: 'Dado doble', desc: 'En tu próxima tirada lanzas dos dados', cost: 8, off: p.dbl },
+      { id: 'shield', icon: `${ico('ui_shield')}`, name: 'Escudo antitrampas', desc: 'La próxima trampa no te hace nada', cost: 5, off: p.shield || this.perk(p) === 'pinchos' },
     ];
     let choice;
     if (p.bot) {
       const can = opts.filter(o => !o.off && o.cost <= p.coins);
-      choice = can.length ? (can.find(o => o.id === 'box') || pick(can)).id : null;
+      // los bots: caja casi siempre; a veces dado doble (sobre todo si van atrás) o escudo
+      const behind = this.ranking().indexOf(p) >= 2;
+      const pref = can.find(o => o.id === (behind && Math.random() < 0.5 ? 'dbl' : Math.random() < 0.2 ? 'shield' : 'box'));
+      choice = can.length ? (pref || can.find(o => o.id === 'box') || pick(can)).id : null;
       await this.wait(400);
     } else choice = await this.hud.shop(p, opts);
     const o = opts.find(x => x.id === choice);
     if (!o || o.cost > p.coins) { this.say(`${ico('ui_shop')} ${p.name} no compra nada.`); return; }
     await this.addCoins(pi, -o.cost);
+    p.stats.buys++;
     this.say(`${ico('ui_shop')} ${p.name} compra ${o.icon} ${o.name}.`);
     if (o.id === 'box') await this.openBox(pi, 0, 'Tienda');
     else if (o.id === 'wup') await this.upgrade(pi, 'weapon');
+    else if (o.id === 'dbl') { p.dbl = true; this.float(pi, `${ico('ui_dice')} Dado doble`, '#fff', true); this.hud.setPlayers(this); }
+    else if (o.id === 'shield') { p.shield = true; this.float(pi, `${ico('ui_shield')} Escudo`, '#3b9bff', true); this.hud.setPlayers(this); }
     else { p.turbo = 3; this.float(pi, `${ico('ui_turbo')} Turbo +3`, '#2ee6ff', true); }
   }
 
@@ -332,6 +346,27 @@ export class Game {
     }
     this.hud.event(null);
     this.view.follow(null);
+  }
+
+  // ---------- Recta final (remontada, como las últimas rondas de Mario Party) ----------
+  // empieza cuando el primero entra en la última vuelta (o pasa la mitad si es a 1 vuelta)
+  leaderInFinal() {
+    const top = Math.max(...this.players.map(p => p.pos));
+    return top >= (this.goal > 1 ? (this.goal - 1) * N_CELLS : N_CELLS / 2);
+  }
+  async finalStretch() {
+    this.finalLap = true; this.coinMul = 2;
+    const rank = this.ranking(), last = rank[rank.length - 1];
+    sfx('fanfare');
+    this.hud.setPlayers(this);
+    await this.hud.banner(`${ico('ui_flag')} ¡RECTA FINAL!`, 'Monedas dobles hasta el final', 1500);
+    await this.hud.toast(ico('ui_box'), 'Ayuda para el último', `${last.name} va el último: recibe una Caja de rescate (mínimo Rara) y Turbo +4 para remontar.`, 2600);
+    this.view.follow(this.view.pieces[last.idx].obj);
+    await this.openBox(last.idx, 1, 'Caja de rescate');
+    last.turbo = Math.max(last.turbo, 4);
+    this.float(last.idx, `${ico('ui_turbo')} Turbo +4`, '#2ee6ff', true);
+    this.view.follow(null);
+    this.sync();
   }
 
   // ---------- duelos ----------
