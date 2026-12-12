@@ -1230,6 +1230,18 @@
 
   // Disposición del HUD: arriba o en columnas laterales, la que deje el escenario más grande
   const SIDE = 92;
+  /** Márgenes seguros del sistema (env(safe-area-inset-*)) en px */
+  function safeInsets() {
+    let el = document.getElementById('safeProbe');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'safeProbe';
+      el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;top:0;left:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+      document.body.appendChild(el);
+    }
+    const cs = getComputedStyle(el);
+    return { left: parseFloat(cs.paddingLeft) || 0, right: parseFloat(cs.paddingRight) || 0 };
+  }
   function resize() {
     if (G.screen === 'editor') {
       const top = document.getElementById('edTop').offsetHeight + 10;
@@ -1246,11 +1258,22 @@
       }
       return;
     }
-    const sideRs = { top: 0, left: SIDE, right: SIDE * 0.75 };
+    // Márgenes seguros del móvil (muesca, esquinas redondeadas): el HUD lateral se desplaza con ellos
+    const safe = safeInsets();
+    const sideRs = { top: 0, left: SIDE + safe.left, right: SIDE * 0.75 + safe.right };
     document.body.classList.remove('hud-side');
     const topRs = { top: UI.hudHeight() + 2, left: 0, right: 0 };
     const side = R.scaleFor(sideRs) > R.scaleFor(topRs) * 1.04;
     document.body.classList.toggle('hud-side', side);
+    if (side) {
+      // El HUD lateral nunca debe entrar en el cuadro de juego: se mide dónde acaba de verdad
+      const hc = document.querySelector('.hud-center');
+      const hr = document.querySelector('.hud-right');
+      const lb = hc ? hc.getBoundingClientRect() : null;
+      const rb = hr ? hr.getBoundingClientRect() : null;
+      if (lb && lb.width) sideRs.left = Math.max(sideRs.left, lb.right + 4);
+      if (rb && rb.width) sideRs.right = Math.max(sideRs.right, root.innerWidth - rb.left + 4);
+    }
     R.resize(side ? sideRs : topRs);
   }
 

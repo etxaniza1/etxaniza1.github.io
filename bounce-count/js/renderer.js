@@ -521,23 +521,82 @@
     }
   }
 
+  /**
+   * Juntas: cuando una pared toca un suelo o un techo se dibujan como UNA sola pieza.
+   *  - En esquina (el suelo acaba dentro de la pared): la pared cubre todo el grosor del suelo
+   *    y el suelo empieza justo en la cara de la pared; las dos con esquinas rectas.
+   *  - En T (pilar en mitad de un suelo o colgando del techo): el pilar acaba a ras del suelo,
+   *    con las esquinas rectas.
+   * Solo cambia el dibujo (body.vis); la física sigue usando los rectángulos de siempre.
+   */
+  function computeJoins(bodies) {
+    const T = 3;
+    const list = [];
+    for (const b of bodies) {
+      b.vis = null;
+      if (b.kind !== 'platform' || b.shape === 'circle' || b.dynamic || (b.type && b.type !== 'normal')) continue;
+      const r = b.rect;
+      if (Math.abs(r.angle || 0) > 0.001) continue;
+      list.push({ b: b, x0: r.cx - r.hw, x1: r.cx + r.hw, y0: r.cy - r.hh, y1: r.cy + r.hh, vert: r.hh > r.hw * 1.5, hor: r.hw > r.hh * 1.5 });
+    }
+    const vis = (e) => e.b.vis || (e.b.vis = { x0: e.x0, x1: e.x1, y0: e.y0, y1: e.y1, sq: [false, false, false, false] });
+    for (const V of list) {
+      if (!V.vert) continue;
+      for (const H of list) {
+        if (!H.hor) continue;
+        if (!(V.x0 < H.x1 + T && V.x1 > H.x0 - T && V.y0 < H.y1 + T && V.y1 > H.y0 - T)) continue;
+        const atBottom = V.y1 >= H.y0 - T && V.y1 <= H.y1 + T && V.y0 < H.y0; // la pared baja hasta este suelo
+        const atTop = V.y0 >= H.y0 - T && V.y0 <= H.y1 + T && V.y1 > H.y1; // la pared sube hasta este techo
+        if (!atBottom && !atTop) continue;
+        const leftEnd = H.x0 >= V.x0 - T && H.x0 <= V.x1 + T; // el suelo acaba dentro de la pared (a su izquierda)
+        const rightEnd = H.x1 >= V.x0 - T && H.x1 <= V.x1 + T;
+        const v = vis(V);
+        if (leftEnd || rightEnd) {
+          const h = vis(H);
+          if (atBottom) {
+            v.y1 = Math.max(v.y1, H.y1);
+            v.sq[2] = v.sq[3] = true;
+          } else {
+            v.y0 = Math.min(v.y0, H.y0);
+            v.sq[0] = v.sq[1] = true;
+          }
+          if (leftEnd) {
+            h.x0 = Math.max(h.x0, V.x1);
+            h.sq[0] = h.sq[3] = true;
+          } else {
+            h.x1 = Math.min(h.x1, V.x0);
+            h.sq[1] = h.sq[2] = true;
+          }
+        } else if (atBottom) {
+          v.y1 = H.y0 + 2;
+          v.sq[2] = v.sq[3] = true;
+        } else {
+          v.y0 = H.y1 - 2;
+          v.sq[0] = v.sq[1] = true;
+        }
+      }
+    }
+  }
+
   function drawBodySprite(ctx, body) {
     if (body.type === 'conveyor') return BC.Art.drawConveyor(ctx, body, R.time, body.flash || 0);
     const r = body.rect;
     const flash = body.flash || 0;
     const sp = BC.Art.platformSprite(body, R.worldIdx || 0, R.scale, R.dpr);
-    const w = r.hw * 2;
-    const h = r.hh * 2;
+    const v = body.vis;
+    const w = v ? v.x1 - v.x0 : r.hw * 2;
+    const h = v ? v.y1 - v.y0 : r.hh * 2;
     ctx.save();
-    ctx.translate(r.cx, r.cy);
+    if (v) ctx.translate((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2);
+    else ctx.translate(r.cx, r.cy);
     ctx.rotate(r.angle);
     // Pequeño aplastamiento al recibir un rebote
     if (flash > 0) ctx.scale(1 + flash * 0.02, 1 - flash * (body.type === 'bouncy' || body.type === 'soft' ? 0.22 : 0.08));
-    ctx.drawImage(sp.c, -r.hw - sp.pad, -r.hh - sp.pad, w + sp.pad * 2, h + sp.pad * 2);
+    ctx.drawImage(sp.c, -w / 2 - sp.pad, -h / 2 - sp.pad, w + sp.pad * 2, h + sp.pad * 2);
     if (flash > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.45).toFixed(3) + ')';
-      roundRectPath(ctx, -r.hw, -r.hh, w, h, Math.min(10, r.hh, r.hw));
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, Math.min(10, h / 2, w / 2));
       ctx.fill();
     }
     ctx.restore();
@@ -2104,6 +2163,10 @@
     }
     drawBackground(ctx);
     if (!sim) return;
+    if (!sim.bodies._joined) {
+      computeJoins(sim.bodies);
+      sim.bodies._joined = true;
+    }
     const skin = currentSkin();
 
     // Actualizar efectos
