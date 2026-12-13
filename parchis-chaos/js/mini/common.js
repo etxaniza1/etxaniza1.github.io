@@ -155,7 +155,7 @@ export function runMini(view, seats, def, opts = {}) {
       // altura y suelo
       p.vy -= 26 * dt; p.y += p.vy * dt;
       const gh = def.groundAt ? def.groundAt(ctx, p.x, p.z, p) : (Math.hypot(p.x - STAGE.x, p.z - STAGE.z) < (def.R || 7) ? 0 : null);
-      if (gh !== null && p.y <= gh) { if (!p.grounded && p.vy < -4) { world.fx.dust(V(p.x, gh + 0.05, p.z), 5); p.ch.squash(0.25); sfx('land'); } p.y = gh; p.vy = 0; p.grounded = true; }
+      if (gh !== null && p.y <= gh) { if (!p.grounded && p.vy < -4) { world.fx.dust(V(p.x, gh + 0.05, p.z), 5); world.particles.dust(V(p.x, gh + 0.05, p.z)); p.ch.squash(0.25); sfx('land'); } p.y = gh; p.vy = 0; p.grounded = true; }
       else if (gh === null && p.y <= 0.05) { p.falling = true; p.grounded = false; p.ch.set('tumble'); sfx('fall'); if (p.vy > 0) p.vy = 0; p.vy = Math.min(p.vy, 3); }
       else if (p.y > (gh ?? 0) + 0.05) p.grounded = false;
       // separación entre jugadores

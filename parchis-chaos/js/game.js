@@ -137,7 +137,7 @@ export class Game {
     if (lapNow > Math.floor(old / N_CELLS) && lapNow > p.maxLap) {
       p.maxLap = lapNow;
       if (lapNow >= this.goal) { this.over = true; this.winner = p; this.sync(); this.say(`${ico('ui_trophy')} ¡${p.name} completa ${this.goal} ${this.goal > 1 ? 'vueltas' : 'vuelta'} y gana!`); return; }
-      p.coins += 8; sfx('coin');
+      p.coins += 8; sfx('coin'); this.view.world.particles.coins(this.view.localToWorld(this.view.pieces[pi].obj.position.clone()).setY(1.2), 1.3);
       this.float(pi, `${ico('ui_flag')} Vuelta ${lapNow}! +8${ico('ui_coin')}`, '#ffd23f', true);
       this.say(`${ico('ui_flag')} ${p.name} completa la vuelta ${lapNow}: +8 monedas y +50 XP.`);
       await this.addXp(pi, 50);
@@ -160,6 +160,7 @@ export class Game {
   async addCoins(pi, n) {
     const p = this.players[pi];
     p.coins = Math.max(0, p.coins + n);
+    if (n > 0) this.view.world.particles.coins(this.view.localToWorld(this.view.pieces[pi].obj.position.clone()).setY(1.2));
     if (n) { sfx(n > 0 ? 'coin' : 'hurt'); this.float(pi, (n > 0 ? '+' : '') + n + ` ${ico('ui_coin')}`, n > 0 ? '#ffd23f' : '#ff6b6b'); }
     this.hud.setPlayers(this);
   }
