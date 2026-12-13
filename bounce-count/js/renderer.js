@@ -368,6 +368,8 @@
 
   function drawBody(ctx, body) {
     if (body.broken) return;
+    // Cada pieza se ve con su orientación con sentido (hierba arriba, caras activas hacia el centro…)
+    if (BC.Art && BC.Art.viewBody && body.kind !== 'cup' && body.shape !== 'circle' && !body.vis) body = BC.Art.viewBody(body, R.centerX);
     if (BC.Art && body.kind === 'hazard') {
       BC.Art.drawHazard(ctx, body, R.time, R.worldIdx || 0);
       return;

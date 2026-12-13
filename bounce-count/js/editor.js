@@ -108,6 +108,13 @@
           L.portals.push({ a: { x: it.x, y: it.y }, b: { x: it.x2, y: it.y2 } });
           break;
         case 'conveyor':
+          if (base.h > base.w) {
+            // La cinta arrastra a lo largo: de pie se guarda tumbada y girada 90°
+            const w = base.w;
+            base.w = base.h;
+            base.h = w;
+            base.angle = (base.angle || 0) + 90;
+          }
           L.platforms.push(Object.assign(base, { type: 'conveyor', speed: it.s || 260 }));
           break;
         case 'gate':
@@ -468,16 +475,81 @@
     updateCtx();
   }
 
+
+  // ───────────── colocación con sentido ─────────────
+  const SOLID = { plat: 1, wall: 1, bouncy: 1, soft: 1, glass: 1, conveyor: 1, plus: 1, minus: 1, switch: 1, cblock: 1, gate: 1 };
+  /** Esquinas de una pieza rectangular */
+  function corners(it) {
+    const a = ((it.a || 0) * Math.PI) / 180;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const hw = it.w / 2;
+    const hh = it.h / 2;
+    return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [it.x + x * c - y * sn, it.y + x * sn + y * c]);
+  }
+  function extent(it) {
+    const cs = corners(it);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, y] of cs) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    return { x0, x1, y0, y1 };
+  }
+  /** ¿Sobre qué se apoya (o de qué cuelga) la pieza? Superficies planas de otras piezas sólidas y el borde de arriba */
+  function anchorOf(it) {
+    if (it.w == null || !SOLID[it.t]) return null;
+    const e = extent(it);
+    let best = null;
+    for (const p of st.items) {
+      if (p === it || !SOLID[p.t] || Math.abs(p.a || 0) > 0.5) continue;
+      const top = p.y - p.h / 2;
+      const bot = p.y + p.h / 2;
+      if (e.x1 < p.x - p.w / 2 + 2 || e.x0 > p.x + p.w / 2 - 2) continue;
+      if (Math.abs(e.y1 - top) <= 8 && !(best && best.mode === 'rest')) best = { mode: 'rest', y: top };
+      else if (Math.abs(e.y0 - bot) <= 8 && !best) best = { mode: 'hang', y: bot };
+    }
+    if (!best && e.y1 >= 652 && e.y1 <= 668) best = { mode: 'rest', y: 660 };
+    if (!best && e.y0 <= 6) best = { mode: 'hang', y: 0 };
+    return best;
+  }
+  /** Tras girar o cambiar de tamaño: sigue apoyada donde estaba y dentro del escenario */
+  function reseat(it, anc) {
+    if (it.w == null) return;
+    let e = extent(it);
+    if (anc && anc.mode === 'rest') it.y += anc.y - e.y1;
+    else if (anc && anc.mode === 'hang') it.y += anc.y - e.y0;
+    e = extent(it);
+    if (e.x0 < 0) it.x -= e.x0;
+    if (e.x1 > 1280) it.x -= e.x1 - 1280;
+    if (e.y0 < 0) it.y -= e.y0;
+    if (e.y1 > 720) it.y -= e.y1 - 720;
+    it.x = Math.round(it.x);
+    it.y = Math.round(it.y);
+  }
+  /** Ángulo en (-90, 90]: girar 180° deja la misma pieza, así nunca queda «del revés» */
+  function normAngle(it) {
+    let a = it.a || 0;
+    let flips = 0;
+    while (a > 90) { a -= 180; flips++; }
+    while (a <= -90) { a += 180; flips++; }
+    if (flips % 2 && it.t === 'conveyor') it.s = -(it.s || 260); // la cinta sigue arrastrando hacia el mismo lado
+    it.a = a;
+  }
+
   function act(what) {
     const s = st.sel;
     if (!s || s.kind !== 'item') return;
     const it = st.items[s.i];
+    const anc = what === 'rot' || what === 'turn' || what === 'grow' || what === 'shrink' ? anchorOf(it) : null;
     switch (what) {
       case 'rot':
         if (it.t === 'magnet' || it.t === 'geyser' || it.t === 'bumper' || it.t === 'portal' || it.t === 'balloon' || it.t === 'flip') return;
         if (it.t === 'fan') it.a = ((it.a == null ? -90 : it.a) + 90 + 180) % 360 - 180;
         else if (it.t === 'cannon') it.a = ((((it.a == null ? -60 : it.a) + 15 + 180) % 360) + 360) % 360 - 180;
-        else it.a = (((it.a || 0) + 15 + 180) % 360) - 180;
+        else {
+          it.a = (it.a || 0) + 15;
+          normAngle(it);
+        }
         break;
       case 'grow':
         if (it.t === 'bumper') it.r = Math.min(80, (it.r || 36) + 6);
@@ -511,11 +583,39 @@
         else if (it.w >= it.h) it.w = Math.max(40, it.w - 40);
         else it.h = Math.max(40, it.h - 40);
         break;
-      case 'turn': // apaisada ⇄ vertical
-        if (it.w != null && it.t !== 'geyser') {
+      case 'turn': // tumbada ⇄ de pie (siempre recta)
+        if (it.w == null || it.t === 'geyser') break;
+        if (it.t === 'fan') {
+          // El viento sigue el lado largo de su zona
           const w = it.w;
           it.w = it.h;
           it.h = w;
+          const a = it.a == null ? -90 : it.a;
+          const vert = Math.abs(Math.abs(a) - 90) < 1;
+          if (it.w > it.h && vert) it.a = a < 0 ? 0 : 180;
+          else if (it.h > it.w && !vert) it.a = Math.abs(a) < 1 ? -90 : 90;
+          break;
+        }
+        if (it.t === 'flip') {
+          const w = it.w;
+          it.w = it.h;
+          it.h = w;
+          break;
+        }
+        {
+          const L = Math.max(it.w, it.h);
+          const T = Math.min(it.w, it.h);
+          let ax = (it.a || 0) + (it.h > it.w ? 90 : 0);
+          ax = ((((ax + 90) % 180) + 180) % 180) - 90;
+          const lying = Math.abs(ax) <= 45;
+          if (lying) {
+            it.w = T;
+            it.h = L;
+          } else {
+            it.w = L;
+            it.h = T;
+          }
+          it.a = 0;
         }
         break;
       case 'num':
@@ -536,6 +636,8 @@
         st.sel = null;
         break;
     }
+    if (anc && st.items[s.i] === it) reseat(it, anc);
+    else if (st.items[s.i] === it && (what === 'rot' || what === 'turn' || what === 'grow')) reseat(it, null);
     BC.Audio.click();
     changed();
     updateCtx();

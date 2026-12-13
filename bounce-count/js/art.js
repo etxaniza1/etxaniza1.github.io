@@ -1366,44 +1366,132 @@
    * capitel y plataformas flotantes con un soporte propio de su mundo.
    * Solo decorado: no afecta a las físicas.
    */
+  /**
+   * Orientación «con sentido» de una pieza rectangular (solo dibujo; la física no cambia).
+   * Un rectángulo girado 180° o con ancho/alto intercambiados es la misma pieza, así que
+   * se busca la forma de verla en la que tiene sentido:
+   *  - tumbada (plank): eje largo con inclinación ≤ 55°, cara buena hacia ARRIBA
+   *  - columna (col): de pie, con el remate arriba e inclinación ≤ 35°
+   * Las piezas con una cara activa (muelle, barro, cinta, +2/−1, interruptor) puestas
+   * de pie se dibujan como una tumbada girada 90°, con esa cara mirando al centro.
+   */
+  const FACE_TYPES = { bouncy: 1, soft: 1, conveyor: 1, plus: 1, minus: 1, switch: 1 };
+  const HALF_PI = Math.PI / 2;
+  function normHalf(a) {
+    // → (-π/2, π/2]
+    a = (((a + HALF_PI) % Math.PI) + Math.PI) % Math.PI - HALF_PI;
+    return a <= -HALF_PI + 1e-9 ? a + Math.PI : a;
+  }
+  function orient(body, centerX) {
+    const r = body.rect;
+    let L = r.hw;
+    let T = r.hh;
+    let ax = r.angle || 0;
+    if (r.hh > r.hw) {
+      L = r.hh;
+      T = r.hw;
+      ax += HALF_PI;
+    }
+    ax = normHalf(ax);
+    const out = { cx: r.cx, cy: r.cy, col: false, wall: false };
+    let ang;
+    if (Math.abs(ax) <= (55 * Math.PI) / 180 || L - T < 2) {
+      ang = ax;
+      out.hw = L;
+      out.hh = T;
+    } else if (FACE_TYPES[body.type]) {
+      // De pie: tumbada girada para que su cara buena mire hacia el centro del escenario
+      const tilt = ax > 0 ? ax - HALF_PI : ax + HALF_PI;
+      const faceRight = r.cx < (centerX == null ? 640 : centerX);
+      ang = tilt + (faceRight ? HALF_PI : -HALF_PI);
+      out.hw = L;
+      out.hh = T;
+      out.col = true;
+      out.wall = true;
+    } else {
+      ang = ax > 0 ? ax - HALF_PI : ax + HALF_PI;
+      out.hw = T;
+      out.hh = L;
+      out.col = true;
+    }
+    out.angle = ang;
+    out.cos = Math.cos(ang);
+    out.sin = Math.sin(ang);
+    // Sentido de la cinta en el nuevo marco (la física la mueve por el eje x original)
+    const d = Math.cos(r.angle || 0) * out.cos + Math.sin(r.angle || 0) * out.sin;
+    out.beltSign = d < -0.01 ? -1 : 1;
+    return out;
+  }
+  /** Pieza «vista» con su orientación con sentido (se cachea por cuerpo; el rect se rehace cada vez) */
+  function viewBody(body, centerX) {
+    let vb = body._vb;
+    if (!vb || vb._src !== body) {
+      vb = Object.create(body);
+      vb._src = body;
+      body._vb = vb;
+    }
+    const o = orient(body, centerX);
+    vb.rect = o;
+    vb.orient = o;
+    if (body.belt != null) vb.belt = body.belt * o.beltSign;
+    vb.flash = body.flash;
+    vb.broken = body.broken;
+    vb.off = body.off;
+    vb.pressT = body.pressT;
+    vb.opened = body.opened;
+    return vb;
+  }
+
   function drawSupport(ctx, body, world, t) {
     if (body.broken || body.kind !== 'platform' || body.shape === 'circle' || body.type === 'gate' || body.type === 'switch' || body.type === 'cblock') return;
     const W = WORLDS[world % WORLDS.length];
     const m = W.mat;
-    const r = body.rect;
-    const w = r.hw * 2;
-    const h = r.hh * 2;
-    const flat = Math.abs(r.sin) < 0.01;
-    const bottom = r.cy + r.hh;
+    const r0 = body.rect;
     // Suelo: se prolonga hasta el borde inferior
-    if (!body.dynamic && flat && w > h && bottom >= 690) {
-      const g = ctx.createLinearGradient(0, bottom, 0, P.H + 120);
+    const flat0 = Math.abs(r0.sin) < 0.01 && Math.abs(r0.cos) > 0.99;
+    const bottom0 = r0.cy + r0.hh;
+    if (!body.dynamic && flat0 && r0.hw > r0.hh && bottom0 >= 690) {
+      const g = ctx.createLinearGradient(0, bottom0, 0, P.H + 120);
       g.addColorStop(0, m.body2);
       g.addColorStop(1, 'rgba(10,5,25,0.95)');
       ctx.fillStyle = g;
-      ctx.fillRect(r.cx - r.hw, bottom - 4, w, P.H + 124 - bottom);
+      ctx.fillRect(r0.cx - r0.hw, bottom0 - 4, r0.hw * 2, P.H + 124 - bottom0);
       return;
     }
-    // Columnas y paredes
-    if (h > w * 1.8) {
-      const top = r.cy - r.hh;
-      ctx.fillStyle = m.top2;
-      if (top > 8) {
-        ctx.fillRect(r.cx - r.hw - 5, top - 3, w + 10, 10);
+    const r = body.vis ? r0 : orient(body);
+    const w = r.hw * 2;
+    const h = r.hh * 2;
+    // Columnas y paredes: remate arriba y pie abajo, girados con la columna
+    if (r.col) {
+      if (r.wall || (body.type !== 'normal' && body.type !== 'glass')) return; // piezas de pared: van atornilladas
+      if (body.type === 'glass') return;
+      const upright = Math.abs(r.angle) < 0.03;
+      const topY = r.cy - r.hh * Math.cos(r.angle);
+      const botY = r.cy + r.hh * Math.cos(r.angle);
+      ctx.save();
+      ctx.translate(r.cx, r.cy);
+      ctx.rotate(r.angle);
+      if (topY > 8) {
+        ctx.fillStyle = m.top2;
+        ctx.fillRect(-r.hw - 5, -r.hh - 3, w + 10, 10);
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(r.cx - r.hw - 5, top - 3, w + 10, 2);
+        ctx.fillRect(-r.hw - 5, -r.hh - 3, w + 10, 2);
       }
-      if (bottom < 650) {
+      if (botY < 650 || !upright) {
         ctx.fillStyle = m.body2;
-        ctx.fillRect(r.cx - r.hw - 5, bottom - 7, w + 10, 10);
-      } else if (bottom < P.H) {
+        ctx.fillRect(-r.hw - 5, r.hh - 7, w + 10, 10);
+      }
+      ctx.restore();
+      if (upright && botY >= 650 && botY < P.H) {
         ctx.fillStyle = m.body2;
-        ctx.fillRect(r.cx - r.hw, bottom - 4, w, P.H + 120 - bottom);
+        ctx.fillRect(r.cx - r.hw, botY - 4, w, P.H + 120 - botY);
       }
       return;
     }
     if (body.dynamic) return; // las móviles ya tienen raíl o eje
-    if (bottom >= 650) return; // apoyada en el suelo
+    // ¿Apoyada en el suelo? (por su punto más bajo)
+    const lowY = r.cy + Math.abs(r.hw * r.sin) + r.hh * Math.abs(r.cos);
+    if (lowY >= 650) return;
     const ends = [localToWorld(r, -r.hw + 14, -r.hh), localToWorld(r, r.hw - 14, -r.hh)];
     ctx.save();
     switch (W.key) {
@@ -1449,23 +1537,28 @@
         }
         break;
       default: {
-        // Terrón / roca / bloque bajo la plataforma (pradera, desierto, hielo, espacio, océano)
-        ctx.translate(r.cx, r.cy);
-        ctx.rotate(r.angle);
-        const depth = Math.min(70, Math.max(26, w * 0.22));
+        // Terrón / roca / bloque que CUELGA bajo la plataforma (siempre hacia abajo,
+        // aunque la plataforma esté inclinada)
+        const steep = Math.abs(r.sin);
+        const depth = Math.min(70, Math.max(26, w * 0.22)) * (1 - steep * 0.55);
         const rr = rng(Math.round(w * 13 + h * 7 + world));
-        ctx.beginPath();
-        ctx.moveTo(-r.hw + 4, r.hh - 2);
-        const n = 7;
-        for (let i = 1; i < n; i++) {
+        const n = 8;
+        const edge = [];
+        for (let i = 0; i <= n; i++) {
           const k = i / n;
-          const yy = r.hh + Math.sin(k * Math.PI) * depth * (0.75 + rr() * 0.4);
-          ctx.lineTo(-r.hw + 4 + k * (w - 8), yy);
+          const lx = -r.hw + 4 + k * (w - 8);
+          const [x, y] = localToWorld(r, lx, r.hh - 2);
+          edge.push([x, y, k]);
         }
-        ctx.lineTo(r.hw - 4, r.hh - 2);
+        const hang = edge.map(([x, y, k], i) => [x, y + (i === 0 || i === n ? 0 : Math.sin(k * Math.PI) * depth * (0.75 + rr() * 0.4))]);
+        ctx.beginPath();
+        ctx.moveTo(edge[0][0], edge[0][1]);
+        for (let i = 1; i <= n; i++) ctx.lineTo(hang[i][0], hang[i][1]);
+        for (let i = n - 1; i >= 1; i--) ctx.lineTo(edge[i][0], edge[i][1]);
         ctx.closePath();
         const under = W.key === 'ice' ? ['#cbe8fb', '#7fb6dc'] : W.key === 'space' ? ['#5a4a8e', '#2a1f55'] : W.key === 'ocean' ? ['#245a68', '#0f2c3c'] : [m.body, m.body2];
-        const g = ctx.createLinearGradient(0, r.hh, 0, r.hh + depth);
+        const yTop = Math.min(edge[0][1], edge[n][1]);
+        const g = ctx.createLinearGradient(0, yTop, 0, Math.max(edge[0][1], edge[n][1]) + depth);
         g.addColorStop(0, under[0]);
         g.addColorStop(1, under[1]);
         ctx.fillStyle = g;
@@ -1473,12 +1566,22 @@
         ctx.strokeStyle = 'rgba(20,10,30,0.35)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
+        // Punto del terrón: k a lo largo (0..1), f de profundidad (0 = borde, 1 = fondo)
+        const at = (k, f) => {
+          const i = Math.max(0, Math.min(n - 1, Math.floor(k * n)));
+          const u = k * n - i;
+          const ex = edge[i][0] + (edge[i + 1][0] - edge[i][0]) * u;
+          const ey = edge[i][1] + (edge[i + 1][1] - edge[i][1]) * u;
+          const hy = hang[i][1] + (hang[i + 1][1] - hang[i][1]) * u;
+          const hx = hang[i][0] + (hang[i + 1][0] - hang[i][0]) * u;
+          return [ex + (hx - ex) * f, ey + (hy - ey) * f, hy - ey];
+        };
         if (W.key === 'meadow') {
           ctx.strokeStyle = 'rgba(90,60,30,0.8)';
           ctx.lineWidth = 1.6;
           for (let i = 0; i < 5; i++) {
-            const x = -r.hw * 0.6 + rr() * r.hw * 1.2;
-            const y0 = r.hh + depth * 0.3;
+            const [x, y0, d] = at(0.2 + rr() * 0.6, 0.3);
+            if (d < 10) continue;
             ctx.beginPath();
             ctx.moveTo(x, y0);
             ctx.quadraticCurveTo(x + 6, y0 + 14, x - 2, y0 + 22 + rr() * 16);
@@ -1486,23 +1589,24 @@
           }
           ctx.fillStyle = 'rgba(255,240,200,0.3)';
           for (let i = 0; i < 6; i++) {
+            const [x, y] = at(0.15 + rr() * 0.7, 0.15 + rr() * 0.45);
             ctx.beginPath();
-            ctx.arc(-r.hw * 0.7 + rr() * r.hw * 1.4, r.hh + 6 + rr() * depth * 0.5, 2 + rr() * 2, 0, Math.PI * 2);
+            ctx.arc(x, y, 2 + rr() * 2, 0, Math.PI * 2);
             ctx.fill();
           }
         } else if (W.key === 'space') {
           ctx.fillStyle = 'rgba(20,10,50,0.45)';
           for (let i = 0; i < 3; i++) {
+            const [x, y] = at(0.25 + rr() * 0.5, 0.2 + rr() * 0.4);
             ctx.beginPath();
-            ctx.arc(-r.hw * 0.5 + rr() * r.hw, r.hh + 8 + rr() * depth * 0.4, 3 + rr() * 4, 0, Math.PI * 2);
+            ctx.arc(x, y, 3 + rr() * 4, 0, Math.PI * 2);
             ctx.fill();
           }
         } else if (W.key === 'ocean') {
           // Algas que cuelgan y se mecen, y percebes en la roca
           ctx.lineCap = 'round';
           for (let i = 0; i < 4; i++) {
-            const x = -r.hw * 0.7 + i * r.hw * 0.46 + rr() * 10;
-            const y0 = r.hh + depth * (0.35 + rr() * 0.3);
+            const [x, y0] = at(0.15 + i * 0.23 + rr() * 0.05, 0.35 + rr() * 0.3);
             const len = 18 + rr() * 22;
             ctx.strokeStyle = i % 2 ? '#3fbf7f' : '#2a9a64';
             ctx.lineWidth = 3;
@@ -1513,13 +1617,18 @@
           }
           ctx.fillStyle = 'rgba(210,230,225,0.8)';
           for (let i = 0; i < 4; i++) {
+            const [x, y] = at(0.2 + rr() * 0.6, 0.1 + rr() * 0.35);
             ctx.beginPath();
-            ctx.arc(-r.hw * 0.55 + rr() * r.hw * 1.1, r.hh + 5 + rr() * depth * 0.35, 2 + rr() * 1.6, 0, Math.PI * 2);
+            ctx.arc(x, y, 2 + rr() * 1.6, 0, Math.PI * 2);
             ctx.fill();
           }
         } else if (W.key === 'desert') {
+          ctx.save();
+          ctx.clip();
           ctx.fillStyle = 'rgba(255,220,180,0.25)';
-          for (let y = r.hh + 6; y < r.hh + depth; y += 9) ctx.fillRect(-r.hw, y, w, 3);
+          const x0 = Math.min(edge[0][0], edge[n][0]);
+          for (let y = yTop + 6; y < yTop + depth + Math.abs(edge[0][1] - edge[n][1]); y += 9) ctx.fillRect(x0 - 4, y, Math.abs(edge[n][0] - edge[0][0]) + 8, 3);
+          ctx.restore();
         }
       }
     }
@@ -2768,6 +2877,8 @@
     platformSprite,
     drawHazard,
     drawSupport,
+    orient,
+    viewBody,
     drawConveyor,
     drawBumper,
     drawFan,
