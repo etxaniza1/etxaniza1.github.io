@@ -225,6 +225,13 @@
     }
     p.cd = p.st.reload;
     p.shots++;
+    // Un tiro nuevo hace desaparecer las bolas anteriores de ese jugador que siguen botando
+    for (const b of A.balls) {
+      if (b.side !== side || b.done) continue;
+      // Online: si según su resultado ya habría llegado, cuenta igual que en el otro aparato
+      if (b.res && A.t >= b.t0 + b.res.land) ballFinished(b, b.res.hit ? b.res.b : null);
+      else popBall(b);
+    }
     const list = [[vx, vy]];
     if (p.mods.twin && p.shots % p.mods.twin === 0) {
       // Doble cañón: dos bolas un poco abiertas
@@ -238,7 +245,7 @@
     for (const [x, y] of list) {
       const sim = newShotSim(lv);
       sim.launch(x, y);
-      const ball = { side: side, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0 };
+      const ball = { side: side, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, t0: A.t };
       if (A.mode === 'online' && side === 0) ball.res = predict(lv, x, y, side, p.mods);
       A.balls.push(ball);
       out.push({ vx: x, vy: y, res: ball.res });
@@ -254,9 +261,36 @@
     const lv = shotLevel(1, A.layout, A.world, p.mods);
     const sim = newShotSim(lv);
     sim.launch(-s.vx, s.vy);
-    p.cd = p.st.reload;
-    p.shots++;
-    A.balls.push({ side: 1, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, res: s.res || { hit: false, b: 0, land: 9 }, remote: true });
+    const t = s.t == null ? A.t : s.t; // hora del tiro en el reloj del rival
+    // Sus bolas anteriores: si ya habrían llegado antes de este tiro, cuentan; si no, desaparecen
+    for (const b of A.balls) {
+      if (b.side !== 1 || b.done || !b.remote || b.t0 >= t) continue;
+      if (t >= b.t0 + b.res.land) ballFinished(b, null);
+      else popBall(b);
+    }
+    // Las dos bolas del doble cañón llegan con la misma hora: solo cuenta un tiro
+    if (s.t == null || s.t !== p.lastT) {
+      p.cd = p.st.reload;
+      p.shots++;
+    }
+    p.lastT = s.t;
+    A.balls.push({ side: 1, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, t0: t, res: s.res || { hit: false, b: 0, land: 9 }, remote: true });
+  }
+
+  /** Bola que desaparece con un «puf» (no cuenta ni como acierto ni como fallo) */
+  function popBall(b) {
+    b.done = true;
+    b.popped = true;
+    b.sim.state = 'done';
+    const x = b.sim.ball.x;
+    const y = b.sim.ball.y;
+    const f = BC.Renderer.fx;
+    f.rings.push({ x: x, y: y, t: 0, col: b.side === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(255,120,140,0.9)' });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sp = 120 + Math.random() * 120;
+      f.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 0.35, t: 0, col: i % 2 ? '#ffffff' : b.side === 0 ? '#ffd27a' : '#ff8aa0', r: 3, add: true });
+    }
   }
 
   function ballFinished(ball, hitB) {
@@ -485,7 +519,7 @@
         if (ball.trail.length > 14) ball.trail.shift();
       } else if (ball.trail.length) ball.trail.shift();
     }
-    A.balls = A.balls.filter((b) => b.doneT < (b.hit ? 0.5 : 0.35));
+    A.balls = A.balls.filter((b) => !b.popped && b.doneT < (b.hit ? 0.5 : 0.35));
     if (A.net) A.net.tick(dt, A);
     // Fin
     if (A.phase === 'play') {

@@ -153,7 +153,7 @@
               for (const s of list) {
                 if (s.n < this.seen) continue;
                 this.seen = s.n + 1;
-                if (BC.Arena.state === A) BC.Arena.remoteShot({ vx: s.vx, vy: s.vy, res: { hit: !!s.h, b: s.b || 0, land: s.l || 4 } });
+                if (BC.Arena.state === A) BC.Arena.remoteShot({ vx: s.vx, vy: s.vy, t: s.t, res: { hit: !!s.h, b: s.b || 0, land: s.l || 4 } });
               }
               if (typeof d.hp === 'number') {
                 this.rivalHp = d.hp;
