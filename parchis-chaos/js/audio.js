@@ -12,6 +12,7 @@ function init() {
   master.connect(comp); comp.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
   musBus = ctx.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
+  loadSamples();
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return ctx;
@@ -41,6 +42,40 @@ function noise(t, { dur = 0.2, vol = 0.3, type = 'lowpass', f = 1200, f2, q = 1,
   if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
   const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+
+// ---------- audio grabado (ElevenLabs) ----------
+// Si un archivo de assets/sfx/ ha cargado, suena ese; si no, el sintetizado de abajo (nunca queda en silencio).
+// rate: velocidad [mín, máx] al azar para que no suene siempre idéntico · vol: volumen
+const SAMPLES = {
+  coin: { file: 'moneda', vol: 0.8, rate: [0.97, 1.05] },
+  hit: { file: 'golpe', vol: 0.9, rate: [0.92, 1.08] },
+  bigHit: { file: 'golpe', vol: 1.1, rate: [0.72, 0.8], synth: true },   // golpe grave + el estruendo sintetizado
+  box: { file: 'cofre', vol: 0.75, rate: [1, 1] },
+};
+const VOICES = { bienvenida: 'voz_bienvenida' };
+const buffers = {};
+function loadSamples() {
+  const files = new Set([...Object.values(SAMPLES).map(s => s.file), ...Object.values(VOICES)]);
+  for (const f of files) fetch(`assets/sfx/${f}.mp3?v=${window.__APP_V || 1}`)
+    .then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
+    .then(buf => { buffers[f] = buf; }).catch(() => {});
+}
+function playBuffer(buf, t, { vol = 1, rate = 1, bus = sfxBus } = {}) {
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
+  s.connect(g); g.connect(bus); s.start(t);
+  return s;
+}
+// voz del presentador; baja la música mientras habla
+export function voice(name) {
+  if (!ctx || muted || ctx.state !== 'running') return;
+  const buf = buffers[VOICES[name]]; if (!buf) return;
+  const t = ctx.currentTime + 0.05;
+  playBuffer(buf, t, { vol: 1.2 });
+  musBus.gain.setTargetAtTime(0.1, t, 0.08);
+  musBus.gain.setTargetAtTime(0.32, t + buf.duration, 0.3);
 }
 
 const last = {};
@@ -82,7 +117,15 @@ export function sfx(name, minGap = 0.03) {
   const now = ctx.currentTime;
   if (last[name] && now - last[name] < minGap) return;
   last[name] = now;
-  try { SFX[name] && SFX[name](now + 0.005); } catch (e) {}
+  try {
+    const S = SAMPLES[name], buf = S && buffers[S.file];
+    if (buf) {
+      playBuffer(buf, now + 0.005, { vol: S.vol, rate: S.rate[0] + Math.random() * (S.rate[1] - S.rate[0]) });
+      if (S.synth) tone(now + 0.005, { f: 120, f2: 30, dur: 0.35, vol: 0.6 });   // refuerzo grave
+      return;
+    }
+    SFX[name] && SFX[name](now + 0.005);
+  } catch (e) {}
 }
 
 // ---------- música ----------

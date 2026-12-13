@@ -28,6 +28,17 @@ Hoy todo el sonido está sintetizado en `js/audio.js` (pitidos de WebAudio y 2 c
 
 ¡TU TURNO! · ¡DUELO! · ¡MINIJUEGO! · ¡ÚLTIMA VUELTA! · ¡LEGENDARIA! · ¡K.O.! · ¡GANADOR!
 
+## Ya en el juego (2026-12-13)
+
+| Archivo | Efecto | Cómo suena en el código |
+| --- | --- | --- |
+| `assets/sfx/moneda.mp3` | `coin` | Velocidad 0,97-1,05 al azar |
+| `assets/sfx/golpe.mp3` | `hit`, `bigHit` | `bigHit` = el mismo golpe más grave + refuerzo sintetizado |
+| `assets/sfx/cofre.mp3` | `box` | Tal cual |
+| `assets/sfx/voz_bienvenida.mp3` | `voice('bienvenida')` al pulsar JUGAR | Voz "Jota" (ElevenLabs, eleven_v4); baja la música mientras habla |
+
+Para añadir uno: copiar el MP3 a `assets/sfx/`, añadirlo a `SAMPLES` (efectos) o `VOICES` (frases) en `js/audio.js`. Los audios se normalizan con ffmpeg (`loudnorm=I=-16:TP=-2`, mono, 96 kbps, silencios recortados).
+
 ## Reglas técnicas
 
 - Archivos en `assets/sfx/` y `assets/music/`, en **OGG o MP3 mono a 96-128 kbps** (música estéreo). Efectos de menos de 50 KB cuando se pueda.
