@@ -3681,6 +3681,410 @@
     },
   };
 
+  // ───────────── Dulcelandia ─────────────
+  function lollipop(ctx, x, base, h, r, c1, c2) {
+    ctx.fillStyle = '#fff4e8';
+    ctx.fillRect(x - 3, base - h, 6, h);
+    ctx.save();
+    ctx.translate(x, base - h - r * 0.9);
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = c2;
+    ctx.lineWidth = r * 0.28;
+    ctx.beginPath();
+    for (let a = 0; a < Math.PI * 6; a += 0.2) {
+      const rr = (a / (Math.PI * 6)) * r * 0.9;
+      if (a === 0) ctx.moveTo(0, 0);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.25, r * 0.14, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function candyCane(ctx, x, base, h, s) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 12 * s;
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x, base);
+    ctx.lineTo(x, base - h);
+    ctx.arc(x + 18 * s, base - h, 18 * s, Math.PI, 0);
+    ctx.lineTo(x + 36 * s, base - h + 18 * s);
+    ctx.stroke();
+    ctx.setLineDash([10 * s, 10 * s]);
+    ctx.strokeStyle = '#ff4d7d';
+    ctx.stroke();
+    ctx.restore();
+  }
+  function gumdrop(ctx, x, base, r, col) {
+    const g = ctx.createRadialGradient(x - r * 0.3, base - r * 0.8, 2, x, base - r * 0.4, r * 1.1);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.3, col);
+    g.addColorStop(1, col);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - r, base);
+    ctx.quadraticCurveTo(x - r, base - r * 1.4, x, base - r * 1.4);
+    ctx.quadraticCurveTo(x + r, base - r * 1.4, x + r, base);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let i = 0; i < 6; i++) ctx.fillRect(x - r * 0.6 + i * r * 0.22, base - r * 0.4 - (i % 2) * r * 0.5, 2, 2);
+  }
+  SC.candy = {
+    sky(ctx, v) {
+      glow(ctx, 1000, 160, 300, 'rgba(255,255,255,0.7)');
+      // Nubes de algodón de azúcar
+      for (const [x, y, s, c] of [[200, 120, 1.1, '#ffe0f0'], [640, 80, 0.8, '#e8dcff'], [1080, 140, 1.2, '#ffe6f4'], [420, 210, 0.6, '#dff4ff']]) cloud(ctx, x, y, s, '#ffffff', c, 0.95);
+      // Arcoíris suave
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      const cols = ['#ff7aa8', '#ffb35a', '#ffe45a', '#8be08a', '#6ccbff', '#b48cff'];
+      ctx.lineWidth = 14;
+      cols.forEach((c, i) => {
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.arc(900, 620, 420 - i * 14, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+      });
+      ctx.restore();
+    },
+    far(ctx, v) {
+      const sky = '#ffd6ea';
+      hills(ctx, v, { y: 500, amp: 60, freq: 0.006, seed: 181, color: mix('#ffb0d4', sky, 0.25), rim: 'rgba(255,255,255,0.6)' });
+      // Montañas de helado con cobertura que gotea
+      for (const [x, w, h, c] of [[220, 260, 230, '#fff4e0'], [700, 320, 280, '#f6d8ff'], [1130, 260, 210, '#d8f4ff']]) {
+        ctx.fillStyle = mix(c, sky, 0.2);
+        ctx.beginPath();
+        ctx.moveTo(x - w / 2, 520);
+        ctx.quadraticCurveTo(x - w * 0.3, 520 - h, x, 520 - h);
+        ctx.quadraticCurveTo(x + w * 0.3, 520 - h, x + w / 2, 520);
+        ctx.fill();
+        ctx.fillStyle = mix('#ff8fc8', sky, 0.15);
+        ctx.beginPath();
+        ctx.moveTo(x - w * 0.22, 520 - h * 0.78);
+        ctx.quadraticCurveTo(x, 520 - h * 1.06, x + w * 0.22, 520 - h * 0.78);
+        for (let k = 0; k <= 6; k++) {
+          const xx = x + w * 0.22 - (k / 6) * w * 0.44;
+          ctx.lineTo(xx, 520 - h * 0.78 + (k % 2 ? 20 : 6));
+        }
+        ctx.fill();
+        ctx.fillStyle = '#ff4d7d';
+        ctx.beginPath();
+        ctx.arc(x, 520 - h - 12, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      fog(ctx, v, 500, 80, 'rgba(255,230,245,0.6)');
+    },
+    mid(ctx, v) {
+      // Río de chocolate y colinas de gominola
+      hills(ctx, v, { y: 600, amp: 22, freq: 0.004, seed: 182, grad: ['#9be0a8', '#5fc07c'], rim: 'rgba(255,255,255,0.6)' });
+      ctx.fillStyle = vg(ctx, 600, 660, ['#8a4a2a', '#5a2a14']);
+      ctx.beginPath();
+      ctx.moveTo(v.x0, 628);
+      for (let x = v.x0; x <= v.x1 + 20; x += 20) ctx.lineTo(x, 622 + Math.sin(x * 0.02) * 4);
+      ctx.lineTo(v.x1 + 20, 700);
+      ctx.lineTo(v.x0, 700);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,190,0.35)';
+      for (let x = v.x0 + 20; x < v.x1; x += 70) ctx.fillRect(x, 630 + Math.sin(x) * 3, 26, 2);
+      lollipop(ctx, 120, 630, 150, 46, '#ff6fae', '#ffffff');
+      lollipop(ctx, 1160, 630, 120, 40, '#6ccbff', '#ffffff');
+      lollipop(ctx, 300, 630, 90, 30, '#ffd93d', '#ff8a3d');
+      candyCane(ctx, 960, 630, 140, 1);
+      candyCane(ctx, 460, 630, 90, 0.7);
+      for (const [x, r, c] of [[560, 26, '#ff5f8f'], [610, 18, '#7ee08a'], [840, 22, '#b08cff'], [1040, 20, '#ffd93d'], [210, 16, '#5ad1ff']]) gumdrop(ctx, x, 632, r, c);
+      // Casita de jengibre
+      ctx.fillStyle = '#c87a3a';
+      ctx.fillRect(700, 560, 90, 70);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(690, 562);
+      ctx.lineTo(745, 512);
+      ctx.lineTo(800, 562);
+      ctx.fill();
+      ctx.fillStyle = '#ff6fae';
+      ctx.beginPath();
+      ctx.moveTo(698, 560);
+      ctx.lineTo(745, 520);
+      ctx.lineTo(792, 560);
+      ctx.fill();
+      ctx.fillStyle = '#5a2a14';
+      ctx.fillRect(733, 596, 24, 34);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(710, 576, 16, 14);
+      ctx.fillRect(764, 576, 16, 14);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let x = 702; x < 790; x += 11) {
+        ctx.moveTo(x, 560);
+        ctx.quadraticCurveTo(x + 5, 566, x + 10, 560);
+      }
+      ctx.stroke();
+    },
+    near(ctx, v) {
+      for (const [x, flip] of [[v.x0 + 20, 1], [v.x1 - 20, -1]]) {
+        ctx.save();
+        ctx.translate(x, 0);
+        ctx.scale(flip, 1);
+        // Caramelos envueltos y bombones en primer plano
+        const g = ctx.createLinearGradient(0, 660, 0, 740);
+        g.addColorStop(0, '#ff8fc8');
+        g.addColorStop(1, '#d94a8a');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(30, 712, 54, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffd93d';
+        ctx.beginPath();
+        ctx.moveTo(-24, 712);
+        ctx.lineTo(-52, 690);
+        ctx.lineTo(-52, 734);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(84, 712);
+        ctx.lineTo(112, 690);
+        ctx.lineTo(112, 734);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(16, 700, 20, 7, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+  };
+
+  // ───────────── Cueva de cristal ─────────────
+  function crystalCluster(ctx, x, base, s, colA, colB, seed, glowCol) {
+    const r = rng(seed);
+    if (glowCol) glow(ctx, x, base - 60 * s, 130 * s, glowCol);
+    const n = 4 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const lean = (k - n / 2) * 0.16 + (r() - 0.5) * 0.15;
+      const hh = (60 + r() * 110) * s * (1 - Math.abs(k - n / 2) * 0.12);
+      const ww = (10 + r() * 8) * s;
+      ctx.save();
+      ctx.translate(x + (k - n / 2) * 12 * s, base);
+      ctx.rotate(lean);
+      const g = ctx.createLinearGradient(-ww, 0, ww, 0);
+      g.addColorStop(0, colA);
+      g.addColorStop(0.5, '#ffffff');
+      g.addColorStop(0.62, colA);
+      g.addColorStop(1, colB);
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(-ww, 0);
+      ctx.lineTo(-ww * 0.9, -hh + ww * 1.4);
+      ctx.lineTo(0, -hh);
+      ctx.lineTo(ww * 0.9, -hh + ww * 1.4);
+      ctx.lineTo(ww, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -hh);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  SC.crystal = {
+    sky(ctx, v) {
+      // Techo de la cueva con estalactitas
+      ctx.fillStyle = '#0a0418';
+      ctx.beginPath();
+      ctx.moveTo(v.x0 - 20, -40);
+      ctx.lineTo(v.x1 + 20, -40);
+      ctx.lineTo(v.x1 + 20, 60);
+      const r = rng(191);
+      for (let x = v.x1 + 20; x > v.x0 - 20; x -= 30 + r() * 30) {
+        const d = 50 + r() * 120;
+        ctx.lineTo(x, 60 + r() * 20);
+        ctx.lineTo(x - 12, 60 + d);
+        ctx.lineTo(x - 24, 60 + r() * 20);
+      }
+      ctx.lineTo(v.x0 - 20, 60);
+      ctx.fill();
+      // Puntos de luz lejanos (luciérnagas de cueva)
+      stars(ctx, v, 40, 192, 400);
+    },
+    far(ctx, v) {
+      // Paredes lejanas de la caverna
+      ctx.fillStyle = '#1c0f3a';
+      ctx.beginPath();
+      ctx.moveTo(v.x0, 640);
+      const r = rng(193);
+      for (let x = v.x0; x <= v.x1 + 40; x += 40) ctx.lineTo(x, 380 + Math.sin(x * 0.008) * 70 + r() * 40);
+      ctx.lineTo(v.x1 + 40, 640);
+      ctx.fill();
+      crystalCluster(ctx, 340, 560, 0.9, '#6a5cff', '#2a1a8a', 194, 'rgba(120,110,255,0.35)');
+      crystalCluster(ctx, 960, 540, 1.1, '#c27bff', '#5a1a9a', 195, 'rgba(200,120,255,0.35)');
+      crystalCluster(ctx, 660, 600, 0.6, '#5fe0ff', '#1a6a9a', 196, 'rgba(90,220,255,0.3)');
+      fog(ctx, v, 560, 90, 'rgba(110,70,200,0.35)');
+    },
+    mid(ctx, v) {
+      hills(ctx, v, { y: 610, amp: 18, freq: 0.005, seed: 197, grad: ['#2e1c56', '#150a2c'], rim: 'rgba(190,150,255,0.4)' });
+      crystalCluster(ctx, 120, 640, 1.3, '#5fe0ff', '#155a8a', 198, 'rgba(90,220,255,0.45)');
+      crystalCluster(ctx, 1170, 640, 1.2, '#ff8ad8', '#8a1a6a', 199, 'rgba(255,120,210,0.4)');
+      crystalCluster(ctx, 520, 640, 0.7, '#b884ff', '#4a1a9a', 200, 'rgba(180,120,255,0.35)');
+      // Setas que brillan
+      for (const [x, s, c] of [[300, 1, '127,231,255'], [330, 0.7, '127,231,255'], [860, 0.9, '255,150,220'], [1000, 0.6, '214,150,255']]) {
+        glow(ctx, x, 620 - 20 * s, 40 * s, 'rgba(' + c + ',0.45)');
+        ctx.fillStyle = '#e8e0ff';
+        ctx.fillRect(x - 2 * s, 620 - 22 * s, 4 * s, 22 * s);
+        ctx.fillStyle = 'rgb(' + c + ')';
+        ctx.beginPath();
+        ctx.ellipse(x, 620 - 22 * s, 13 * s, 8 * s, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(x - 4 * s, 620 - 26 * s, 1.8 * s, 0, Math.PI * 2);
+        ctx.arc(x + 4 * s, 620 - 24 * s, 1.4 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    near(ctx, v) {
+      crystalCluster(ctx, v.x0 + 20, 740, 1.4, '#6a5cff', '#22106a', 201, null);
+      crystalCluster(ctx, v.x1 - 20, 740, 1.3, '#c27bff', '#4a0a7a', 202, null);
+    },
+  };
+
+  // ───────────── Mundo al revés ─────────────
+  function upsideIsland(ctx, x, y, w, s, seed) {
+    const r = rng(seed);
+    // Isla del revés: la hierba abajo, la roca apuntando al cielo
+    ctx.fillStyle = vg(ctx, y - 90 * s, y, ['#4a3a90', '#6a5ab8']);
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y);
+    ctx.quadraticCurveTo(x - w * 0.3, y - 50 * s, x - w * 0.08, y - 95 * s);
+    ctx.lineTo(x + w * 0.04, y - 110 * s);
+    ctx.quadraticCurveTo(x + w * 0.3, y - 60 * s, x + w / 2, y);
+    ctx.fill();
+    ctx.fillStyle = '#7ee0c0';
+    ctx.beginPath();
+    ctx.ellipse(x, y, w / 2, 8 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Árboles colgando hacia abajo
+    for (let k = 0; k < 2 + Math.floor(r() * 2); k++) {
+      const tx = x - w * 0.3 + r() * w * 0.6;
+      const th = (30 + r() * 30) * s;
+      ctx.fillStyle = '#5a3a2a';
+      ctx.fillRect(tx - 3 * s, y + 4 * s, 6 * s, th);
+      ctx.fillStyle = r() > 0.5 ? '#ff9ed2' : '#7ee0c0';
+      ctx.beginPath();
+      ctx.arc(tx, y + th + 12 * s, 18 * s, 0, Math.PI * 2);
+      ctx.arc(tx - 12 * s, y + th + 4 * s, 12 * s, 0, Math.PI * 2);
+      ctx.arc(tx + 12 * s, y + th + 4 * s, 12 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  SC.upside = {
+    sky(ctx, v) {
+      // Dos lunas y un remolino de estrellas
+      stars(ctx, v, 60, 211, 420);
+      glow(ctx, 1040, 520, 200, 'rgba(255,200,240,0.45)');
+      ctx.fillStyle = '#fff0f8';
+      ctx.beginPath();
+      ctx.arc(1040, 520, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(200,170,230,0.6)';
+      ctx.beginPath();
+      ctx.arc(1022, 506, 10, 0, Math.PI * 2);
+      ctx.arc(1060, 540, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8f6ff';
+      ctx.beginPath();
+      ctx.arc(220, 470, 22, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    far(ctx, v) {
+      // Montañas que cuelgan del cielo (al revés)
+      ctx.fillStyle = 'rgba(80,60,160,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(v.x0, -20);
+      const r = rng(212);
+      for (let x = v.x0; x <= v.x1 + 60; x += 60) ctx.lineTo(x, 60 + Math.abs(Math.sin(x * 0.006)) * 170 + r() * 30);
+      ctx.lineTo(v.x1 + 60, -20);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(126,224,192,0.5)';
+      for (let x = v.x0; x <= v.x1; x += 60) {
+        const y = 60 + Math.abs(Math.sin(x * 0.006)) * 170;
+        ctx.beginPath();
+        ctx.ellipse(x, y - 4, 26, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Cascada que cae hacia arriba
+      const wx = 760;
+      const wg = ctx.createLinearGradient(0, 520, 0, 120);
+      wg.addColorStop(0, 'rgba(160,230,255,0.85)');
+      wg.addColorStop(1, 'rgba(160,230,255,0.15)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx - 16, 140, 32, 380);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath();
+        ctx.moveTo(wx - 12 + k * 8, 520);
+        ctx.lineTo(wx - 12 + k * 8, 160);
+        ctx.stroke();
+      }
+      fog(ctx, v, 520, 90, 'rgba(200,160,255,0.35)');
+    },
+    mid(ctx, v) {
+      hills(ctx, v, { y: 610, amp: 20, freq: 0.005, seed: 213, grad: ['#5a4aa8', '#2c2266'], rim: 'rgba(126,224,192,0.7)' });
+      upsideIsland(ctx, 250, 300, 200, 1, 214);
+      upsideIsland(ctx, 1060, 250, 170, 0.85, 215);
+      upsideIsland(ctx, 620, 380, 120, 0.6, 216);
+      // Farolas del revés (la luz cuelga hacia arriba)
+      for (const x of [420, 900]) {
+        ctx.fillStyle = '#2a1e5a';
+        ctx.fillRect(x - 3, 520, 6, 110);
+        ctx.beginPath();
+        ctx.arc(x, 520, 10, 0, Math.PI * 2);
+        ctx.fill();
+        glow(ctx, x, 512, 40, 'rgba(255,230,160,0.6)');
+        ctx.fillStyle = '#fff0b0';
+        ctx.beginPath();
+        ctx.arc(x, 512, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    near(ctx, v) {
+      for (const [x, flip] of [[v.x0, 1], [v.x1, -1]]) {
+        ctx.save();
+        ctx.translate(x, 0);
+        ctx.scale(flip, 1);
+        // Plantas que crecen hacia abajo desde arriba
+        ctx.strokeStyle = '#3fb894';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(10 + k * 18, -10);
+          ctx.quadraticCurveTo(30 + k * 18, 60 + k * 10, 14 + k * 20, 110 + k * 20);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ff9ed2';
+        for (let k = 0; k < 4; k++) {
+          ctx.beginPath();
+          ctx.arc(14 + k * 20, 116 + k * 20, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    },
+  };
+
   // ───────────── horneado por capas ─────────────
   const cache = { key: '', layers: null };
   const LAYERS = [

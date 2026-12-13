@@ -35,7 +35,7 @@
     st.last = { x: x, y: y };
     if (d > 120) return; // portal
     st.acc += d;
-    const every = { sparkle: 9, stars: 26, bubbles: 22, hearts: 28, pixel: 10, fire: 6, lightning: 14, comet: 7, petals: 16, notes: 34, ink: 22, paws: 30 }[style] || 20;
+    const every = { sparkle: 9, stars: 26, bubbles: 22, hearts: 28, pixel: 10, fire: 6, lightning: 14, comet: 7, petals: 16, notes: 34, ink: 22, paws: 30, candy: 13, shards: 10, moons: 30, aurora: 12 }[style] || 20;
     const dir = Math.atan2(y - last.y, x - last.x);
     while (st.acc >= every) {
       st.acc -= every;
@@ -75,6 +75,19 @@
           break;
         case 'ink':
           if (Math.random() < 0.55) add(st, { kind: 'blot', x: px + rnd(-14, 14), y: py + rnd(-14, 14), vx: 0, vy: 0, life: rnd(1, 1.5), size: rnd(1.5, 4.5), vr: rnd(0, 6) });
+          break;
+        case 'candy':
+          if (Math.random() < 0.35) add(st, { kind: 'candy', x: px, y: py, vx: rnd(-40, 40), vy: rnd(-60, -10), g: 300, life: rnd(0.7, 1), size: rnd(5, 7), vr: rnd(-6, 6), col: ['#ff5fa2', '#4cc9f0', '#ffd23f', '#7ee081'][Math.floor(rnd(0, 4))] });
+          else add(st, { kind: 'sprinkle', x: px + rnd(-8, 8), y: py + rnd(-8, 8), vx: rnd(-50, 50), vy: rnd(-70, 10), g: 340, life: rnd(0.5, 0.8), size: rnd(3, 4.5), rot: rnd(0, 6), vr: rnd(-8, 8), col: ['#ff5fa2', '#4cc9f0', '#ffd23f', '#7ee081', '#ffffff', '#b388ff'][Math.floor(rnd(0, 6))] });
+          break;
+        case 'shards':
+          add(st, { kind: 'ice', x: px + rnd(-9, 9), y: py + rnd(-9, 9), vx: rnd(-40, 40), vy: rnd(-40, 30), drag: 1.8, life: rnd(0.45, 0.8), size: rnd(2.2, 4), vr: rnd(-6, 6), col: ['#c39bff', '#e6d4ff', '#8a5cf0', '#ffffff'][Math.floor(rnd(0, 4))] });
+          break;
+        case 'moons':
+          add(st, { kind: Math.random() < 0.5 ? 'moon' : 'star', x: px, y: py, vx: rnd(-20, 20), vy: rnd(-20, 0), g: -160, drag: 0.6, life: rnd(1, 1.4), size: rnd(5, 7.5), vr: rnd(-1.5, 1.5), col: Math.random() < 0.5 ? '#fff3b0' : '#e2d4ff' });
+          break;
+        case 'aurora':
+          if (Math.random() < 0.5) add(st, { kind: 'spark', x: px + rnd(-10, 10), y: py + rnd(-10, 10), vx: rnd(-20, 20), vy: rnd(-30, 0), life: rnd(0.5, 0.9), size: rnd(1.2, 2.2), col: ['#8affd2', '#a9b8ff', '#ff9cf0'][Math.floor(rnd(0, 3))] });
           break;
         case 'paws':
           st.paw = !st.paw;
@@ -121,6 +134,39 @@
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p.x, p.y);
           ctx.stroke();
+        }
+      }
+      ctx.restore();
+      return;
+    }
+    if (style === 'aurora') {
+      // Cinta de aurora: tres bandas de color que ondulan alrededor del recorrido
+      ctx.globalCompositeOperation = 'lighter';
+      const bands = [['80,255,190', 0], ['120,160,255', 2.1], ['230,120,255', 4.2]];
+      for (const [col, ph] of bands) {
+        let prev = null;
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1];
+          const p = pts[i];
+          const d = Math.hypot(p.x - p0.x, p.y - p0.y);
+          if (d > 120 || d < 0.01) {
+            prev = null;
+            continue;
+          }
+          const a = i / pts.length;
+          const nx = -(p.y - p0.y) / d;
+          const ny = (p.x - p0.x) / d;
+          const o = Math.sin(i * 0.5 - t * 5 + ph) * ballR * 0.55;
+          const q = { x: p.x + nx * o, y: p.y + ny * o };
+          if (prev) {
+            ctx.strokeStyle = 'rgba(' + col + ',' + (a * 0.5).toFixed(3) + ')';
+            ctx.lineWidth = ballR * (0.35 + a * 0.6);
+            ctx.beginPath();
+            ctx.moveTo(prev.x, prev.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+          }
+          prev = q;
         }
       }
       ctx.restore();
@@ -246,6 +292,20 @@
           add(st, { kind: 'petal', x: x, y: y - 20, vx: Math.cos(a) * rnd(200, 360), vy: Math.sin(a) * rnd(200, 360) - 140, g: 200, drag: 1.4, life: rnd(1.2, 1.8), size: rnd(7, 10), vr: rnd(-6, 6), col: ['#ff9cbf', '#ffd1e1'][i % 2] });
         }
         break;
+      case 'sprinkles':
+        for (let i = 0; i < 90; i++) {
+          const a = rnd(Math.PI * 1.05, Math.PI * 1.95);
+          const sp = rnd(260, 620);
+          add(st, { kind: 'sprinkle', x: x, y: y - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 900, drag: 0.5, life: rnd(1.3, 1.9), size: rnd(4, 6), rot: rnd(0, 6), vr: rnd(-10, 10), col: ['#ff5fa2', '#4cc9f0', '#ffd23f', '#7ee081', '#ffffff', '#b388ff'][i % 6] });
+        }
+        for (let i = 0; i < 10; i++) add(st, { kind: 'candy', x: x, y: y - 20, vx: rnd(-260, 260), vy: rnd(-640, -380), g: 900, life: rnd(1.4, 1.9), size: rnd(8, 11), vr: rnd(-6, 6), col: ['#ff5fa2', '#4cc9f0', '#ffd23f', '#7ee081'][i % 4] });
+        break;
+      case 'upside':
+        for (let i = 0; i < 50; i++) {
+          add(st, { kind: i % 3 ? 'star' : 'moon', x: x + rnd(-480, 480), y: 740 + rnd(0, 200), vx: rnd(-30, 30), vy: rnd(-260, -120), g: -500, life: rnd(1.6, 2.4), size: rnd(7, 12), vr: rnd(-3, 3), col: ['#fff3b0', '#e2d4ff', '#8affd2', '#ffffff'][i % 4], t: -rnd(0, 0.7) });
+        }
+        st.arcs.push({ kind: 'ring', x: x, y: y - 20, t: 0, life: 0.7 });
+        break;
       case 'rainbow':
         st.arcs.push({ kind: 'rainbow', x: x, y: y + 20, t: 0, life: 2.4 });
         for (let i = 0; i < 26; i++) add(st, { kind: 'spark', x: x + rnd(-200, 200), y: y - rnd(60, 220), vx: rnd(-40, 40), vy: rnd(-40, 40), life: rnd(0.8, 1.6), size: rnd(2, 3.5), col: '#ffffff', t: -rnd(0, 0.8) });
@@ -354,6 +414,44 @@
         case 'heart':
           ctx.fillStyle = p.col;
           heartPath(ctx, p.size);
+          ctx.fill();
+          break;
+        case 'sprinkle':
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.32, 0, 0, TAU);
+          ctx.fill();
+          break;
+        case 'candy': {
+          // Caramelo envuelto: bola de color con las dos puntas del papel
+          const s = p.size;
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.7, 0);
+          ctx.lineTo(-s * 1.4, -s * 0.55);
+          ctx.lineTo(-s * 1.4, s * 0.55);
+          ctx.closePath();
+          ctx.moveTo(s * 0.7, 0);
+          ctx.lineTo(s * 1.4, -s * 0.55);
+          ctx.lineTo(s * 1.4, s * 0.55);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(0, 0, s * 0.75, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = s * 0.22;
+          ctx.beginPath();
+          ctx.arc(0, 0, s * 0.42, -2.2, -0.4);
+          ctx.stroke();
+          break;
+        }
+        case 'moon':
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0.6, TAU - 0.6 + 0.0001, false);
+          ctx.arc(p.size * 0.55, -p.size * 0.1, p.size * 0.78, TAU - 0.9, 0.9, true);
+          ctx.closePath();
           ctx.fill();
           break;
         case 'bubble':

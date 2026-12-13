@@ -208,6 +208,21 @@
     f.rings.push({ x: ev.tx, y: ev.ty, t: 0, col: COLORS.portalOut });
     f.trail = [];
   };
+  R.fxPop = function (ev) {
+    const f = R.fx;
+    const C = (BC.Mech && BC.Mech.BALLOON_COLS[ev.color]) || ['#ffd1e6', '#ff6fae', '#c2185b'];
+    f.rings.push({ x: ev.x, y: ev.y, t: 0, col: C[1] });
+    f.shake = Math.max(f.shake || 0, 4);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const sp = 140 + Math.random() * 220;
+      f.particles.push({ x: ev.x, y: ev.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.6, t: 0, col: i % 3 ? C[1] : '#ffffff', r: 3 + Math.random() * 2 });
+    }
+  };
+  R.fxSwitch = function (ev) {
+    const C = BC.Mech && BC.Mech.COLORS[ev.color];
+    R.fx.rings.push({ x: ev.x, y: ev.y, t: 0, col: C ? C.mid : '#ffffff' });
+  };
   R.fxCannon = function (ev) {
     R.fx.rings.push({ x: ev.x, y: ev.y, t: 0, col: '#ffd23f' });
     R.fx.shake = 3;
@@ -362,6 +377,8 @@
       return;
     }
     if (body.type === 'gate') return BC.Art.drawGate(ctx, body, R.time);
+    if (body.type === 'switch' && BC.Mech) return BC.Mech.drawSwitch(ctx, body, R.time, R.simT || 0);
+    if (body.type === 'cblock' && BC.Mech) return BC.Mech.drawColorBlock(ctx, body, R.time);
     if (body.type === 'plus' || body.type === 'minus') return BC.Art.drawCounterBlock(ctx, body, R.time);
     if (BC.Art && body.type !== 'glass') {
       drawBodySprite(ctx, body);
@@ -1816,6 +1833,211 @@
         ctx.stroke();
         break;
       }
+      // ───── Temporada 1 y mundos 18-20 ─────
+      case 'swirl': {
+        // Piruleta: espiral de azúcar que gira
+        ctx.save();
+        ctx.rotate(T * 1.4);
+        for (let k = 0; k < 2; k++) {
+          ctx.strokeStyle = k ? 'rgba(255,255,255,0.95)' : '#e23a8a';
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= 60; i++) {
+            const a = i * 0.21 + k * Math.PI;
+            const d = i * 0.36;
+            if (i) ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+            else ctx.moveTo(0, 0);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-7, -9, 5, 2.6, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'facets': {
+        // Geoda: caras de cristal que cambian de brillo
+        const pts = [[0, -r], [r * 0.87, -r * 0.5], [r * 0.87, r * 0.5], [0, r], [-r * 0.87, r * 0.5], [-r * 0.87, -r * 0.5]];
+        for (let i = 0; i < 6; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % 6];
+          const k = 0.5 + 0.5 * Math.sin(T * 2.2 + i * 1.1);
+          ctx.fillStyle = 'rgba(' + (i % 2 ? '235,215,255,' : '120,70,220,') + (0.18 + k * 0.32).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(a[0] * 1.2, a[1] * 1.2);
+          ctx.lineTo(b[0] * 1.2, b[1] * 1.2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          ctx.moveTo(0, 0);
+          ctx.lineTo(pts[i][0] * 1.2, pts[i][1] * 1.2);
+          ctx.moveTo(pts[i][0] * 0.55, pts[i][1] * 0.55);
+          ctx.lineTo(pts[(i + 1) % 6][0] * 0.55, pts[(i + 1) % 6][1] * 0.55);
+        }
+        ctx.stroke();
+        sparkles(ctx, T, [[-8, -8], [9, -5], [3, 10]], '#ffffff');
+        break;
+      }
+      case 'dreamy': {
+        // Ensueño: cielo al revés con luna y estrellas que suben
+        const g = ctx.createLinearGradient(0, r, 0, -r);
+        g.addColorStop(0, 'rgba(126,224,192,0.0)');
+        g.addColorStop(1, 'rgba(90,70,190,0.55)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        for (let i = 0; i < 5; i++) {
+          const k = ((T * 0.35 + i / 5) % 1 + 1) % 1;
+          const x = -12 + ((i * 7) % 24);
+          const y = r - k * r * 2;
+          ctx.globalAlpha = Math.sin(k * Math.PI);
+          ctx.fillStyle = '#fff6c9';
+          ctx.beginPath();
+          for (let j = 0; j < 8; j++) {
+            const rr = j % 2 ? 0.9 : 2.4;
+            const a = (j * Math.PI) / 4;
+            ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+          }
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.arc(4, 5, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7ee0c0';
+        ctx.beginPath();
+        ctx.arc(7.5, 2.5, 6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'aurora': {
+        // Cortinas de aurora boreal que ondulan
+        ctx.fillStyle = 'rgba(10,20,70,0.55)';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 0; k < 3; k++) {
+          const col = ['80,255,190', '120,160,255', '230,120,255'][k];
+          ctx.strokeStyle = 'rgba(' + col + ',0.55)';
+          ctx.lineWidth = 5 - k;
+          ctx.beginPath();
+          for (let x = -r; x <= r; x += 2) {
+            const y = -4 + k * 6 + Math.sin(x * 0.22 + T * (1.4 + k * 0.5) + k) * 4;
+            if (x === -r) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        sparkles(ctx, T, [[-9, -11], [8, -12], [-3, 12], [11, 8]], '#ffffff');
+        break;
+      }
+      case 'ufo': {
+        // Platillo volante con cúpula y luces que giran
+        ctx.fillStyle = 'rgba(30,50,110,0.55)';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.fillStyle = 'rgba(180,240,255,0.85)';
+        ctx.beginPath();
+        ctx.ellipse(0, -3, 7.5, 7, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#c9d3e6';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7d8aa8';
+        ctx.beginPath();
+        ctx.ellipse(0, 1.8, 13, 2.6, 0, 0, Math.PI);
+        ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const on = Math.floor(T * 6 + i) % 5 === 0;
+          ctx.fillStyle = on ? '#ffe14d' : 'rgba(255,240,170,0.5)';
+          ctx.beginPath();
+          ctx.arc(-11 + i * 5.5, 0.6, on ? 1.9 : 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const beam = 0.25 + 0.2 * Math.sin(T * 3);
+        ctx.fillStyle = 'rgba(160,255,200,' + beam.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(-5, 5);
+        ctx.lineTo(5, 5);
+        ctx.lineTo(10, r);
+        ctx.lineTo(-10, r);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'koi': {
+        // Dos peces koi que nadan en círculo
+        ctx.fillStyle = 'rgba(120,200,255,0.25)';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        for (let k = 0; k < 2; k++) {
+          const a = T * 1.3 + k * Math.PI;
+          ctx.save();
+          ctx.rotate(a);
+          ctx.translate(9, 0);
+          ctx.rotate(Math.PI / 2 + Math.sin(T * 6 + k) * 0.25);
+          ctx.fillStyle = k ? '#ff7a3a' : '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 3.4, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(0, 6);
+          ctx.lineTo(-3.6, 11);
+          ctx.lineTo(3.6, 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = k ? '#ffffff' : '#ff6a2a';
+          ctx.beginPath();
+          ctx.arc(0.6, -1.5, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        for (let i = 0; i < 3; i++) {
+          const k = ((T * 0.5 + i / 3) % 1 + 1) % 1;
+          ctx.beginPath();
+          ctx.arc(-3 + i * 3, 6 - k * 12, 0.8 + k, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'crown': {
+        // Corona de campeón con joyas que brillan
+        const sh = 0.5 + 0.5 * Math.sin(T * 2.5);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.12 + sh * 0.15).toFixed(3) + ')';
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.fillStyle = '#ffdf5a';
+        ctx.strokeStyle = '#a15f00';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-13, 8);
+        ctx.lineTo(-14, -6);
+        ctx.lineTo(-7, 1);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(7, 1);
+        ctx.lineTo(14, -6);
+        ctx.lineTo(13, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e8a812';
+        ctx.fillRect(-13, 5, 26, 4);
+        for (const [x, y, c] of [[-14, -7, '#ff4f6d'], [0, -11, '#4cc9f0'], [14, -7, '#3ddc84'], [-6, 7, '#ff4f6d'], [6, 7, '#4cc9f0']]) {
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(x, y, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        sparkles(ctx, T, [[-10, -12], [11, -12], [0, 12]], '#ffffff');
+        break;
+      }
       case 'dragonegg': {
         // Escamas en filas y grietas de fuego que laten
         for (let row = -3; row <= 3; row++) {
@@ -2163,6 +2385,7 @@
     }
     drawBackground(ctx);
     if (!sim) return;
+    R.simT = sim.t;
     if (!sim.bodies._joined) {
       computeJoins(sim.bodies);
       sim.bodies._joined = true;
@@ -2236,6 +2459,8 @@
     if (BC.Mech) {
       for (const fan of sim.fans || []) if (fan.geyser) BC.Mech.drawGeyser(ctx, fan, R.time, R.worldIdx || 0);
       for (const m of sim.magnets || []) BC.Mech.drawMagnet(ctx, m, R.time);
+      for (const z of sim.flips || []) BC.Mech.drawFlip(ctx, z, R.time, sim.inFlip);
+      for (const bl of sim.balloons || []) BC.Mech.drawBalloon(ctx, bl, R.time);
     }
     drawPortals(ctx, sim);
     if (sim.cupMove) drawCupRail(ctx, sim);
@@ -2283,6 +2508,7 @@
 
     if (sim.state === 'aim') {
       if (opts.hint) drawHint(ctx, sim, opts.hint);
+      if (opts.overlay) opts.overlay(ctx);
       if (opts.aim && opts.aim.active) drawAim(ctx, sim, opts.aim, opts.guide !== false);
       else if (opts.tutorial) drawTutorial(ctx, sim, opts.tutorial);
     }

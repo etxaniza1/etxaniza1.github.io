@@ -387,5 +387,225 @@
     ctx.restore();
   }
 
-  BC.Mech = { drawGeyser, drawMagnet, drawCannon };
+  // ───────────── globos (Dulcelandia) ─────────────
+  const BALLOON_COLS = { pink: ['#ffd1e6', '#ff6fae', '#c2185b'], mint: ['#d8fff0', '#4fe3b0', '#118a6a'], lemon: ['#fffbd0', '#ffd93d', '#c99a00'], grape: ['#eadcff', '#a678ff', '#5b2ca0'] };
+  function drawBalloon(ctx, bl, t) {
+    if (bl.popped) return;
+    const C = BALLOON_COLS[bl.def.color] || BALLOON_COLS.pink;
+    const x = bl.x;
+    const y = bl.y;
+    const r = bl.r;
+    ctx.save();
+    // Cordel ondulado
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 1.12);
+    for (let k = 1; k <= 6; k++) ctx.lineTo(x + Math.sin(t * 3 + k + bl.i) * 3, y + r * 1.12 + k * 9);
+    ctx.stroke();
+    // Cuerpo con forma de gota
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, 2, x, y, r * 1.15);
+    g.addColorStop(0, C[0]);
+    g.addColorStop(0.45, C[1]);
+    g.addColorStop(1, C[2]);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 1.05);
+    ctx.bezierCurveTo(x - r * 1.25, y + r * 0.55, x - r * 1.05, y - r * 1.1, x, y - r * 1.05);
+    ctx.bezierCurveTo(x + r * 1.05, y - r * 1.1, x + r * 1.25, y + r * 0.55, x, y + r * 1.05);
+    ctx.fill();
+    // Nudo
+    ctx.fillStyle = C[2];
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + r * 1.16);
+    ctx.lineTo(x + 5, y + r * 1.16);
+    ctx.lineTo(x, y + r * 1.0);
+    ctx.fill();
+    // Brillos
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.38, y - r * 0.45, r * 0.18, r * 0.32, 0.5, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.12, y - r * 0.78, r * 0.08, 0, TAU);
+    ctx.fill();
+    // Flecha que indica el impulso hacia arriba
+    ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 4 + bl.i);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 0.2 - 9);
+    ctx.lineTo(x + 8, y - r * 0.2 + 2);
+    ctx.lineTo(x + 3, y - r * 0.2 + 2);
+    ctx.lineTo(x + 3, y - r * 0.2 + 12);
+    ctx.lineTo(x - 3, y - r * 0.2 + 12);
+    ctx.lineTo(x - 3, y - r * 0.2 + 2);
+    ctx.lineTo(x - 8, y - r * 0.2 + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ───────────── interruptores y bloques de color (Cueva de cristal) ─────────────
+  const COLORS = {
+    red: { hi: '#ffb3c1', mid: '#ff4d6d', lo: '#a4133c', glow: '255,77,109' },
+    blue: { hi: '#b8e2ff', mid: '#3aa0ff', lo: '#1546a8', glow: '58,160,255' },
+    green: { hi: '#c4ffd9', mid: '#38d97a', lo: '#127a40', glow: '56,217,122' },
+    gold: { hi: '#fff1b8', mid: '#ffc83d', lo: '#b07800', glow: '255,200,61' },
+  };
+  function colorOf(def) {
+    return COLORS[def.color] || COLORS.red;
+  }
+  function drawSwitch(ctx, body, t, simT) {
+    const r = body.rect;
+    const C = colorOf(body.def);
+    const press = body.pressT != null ? Math.max(0, 1 - (simT - body.pressT) * 4) : 0;
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(r.angle || 0);
+    const w = r.hw * 2;
+    const h = r.hh * 2;
+    // Base metálica
+    const bg = ctx.createLinearGradient(0, 0, 0, h / 2);
+    bg.addColorStop(0, '#8a94a8');
+    bg.addColorStop(1, '#3e4658');
+    ctx.fillStyle = bg;
+    rr(ctx, -w / 2, -h * 0.05, w, h * 0.55, 6);
+    ctx.fill();
+    // Botón de color (se hunde al pulsarlo)
+    const bh = h * 0.6 * (1 - press * 0.45);
+    const by = -h * 0.05 - bh + 2;
+    const cg = ctx.createLinearGradient(0, by, 0, by + bh);
+    cg.addColorStop(0, C.hi);
+    cg.addColorStop(0.5, C.mid);
+    cg.addColorStop(1, C.lo);
+    ctx.fillStyle = cg;
+    rr(ctx, -w / 2 + 8, by, w - 16, bh, Math.min(8, bh / 2));
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(-w / 2 + 14, by + 3, w - 28, 2.5);
+    // Halo
+    ctx.globalCompositeOperation = 'lighter';
+    const a = 0.25 + 0.15 * Math.sin(t * 3) + press * 0.6;
+    const hg = ctx.createRadialGradient(0, by, 2, 0, by, w * 0.8);
+    hg.addColorStop(0, 'rgba(' + C.glow + ',' + a.toFixed(3) + ')');
+    hg.addColorStop(1, 'rgba(' + C.glow + ',0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(-w, by - w * 0.8, w * 2, w * 1.6);
+    ctx.restore();
+  }
+  function drawColorBlock(ctx, body, t) {
+    const r = body.rect;
+    const C = colorOf(body.def);
+    const on = !body.off;
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(r.angle || 0);
+    const w = r.hw * 2;
+    const h = r.hh * 2;
+    body.vis01 = body.vis01 == null ? (on ? 1 : 0) : body.vis01 + ((on ? 1 : 0) - body.vis01) * 0.25;
+    const k = body.vis01;
+    if (k > 0.02) {
+      ctx.globalAlpha = k;
+      // Cristal de color facetado
+      const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+      g.addColorStop(0, C.hi);
+      g.addColorStop(0.45, C.mid);
+      g.addColorStop(1, C.lo);
+      ctx.fillStyle = g;
+      rr(ctx, -w / 2, -h / 2, w, h, 6);
+      ctx.fill();
+      ctx.save();
+      rr(ctx, -w / 2, -h / 2, w, h, 6);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let x = -w / 2 - h; x < w / 2; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, h / 2);
+        ctx.lineTo(x + h, -h / 2);
+        ctx.lineTo(x + h + 12, -h / 2);
+        ctx.lineTo(x + 12, h / 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      rr(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 5);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(' + C.glow + ',' + (0.12 + 0.06 * Math.sin(t * 2.5)).toFixed(3) + ')';
+      rr(ctx, -w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 9);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (k < 0.98) {
+      // Apagado: solo el contorno punteado
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = 'rgba(' + C.glow + ',0.8)';
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -t * 14;
+      ctx.lineWidth = 2;
+      rr(ctx, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 6);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(' + C.glow + ',0.08)';
+      rr(ctx, -w / 2, -h / 2, w, h, 6);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ───────────── zonas de gravedad invertida (Mundo al revés) ─────────────
+  function drawFlip(ctx, z, t, active) {
+    const w = z.x1 - z.x0;
+    const h = z.y1 - z.y0;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, z.y1, 0, z.y0);
+    g.addColorStop(0, 'rgba(190,120,255,0.05)');
+    g.addColorStop(1, 'rgba(120,220,255,' + (active ? 0.32 : 0.2) + ')');
+    ctx.fillStyle = g;
+    rr(ctx, z.x0, z.y0, w, h, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(200,170,255,0.65)';
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = t * 24;
+    ctx.lineWidth = 2;
+    rr(ctx, z.x0, z.y0, w, h, 16);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    rr(ctx, z.x0, z.y0, w, h, 16);
+    ctx.clip();
+    // Flechas que suben (la gravedad tira hacia arriba aquí dentro)
+    ctx.strokeStyle = 'rgba(230,210,255,0.55)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const cols = Math.max(1, Math.round(w / 70));
+    for (let i = 0; i < cols; i++) {
+      const x = z.x0 + ((i + 0.5) * w) / cols;
+      for (let k = 0; k < 3; k++) {
+        const u = (t * 0.45 + k / 3 + i * 0.17) % 1;
+        const y = z.y1 - u * h;
+        ctx.globalAlpha = Math.sin(u * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(x - 9, y + 7);
+        ctx.lineTo(x, y - 3);
+        ctx.lineTo(x + 9, y + 7);
+        ctx.stroke();
+      }
+    }
+    // Motas que flotan hacia arriba
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < Math.round((w * h) / 9000) + 4; i++) {
+      const u = (t * (0.12 + hash(i) * 0.15) + hash(i + 3)) % 1;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.6 * Math.sin(u * Math.PI)).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(z.x0 + hash(i + 7) * w, z.y1 - u * h, 1.5 + hash(i + 9) * 2, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  BC.Mech = { drawGeyser, drawMagnet, drawCannon, drawBalloon, drawSwitch, drawColorBlock, drawFlip, BALLOON_COLS, COLORS };
 })(typeof window !== 'undefined' ? window : globalThis);

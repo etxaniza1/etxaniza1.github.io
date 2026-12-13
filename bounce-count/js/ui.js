@@ -504,6 +504,7 @@
       $('winSub').textContent = d.sub || '';
       $('dailyBadge').textContent = d.badge || '';
       const rw = d.reward;
+      if (rw && BC.Season) rw.xp = BC.Season.takeRecent();
       const rEl = $('winReward');
       rEl.innerHTML = '';
       if (rw) {
@@ -511,11 +512,12 @@
         if (rw.coins) parts.push('<span class="rw-coins"><svg><use href="#i-coin"/></svg>+' + rw.coins + '</span>');
         if (rw.gemsMax) parts.push('<span class="rw-gems' + (rw.newGems ? ' new' : '') + '"><svg><use href="#i-gem"/></svg>' + (rw.gemsTotal != null ? rw.gemsTotal : rw.gems) + '/' + rw.gemsMax + '</span>');
         if (rw.clean) parts.push('<span class="rw-clean">✨ Limpio</span>');
+        if (rw.xp) parts.push('<span class="rw-xp">🎟️ +' + rw.xp + ' XP</span>');
         rEl.innerHTML = parts.join('');
       }
       const els = $('winStars').querySelectorAll('.star');
       els.forEach((s) => s.classList.remove('on', 'off'));
-      if (d.mode === 'levels') {
+      if (d.mode === 'levels' || d.mode === 'puzzle') {
         [0, 1, 2].forEach((i, k) => {
           setTimeout(() => {
             if (k < d.stars) {
@@ -524,7 +526,8 @@
             } else els[i].classList.add('off');
           }, 250 + k * 260);
         });
-        $('btnNext').textContent = d.nextLabel || (d.isLast ? 'VER EL MAPA' : 'SIGUIENTE NIVEL');
+        if (d.mode === 'levels') $('btnNext').textContent = d.nextLabel || (d.isLast ? 'VER EL MAPA' : 'SIGUIENTE NIVEL');
+        else $('btnNextPz').textContent = d.nextLabel || 'SIGUIENTE PUZLE';
       }
       UI.showOverlay('win');
     },
@@ -884,7 +887,7 @@
         c.scale(dpr, dpr);
         UI.drawItemThumb(c, cat, it.id);
         b.appendChild(cv);
-        b.insertAdjacentHTML('beforeend', '<small>' + it.name + '</small>' + (owned ? '' : '<span class="price"><svg><use href="#i-coin"/></svg>' + it.price + '</span>'));
+        b.insertAdjacentHTML('beforeend', '<small>' + it.name + '</small>' + (owned ? '' : it.season ? '<span class="price pass">🎟️ ' + it.season + '</span>' : '<span class="price"><svg><use href="#i-coin"/></svg>' + it.price + '</span>'));
         b.addEventListener('click', () => {
           BC.Audio.click();
           UI.renderShop(cat, it.id);
@@ -899,12 +902,12 @@
       const rEl = $('skinRarity');
       rEl.textContent = catName;
       rEl.className = 'rarity r-rare';
-      const lack = it.price - E.coins;
-      $('skinUnlock').textContent = eq ? 'En uso' : owned ? it.desc : lack > 0 ? it.desc + ' · te faltan ' + lack + ' monedas' : it.desc;
+      const lack = it.season ? 0 : it.price - E.coins;
+      $('skinUnlock').textContent = eq ? 'En uso' : owned ? it.desc : it.season ? it.desc + ' · nivel ' + it.season + ' del pase' + (it.gold ? ' dorado' : '') : lack > 0 ? it.desc + ' · te faltan ' + lack + ' monedas' : it.desc;
       const use = $('btnUseSkin');
       use.style.display = eq ? 'none' : '';
-      use.disabled = !owned && lack > 0;
-      use.innerHTML = owned ? 'USAR' : 'COMPRAR <svg class="coin-ico"><use href="#i-coin"/></svg> ' + it.price;
+      use.disabled = !owned && (lack > 0 || !!it.season);
+      use.innerHTML = owned ? 'USAR' : it.season ? 'EN EL PASE 🎟️' : 'COMPRAR <svg class="coin-ico"><use href="#i-coin"/></svg> ' + it.price;
       use.onclick = () => {
         if (owned) {
           E.equip(cat, it.id);
@@ -972,6 +975,41 @@
           c.fill();
           c.restore();
         }
+      } else if (id === 'sprinkles') {
+        const cols = ['#ff5fa2', '#4cc9f0', '#ffd23f', '#7ee081', '#ffffff', '#b388ff'];
+        for (let i = 0; i < 30; i++) {
+          c.save();
+          c.translate(Math.cos(i * 2.4) * (60 + (i % 5) * 55), Math.sin(i * 1.7) * 200 - 60);
+          c.rotate(i * 1.3);
+          c.fillStyle = cols[i % 6];
+          c.beginPath();
+          c.ellipse(0, 0, 50, 15, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+      } else if (id === 'upside') {
+        for (let i = 0; i < 12; i++) {
+          c.save();
+          c.translate(Math.cos(i * 2.4) * (80 + (i % 4) * 70), 160 - i * 34);
+          c.fillStyle = ['#fff3b0', '#e2d4ff', '#8affd2', '#ffffff'][i % 4];
+          c.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr = k % 2 ? 22 : 50;
+            const a = -Math.PI / 2 + (k * Math.PI) / 5;
+            c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          }
+          c.fill();
+          c.restore();
+        }
+        c.strokeStyle = 'rgba(255,255,255,0.8)';
+        c.lineWidth = 16;
+        c.beginPath();
+        c.moveTo(0, 260);
+        c.lineTo(0, -240);
+        c.moveTo(-70, -170);
+        c.lineTo(0, -240);
+        c.lineTo(70, -170);
+        c.stroke();
       } else if (id === 'fireworks') {
         BC.FX.burst(st, -170, -120, '#ff4f6d');
         BC.FX.burst(st, 190, -40, '#4cc9f0');
@@ -1133,6 +1171,219 @@
         UI._pv = requestAnimationFrame(loop);
       };
       UI._pv = requestAnimationFrame(loop);
+    },
+
+    // ───────────── Puzles ─────────────
+    /** Rejilla de puzles: n desbloqueados = resueltos + 3 */
+    renderPuzzles(onPick) {
+      const S = BC.Storage;
+      const list = BC.Puzzle.list();
+      const grid = $('pzGrid');
+      grid.innerHTML = '';
+      const done = S.puzzlesDone();
+      let stars = 0;
+      const open = (n) => n <= done + 3 || S.puzzleStars(n) > 0 || S.puzzleStars(n - 1) > 0;
+      const next = list.findIndex((_, i) => !S.puzzleStars(i + 1)) + 1;
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      UI._pzThumbs = UI._pzThumbs || {};
+      list.forEach((def, i) => {
+        const n = i + 1;
+        const st = S.puzzleStars(n);
+        stars += st;
+        const b = document.createElement('button');
+        const locked = !open(n);
+        b.className = 'pz-tile' + (locked ? ' locked' : '') + (n === next ? ' next' : '');
+        const cv = document.createElement('canvas');
+        cv.width = 160 * dpr;
+        cv.height = 100 * dpr;
+        const c = cv.getContext('2d');
+        const w = def.world || 0;
+        if (!UI._pzThumbs[w]) UI._pzThumbs[w] = BC.Scenery.thumbnail(w, 160, 100, dpr);
+        c.drawImage(UI._pzThumbs[w], 0, 0, cv.width, cv.height);
+        // Esquema del nivel: plataformas en blanco y la copa
+        c.save();
+        c.scale((160 * dpr) / 1280, (100 * dpr) / 720);
+        c.fillStyle = 'rgba(255,255,255,0.55)';
+        for (const p of def.platforms || []) {
+          c.save();
+          c.translate(p.x, p.y);
+          c.rotate(((p.angle || 0) * Math.PI) / 180);
+          c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          c.restore();
+        }
+        c.fillStyle = 'rgba(255,90,110,0.7)';
+        for (const h of def.hazards || []) c.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+        c.fillStyle = '#ffd23f';
+        c.fillRect(def.target.x - 60, def.target.y, 120, 70);
+        c.beginPath();
+        c.arc(def.ball.x, def.ball.y, 26, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff';
+        c.fill();
+        c.restore();
+        b.appendChild(cv);
+        b.insertAdjacentHTML(
+          'beforeend',
+          '<span class="pz-n">' + n + '</span><span class="pz-p' + (def.pieces.length > 1 ? ' two' : '') + '">' + (def.pieces.length > 1 ? '2 piezas' : '1 pieza') + ' · ' + def.bounces + '↺</span>' +
+            '<span class="pz-s">' + [0, 1, 2].map((k) => '<svg class="' + (k < st ? 'on' : '') + '"><use href="#i-star"/></svg>').join('') + '</span>'
+        );
+        b.addEventListener('click', () => {
+          BC.Audio.click();
+          if (locked) return UI.toast('Resuelve los puzles anteriores para abrir este');
+          onPick(n);
+        });
+        grid.appendChild(b);
+      });
+      $('pzStars').textContent = stars + ' / ' + list.length * 3;
+      const nx = grid.querySelector('.pz-tile.next');
+      if (nx) setTimeout(() => nx.scrollIntoView({ block: 'nearest' }), 50);
+    },
+
+    /** Bandeja del puzle: d = {pieces, placed, sel, ok:[bool], canGo, show} */
+    puzzleBar(d, h) {
+      const bar = $('pzBar');
+      bar.classList.toggle('show', !!(d && d.show));
+      if (!d) return;
+      const slots = $('pzSlots');
+      if (slots.childElementCount !== d.pieces.length) {
+        slots.innerHTML = '';
+        const dpr = Math.min(root.devicePixelRatio || 1, 2);
+        d.pieces.forEach((p, i) => {
+          const b = document.createElement('button');
+          b.className = 'pz-slot';
+          b.setAttribute('aria-label', p.kind === 'bumper' ? 'Bumper' : 'Tabla');
+          const cv = document.createElement('canvas');
+          cv.width = 74 * dpr;
+          cv.height = 46 * dpr;
+          const c = cv.getContext('2d');
+          c.scale(dpr, dpr);
+          BC.Puzzle.drawThumb(c, p, 74, 46);
+          b.appendChild(cv);
+          b.addEventListener('click', () => h.slot(i));
+          slots.appendChild(b);
+        });
+        $('pzRotL').onclick = () => h.rotate(-1);
+        $('pzRotR').onclick = () => h.rotate(1);
+        $('pzGo').onclick = () => h.go();
+      }
+      [...slots.children].forEach((b, i) => {
+        b.classList.toggle('used', !!d.placed[i]);
+        b.classList.toggle('sel', d.sel === i);
+        b.classList.toggle('bad', !!d.placed[i] && !d.ok[i]);
+      });
+      const sp = d.sel >= 0 ? d.placed[d.sel] : null;
+      $('pzRotL').disabled = $('pzRotR').disabled = !sp || sp.kind === 'bumper';
+      $('pzGo').disabled = !d.canGo;
+    },
+
+    // ───────────── Pase de temporada ─────────────
+    updateSeasonChip() {
+      const Se = BC.Season;
+      if (!Se) return;
+      $('seasonLv').textContent = Se.tier();
+      $('seasonBar').style.width = Math.round(Se.tierProgress() * 100) + '%';
+      $('seasonDot').classList.toggle('on', Se.claimable() > 0);
+    },
+
+    renderSeason(onChange) {
+      const Se = BC.Season;
+      const E = BC.Economy;
+      const S = Se.SEASON;
+      const tier = Se.tier();
+      $('ssSeason').textContent = 'TEMPORADA ' + S.num;
+      $('ssName').textContent = S.name;
+      const days = Se.daysLeft();
+      $('ssDays').textContent = days > 0 ? 'Termina en ' + days + (days === 1 ? ' día' : ' días') : 'Temporada terminada: aún puedes recoger tus premios';
+      $('ssTier').textContent = tier;
+      $('ssBar').style.width = Math.round(Se.tierProgress() * 100) + '%';
+      $('ssXp').textContent = tier >= S.tiers ? '¡Pase completado!' : (Se.xp % S.perTier) + ' / ' + S.perTier + ' XP para el nivel ' + (tier + 1);
+      const claim = $('ssClaimAll');
+      const nReady = Se.claimable();
+      claim.disabled = !nReady;
+      claim.textContent = nReady ? 'Recoger todo (' + nReady + ')' : 'Recoger todo';
+      claim.onclick = () => {
+        const got = Se.claimAll();
+        if (!got.length) return;
+        BC.Audio.cash();
+        const coins = got.reduce((a, r) => a + (r.coins || 0), 0);
+        const items = got.filter((r) => !r.coins).length;
+        UI.toast('🎟️ ' + (coins ? '+' + coins + ' monedas' : '') + (coins && items ? ' · ' : '') + (items ? items + (items === 1 ? ' premio nuevo' : ' premios nuevos') : ''), 2400);
+        onChange && onChange();
+        UI.renderSeason(onChange);
+      };
+      const gold = $('ssGold');
+      gold.classList.toggle('owned', Se.gold);
+      if (Se.gold) {
+        gold.textContent = '★ Pase dorado activo';
+        gold.disabled = true;
+      } else {
+        gold.innerHTML = '★ Pase dorado · <svg class="coin-ico" style="width:18px;height:18px"><use href="#i-coin"/></svg>' + S.goldPrice;
+        gold.disabled = false;
+        gold.onclick = () => {
+          if (E.coins < S.goldPrice) return UI.toast('Te faltan ' + (S.goldPrice - E.coins) + ' monedas para el pase dorado', 2400);
+          if (Se.buyGold()) {
+            BC.Audio.cash();
+            UI.toast('★ ¡Pase dorado desbloqueado!', 2000);
+            onChange && onChange();
+            UI.renderSeason(onChange);
+          }
+        };
+      }
+      const track = $('ssTrack');
+      const keep = track.scrollLeft;
+      track.innerHTML = '';
+      const dpr = Math.min(root.devicePixelRatio || 1, 2);
+      const cell = (row, t) => {
+        const r = Se.reward(row, t);
+        const status = Se.status(row, t);
+        const el = document.createElement('div');
+        el.className = 'ss-cell ' + row + ' ' + status;
+        if (r.coins) el.innerHTML = '<span class="ss-coin"><svg><use href="#i-coin"/></svg>' + r.coins + '</span><small>monedas</small>';
+        else {
+          const cv = document.createElement('canvas');
+          cv.width = 64 * dpr;
+          cv.height = 64 * dpr;
+          const c = cv.getContext('2d');
+          c.scale(dpr, dpr);
+          let label = '';
+          if (r.skin) {
+            const sk = BC.Skins.get(r.skin);
+            BC.Renderer.drawBallSkin(c, 32, 32, 24, sk, 0, null, true);
+            label = 'Bola ' + sk.name;
+          } else {
+            const [cat, id] = r.item.split(':');
+            UI.drawItemThumb(c, cat, id);
+            const it = E.item(cat, id);
+            label = { trail: 'Estela', win: 'Victoria', cup: 'Copa' }[cat] + ' ' + (it ? it.name : id);
+          }
+          el.appendChild(cv);
+          el.insertAdjacentHTML('beforeend', '<small>' + label + '</small>');
+        }
+        if (status === 'ready')
+          el.addEventListener('click', () => {
+            const got = Se.claim(row, t);
+            if (!got) return;
+            BC.Audio.cash();
+            UI.toast(got.coins ? '🎟️ +' + got.coins + ' monedas' : '🎟️ ¡Premio nuevo! Ya está en la tienda', 2000);
+            onChange && onChange();
+            UI.renderSeason(onChange);
+          });
+        else if (status === 'locked') el.addEventListener('click', () => UI.toast('Premio del pase dorado'));
+        else if (status === 'future') el.addEventListener('click', () => UI.toast('Llega al nivel ' + t + ' del pase para recogerlo'));
+        return el;
+      };
+      for (let t = 1; t <= S.tiers; t++) {
+        const col = document.createElement('div');
+        col.className = 'ss-col' + (t <= tier ? ' reached' : '') + (t === tier + 1 ? ' current' : '');
+        col.innerHTML = '<span class="ss-n">' + t + '</span>';
+        col.appendChild(cell('f', t));
+        col.appendChild(cell('g', t));
+        track.appendChild(col);
+      }
+      if (keep) track.scrollLeft = keep;
+      else setTimeout(() => {
+        const cur = track.children[Math.max(0, tier - 1)];
+        if (cur) track.scrollLeft = Math.max(0, cur.offsetLeft - track.clientWidth / 3);
+      }, 30);
     },
 
     hudHeight() {

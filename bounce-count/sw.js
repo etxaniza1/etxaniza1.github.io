@@ -2,11 +2,11 @@
  * Estrategia "red primero": siempre intenta la versión más reciente y, si no
  * hay conexión, usa la copia guardada. Así las actualizaciones llegan solas.
  */
-const CACHE = 'bounce-count-v26';
+const CACHE = 'bounce-count-v27';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/mechanics.js', 'js/cups.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/generator.js', 'js/endless-pool.js', 'js/skins.js',
-  'js/storage.js', 'js/economy.js', 'js/achievements.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/gif.js', 'js/game.js',
+  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/mechanics.js', 'js/cups.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/puzzles.js', 'js/generator.js', 'js/endless-pool.js', 'js/skins.js',
+  'js/storage.js', 'js/economy.js', 'js/achievements.js', 'js/season.js', 'js/online.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/puzzle.js', 'js/online-ui.js', 'js/gif.js', 'js/game.js',
   'assets/icon-192.png', 'assets/icon-512.png',
   'assets/fonts/fredoka-latin-500-normal.woff2', 'assets/fonts/fredoka-latin-600-normal.woff2', 'assets/fonts/fredoka-latin-700-normal.woff2',
 ];
@@ -23,6 +23,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Firebase y demás servidores externos: directo a la red, sin caché
+  if (new URL(e.request.url).origin !== location.origin) return;
   // La música se sirve por rangos: el navegador la gestiona sin la caché
   if (e.request.headers.has('range') || /\.(mp3|ogg|m4a)$/.test(new URL(e.request.url).pathname)) return;
   e.respondWith(

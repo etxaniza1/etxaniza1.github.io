@@ -894,6 +894,131 @@
         if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
       },
     },
+
+    // Dulcelandia: osito de gominola translúcido
+    gummy: {
+      draw(ctx, x, y, s, t, f) {
+        const col = 'rgba(255,70,120,0.9)';
+        const hi = 'rgba(255,170,200,0.9)';
+        for (const sx of [-1, 1]) {
+          circ(ctx, x + sx * 16 * s, y - 15 * s, 8 * s, col);
+          circ(ctx, x + sx * 16 * s, y - 15 * s, 4 * s, 'rgba(200,30,80,0.6)');
+        }
+        const g = ctx.createRadialGradient(x - 8 * s, y - 10 * s, 2, x, y, 26 * s);
+        g.addColorStop(0, hi);
+        g.addColorStop(0.5, col);
+        g.addColorStop(1, 'rgba(190,20,70,0.95)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 23 * s, 20 * s, 0, 0, TAU);
+        ctx.fill();
+        // Hocico y brillo de gominola
+        ell(ctx, x, y + 6 * s, 10 * s, 7 * s, 'rgba(255,150,180,0.9)');
+        ell(ctx, x - 9 * s, y - 9 * s, 6 * s, 3.5 * s, 'rgba(255,255,255,0.55)', -0.5);
+        circ(ctx, x + 12 * s, y - 4 * s, 1.6 * s, 'rgba(255,255,255,0.7)');
+        // Azúcar
+        for (let i = 0; i < 7; i++) circ(ctx, x + Math.cos(i * 2.3) * 16 * s, y + Math.sin(i * 1.7) * 12 * s, 0.9 * s, 'rgba(255,255,255,0.8)');
+        eyes(ctx, x, y - 3 * s, f, t, { gap: 9 * s, r: 4 * s, white: false, pupil: '#4a0a20', line: '#4a0a20' });
+        circ(ctx, x, y + 3 * s, 2.2 * s, '#6a0a2a');
+        mouth(ctx, x, y + 8 * s, s * 0.7, f, t, '#6a0a2a');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+    },
+    // Cueva de cristal: gólem pequeño de amatista
+    golem: {
+      draw(ctx, x, y, s, t, f) {
+        // Cristales en la cabeza
+        for (const [dx, h, lean, c] of [[-10, 16, -0.4, '#5fe0ff'], [0, 24, 0, '#c27bff'], [10, 18, 0.35, '#ff8ad8']]) {
+          ctx.save();
+          ctx.translate(x + dx * s, y - 16 * s);
+          ctx.rotate(lean);
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.moveTo(-4 * s, 0);
+          ctx.lineTo(-4 * s, -h * s + 5 * s);
+          ctx.lineTo(0, -h * s);
+          ctx.lineTo(4 * s, -h * s + 5 * s);
+          ctx.lineTo(4 * s, 0);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.fillRect(-1.5 * s, -h * s + 6 * s, 1.5 * s, h * s - 8 * s);
+          ctx.restore();
+        }
+        // Cabeza de roca facetada
+        ctx.fillStyle = vg(ctx, y - 20 * s, y + 20 * s, ['#8a7ab8', '#5a4a8a', '#3a2c66']);
+        ctx.beginPath();
+        ctx.moveTo(x - 22 * s, y - 6 * s);
+        ctx.lineTo(x - 14 * s, y - 19 * s);
+        ctx.lineTo(x + 14 * s, y - 19 * s);
+        ctx.lineTo(x + 23 * s, y - 5 * s);
+        ctx.lineTo(x + 20 * s, y + 16 * s);
+        ctx.lineTo(x - 19 * s, y + 17 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30,20,60,0.5)';
+        ctx.lineWidth = 1.2 * s;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 14 * s, y - 19 * s);
+        ctx.lineTo(x - 8 * s, y - 6 * s);
+        ctx.lineTo(x + 14 * s, y - 19 * s);
+        ctx.stroke();
+        // Ojos que brillan
+        const gl = f.mood === 'sad' ? 0.35 : 1;
+        for (const sx of [-1, 1]) circ(ctx, x + sx * 8 * s, y - 1 * s, 6.5 * s, 'rgba(127,231,255,' + (0.25 * gl).toFixed(2) + ')');
+        eyes(ctx, x, y - 1 * s, f, t, { gap: 8 * s, r: 4.2 * s, white: false, pupil: '#7fe7ff', line: '#7fe7ff' });
+        mouth(ctx, x, y + 9 * s, s * 0.7, f, t, '#1c1236');
+        cheeks(ctx, x, y + 5 * s, 14 * s, s, 'rgba(255,138,216,0.45)');
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 24 * s, t, s);
+      },
+    },
+    // Mundo al revés: murciélago con orejas grandes y colmillitos
+    bat: {
+      draw(ctx, x, y, s, t, f) {
+        const tw = Math.sin(t * 2.4) * 0.06;
+        for (const sx of [-1, 1]) {
+          ctx.save();
+          ctx.translate(x + sx * 10 * s, y - 12 * s);
+          ctx.rotate(sx * (0.25 + tw));
+          ctx.fillStyle = '#5a4aa8';
+          ctx.beginPath();
+          ctx.moveTo(-7 * s, 2 * s);
+          ctx.lineTo(sx * 4 * s, -22 * s);
+          ctx.lineTo(7 * s, 2 * s);
+          ctx.fill();
+          ctx.fillStyle = '#ff9ed2';
+          ctx.beginPath();
+          ctx.moveTo(-3.5 * s, 0);
+          ctx.lineTo(sx * 3 * s, -15 * s);
+          ctx.lineTo(3.5 * s, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        ell(ctx, x, y, 22 * s, 19 * s, '#6a5ab8');
+        ell(ctx, x, y + 5 * s, 14 * s, 10 * s, '#9a8ae0');
+        ell(ctx, x - 8 * s, y - 9 * s, 6 * s, 3 * s, 'rgba(255,255,255,0.35)', -0.4);
+        // Mechón
+        ctx.fillStyle = '#4a3a90';
+        ctx.beginPath();
+        ctx.moveTo(x - 6 * s, y - 17 * s);
+        ctx.quadraticCurveTo(x, y - 26 * s, x + 6 * s, y - 17 * s);
+        ctx.quadraticCurveTo(x, y - 14 * s, x - 6 * s, y - 17 * s);
+        ctx.fill();
+        eyes(ctx, x, y - 3 * s, f, t, { gap: 8 * s, r: 4.6 * s, pupil: '#1c1236', line: '#1c1236' });
+        cheeks(ctx, x, y + 4 * s, 15 * s, s, 'rgba(255,158,210,0.6)');
+        ell(ctx, x, y + 3 * s, 2.4 * s, 1.6 * s, '#3a2c74');
+        mouth(ctx, x, y + 8 * s, s * 0.7, f, t, '#1c1236');
+        ctx.fillStyle = '#ffffff';
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(x + sx * 2.2 * s, y + 8.5 * s);
+          ctx.lineTo(x + sx * 3.6 * s, y + 12.5 * s);
+          ctx.lineTo(x + sx * 5 * s, y + 8.5 * s);
+          ctx.fill();
+        }
+        if (f.mood === 'sleepy') zzz(ctx, x + 24 * s, y - 22 * s, t, s);
+      },
+    },
   };
 
   // ───────────── materiales de cada copa ─────────────
@@ -1329,6 +1454,83 @@
         ctx.fillStyle = '#2a2218';
         ctx.fillRect(x1 - 24, y0 + 20, 4, 20);
         ctx.fillRect(x1 - 27, y0 + 27, 10, 4);
+      },
+    },
+
+    // 17 Dulcelandia: tarrina de helado con rayas y fideos
+    {
+      creature: 'gummy', lip: '#ffffff', lipHi: '#fff4fa', medal: '#ff6fae', text: '#5a0a2a',
+      body(ctx, x0, y0, x1, y1) {
+        const w = x1 - x0;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x0, y0, w, y1 - y0);
+        ctx.fillStyle = '#ff8fc8';
+        for (let x = x0 + 4; x < x1; x += 20) ctx.fillRect(x, y0, 10, y1 - y0);
+        ctx.fillStyle = 'rgba(0,0,0,0.08)';
+        ctx.fillRect(x1 - 14, y0, 14, y1 - y0);
+        const sc = ['#ffd93d', '#5ad1ff', '#7ee08a', '#b08cff'];
+        for (let i = 0; i < 14; i++) {
+          ctx.save();
+          ctx.translate(x0 + ((i * 37) % w), y0 + 8 + ((i * 23) % (y1 - y0 - 12)));
+          ctx.rotate(i);
+          ctx.fillStyle = sc[i % 4];
+          ctx.fillRect(-3, -1, 6, 2);
+          ctx.restore();
+        }
+      },
+    },
+    // 18 Cueva de cristal: geoda partida con cristales por dentro
+    {
+      creature: 'golem', lip: '#c39bff', lipHi: '#f0e0ff', medal: '#7fe7ff', text: '#0a2a3a',
+      body(ctx, x0, y0, x1, y1, t) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#2a1a4a', '#4a3a70', '#5a4a80', '#3a2a5c', '#1c1236']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        // Cristales asomando por los lados
+        const pu = 0.7 + 0.3 * Math.sin((t || 0) * 2);
+        for (const [fx, fy, c] of [[0.15, 0.35, '#5fe0ff'], [0.85, 0.55, '#c27bff'], [0.5, 0.78, '#ff8ad8'], [0.3, 0.7, '#b884ff'], [0.7, 0.25, '#5fe0ff']]) {
+          const cx = x0 + (x1 - x0) * fx;
+          const cy = y0 + (y1 - y0) * fy;
+          ctx.fillStyle = c;
+          ctx.globalAlpha = 0.6 + 0.35 * pu;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 9);
+          ctx.lineTo(cx + 5, cy);
+          ctx.lineTo(cx, cy + 9);
+          ctx.lineTo(cx - 5, cy);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      },
+    },
+    // 19 Mundo al revés: taza de cerámica lila con lunas y estrellas
+    {
+      creature: 'bat', lip: '#7ee0c0', lipHi: '#c8fff0', medal: '#ffd1f0', text: '#2c2266',
+      body(ctx, x0, y0, x1, y1) {
+        ctx.fillStyle = hg(ctx, x0, x1, ['#4a3a90', '#7a6ad0', '#8a7ae0', '#6a5ab8', '#3a2c74']);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = '#fff6a8';
+        for (const [fx, fy, r] of [[0.2, 0.3, 3], [0.75, 0.6, 2.5], [0.45, 0.82, 2], [0.85, 0.25, 2]]) {
+          const cx = x0 + (x1 - x0) * fx;
+          const cy = y0 + (y1 - y0) * fy;
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * TAU - Math.PI / 2;
+            const rr2 = k % 2 ? r * 0.45 : r * 1.4;
+            ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr2, cy + Math.sin(a) * rr2);
+          }
+          ctx.fill();
+        }
+        // Luna creciente
+        const mx = x0 + (x1 - x0) * 0.25;
+        const my = y0 + (y1 - y0) * 0.62;
+        ctx.fillStyle = '#ffd1f0';
+        ctx.beginPath();
+        ctx.arc(mx, my, 8, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#7a6ad0';
+        ctx.beginPath();
+        ctx.arc(mx + 4, my - 2, 7, 0, TAU);
+        ctx.fill();
       },
     },
   ];
@@ -1907,6 +2109,72 @@
         circ(ctx, hx - sx * 2 * s, hy - 1 * s, 1.3 * s, '#e8c050');
       }
     },
+
+    gummy(ctx, x, y, s, t, f, g) {
+      const col = 'rgba(255,70,120,0.88)';
+      feet(ctx, x, g, s, 11, 9, 5, 'rgba(220,40,90,0.9)', col, null);
+      torso(ctx, x, g.ty, 20 * s, g.ry, col);
+      ell(ctx, x - 8 * s, g.ty - g.ry * 0.4, 4 * s, g.ry * 0.35, 'rgba(255,255,255,0.4)', 0.2);
+      ell(ctx, x, g.ty + 2 * s, 11 * s, g.ry * 0.6, 'rgba(255,150,180,0.45)');
+      armsTo(ctx, x, g, s, 24, 10, col);
+    },
+    golem(ctx, x, y, s, t, f, g) {
+      feet(ctx, x, g, s, 12, 10, 6, '#3a2c66', '#5a4a8a', null);
+      // Tronco de roca con un cristal en el pecho que late
+      ctx.fillStyle = vg(ctx, g.neck, g.hip, ['#7a6aa8', '#4a3a7a']);
+      ctx.beginPath();
+      ctx.moveTo(x - 20 * s, g.neck + 4 * s);
+      ctx.lineTo(x + 20 * s, g.neck + 4 * s);
+      ctx.lineTo(x + 16 * s, g.hip + 4 * s);
+      ctx.lineTo(x - 16 * s, g.hip + 4 * s);
+      ctx.closePath();
+      ctx.fill();
+      const pu = 0.6 + 0.4 * Math.sin(t * 3);
+      const cy = (g.neck + g.hip) / 2;
+      ctx.fillStyle = 'rgba(127,231,255,' + (0.3 * pu).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(x, cy, 10 * s, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#7fe7ff';
+      ctx.beginPath();
+      ctx.moveTo(x, cy - 8 * s);
+      ctx.lineTo(x + 5 * s, cy);
+      ctx.lineTo(x, cy + 8 * s);
+      ctx.lineTo(x - 5 * s, cy);
+      ctx.fill();
+      armsTo(ctx, x, g, s, 24, 11, '#5a4a8a');
+    },
+    bat(ctx, x, y, s, t, f, g) {
+      // Alas abiertas detrás del cuerpo (aletean al ganar)
+      for (const sx of [-1, 1]) {
+        const fl = f.mood === 'happy' || f.mood === 'wow' ? Math.sin(t * 16 + sx) * 0.45 : Math.sin(t * 1.5) * 0.05;
+        ctx.save();
+        ctx.translate(x + sx * 10 * s, g.neck + 10 * s);
+        ctx.rotate(sx * (-0.35 + fl));
+        ctx.fillStyle = '#4a3a90';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(sx * 34 * s, -14 * s);
+        ctx.quadraticCurveTo(sx * 30 * s, 0, sx * 32 * s, 10 * s);
+        ctx.quadraticCurveTo(sx * 22 * s, 4 * s, sx * 18 * s, 16 * s);
+        ctx.quadraticCurveTo(sx * 10 * s, 8 * s, 0, 16 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#2c2266';
+        ctx.lineWidth = 1.1 * s;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(sx * 32 * s, 10 * s);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(sx * 18 * s, 16 * s);
+        ctx.stroke();
+        ctx.restore();
+      }
+      feet(ctx, x, g, s, 8, 6, 4, '#3a2c74', '#4a3a90', '#ffffff');
+      torso(ctx, x, g.ty, 15 * s, g.ry, '#5a4aa8');
+      ell(ctx, x, g.ty + 2 * s, 9 * s, g.ry * 0.62, '#8a7ad0');
+      armsTo(ctx, x, g, s, 22, 7, '#5a4aa8');
+    },
   };
 
   // Manitas sobre el borde (coinciden con el final de los brazos)
@@ -1923,6 +2191,9 @@
     dragon: { hx: 24, col: '#e8552a', claws: '#fff0d0' },
     cloudy: { hx: 24, col: '#e8eef8' },
     knight: { hx: 24, col: '#b8c0cc', grip: true },
+    gummy: { hx: 24, col: 'rgba(255,70,120,0.95)' },
+    golem: { hx: 24, col: '#6a5a9a', grip: true },
+    bat: { hx: 22, col: '#4a3a90', claws: '#ffffff' },
   };
   function paws(ctx, x, y0, s, P) {
     for (const sx of [-1, 1]) {

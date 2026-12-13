@@ -186,6 +186,24 @@
       mat: { kind: 'brick', top: '#d9d2c4', top2: '#aaa192', body: '#9b9384', body2: '#6b6457', speck: 'rgba(40,35,25,0.35)', dust: '#e8e0cc' },
       ui: ['#4a7fd0', '#e0b050'],
     },
+    {
+      key: 'candy', name: 'Dulcelandia',
+      sky: ['#ff9ccf', '#ffc6e4', '#fff0f8'], ground: '#ffb3d6', ambient: 'sprinkles',
+      mat: { kind: 'wafer', top: '#ff8fc8', top2: '#f0609f', body: '#e8b26a', body2: '#b9783a', speck: 'rgba(255,255,255,0.3)', dust: '#ffd1ea' },
+      ui: ['#ff6fae', '#ffd93d'],
+    },
+    {
+      key: 'crystal', name: 'Cueva de cristal',
+      sky: ['#0e0620', '#24124a', '#40246e'], ground: '#1c1036', ambient: 'glints', night: true,
+      mat: { kind: 'geode', top: '#c39bff', top2: '#8a5cf0', body: '#3a2a5c', body2: '#1c1236', speck: 'rgba(190,150,255,0.6)', dust: '#d8c4ff' },
+      ui: ['#3a1e70', '#7fe7ff'],
+    },
+    {
+      key: 'upside', name: 'Mundo al revés',
+      sky: ['#ffb7d5', '#9f7be8', '#2c2266'], ground: '#3a2c74', ambient: 'rising', night: true,
+      mat: { kind: 'dream', top: '#7ee0c0', top2: '#3fb894', body: '#6a5ab8', body2: '#3a2c74', speck: 'rgba(255,255,255,0.25)', dust: '#e2d4ff' },
+      ui: ['#5a3fb0', '#7ee0c0'],
+    },
   ];
 
   // El paisaje de cada mundo está en scenery.js (por capas, con paralaje)
@@ -197,7 +215,7 @@
     const r = rng(900 + world);
     amb.world = world;
     amb.parts = [];
-    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30, ash: 60, rain: 110, birds: 5 }[W.ambient] || 0;
+    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30, ash: 60, rain: 110, birds: 5, sprinkles: 60, glints: 40, rising: 46 }[W.ambient] || 0;
     for (let i = 0; i < n; i++) amb.parts.push({ x: r() * 1500 - 110, y: r() * 720, s: 0.5 + r(), p: r() * 6.28, v: 0.5 + r() });
   }
   function ambient(ctx, world, t) {
@@ -390,6 +408,65 @@
           ctx.beginPath();
           ctx.arc(x, y, 1.2 + p.s * 1.4, 0, Math.PI * 2);
           ctx.fill();
+        }
+        break;
+      }
+      case 'sprinkles': {
+        // Fideos de colores que caen girando y algún corazón de azúcar
+        const cols = ['#ff5fa2', '#ffd93d', '#5ad1ff', '#7ee08a', '#b08cff', '#ffffff'];
+        for (const [i, p] of amb.parts.entries()) {
+          const y = ((p.y + t * 40 * p.v) % 760) - 20;
+          const x = wrap(p.x + Math.sin(t * 0.8 + p.p) * 20);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(t * 2 * (i % 2 ? 1 : -1) + p.p);
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.fillRect(-5, -1.6, 10, 3.2);
+          ctx.restore();
+        }
+        break;
+      }
+      case 'glints': {
+        // Destellos de cristal que se encienden y apagan
+        for (const [i, p] of amb.parts.entries()) {
+          const k = Math.max(0, Math.sin(t * (0.8 + p.v) + p.p * 6));
+          if (k < 0.05) continue;
+          const x = p.x % 1280;
+          const y = (p.y % 640) + 20;
+          const col = i % 3 === 0 ? '127,231,255' : i % 3 === 1 ? '214,150,255' : '255,150,220';
+          ctx.strokeStyle = 'rgba(' + col + ',' + (0.85 * k).toFixed(2) + ')';
+          ctx.lineWidth = 1.4;
+          const l = 3 + k * 6 * (0.6 + p.s * 0.4);
+          ctx.beginPath();
+          ctx.moveTo(x - l, y);
+          ctx.lineTo(x + l, y);
+          ctx.moveTo(x, y - l);
+          ctx.lineTo(x, y + l);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(' + col + ',' + (0.25 * k).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(x, y, l * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'rising': {
+        // Todo sube: burbujas, pétalos y piedrecitas que caen hacia el cielo
+        for (const [i, p] of amb.parts.entries()) {
+          const y = 760 - (((p.y + t * 34 * p.v) % 800) + 0);
+          const x = wrap(p.x + Math.sin(t * 0.9 + p.p) * 18);
+          if (i % 3 === 0) {
+            ctx.fillStyle = 'rgba(126,224,192,0.55)';
+            ctx.beginPath();
+            ctx.ellipse(x, y, 4, 2.2, t + p.p, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(x, y, 2 + p.s * 3, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         break;
       }
@@ -776,6 +853,75 @@
           ctx.stroke();
         }
         break;
+      case 'wafer': {
+        // Barquillo: rejilla en relieve tostada
+        ctx.strokeStyle = 'rgba(150,90,30,0.45)';
+        ctx.lineWidth = 2;
+        for (let x = 10; x < w; x += 14) {
+          ctx.beginPath();
+          ctx.moveTo(x, 6);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let y = 12; y < h; y += 12) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255,240,200,0.25)';
+        for (let x = 10; x < w; x += 14) ctx.fillRect(x + 1.5, 6, 2, h);
+        break;
+      }
+      case 'geode': {
+        // Roca oscura con vetas y cristalitos incrustados
+        ctx.strokeStyle = 'rgba(160,120,230,0.28)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < (vertical ? h : w) / 60 + 1; i++) {
+          ctx.beginPath();
+          let x = r() * w;
+          let y = r() * h;
+          ctx.moveTo(x, y);
+          for (let k = 0; k < 4; k++) {
+            x += (r() - 0.5) * 30;
+            y += (r() - 0.5) * 14;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        for (let i = 0; i < (w * h) / 1800 + 1; i++) {
+          const x = r() * w;
+          const y = 8 + r() * (h - 8);
+          const s2 = 3 + r() * 4;
+          ctx.fillStyle = r() > 0.5 ? 'rgba(127,231,255,0.7)' : 'rgba(214,150,255,0.7)';
+          ctx.beginPath();
+          ctx.moveTo(x, y - s2);
+          ctx.lineTo(x + s2 * 0.6, y);
+          ctx.lineTo(x, y + s2);
+          ctx.lineTo(x - s2 * 0.6, y);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'dream': {
+        // Piedra lila con raíces que suben (el mundo está del revés)
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let i = 0; i < (w * h) / 700 + 1; i++) {
+          ctx.beginPath();
+          ctx.ellipse(r() * w, 8 + r() * h, 6 + r() * 10, 3 + r() * 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(40,24,90,0.45)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < (vertical ? h : w) / 50 + 1; i++) {
+          const x = vertical ? r() * w : r() * w;
+          ctx.beginPath();
+          ctx.moveTo(x, h);
+          ctx.quadraticCurveTo(x + (r() - 0.5) * 16, h * 0.6, x + (r() - 0.5) * 10, h * (0.2 + r() * 0.3));
+          ctx.stroke();
+        }
+        break;
+      }
       case 'basalt': {
         // Basalto oscuro con grietas de lava que brillan
         ctx.fillStyle = 'rgba(255,255,255,0.05)';
@@ -893,7 +1039,90 @@
     ctx.fillStyle = vgrad(ctx, 0, th, [m.top, m.top2]);
     ctx.fillRect(0, 0, w, th);
     ctx.restore();
-    if (m.kind === 'reef') {
+    if (m.kind === 'wafer') {
+      // Glaseado rosa que gotea y fideos de colores
+      ctx.fillStyle = m.top;
+      ctx.fillRect(0, 0, w, Math.min(8, h * 0.4));
+      for (let x = 6; x < w - 6; x += 16 + r() * 14) {
+        const d = 5 + r() * 9;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, 4);
+        ctx.lineTo(x - 4, 4 + d);
+        ctx.arc(x, 4 + d, 4, Math.PI, 0, true);
+        ctx.lineTo(x + 4, 4);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(4, 1, w - 8, 2);
+      const sc = ['#ffd93d', '#5ad1ff', '#7ee08a', '#ffffff', '#b08cff'];
+      for (let i = 0; i < w / 10; i++) {
+        ctx.save();
+        ctx.translate(r() * w, 2 + r() * 4);
+        ctx.rotate(r() * 3);
+        ctx.fillStyle = sc[i % sc.length];
+        ctx.fillRect(-2.5, -0.9, 5, 1.8);
+        ctx.restore();
+      }
+    } else if (m.kind === 'geode') {
+      // Cristales que crecen por encima
+      ctx.fillStyle = m.top2;
+      ctx.fillRect(0, 0, w, 3);
+      if (!vertical) {
+        for (let x = 10 + r() * 20; x < w - 10; x += 30 + r() * 50) {
+          const n = 2 + Math.floor(r() * 3);
+          for (let k = 0; k < n; k++) {
+            const cx = x + (k - n / 2) * 6;
+            const hh = 8 + r() * 14;
+            const ww = 4 + r() * 3;
+            const lean = (k - n / 2) * 0.12;
+            ctx.save();
+            ctx.translate(cx, 2);
+            ctx.rotate(lean);
+            const cg = ctx.createLinearGradient(-ww, 0, ww, 0);
+            const blue = r() > 0.5;
+            cg.addColorStop(0, blue ? '#5fd6ff' : '#b884ff');
+            cg.addColorStop(0.5, blue ? '#d8f6ff' : '#f0e0ff');
+            cg.addColorStop(1, blue ? '#2a8fd0' : '#6a3cc8');
+            ctx.fillStyle = cg;
+            ctx.beginPath();
+            ctx.moveTo(-ww, 0);
+            ctx.lineTo(-ww, -hh + ww);
+            ctx.lineTo(0, -hh);
+            ctx.lineTo(ww, -hh + ww);
+            ctx.lineTo(ww, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+    } else if (m.kind === 'dream') {
+      // Hierba menta arriba con flores colgando por debajo del borde
+      ctx.fillStyle = m.top;
+      ctx.beginPath();
+      ctx.moveTo(0, 6);
+      for (let x = 0; x <= w; x += 8) ctx.lineTo(x, (x / 8) % 2 ? -1 : 2);
+      ctx.lineTo(w, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = m.top2;
+      ctx.fillRect(0, 4, w, 3);
+      if (!vertical) {
+        for (let x = 14 + r() * 20; x < w - 14; x += 40 + r() * 50) {
+          ctx.fillStyle = r() > 0.5 ? '#ffd1f0' : '#fff6a8';
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(x + Math.cos(a) * 3, -3 + Math.sin(a) * 3, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#ffb02e';
+          ctx.beginPath();
+          ctx.arc(x, -3, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (m.kind === 'reef') {
       // Alga coralina rosa por encima con corales pequeños y hierba marina
       ctx.fillStyle = m.top;
       for (let x = 4; x < w - 4; x += 9) {
@@ -1136,7 +1365,7 @@
    * Solo decorado: no afecta a las físicas.
    */
   function drawSupport(ctx, body, world, t) {
-    if (body.broken || body.kind !== 'platform' || body.shape === 'circle' || body.type === 'gate') return;
+    if (body.broken || body.kind !== 'platform' || body.shape === 'circle' || body.type === 'gate' || body.type === 'switch' || body.type === 'cblock') return;
     const W = WORLDS[world % WORLDS.length];
     const m = W.mat;
     const r = body.rect;
@@ -1918,6 +2147,8 @@
     ice: { stops: ['rgba(120,190,235,0.85)', 'rgba(200,240,255,0.9)', 'rgba(255,255,255,0.95)', 'rgba(180,228,252,0.9)', 'rgba(110,175,225,0.85)'], edge: '#ffffff', line: 'rgba(255,255,255,0.9)', medal: '#5fb4e8', text: '#14507e', pattern: 'ice' },
     magma: { stops: ['#140a08', '#3a2520', '#5a3a30', '#2e1c18', '#120806'], edge: '#ffb347', line: 'rgba(255,120,40,0.6)', medal: '#ff6a1a', text: '#3a1000', glow: '#ff5a1a', pattern: 'magma' },
     galaxy: { stops: ['#0b0728', '#2a1260', '#4b2a9a', '#1f0f50', '#08051c'], edge: '#ffd6ff', line: 'rgba(220,180,255,0.6)', medal: '#b06cff', text: '#1a0a40', glow: '#a46cff', pattern: 'galaxy' },
+    amethyst: { stops: ['#4a2391', '#8a5cf0', '#e2d0ff', '#7b48e0', '#3a1a78'], edge: '#f1e6ff', line: 'rgba(255,255,255,0.55)', medal: '#a77bff', text: '#2a0f5c', glow: '#b48cff', pattern: 'amethyst' },
+    champion: { stops: ['#c27a08', '#ffd76a', '#fff6c9', '#ffc531', '#b86b00'], edge: '#ffffff', line: 'rgba(120,60,0,0.45)', medal: '#2b56b8', text: '#ffffff', glow: '#ffe27a', pattern: 'champion' },
   };
 
   /** Dibujos sobre el cuerpo de la copa (ya recortado a su forma) */
@@ -2044,6 +2275,59 @@
         ctx.lineTo(x0 + w * 0.6, y0 + h * 0.92);
         ctx.stroke();
         ctx.shadowBlur = 0;
+        break;
+      }
+      case 'amethyst': {
+        // Cristales tallados que se iluminan por turnos
+        for (let i = 0; i < 7; i++) {
+          const cx = x0 + w * (0.08 + i * 0.14);
+          const hh = h * (0.35 + ((i * 37) % 10) / 22);
+          const k = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.3);
+          ctx.fillStyle = 'rgba(' + (i % 2 ? '200,170,255,' : '150,100,240,') + (0.35 + k * 0.4).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(cx - w * 0.06, y1);
+          ctx.lineTo(cx - w * 0.05, y1 - hh * 0.75);
+          ctx.lineTo(cx, y1 - hh);
+          ctx.lineTo(cx + w * 0.05, y1 - hh * 0.75);
+          ctx.lineTo(cx + w * 0.06, y1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + k * 0.35).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(cx, y1 - hh);
+          ctx.lineTo(cx + w * 0.05, y1 - hh * 0.75);
+          ctx.lineTo(cx + w * 0.01, y1 - hh * 0.3);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'champion': {
+        // Banda azul con estrella y laurel: la copa de la temporada
+        ctx.fillStyle = '#2b56b8';
+        ctx.fillRect(x0, y0 + h * 0.36, w, h * 0.3);
+        ctx.fillStyle = '#ffe27a';
+        ctx.fillRect(x0, y0 + h * 0.36, w, 2);
+        ctx.fillRect(x0, y0 + h * 0.66 - 2, w, 2);
+        const sx = x0 + w / 2;
+        const sy = y0 + h * 0.51;
+        const s = Math.min(w, h) * 0.13;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rr = i % 2 ? s * 0.45 : s;
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        const sh = ((t * 0.5) % 1.6) - 0.3;
+        const g = ctx.createLinearGradient(x0 + w * sh - 20, 0, x0 + w * sh + 20, 0);
+        g.addColorStop(0, 'rgba(255,255,255,0)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x0, y0, w, h);
         break;
       }
       case 'galaxy': {

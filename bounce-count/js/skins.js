@@ -46,6 +46,9 @@
     S('magma', 'Magma', 'epic', '#ffe28a', '#ff4a14', '#3a0a06', '255,110,30', 'cracks', { world: 15 }),
     S('spark', 'Chispa', 'epic', '#ffffff', '#ffe14d', '#3a4660', '255,225,80', 'plasma', { world: 16 }),
     S('shield', 'Blasón', 'epic', '#fff4d6', '#2d6ad8', '#0a1e4a', '230,200,110', 'cross', { world: 17 }),
+    S('lollipop', 'Piruleta', 'epic', '#ffffff', '#ff8fc8', '#d63384', '255,150,200', 'swirl', { world: 18 }),
+    S('geode', 'Geoda', 'epic', '#f1e4ff', '#9b6bff', '#3a1f73', '190,150,255', 'facets', { world: 19 }),
+    S('dreamer', 'Ensueño', 'epic', '#e8fff6', '#7ee0c0', '#4a3a9a', '170,230,210', 'dreamy', { world: 20 }),
     S('heart', 'Latido', 'rare', '#ffe1ea', '#ff4d7d', '#a1123f', '255,110,150', 'heart', { stars: 158 }),
     S('clock', 'Reloj', 'rare', '#ffffff', '#f1efe8', '#b8b2a0', '240,235,220', 'clock', { stars: 165 }),
     S('plasma', 'Plasma', 'epic', '#e6fdff', '#38bdf8', '#1e1b6b', '140,240,255', 'plasma', { stars: 172 }),
@@ -58,13 +61,19 @@
     S('crystal', 'Bola de cristal', 'epic', '#f3e8ff', '#b78cff', '#5a2ca0', '200,160,255', 'crystalball', { ach: 25 }),
     S('earth', 'Planeta Tierra', 'legend', '#9fe0ff', '#2f8fdc', '#123d7a', '130,200,255', 'earth', { pack: 40 }),
     S('sun', 'Mini Sol', 'legend', '#fffbe0', '#ffc531', '#ff7a14', '255,190,60', 'sun', { stars: 260 }),
+    // Temporada 1 (pase de temporada)
+    S('gumball', 'Chicle', 'rare', '#ffe3f1', '#ff7fbf', '#c2407a', '255,150,200', 'snow', { season: 4 }),
+    S('aurora', 'Aurora', 'epic', '#e9fffb', '#5fe0c8', '#1e2a6b', '120,255,210', 'aurora', { season: 10 }),
+    S('ufo', 'Ovni', 'epic', '#e8f7ff', '#8fd3ff', '#2a3d7a', '150,230,255', 'ufo', { season: 15, gold: true }),
+    S('koi', 'Koi', 'legend', '#e6f7ff', '#7fd0ff', '#1f6fb8', '255,150,90', 'koi', { season: 25, gold: true }),
+    S('crown', 'Corona', 'legend', '#fff6cc', '#ffcf3a', '#9a5d00', '255,215,90', 'crown', { season: 30, gold: true }),
     S('dragonegg', 'Huevo de dragón', 'legend', '#3fd6b0', '#127a6a', '#06302c', '255,150,60', 'dragonegg', { pack: 60 }),
   ];
 
   // Aspectos con animación propia
-  const ANIMATED = ['cat', 'yarn', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg', 'ocean', 'lava', 'galaxy', 'neon', 'eye', 'disco', 'gold', 'circuit', 'rainbow', 'bubble', 'diamond', 'calendar', 'phoenix', 'nugget', 'jelly', 'heart', 'clock', 'plasma', 'blackhole'];
+  const ANIMATED = ['cat', 'yarn', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg', 'ocean', 'lava', 'galaxy', 'neon', 'eye', 'disco', 'gold', 'circuit', 'rainbow', 'bubble', 'diamond', 'calendar', 'phoenix', 'nugget', 'jelly', 'heart', 'clock', 'plasma', 'blackhole', 'swirl', 'facets', 'dreamy', 'aurora', 'ufo', 'koi', 'crown'];
   // Aspectos que no giran con la bola (tienen «arriba»)
-  const UPRIGHT = ['cat', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg'];
+  const UPRIGHT = ['cat', 'aquarium', 'snowglobe', 'crystalball', 'earth', 'sun', 'dragonegg', 'ufo', 'crown', 'dreamy'];
   for (const s of SKINS) {
     s.anim = ANIMATED.includes(s.id) || ANIMATED.includes(s.pattern);
     s.upright = UPRIGHT.includes(s.pattern);
@@ -81,6 +90,7 @@
     if (u.endless) return 'fase ' + u.endless + ' en supervivencia';
     if (u.pack) return u.pack + ' niveles de Expedición';
     if (u.ach) return u.ach + ' logros';
+    if (u.season) return 'nivel ' + u.season + ' del pase' + (u.gold ? ' dorado' : '');
     return '';
   }
 
@@ -93,6 +103,7 @@
     if (u.endless) return stats.endlessBest >= u.endless;
     if (u.pack) return (stats.packDone || 0) >= u.pack;
     if (u.ach) return (stats.ach || 0) >= u.ach;
+    if (u.season) return !!(BC.Season && BC.Season.owns('skin:' + s.id));
     return false;
   }
 
