@@ -551,6 +551,8 @@
     if (r) r.disabled = !redoStack.length;
     $('edWorld').textContent = BC.Art ? BC.Art.world(st.world).name : BC.WORLDS[st.world].name;
     $('edShare').classList.toggle('ready', st.verified);
+    const pub = $('edPublish');
+    if (pub) pub.classList.toggle('ready', st.verified);
     $('edState').textContent = st.verified ? '✓ Superado: listo para compartir' : 'Pruébalo y supéralo para poder compartirlo';
   }
 

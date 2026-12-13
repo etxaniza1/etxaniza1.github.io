@@ -11,6 +11,12 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Mundos 18-20 (Temporada 1):** Dulcelandia con **globos** que explotan al tocarlos y lanzan la pelota hacia arriba (no cuentan como rebote), Cueva de cristal con **interruptores de color** que encienden y apagan los bloques de su mismo color, y Mundo al revés con **zonas de gravedad invertida** donde la pelota cae hacia arriba. Habitantes nuevos: un osito de gominola, un golem de amatista y un murciélago.
 - **Puzles «pon tú la pieza»:** 30 puzles con el tiro ya decidido (se ve la flecha y la potencia). Hay que colocar 1 o 2 piezas (tablas o bumpers) arrastrándolas por el escenario y girarlas con ↺ ↻ para que la pelota haga los rebotes exactos; después, LANZAR. Las piezas se ajustan a una rejilla de 10 px y 15°. Cada puzle sale de un nivel del mapa al que se le han quitado piezas clave, y `tools/build-puzzles.js` comprueba que sin ellas el tiro falla y con ellas gana. Estrellas según los lanzamientos (3 al primero, 2 hasta el tercero) y pista tras 2 fallos. Siempre hay 3 puzles abiertos por delante.
 - **Pase de temporada (Temporada 1 · Dulce gravedad):** 30 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, puzles, fases de supervivencia, misiones y mecánicas). Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 5 bolas (Chicle, Aurora, Ovni, Koi y Corona), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
+- **Competir (online, Firebase):** botón COMPETIR del menú. Sin registro: cada aparato tiene una cuenta anónima y solo se pide un nombre.
+  - **Ranking del desafío diario:** gana quien lo supera en menos intentos y, si hay empate, quien lo hizo antes.
+  - **Supervivencia:** liga semanal (se reinicia cada lunes) e histórico.
+  - **Comunidad:** los niveles del editor se publican con «Publicar» tras superarlos; hay listas de nuevos, más gustados y míos, con partidas, % de victorias y «me gusta».
+  - **Duelos 1 contra 1:** 3 niveles al azar, máximo 5 intentos por nivel. El anfitrión juega y comparte el enlace `#d=…`; el rival juega los mismos y gana quien use menos intentos. El resultado se ve en Competir → Duelos.
+  - Funciona por la API REST de Firebase (sin SDK). Las reglas de seguridad están en `firebase/firestore.rules`. Sin conexión no se rompe nada: los resultados se envían más tarde.
 - **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 20 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
 - **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Expedición:** 60 niveles extra en 3 expediciones de 20 (Valle de los rebotes, Cumbres y El abismo), dentro del mapa en la pestaña «Expedición». Están generados por ordenador, mezclan mecánicas (bumpers, bloques ±, puertas, copas móviles) y se han verificado uno a uno. La primera se abre al superar 10 niveles de la campaña y cada una de las siguientes al superar 12 de la anterior; dentro de cada expedición siempre hay 3 niveles abiertos por delante.
@@ -113,6 +119,8 @@ bounce-count/
 │   ├── puzzles.js        Los 30 puzles (GENERADO por tools/build-puzzles.js)
 │   ├── puzzle.js         Modo puzle: piezas, rejilla, solapes y bandeja
 │   ├── season.js         Pase de temporada: XP, niveles y premios
+│   ├── online.js         Firebase por REST: cuenta anónima, rankings, comunidad y duelos
+│   ├── online-ui.js      Pantalla Competir
 │   ├── pack.js           Los 60 niveles de Expedición (GENERADO por tools/build-pack.js)
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)

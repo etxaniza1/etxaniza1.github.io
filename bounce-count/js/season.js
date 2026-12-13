@@ -57,7 +57,7 @@
 
   // XP por cada cosa que cuenta Economy.track (los niveles y puzles la dan desde game.js:
   // mucha la primera vez y poca al repetir)
-  const XP = { daily: 80, endless: 12, balloon: 1, switch: 1, flip: 1, gate: 1, cannon: 1, glass: 1, portal: 1, bumper: 1, plusminus: 1 };
+  const XP = { daily: 80, endless: 12, duel: 60, publish: 60, balloon: 1, switch: 1, flip: 1, gate: 1, cannon: 1, glass: 1, portal: 1, bumper: 1, plusminus: 1 };
   const XP_MISSION = 50;
   const XP_BONUS = 80;
 

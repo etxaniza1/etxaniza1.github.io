@@ -139,6 +139,10 @@
           <span class="surv-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h3.2v2a1.8 1.8 0 1 0 3.6 0v-2H19a1.5 1.5 0 0 1 1.5 1.5v3.2h-2a1.8 1.8 0 1 0 0 3.6h2V19a1.5 1.5 0 0 1-1.5 1.5h-3.2v-2a1.8 1.8 0 1 0-3.6 0v2H5A1.5 1.5 0 0 1 3.5 19v-3.2h2a1.8 1.8 0 1 0 0-3.6h-2V5A1.5 1.5 0 0 1 5 3.5z" fill="currentColor"/></svg></span>
           <span class="surv-txt"><b>PUZLES</b><small id="pzSub">0 / 30</small></span>
         </button>
+        <button class="surv-btn on-btn" data-action="online">
+          <span class="surv-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5H4.2v1.6A3.4 3.4 0 0 0 7.6 10M17 5h2.8v1.6a3.4 3.4 0 0 1-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.2h2.8v3.6h-2.8z M7.8 17.6h8.4v2.9H7.8z" fill="currentColor"/></svg></span>
+          <span class="surv-txt"><b>COMPETIR</b><small id="onSub">Rankings y duelos</small></span>
+        </button>
       </div>
     </div>
     <aside class="menu-side">
@@ -240,6 +244,24 @@
   </div>
 </section>
 
+<!-- ───── COMPETIR (online) ───── -->
+<section id="screen-online" class="screen panel-screen">
+  <header class="screen-head">
+    <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
+    <div class="seg on-tabs" id="onTabs" role="tablist">
+      <button data-tab="daily" role="tab">Diario</button>
+      <button data-tab="endless" role="tab">Supervivencia</button>
+      <button data-tab="community" role="tab">Comunidad</button>
+      <button data-tab="duels" role="tab">Duelos</button>
+    </div>
+    <button class="chip on-me" id="onMe" aria-label="Cambiar tu nombre"><span>👤</span><b id="onMeName">—</b></button>
+  </header>
+  <div class="on-body">
+    <div class="on-top" id="onTop"></div>
+    <div class="on-list" id="onList"></div>
+  </div>
+</section>
+
 <!-- ───── EDITOR DE NIVELES ───── -->
 <section id="screen-editor" class="screen editor">
   <header class="ed-top" id="edTop">
@@ -252,6 +274,7 @@
     <button class="ed-btn ghost" id="edNew">Nuevo</button>
     <button class="ed-btn test" id="edTest"><svg><use href="#i-play"/></svg>Probar</button>
     <button class="ed-btn share" id="edShare"><svg><use href="#i-share"/></svg>Compartir</button>
+    <button class="ed-btn publish" id="edPublish">🌍 Publicar</button>
   </header>
   <div class="ed-ctx" id="edCtx">
     <button data-ed="rot" title="Girar">↻</button>
@@ -314,9 +337,12 @@
     <button class="btn primary" data-action="nextPuzzle" id="btnNextPz" data-only="puzzle">Siguiente puzle</button>
     <button class="btn challenge" data-action="challenge" data-only="levels challenge">Retar a un amigo</button>
     <button class="btn primary" data-action="share" data-only="daily">Compartir resultado</button>
+    <button class="btn" data-action="dailyRank" data-only="daily">🏆 Ver el ranking de hoy</button>
     <button class="btn primary" data-action="shareLevel" data-only="custom">Compartir nivel</button>
     <button class="btn" data-action="editBack" data-only="custom">Volver al editor</button>
     <button class="btn" data-action="remix" data-only="challenge">Crear mi propio nivel</button>
+    <button class="btn primary" id="btnLike" data-action="like" data-only="community">👍 Me gusta</button>
+    <button class="btn" data-action="communityMore" data-only="community">Más niveles de la comunidad</button>
     <div class="win-row">
       <button class="btn small" data-action="watchReplay"><svg><use href="#i-play"/></svg>Ver repetición</button>
       <button class="btn small" data-action="gif">GIF</button>
@@ -325,7 +351,7 @@
     <button class="btn ghost" data-action="levels" data-only="levels">Niveles</button>
     <button class="btn" data-action="replayPuzzle" data-only="puzzle">Repetir</button>
     <button class="btn ghost" data-action="puzzles" data-only="puzzle">Puzles</button>
-    <button class="btn ghost" data-action="menu" data-only="daily challenge custom">Menú</button>
+    <button class="btn ghost" data-action="menu" data-only="daily challenge custom community">Menú</button>
   </div>
 </div>
 
@@ -387,6 +413,41 @@
   </div>
 </div>
 
+<!-- ───── NOMBRE PARA LOS RANKINGS ───── -->
+<div id="overlay-name" class="overlay">
+  <div class="card name-card">
+    <h2>Tu nombre</h2>
+    <p class="result-sub">Así aparecerás en los rankings, en tus niveles publicados y en los duelos. Sin cuentas ni correo.</p>
+    <input id="nameInput" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Entre 2 y 16 letras">
+    <button class="btn primary" id="nameOk">Guardar</button>
+    <button class="btn ghost" data-action="closeOverlay">Cancelar</button>
+  </div>
+</div>
+
+<!-- ───── PUBLICAR NIVEL ───── -->
+<div id="overlay-publish" class="overlay">
+  <div class="card name-card">
+    <h2>Publicar en la comunidad</h2>
+    <p class="result-sub">Tu nivel aparecerá en Competir → Comunidad para que lo juegue cualquiera.</p>
+    <input id="pubTitle" maxlength="24" autocomplete="off" placeholder="Nombre del nivel">
+    <button class="btn primary" id="pubOk">Publicar</button>
+    <button class="btn ghost" data-action="closeOverlay">Cancelar</button>
+  </div>
+</div>
+
+<!-- ───── DUELO ───── -->
+<div id="overlay-duel" class="overlay">
+  <div class="card duel-card">
+    <div class="duel-vs" id="duelVs"></div>
+    <h2 id="duelTitle">Duelo</h2>
+    <p class="result-info" id="duelInfo"></p>
+    <p class="result-sub" id="duelSub"></p>
+    <button class="btn primary" id="duelMain">Compartir enlace</button>
+    <button class="btn" id="duelAgain">Nuevo duelo</button>
+    <button class="btn ghost" data-action="online">Competir</button>
+  </div>
+</div>
+
 <!-- ───── DERROTA ───── -->
 <div id="overlay-lose" class="overlay">
   <div class="card lose">
@@ -409,6 +470,7 @@
     <h2 id="goTitle">Fin de la partida</h2>
     <p class="result-info" id="goInfo"></p>
     <button class="btn primary" data-action="endless">Jugar otra vez</button>
+    <button class="btn" data-action="endlessRank">🏆 Ranking semanal</button>
     <button class="btn" data-action="shareEndless">Compartir</button>
     <button class="btn ghost" data-action="menu">Menú</button>
   </div>
@@ -449,6 +511,7 @@
 <script src="js/economy.js"></script>
 <script src="js/achievements.js"></script>
 <script src="js/season.js"></script>
+<script src="js/online.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
@@ -456,6 +519,7 @@
 <script src="js/ui.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/puzzle.js"></script>
+<script src="js/online-ui.js"></script>
 <script src="js/gif.js"></script>
 <script src="js/game.js"></script>
 <script>

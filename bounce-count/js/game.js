@@ -150,10 +150,16 @@
     const h = (root.location && root.location.hash) || '';
     const mN = h.match(/^#n=([A-Za-z0-9_-]+)/);
     const mR = h.match(/^#r=(\d+)(?:\.(\d+))?/);
-    if (!mN && !mR) return false;
+    const mD = h.match(/^#d=([A-Za-z0-9]+)/);
+    if (!mN && !mR && !mD) return false;
     try {
       history.replaceState(null, '', root.location.pathname + root.location.search);
     } catch (e) {}
+    if (mD) {
+      Storage.setTutorialDone();
+      openDuel(mD[1]);
+      return true;
+    }
     if (mN) {
       const lv = BC.Editor.levelFromCode(mN[1]);
       if (!lv) {
@@ -262,6 +268,268 @@
   function goSettings() {
     setScreen('settings');
 
+  }
+
+  // ───────────── Competir (online) ─────────────
+  const DUEL_MAX = 5; // intentos por ronda en un duelo
+  /** Pide el nombre para los rankings (si no lo hay o si se quiere cambiar) */
+  function askName(then, force) {
+    const On = BC.Online;
+    if (On.hasName() && !force) return then && then();
+    const inp = document.getElementById('nameInput');
+    inp.value = On.name || '';
+    UI.showOverlay('name');
+    setTimeout(() => inp.focus(), 80);
+    const ok = document.getElementById('nameOk');
+    const go = () => {
+      const v = inp.value.trim();
+      if (v.length < 2) return UI.toast('Escribe al menos 2 letras');
+      ok.disabled = true;
+      On.setName(v)
+        .then(() => {
+          UI.hideOverlays();
+          UI.toast('¡Hola, ' + On.name + '!', 1600);
+          On.flush();
+          if (then) then();
+        })
+        .catch(() => UI.toast('No se pudo guardar: comprueba la conexión', 2600))
+        .finally(() => (ok.disabled = false));
+    };
+    ok.onclick = go;
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') go();
+    };
+  }
+
+  function goOnline(tab) {
+    if (typeof tab !== 'string') tab = null;
+    dropReplay();
+    setScreen('online');
+    BC.OnlineUI.render(tab || BC.OnlineUI.tab);
+    if (!BC.Online.hasName()) askName(() => BC.OnlineUI.render());
+  }
+
+  // ── Comunidad ──
+  function playCommunity(doc, lv) {
+    lv = lv || BC.Editor.levelFromCode(doc.code);
+    if (!lv) return UI.toast('Este nivel no se puede abrir');
+    lv.shared = doc.code;
+    G.mode = 'custom';
+    G.custom = { level: lv, fromEditor: false, community: { id: doc._id, title: doc.title, author: doc.author } };
+    startLevel(lv, { world: 'COMUNIDAD', label: String(doc.title || '').toUpperCase(), name: 'de ' + doc.author, hint: '¿Lo superas?' });
+    G.played = G.played || {};
+    if (!G.played[doc._id]) {
+      G.played[doc._id] = true;
+      BC.Online.countPlay(doc._id).catch(() => {});
+    }
+  }
+
+  function publishLevel() {
+    const E = BC.Editor;
+    if (!E.state.verified) return UI.toast('Primero supéralo tú: pulsa PROBAR', 2600);
+    askName(() => {
+      const code = E.encode(E.state.attempts || 1);
+      const pub = Storage.data().published || {};
+      if (pub[code]) return UI.toast('Este nivel ya está publicado', 2200);
+      const inp = document.getElementById('pubTitle');
+      inp.value = '';
+      UI.showOverlay('publish');
+      setTimeout(() => inp.focus(), 80);
+      const ok = document.getElementById('pubOk');
+      const go = () => {
+        const t = inp.value.trim();
+        if (t.length < 2) return UI.toast('Ponle un nombre al nivel');
+        ok.disabled = true;
+        BC.Online.publishLevel(code, t, E.state.bounces, E.state.world)
+          .then((id) => {
+            const d = Storage.data();
+            d.published = Object.assign(d.published || {}, { [code]: id });
+            Storage.save();
+            Economy.track('publish');
+            UI.hideOverlays();
+            UI.toast('🌍 ¡Publicado! Ya está en Competir → Comunidad', 2800);
+          })
+          .catch(() => UI.toast('No se pudo publicar: comprueba la conexión', 2600))
+          .finally(() => (ok.disabled = false));
+      };
+      ok.onclick = go;
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') go();
+      };
+    });
+  }
+
+  function likeLevel() {
+    const c = G.custom && G.custom.community;
+    if (!c) return;
+    const btn = document.getElementById('btnLike');
+    btn.disabled = true;
+    BC.Online.like(c.id)
+      .then(() => {
+        btn.textContent = '👍 ¡Te gusta!';
+        Audio.cash();
+      })
+      .catch((e) => {
+        btn.textContent = e && e.status === 403 ? '👍 Ya te gustaba' : '👍 Me gusta';
+        if (!e || e.status !== 403) {
+          btn.disabled = false;
+          UI.toast('Sin conexión', 1600);
+        }
+      });
+  }
+
+  // ── Duelos ──
+  function pickDuelLevels() {
+    const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    const ok = (id) => !!solutionFor(LEVELS[id - 1]) && !LEVELS[id - 1].target.move && !LEVELS[id - 1].target.cycle;
+    const pick = (a, b) => {
+      for (let k = 0; k < 40; k++) {
+        const id = r(a, b);
+        if (ok(id)) return id;
+      }
+      return a;
+    };
+    return [pick(6, 35), pick(36, 70), pick(71, LEVELS.length)];
+  }
+
+  function startDuel(guestOf) {
+    askName(() => {
+      G.mode = 'duel';
+      G.duel = guestOf
+        ? { role: 'guest', id: guestOf._id, levels: guestOf.levels, rival: guestOf.hostName, rivalRounds: guestOf.hostRounds, rivalScore: guestOf.hostScore, idx: 0, rounds: [] }
+        : { role: 'host', levels: pickDuelLevels(), idx: 0, rounds: [] };
+      duelRound();
+    });
+  }
+
+  function duelRound() {
+    const D = G.duel;
+    const lv = LEVELS[D.levels[D.idx] - 1];
+    G.levelIdx = lv.id - 1;
+    startLevel(lv, {
+      world: 'DUELO · RONDA ' + (D.idx + 1) + ' DE ' + D.levels.length,
+      label: 'NIVEL ' + lv.id,
+      name: D.role === 'guest' ? D.rival + ' lo hizo en ' + D.rivalRounds[D.idx] + (D.rivalRounds[D.idx] === 1 ? ' intento' : ' intentos') : lv.name,
+      hint: 'Máximo ' + DUEL_MAX + ' intentos por nivel',
+    });
+  }
+
+  function duelRoundDone(attempts) {
+    const D = G.duel;
+    D.rounds.push(attempts);
+    D.idx++;
+    if (D.idx < D.levels.length) {
+      G.pending = { t: 1.3, fn: duelRound };
+      return;
+    }
+    G.pending = { t: 1.2, fn: finishDuel };
+  }
+
+  function finishDuel() {
+    const D = G.duel;
+    const total = D.rounds.reduce((a, b) => a + b, 0);
+    D.total = total;
+    UI.loading(true, 'ENVIANDO…', 0.6);
+    const done = (doc) => {
+      UI.loading(false);
+      showDuel(doc);
+    };
+    const fail = () => {
+      UI.loading(false);
+      UI.toast('No se pudo enviar el duelo: comprueba la conexión', 3000);
+      D.unsent = true;
+      showDuel(null);
+    };
+    if (D.role === 'host')
+      BC.Online.createDuel(D.levels, D.rounds, total)
+        .then((id) => {
+          D.id = id;
+          Economy.track('duel');
+          done({ _id: id, host: BC.Online.uid, hostName: BC.Online.name, hostRounds: D.rounds, hostScore: total, guest: null, levels: D.levels, created: Date.now() });
+        })
+        .catch(fail);
+    else
+      BC.Online.answerDuel(D.id, D.rounds, total)
+        .then(() => BC.Online.getDuel(D.id))
+        .then((doc) => {
+          Economy.track('duel');
+          if (doc && doc.guestScore < doc.hostScore) Economy.track('duelWin');
+          done(doc);
+        })
+        .catch(fail);
+  }
+
+  /** Tarjeta de un duelo: marcador, rondas y qué hacer después */
+  function showDuel(d) {
+    const me = BC.Online.uid;
+    const vs = document.getElementById('duelVs');
+    const main = document.getElementById('duelMain');
+    const again = document.getElementById('duelAgain');
+    again.onclick = () => startDuel();
+    if (!d) {
+      vs.innerHTML = '';
+      document.getElementById('duelTitle').textContent = 'Duelo sin enviar';
+      document.getElementById('duelInfo').textContent = 'Has hecho ' + (G.duel ? G.duel.total : 0) + ' intentos';
+      document.getElementById('duelSub').textContent = 'Sin conexión no se puede guardar el duelo.';
+      main.textContent = 'Reintentar envío';
+      main.onclick = () => finishDuel();
+      UI.showOverlay('duel');
+      return;
+    }
+    const host = d.host === me;
+    const side = (name, score, rounds, win) =>
+      '<div class="side' + (win ? ' win' : '') + '"><b>' + (score == null ? '?' : score) + '</b><small>' + (name || '—').replace(/</g, '') + '</small>' + (rounds ? '<span class="duel-rounds">' + rounds.map((x) => '<i>' + (x > DUEL_MAX ? '✗' : x) + '</i>').join('') + '</span>' : '') + '</div>';
+    const done = d.guest != null;
+    const hw = done && d.hostScore < d.guestScore;
+    const gw = done && d.guestScore < d.hostScore;
+    vs.innerHTML = side(d.hostName + (host ? ' (tú)' : ''), d.hostScore, d.hostRounds, hw) + '<span class="vs">VS</span>' + side(done ? d.guestName + (host ? '' : ' (tú)') : 'Tu rival', d.guestScore, d.guestRounds, gw);
+    const link = URL_GAME + '#d=' + d._id;
+    let title;
+    let info;
+    if (!done) {
+      title = host ? '¡Duelo listo!' : 'Esperando';
+      info = 'Has usado ' + d.hostScore + ' intentos en 3 niveles. Envía el enlace a tu rival: jugará los mismos niveles.';
+      main.textContent = 'Compartir enlace';
+      main.onclick = () => share('BOUNCE COUNT · ⚔️ ¡Te reto a un duelo!\nHe superado 3 niveles en ' + d.hostScore + ' intentos. ¿Puedes hacerlo con menos?\n' + link);
+    } else {
+      const iWon = (host && hw) || (!host && gw);
+      const tie = d.hostScore === d.guestScore;
+      title = tie ? '¡Empate!' : iWon ? '¡Has ganado el duelo!' : 'Has perdido el duelo';
+      const diff = Math.abs(d.hostScore - d.guestScore);
+      info = tie ? 'Mismo número de intentos' : (iWon ? 'Con ' : 'Por ') + diff + (diff === 1 ? ' intento' : ' intentos') + ' de diferencia';
+      main.textContent = 'Revancha';
+      main.onclick = () => startDuel();
+      if (iWon) R.winFx(Economy.equipped('win'), 640, 360);
+    }
+    document.getElementById('duelTitle').textContent = title;
+    document.getElementById('duelInfo').textContent = info;
+    document.getElementById('duelSub').textContent = done ? '' : 'Cuando juegue, lo verás en Competir → Duelos.';
+    again.style.display = done ? 'none' : '';
+    UI.showOverlay('duel');
+  }
+
+  function openDuel(id) {
+    UI.loading(true, 'CARGANDO DUELO…', 0.4);
+    BC.Online.getDuel(id)
+      .then((d) => {
+        UI.loading(false);
+        if (!d) {
+          UI.toast('Ese duelo no existe');
+          return goMenu();
+        }
+        goMenu();
+        if (d.guest != null || d.host === BC.Online.uid) return showDuel(d);
+        G.pendingDuel = d;
+        askName(() => {
+          UI.toast('⚔️ ' + d.hostName + ' te reta: 3 niveles, gana quien use menos intentos', 3200);
+          startDuel(d);
+        });
+      })
+      .catch(() => {
+        UI.loading(false);
+        goMenu();
+        UI.toast('No se pudo cargar el duelo: comprueba la conexión', 3000);
+      });
   }
 
   // ───────────── modo puzle («pon tú la pieza») ─────────────
@@ -619,7 +887,8 @@
   function hudLabel() {
     if (G.mode === 'daily') return 'DESAFÍO ' + prettyDate(G.daily.date).toUpperCase();
     if (G.mode === 'endless') return 'FASE ' + G.endless.stage;
-    if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
+    if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : G.custom && G.custom.community ? 'COMUNIDAD' : 'NIVEL DE UN AMIGO';
+    if (G.mode === 'duel') return 'DUELO ' + (G.duel.idx + 1) + '/' + G.duel.levels.length + ' · MÁX ' + DUEL_MAX;
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     if (G.mode === 'secret') return '★ SECRETO';
     if (G.mode === 'puzzle') return 'PUZLE ' + G.pz.n;
@@ -683,6 +952,7 @@
   }
 
   function hasHint() {
+    if (G.mode === 'duel') return false;
     return G.mode === 'puzzle' ? !!G.pz : !!solutionFor(G.level);
   }
 
@@ -1008,6 +1278,38 @@
       return;
     }
     if (Season) Season.gain(G.mode === 'custom' || G.mode === 'challenge' ? 10 : 0);
+    if (G.mode === 'duel') {
+      R.banner(attempts === 1 ? '¡A LA PRIMERA!' : 'RONDA SUPERADA', '#3ddc84');
+      duelRoundDone(attempts);
+      return;
+    }
+    if (G.mode === 'custom' && G.custom.community) {
+      const c = G.custom.community;
+      BC.Online.countWin(c.id).catch(() => {});
+      const btn = document.getElementById('btnLike');
+      btn.disabled = false;
+      btn.textContent = '👍 Me gusta';
+      BC.Online.liked(c.id)
+        .then((y) => {
+          if (y) {
+            btn.disabled = true;
+            btn.textContent = '👍 Ya te gusta';
+          }
+        })
+        .catch(() => {});
+      G.pending = {
+        t: 1.2,
+        fn: () =>
+          UI.showWin({
+            mode: 'community',
+            badge: attempts === 1 ? '🏆' : '✅',
+            title: '¡NIVEL SUPERADO!',
+            info: '«' + c.title + '» de ' + c.author,
+            sub: attempts === 1 ? '¡A la primera!' : 'En ' + attempts + ' intentos',
+          }),
+      };
+      return;
+    }
     if (G.mode === 'custom') {
       const mine = G.custom.fromEditor;
       if (mine) BC.Editor.verified(attempts);
@@ -1136,6 +1438,8 @@
         checkNewSkins();
         Economy.track('daily');
         reward.coins += Economy.REWARD.daily;
+        const now = new Date();
+        BC.Online.queueDaily(G.daily.date, h.attempts, now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds());
       }
       reward.coins += gemsNow * Economy.REWARD.gemReplay + (clean ? Economy.REWARD.cleanAgain : 0);
       Economy.add(reward.coins, 'daily');
@@ -1185,12 +1489,20 @@
       const t = Storage.dailyToday();
       if (!t || !t.won) Storage.dailyAttempt(false);
     }
+    if (G.mode === 'duel') {
+      if (G.attempts >= DUEL_MAX) {
+        R.banner('RONDA PERDIDA', '#ff5d6c');
+        duelRoundDone(DUEL_MAX + 1);
+      } else G.pending = { t: delay, fn: () => restartAttempt() };
+      return;
+    }
     if (G.mode === 'endless') {
       const E = G.endless;
       E.lives--;
       UI.setHearts(E.lives, ENDLESS_LIVES, 'break');
       if (E.lives <= 0) {
         const record = Storage.endlessScore(E.score);
+        if (E.score) BC.Online.queueEndless(E.score);
         if (E.score) Economy.add(E.score * Economy.REWARD.endlessStage, 'endless');
         checkNewSkins();
         G.pending = { t: delay, fn: () => UI.showGameOver(E.score, Storage.endlessBest, record && E.score > 0) };
@@ -1506,6 +1818,19 @@
       onRelease: onRelease,
     });
     initPuzzleInput(R.canvas);
+    BC.OnlineUI.init({
+      askName: askName,
+      playDaily: daily,
+      playEndless: endless,
+      playCommunity: playCommunity,
+      editor: goEditor,
+      startDuel: () => startDuel(),
+      showDuel: showDuel,
+    });
+    document.getElementById('edPublish').addEventListener('click', () => {
+      Audio.click();
+      publishLevel();
+    });
     UI.init({
       play: play,
       levels: () => goLevels(G.screen === 'play' ? (G.mode === 'pack' ? 'exp' : 'map') : null),
@@ -1561,6 +1886,11 @@
       nextPuzzle: () => (G.pz && BC.Puzzle.get(G.pz.n + 1) ? loadPuzzle(G.pz.n + 1) : goPuzzles()),
       replayPuzzle: () => loadPuzzle(G.pz ? G.pz.n : 1),
       season: goSeason,
+      online: goOnline,
+      like: likeLevel,
+      communityMore: () => goOnline('community'),
+      dailyRank: () => goOnline('daily'),
+      endlessRank: () => goOnline('endless'),
       missions: goMissions,
       editor: goEditor,
       editBack: goEditor,
@@ -1707,6 +2037,10 @@
   G.loadPuzzle = loadPuzzle;
   G.goSeason = goSeason;
   G.goPuzzles = goPuzzles;
+  G.goOnline = goOnline;
+  G.startDuel = startDuel;
+  G.showDuel = showDuel;
+  G.playCommunity = playCommunity;
   BC.game = G;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

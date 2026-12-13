@@ -1,0 +1,71 @@
+rules_version = '2';
+// BOUNCE COUNT — Reglas de seguridad de Firestore
+// Cópialas en Firebase → Firestore Database → Reglas → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me(uid) { return signed() && request.auth.uid == uid; }
+    function okName(n) { return n is string && n.size() >= 2 && n.size() <= 16; }
+    function data() { return request.resource.data; }
+
+    // Nombre de cada jugador (cuenta anónima)
+    match /players/{uid} {
+      allow read: if true;
+      allow write: if me(uid) && okName(data().name) && data().keys().hasOnly(['name', 'at']);
+    }
+
+    // Ranking del desafío diario: un resultado por jugador y día, sin cambios después
+    match /daily/{date}/scores/{uid} {
+      allow read: if true;
+      allow create: if me(uid) && okName(data().name)
+        && data().keys().hasOnly(['name', 'attempts', 'score', 'at'])
+        && data().attempts is int && data().attempts >= 1 && data().attempts <= 99
+        && data().score is int && data().score == data().attempts * 100000 + data().score % 100000;
+      allow update, delete: if false;
+    }
+
+    // Supervivencia: liga semanal (2026-W51…) e histórico (all). Solo se puede mejorar
+    match /endless/{period}/scores/{uid} {
+      allow read: if true;
+      allow write: if me(uid) && okName(data().name)
+        && data().keys().hasOnly(['name', 'best', 'at'])
+        && data().best is int && data().best >= 1 && data().best <= 999
+        && (resource == null || data().best > resource.data.best);
+    }
+
+    // Niveles de la comunidad
+    match /levels/{id} {
+      allow read: if true;
+      allow create: if signed() && data().uid == request.auth.uid && okName(data().author)
+        && data().keys().hasOnly(['code', 'title', 'author', 'uid', 'bounces', 'world', 'likes', 'plays', 'wins', 'created'])
+        && data().code is string && data().code.size() < 8000
+        && data().title is string && data().title.size() >= 2 && data().title.size() <= 24
+        && data().likes == 0 && data().plays == 0 && data().wins == 0;
+      // Contadores: solo de uno en uno; el «me gusta» exige crear a la vez likes/{uid}
+      allow update: if signed() && (
+        (data().diff(resource.data).affectedKeys().hasOnly(['plays']) && data().plays == resource.data.plays + 1) ||
+        (data().diff(resource.data).affectedKeys().hasOnly(['wins']) && data().wins == resource.data.wins + 1) ||
+        (data().diff(resource.data).affectedKeys().hasOnly(['likes']) && data().likes == resource.data.likes + 1
+          && !exists(/databases/$(database)/documents/levels/$(id)/likes/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/levels/$(id)/likes/$(request.auth.uid)))
+      );
+      allow delete: if signed() && resource.data.uid == request.auth.uid;
+
+      match /likes/{uid} {
+        allow read: if true;
+        allow create: if me(uid);
+      }
+    }
+
+    // Duelos: el anfitrión los crea; el rival responde una sola vez
+    match /duels/{id} {
+      allow read: if true;
+      allow create: if signed() && data().host == request.auth.uid && okName(data().hostName)
+        && data().guest == null && data().hostScore is int && data().levels.size() == 3;
+      allow update: if signed() && resource.data.guest == null
+        && request.auth.uid != resource.data.host && data().guest == request.auth.uid && okName(data().guestName)
+        && data().guestScore is int
+        && data().diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName', 'guestRounds', 'guestScore', 'doneAt']);
+    }
+  }
+}
