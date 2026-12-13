@@ -4597,73 +4597,215 @@
     ctx.fillRect(x - 4, y0 + len + 20, 8, 3);
   }
 
+  /** Casita colgada del techo de hierba: el suelo arriba, el tejado abajo */
+  function hangingHouse(ctx, x, y, s, wall, roof, lit) {
+    const w = 40 * s;
+    const h = 34 * s;
+    // pared
+    ctx.fillStyle = vg(ctx, y, y + h, [mix(wall, '#000000', 0.15), wall]);
+    ctx.fillRect(x - w / 2, y, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(x + w * 0.15, y, w * 0.35, h);
+    // tejado (hacia abajo) con alero
+    ctx.fillStyle = roof;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 7 * s, y + h - 2 * s);
+    ctx.lineTo(x, y + h + 30 * s);
+    ctx.lineTo(x + w / 2 + 7 * s, y + h - 2 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath();
+    ctx.moveTo(x, y + h - 2 * s);
+    ctx.lineTo(x, y + h + 30 * s);
+    ctx.lineTo(x + w / 2 + 7 * s, y + h - 2 * s);
+    ctx.closePath();
+    ctx.fill();
+    // chimenea que apunta hacia abajo
+    ctx.fillStyle = mix(wall, '#000000', 0.25);
+    ctx.fillRect(x + 8 * s, y + h + 8 * s, 7 * s, 16 * s);
+    // puerta junto al «suelo» (arriba) y ventana encendida
+    ctx.fillStyle = mix(roof, '#000000', 0.35);
+    ctx.fillRect(x - 13 * s, y, 9 * s, 16 * s);
+    if (lit) glow(ctx, x + 8 * s, y + h * 0.5, 26 * s, 'rgba(255,210,120,0.55)');
+    ctx.fillStyle = lit ? '#ffe39a' : 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x + 3 * s, y + h * 0.3, 11 * s, 10 * s);
+    ctx.strokeStyle = mix(wall, '#000000', 0.3);
+    ctx.lineWidth = 1.5 * s;
+    ctx.strokeRect(x + 3 * s, y + h * 0.3, 11 * s, 10 * s);
+  }
+  /** Torre del reloj colgada */
+  function hangingTower(ctx, x, y, s) {
+    const w = 34 * s;
+    const h = 96 * s;
+    ctx.fillStyle = vg(ctx, y, y + h, ['#d9c8f2', '#b4a0e0']);
+    ctx.fillRect(x - w / 2, y, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(x + w * 0.1, y, w * 0.4, h);
+    ctx.fillStyle = '#ff7ab8';
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 - 6 * s, y + h - 2 * s);
+    ctx.lineTo(x, y + h + 46 * s);
+    ctx.lineTo(x + w / 2 + 6 * s, y + h - 2 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd93d';
+    ctx.beginPath();
+    ctx.arc(x, y + h + 50 * s, 4 * s, 0, Math.PI * 2);
+    ctx.fill();
+    // reloj al revés
+    const cy = y + h * 0.62;
+    glow(ctx, x, cy, 30 * s, 'rgba(255,240,190,0.5)');
+    ctx.fillStyle = '#fff6dc';
+    ctx.beginPath();
+    ctx.arc(x, cy, 11 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5a3a7a';
+    ctx.lineWidth = 2 * s;
+    ctx.beginPath();
+    ctx.moveTo(x, cy);
+    ctx.lineTo(x, cy + 8 * s);
+    ctx.moveTo(x, cy);
+    ctx.lineTo(x - 5 * s, cy - 3 * s);
+    ctx.stroke();
+    // ventanitas
+    ctx.fillStyle = '#ffe39a';
+    for (const yy of [0.2, 0.36]) ctx.fillRect(x - 4 * s, y + h * yy, 8 * s, 10 * s);
+  }
+  /** Globo aerostático boca abajo: la cesta arriba, la tela abajo */
+  function flipBalloon(ctx, x, y, s, c1, c2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, -s);
+    // tela con gajos
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.moveTo(-10, 20);
+    ctx.bezierCurveTo(-44, -10, -40, -70, 0, -72);
+    ctx.bezierCurveTo(40, -70, 44, -10, 10, 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = c2;
+    for (const dx of [-26, 0, 26]) {
+      ctx.beginPath();
+      ctx.ellipse(dx, -26, 6, 60, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(-16, -46, 8, 18, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // cuerdas y cesta
+    ctx.strokeStyle = 'rgba(60,30,40,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-9, 20);
+    ctx.lineTo(-7, 34);
+    ctx.moveTo(9, 20);
+    ctx.lineTo(7, 34);
+    ctx.stroke();
+    ctx.fillStyle = '#8a5a3a';
+    ctx.fillRect(-9, 34, 18, 12);
+    ctx.fillStyle = '#6a4228';
+    ctx.fillRect(-9, 34, 18, 3);
+    ctx.restore();
+  }
+
   SC.upside = {
     res: { far: 1, near: 0.75 },
     sky(ctx, v) {
-      stars(ctx, v, 90, 211, 470, true);
-      // Planeta con anillos (foco) y una luna pequeña
-      glow(ctx, 980, 340, 260, 'rgba(255,190,240,0.4)');
+      stars(ctx, v, 110, 211, 360, true);
+      // Atardecer: sol enorme poniéndose en el horizonte (foco de la escena)
+      for (const [rad, col] of [[620, 'rgba(255,150,110,0.45)'], [360, 'rgba(255,190,140,0.55)'], [200, 'rgba(255,230,190,0.6)']]) glow(ctx, 470, 545, rad, col);
       ctx.save();
-      ctx.translate(980, 340);
+      ctx.beginPath();
+      ctx.rect(v.x0, -100, v.x1 - v.x0, 645);
+      ctx.clip();
+      const sg = ctx.createLinearGradient(0, 430, 0, 560);
+      sg.addColorStop(0, '#fff1c8');
+      sg.addColorStop(0.6, '#ffb27a');
+      sg.addColorStop(1, '#ff7a8a');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(470, 545, 112, 0, Math.PI * 2);
+      ctx.fill();
+      // franjas del sol (solo dentro del disco)
+      ctx.beginPath();
+      ctx.arc(470, 545, 112, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(170,60,140,0.4)';
+      for (let k = 0; k < 4; k++) ctx.fillRect(330, 498 + k * 12, 280, 3 + k * 1.5);
+      ctx.restore();
+      // Planeta con anillos, más pequeño, arriba a la derecha
+      ctx.save();
+      ctx.translate(1190, 340);
       ctx.rotate(-0.35);
+      ctx.scale(0.58, 0.58);
+      glow(ctx, 0, 0, 180, 'rgba(255,190,240,0.4)');
       ctx.strokeStyle = 'rgba(255,230,250,0.55)';
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.ellipse(0, 0, 120, 26, 0, Math.PI, Math.PI * 2);
       ctx.stroke();
       const pg = ctx.createRadialGradient(-22, -26, 6, 0, 0, 70);
-      pg.addColorStop(0, '#fff0fa');
-      pg.addColorStop(0.55, '#f6a8d8');
-      pg.addColorStop(1, '#9a6ad8');
+      pg.addColorStop(0, '#e8fff8');
+      pg.addColorStop(0.55, '#7ee0c0');
+      pg.addColorStop(1, '#3a6ab0');
       ctx.fillStyle = pg;
       ctx.beginPath();
       ctx.arc(0, 0, 68, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 5;
-      for (const yy of [-24, 4, 30]) {
-        ctx.beginPath();
-        ctx.ellipse(0, yy, Math.sqrt(68 * 68 - yy * yy), 4, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(255,230,250,0.75)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255,230,250,0.8)';
       ctx.beginPath();
       ctx.ellipse(0, 0, 120, 26, 0, 0, Math.PI);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#d8fff2';
-      ctx.beginPath();
-      ctx.arc(470, 320, 18, 0, Math.PI * 2);
-      ctx.fill();
-      glow(ctx, 470, 320, 46, 'rgba(200,255,240,0.45)');
-      for (const [x, y, s] of [[180, 470, 1], [640, 440, 0.7], [1190, 500, 0.9]]) {
+      // Nubes del revés teñidas por el atardecer (la luz les llega desde abajo)
+      for (const [x, y, s] of [[170, 440, 1.1], [760, 470, 0.8], [1190, 430, 0.95], [980, 500, 0.6]]) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, -1);
-        cloud(ctx, 0, 0, s, 'rgba(255,220,245,0.75)', 'rgba(200,170,240,0.55)', 1);
+        cloud(ctx, 0, 0, s, 'rgba(255,190,170,0.85)', 'rgba(170,110,200,0.65)', 1);
         ctx.restore();
       }
     },
     far(ctx, v) {
-      const sky = '#8a6ad0';
-      // Cordillera lejana que cuelga del cielo (más clara: está más lejos)
-      const top = ridgePts(v.x0, v.x1, 120, 60, 0.004, 2120, true).map(([x, y]) => [x, 230 - y]);
-      ctx.fillStyle = mix('#6a5ab8', sky, 0.4);
+      const sky = '#8a4aa0';
+      // Cordillera lejana que cuelga del cielo
+      const top = ridgePts(v.x0, v.x1, 120, 60, 0.004, 2120, true).map(([x, y]) => [x, 250 - y]);
+      ctx.fillStyle = mix('#5a3a9a', sky, 0.45);
       ctx.beginPath();
       ctx.moveTo(top[0][0], -80);
       for (const [x, y] of top) ctx.lineTo(x, y + 60);
       ctx.lineTo(top[top.length - 1][0], -80);
       ctx.fill();
-      // Horizonte de abajo con colinas lejanas
-      hills(ctx, v, { y: 530, amp: 40, freq: 0.006, seed: 214, color: mix('#c07ad8', sky, 0.35), rim: 'rgba(255,210,240,0.5)' });
-      fog(ctx, v, 550, 70, 'rgba(255,190,230,0.4)');
+      // Montañas a contraluz recortadas contra el atardecer
+      const m1 = ridgePts(v.x0, v.x1, 555, 70, 0.005, 2141, true);
+      fillPts(ctx, m1, mix('#4a2a6a', sky, 0.35), 620);
+      rim(ctx, m1, 'rgba(255,170,140,0.6)', 2);
+      const m2 = ridgePts(v.x0, v.x1, 565, 34, 0.008, 2142);
+      fillPts(ctx, m2, '#35204e', 620);
+      rim(ctx, m2, 'rgba(255,180,150,0.45)', 2);
+      // Mar en calma que refleja el sol
+      ctx.fillStyle = vg(ctx, 560, 700, ['#c06a9a', '#5a3a8a', '#2a1c5a']);
+      ctx.fillRect(v.x0, 560, v.x1 - v.x0, 240);
+      const r = rng(2143);
+      for (let yy = 564; yy < 640; yy += 5) {
+        const w = 150 - (yy - 560) * 0.9 + r() * 30;
+        ctx.fillStyle = 'rgba(255,220,170,' + (0.55 - (yy - 560) * 0.005).toFixed(3) + ')';
+        ctx.fillRect(470 - w / 2 + (r() - 0.5) * 30, yy, w * (0.4 + r() * 0.6), 2);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      for (let i = 0; i < 40; i++) ctx.fillRect(v.x0 + r() * (v.x1 - v.x0), 568 + r() * 70, 8 + r() * 20, 1.2);
     },
     mid(ctx, v) {
-      const sky = '#8a6ad0';
-      // El suelo del revés: cordillera que cuelga del cielo
-      const top = ridgePts(v.x0, v.x1, 150, 70, 0.005, 212, true).map(([x, y]) => [x, 290 - y]);
-      ctx.fillStyle = vg(ctx, -40, 230, ['#3a2a78', '#7262c4']);
+      const sky = '#8a4aa0';
+      // El suelo del revés: tierra gruesa con estratos que cuelga del cielo
+      const top = ridgePts(v.x0, v.x1, 150, 64, 0.005, 212, true).map(([x, y]) => [x, 280 - y]);
+      ctx.fillStyle = vg(ctx, -40, 220, ['#2a1840', '#5a3460', '#7a4a6a']);
       ctx.beginPath();
       ctx.moveTo(top[0][0], -80);
       for (const [x, y] of top) ctx.lineTo(x, y);
@@ -4671,98 +4813,127 @@
       ctx.fill();
       ctx.save();
       ctx.clip();
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx.lineWidth = 3;
+      const sc = ['rgba(255,190,150,0.12)', 'rgba(0,0,0,0.12)', 'rgba(255,190,150,0.08)'];
       for (let k = 0; k < 3; k++) {
+        ctx.fillStyle = sc[k];
         ctx.beginPath();
-        top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 24 - k * 28) : ctx.moveTo(x, y - 24 - k * 28)));
-        ctx.stroke();
+        top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 18 - k * 30) : ctx.moveTo(x, y - 18 - k * 30)));
+        for (let i = top.length - 1; i >= 0; i--) ctx.lineTo(top[i][0], top[i][1] - 32 - k * 30);
+        ctx.fill();
       }
-      ctx.fillStyle = 'rgba(255,170,220,0.22)';
+      // piedras incrustadas
+      const rs = rng(2144);
+      ctx.fillStyle = 'rgba(30,14,40,0.45)';
+      for (let i = 0; i < 40; i++) {
+        const x = v.x0 + rs() * (v.x1 - v.x0);
+        ctx.beginPath();
+        ctx.ellipse(x, yAt(top, x) - 20 - rs() * 120, 4 + rs() * 8, 3 + rs() * 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // luz cálida del atardecer en el borde inferior
+      ctx.fillStyle = 'rgba(255,170,130,0.28)';
       ctx.beginPath();
-      top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 14) : ctx.moveTo(x, y - 14)));
+      top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 16) : ctx.moveTo(x, y - 16)));
       for (let i = top.length - 1; i >= 0; i--) ctx.lineTo(top[i][0], top[i][1] + 2);
       ctx.fill();
       ctx.restore();
-      // Árboles y farolillos que cuelgan de la hierba del techo
+      // Raíces que asoman hacia abajo
+      ctx.strokeStyle = 'rgba(70,40,60,0.8)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 26; i++) {
+        const x = v.x0 + rs() * (v.x1 - v.x0);
+        const y = yAt(top, x);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 6, y + 10, x - 2, y + 14 + rs() * 16);
+        ctx.stroke();
+      }
+      // Pueblo colgado: casas, torre del reloj, árboles y farolillos
+      const at = (x) => yAt(top, x) - 2;
+      hangingTower(ctx, 760, at(760), 1.2);
+      for (const [x, s, wall, roof, lit] of [[200, 1.25, '#ffe6f2', '#ff7ab8', true], [272, 0.95, '#d8f6ec', '#5fc6a4', false], [650, 1.05, '#fff1d8', '#ff9a5a', true], [860, 1.15, '#e6dcff', '#9b6bff', true], [1110, 1.25, '#ffe6f2', '#ff6f9a', true], [1185, 0.9, '#d8f6ec', '#3fb894', false]]) hangingHouse(ctx, x, at(x), s, wall, roof, lit);
       const r = rng(213);
-      for (let i = 3; i < top.length - 3; i += 7 + Math.floor(r() * 6)) {
+      for (let i = 2; i < top.length - 2; i += 6 + Math.floor(r() * 5)) {
         const [x, y] = top[i];
+        if ([200, 272, 650, 760, 860, 1110, 1185].some((hx) => Math.abs(hx - x) < 44)) continue;
         const k = r();
-        if (k < 0.55) hangingPine(ctx, x, y + 2, 0.7 + r() * 0.5, mix('#3fb894', sky, 0.15));
-        else if (k < 0.85) puffTree(ctx, x, y + 2, 0.6 + r() * 0.3, '#9af0d4', '#3fb894', -1);
+        if (k < 0.5) hangingPine(ctx, x, y + 2, 0.7 + r() * 0.5, mix('#3fb894', sky, 0.1));
+        else if (k < 0.8) puffTree(ctx, x, y + 2, 0.6 + r() * 0.3, '#9af0d4', '#3fb894', -1);
         else lantern(ctx, x, y + 2, 30 + r() * 40, r() > 0.5 ? '255,220,150' : '255,170,220');
       }
+      // césped del borde
       ctx.strokeStyle = '#7ee0c0';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.stroke();
-      // Islas flotantes
-      flipIsland(ctx, 250, 370, 220, 1, 215, '#5a3e9a', '#2e2064', '#7ee0c0', '#3fb894', true);
-      flipIsland(ctx, 1090, 330, 180, 0.85, 216, '#5a3e9a', '#2e2064', '#7ee0c0', '#2fa884', false);
-      // Prado al pie del escenario
-      const pts = ridgePts(v.x0, v.x1, 612, 16, 0.006, 218);
-      fillPts(ctx, pts, vg(ctx, 590, 690, ['#5a4aa8', '#2c2266']), 760);
-      // Laguna en el prado y cascada que sube hasta la cordillera del revés
-      const wx = 760;
-      const py = yAt(pts, wx) + 12;
-      ctx.fillStyle = vg(ctx, py - 12, py + 14, ['rgba(200,245,255,0.95)', 'rgba(120,160,235,0.85)']);
-      ctx.beginPath();
-      ctx.ellipse(wx, py, 120, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.strokeStyle = '#b8ffe6';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(wx, py, 120, 14, 0, Math.PI * 1.05, Math.PI * 1.95);
+      top.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + 3) : ctx.moveTo(x, y + 3)));
       ctx.stroke();
+      // Globos aerostáticos boca abajo
+      flipBalloon(ctx, 380, 300, 0.9, '#ff7a6a', '#ffd93d');
+      flipBalloon(ctx, 600, 360, 0.6, '#6ccbff', '#ffffff');
+      // Isla flotante
+      flipIsland(ctx, 1040, 450, 160, 0.75, 216, '#7a4a7a', '#3a2458', '#7ee0c0', '#2fa884', false);
+      // Orillas de prado a los lados del mar, con árboles
+      for (const [x0, x1, seed] of [[v.x0 - 20, 300, 2181], [1000, v.x1 + 20, 2182]]) {
+        const pts = [];
+        for (let k = 0; k <= 24; k++) {
+          const t = k / 24;
+          const x = x0 + (x1 - x0) * t;
+          const edge = x0 < 0 ? t : 1 - t; // baja hacia el agua
+          pts.push([x, 600 + Math.pow(Math.max(0, edge - 0.6) / 0.4, 1.5) * 50 + Math.sin(k * 1.3 + seed) * 3]);
+        }
+        fillPts(ctx, pts, vg(ctx, 590, 680, ['#4a8a8a', '#2a3a6a']), 760);
+        rim(ctx, pts, 'rgba(126,224,192,0.9)', 3);
+        for (const [tx, s] of x0 < 0 ? [[60, 0.9], [130, 0.6], [200, 0.5]] : [[1100, 0.55], [1160, 0.85], [1230, 0.65]]) {
+          const by = yAt(pts, tx) + 6;
+          contact(ctx, tx, by, 22 * s, 'rgba(20,10,50,0.3)');
+          puffTree(ctx, tx, by, s, '#9af0d4', '#2fa884', 1);
+        }
+        const rf = rng(seed);
+        for (let i = 0; i < 12; i++) {
+          const x = pts[0][0] + rf() * (pts[pts.length - 1][0] - pts[0][0]);
+          const y = yAt(pts, x) + 4 + rf() * 10;
+          const c = rf() > 0.5 ? '255,170,220' : '255,230,150';
+          glow(ctx, x, y - 7, 10, 'rgba(' + c + ',0.6)');
+          ctx.fillStyle = 'rgb(' + c + ')';
+          ctx.beginPath();
+          ctx.arc(x, y - 7, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Cascada que sube desde el mar hasta el pueblo del revés
+      const wx = 900;
+      const py = 600;
       const yTop = yAt(top, wx) - 4;
       const wg = ctx.createLinearGradient(0, py, 0, yTop);
-      wg.addColorStop(0, 'rgba(200,248,255,0.95)');
-      wg.addColorStop(1, 'rgba(200,248,255,0.45)');
+      wg.addColorStop(0, 'rgba(210,248,255,0.95)');
+      wg.addColorStop(1, 'rgba(210,248,255,0.5)');
       ctx.fillStyle = wg;
       ctx.beginPath();
-      ctx.moveTo(wx - 30, py);
-      ctx.quadraticCurveTo(wx - 12, (py + yTop) / 2, wx - 20, yTop);
-      ctx.lineTo(wx + 20, yTop);
-      ctx.quadraticCurveTo(wx + 12, (py + yTop) / 2, wx + 30, py);
+      ctx.moveTo(wx - 24, py);
+      ctx.quadraticCurveTo(wx - 10, (py + yTop) / 2, wx - 16, yTop);
+      ctx.lineTo(wx + 16, yTop);
+      ctx.quadraticCurveTo(wx + 10, (py + yTop) / 2, wx + 24, py);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
       ctx.lineWidth = 2;
       for (let k = -2; k <= 2; k++) {
         ctx.beginPath();
-        ctx.moveTo(wx + k * 9, py - 2);
-        ctx.quadraticCurveTo(wx + k * 4, (py + yTop) / 2, wx + k * 7, yTop + 4);
+        ctx.moveTo(wx + k * 8, py - 2);
+        ctx.quadraticCurveTo(wx + k * 4, (py + yTop) / 2, wx + k * 6, yTop + 4);
         ctx.stroke();
       }
-      glow(ctx, wx, yTop + 10, 60, 'rgba(210,250,255,0.55)');
-      glow(ctx, wx, py, 80, 'rgba(210,250,255,0.4)');
-      rim(ctx, pts, 'rgba(126,224,192,0.9)', 3);
-      // Árboles normales en el prado (reflejo de los que cuelgan)
-      for (const [x, s] of [[120, 0.9], [175, 0.6], [1150, 0.85], [1210, 0.55], [430, 0.55]]) {
-        const by = yAt(pts, x) + 6;
-        contact(ctx, x, by, 22 * s, 'rgba(20,10,50,0.3)');
-        puffTree(ctx, x, by, s, '#9af0d4', '#3fb894', 1);
-      }
-      // Flores que brillan
-      const rf = rng(219);
-      for (let i = 0; i < 34; i++) {
-        const x = v.x0 + rf() * (v.x1 - v.x0);
-        if (Math.abs(x - wx) < 135) continue;
-        const y = yAt(pts, x) + 4 + rf() * 14;
-        const c = rf() > 0.5 ? '255,170,220' : '150,255,220';
-        glow(ctx, x, y - 8, 12, 'rgba(' + c + ',0.55)');
-        ctx.strokeStyle = 'rgba(126,224,192,0.8)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y - 8);
-        ctx.stroke();
-        ctx.fillStyle = 'rgb(' + c + ')';
-        ctx.beginPath();
-        ctx.arc(x, y - 9, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath();
+      ctx.ellipse(wx, py, 46, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      glow(ctx, wx, py, 70, 'rgba(210,250,255,0.45)');
+      glow(ctx, wx, yTop + 8, 50, 'rgba(210,250,255,0.5)');
     },
     near(ctx, v) {
       // Lianas con flores que cuelgan desde arriba, desenfocadas
@@ -4770,7 +4941,7 @@
         ctx.save();
         ctx.translate(x, 0);
         ctx.scale(flip, 1);
-        ctx.fillStyle = '#1c1240';
+        ctx.fillStyle = '#1c1030';
         ctx.beginPath();
         ctx.moveTo(-30, -40);
         ctx.lineTo(170, -40);
@@ -4785,7 +4956,7 @@
           ctx.moveTo(14 + k * 26, 20);
           ctx.quadraticCurveTo(36 + k * 22, 90 + k * 12, 18 + k * 24, 150 + k * 26);
           ctx.stroke();
-          ctx.fillStyle = k % 2 ? '#ff9ed2' : '#9af0d4';
+          ctx.fillStyle = k % 2 ? '#ff9ed2' : '#ffd27a';
           ctx.beginPath();
           ctx.arc(18 + k * 24, 156 + k * 26, 9, 0, Math.PI * 2);
           ctx.fill();

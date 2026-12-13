@@ -200,7 +200,7 @@
     },
     {
       key: 'upside', name: 'Mundo al revés',
-      sky: ['#241850', '#7a5ac0', '#ffb8d8'], ground: '#3a2c74', ambient: 'rising', night: true,
+      sky: ['#140f3c', '#6a2f8a', '#ff9a8a'], ground: '#3a2c74', ambient: 'rising', night: true,
       mat: { kind: 'dream', top: '#7ee0c0', top2: '#3fb894', body: '#6a5ab8', body2: '#3a2c74', speck: 'rgba(255,255,255,0.25)', dust: '#e2d4ff' },
       ui: ['#5a3fb0', '#7ee0c0'],
     },
