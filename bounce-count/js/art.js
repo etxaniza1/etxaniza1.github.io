@@ -188,19 +188,19 @@
     },
     {
       key: 'candy', name: 'Dulcelandia',
-      sky: ['#ff9ccf', '#ffc6e4', '#fff0f8'], ground: '#ffb3d6', ambient: 'sprinkles',
+      sky: ['#ff9fd0', '#ffc8e0', '#ffeadc'], ground: '#ffb3d6', ambient: 'sprinkles',
       mat: { kind: 'wafer', top: '#ff8fc8', top2: '#f0609f', body: '#e8b26a', body2: '#b9783a', speck: 'rgba(255,255,255,0.3)', dust: '#ffd1ea' },
       ui: ['#ff6fae', '#ffd93d'],
     },
     {
       key: 'crystal', name: 'Cueva de cristal',
-      sky: ['#0e0620', '#24124a', '#40246e'], ground: '#1c1036', ambient: 'glints', night: true,
+      sky: ['#05020f', '#160a34', '#2e1660'], ground: '#1c1036', ambient: 'glints', night: true,
       mat: { kind: 'geode', top: '#c39bff', top2: '#8a5cf0', body: '#3a2a5c', body2: '#1c1236', speck: 'rgba(190,150,255,0.6)', dust: '#d8c4ff' },
       ui: ['#3a1e70', '#7fe7ff'],
     },
     {
       key: 'upside', name: 'Mundo al revés',
-      sky: ['#ffb7d5', '#9f7be8', '#2c2266'], ground: '#3a2c74', ambient: 'rising', night: true,
+      sky: ['#241850', '#7a5ac0', '#ffb8d8'], ground: '#3a2c74', ambient: 'rising', night: true,
       mat: { kind: 'dream', top: '#7ee0c0', top2: '#3fb894', body: '#6a5ab8', body2: '#3a2c74', speck: 'rgba(255,255,255,0.25)', dust: '#e2d4ff' },
       ui: ['#5a3fb0', '#7ee0c0'],
     },
@@ -215,7 +215,7 @@
     const r = rng(900 + world);
     amb.world = world;
     amb.parts = [];
-    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30, ash: 60, rain: 110, birds: 5, sprinkles: 60, glints: 40, rising: 46 }[W.ambient] || 0;
+    const n = { clouds: 6, dust: 40, gulls: 5, citylights: 26, gears: 0, snow: 70, space: 50, fireflies: 26, wind: 16, synth: 40, embers: 34, bubbles: 46, petals: 34, lab: 30, ash: 60, rain: 110, birds: 5, sprinkles: 22, glints: 40, rising: 46 }[W.ambient] || 0;
     for (let i = 0; i < n; i++) amb.parts.push({ x: r() * 1500 - 110, y: r() * 720, s: 0.5 + r(), p: r() * 6.28, v: 0.5 + r() });
   }
   function ambient(ctx, world, t) {
@@ -420,8 +420,10 @@
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(t * 2 * (i % 2 ? 1 : -1) + p.p);
+          ctx.globalAlpha = 0.75;
           ctx.fillStyle = cols[i % cols.length];
-          ctx.fillRect(-5, -1.6, 10, 3.2);
+          ctx.fillRect(-4, -1.3, 8, 2.6);
+          ctx.globalAlpha = 1;
           ctx.restore();
         }
         break;
