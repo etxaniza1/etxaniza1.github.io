@@ -95,6 +95,9 @@
       gems: Economy.totalGems(),
       maxGems: LEVELS.length * 3,
     });
+    UI.updateSeasonChip();
+    const pzSub = document.getElementById('pzSub');
+    if (pzSub && BC.Puzzle) pzSub.textContent = Storage.puzzlesDone() + ' / ' + BC.Puzzle.list().length + ' resueltos';
   }
 
   function applyCosmetics() {
@@ -195,6 +198,7 @@
   function setScreen(name) {
     G.screen = name;
     document.body.classList.toggle('mode-custom', name === 'play' && G.mode === 'custom' && !!(G.custom && G.custom.fromEditor));
+    document.body.classList.toggle('mode-puzzle', name === 'play' && G.mode === 'puzzle');
     G.paused = false;
     G.pending = null;
     Input.cancel();
@@ -226,7 +230,7 @@
   function goLevels(tab) {
     if (typeof tab !== 'string') tab = null;
     try {
-      localStorage.setItem('bouncecount.seenWorlds', '17');
+      localStorage.setItem('bouncecount.seenWorlds', '20');
     } catch (e) {}
     document.body.classList.add('seen-new');
     setScreen('levels');
@@ -258,6 +262,152 @@
   function goSettings() {
     setScreen('settings');
 
+  }
+
+  // ───────────── modo puzle («pon tú la pieza») ─────────────
+  function goPuzzles() {
+    dropReplay();
+    setScreen('puzzles');
+    UI.renderPuzzles((n) => loadPuzzle(n));
+  }
+
+  /** Apuntado fijo del puzle (el tiro lo decide el nivel) */
+  function puzzleAim(def) {
+    const s = def.shot;
+    const v = BC.shotVelocity(s.angle, s.power);
+    const a = (s.angle * Math.PI) / 180;
+    const len = s.power * PHYS.MAX_DRAG;
+    return { active: true, fixed: true, dx: Math.cos(a) * len, dy: Math.sin(a) * len, power: s.power, vx: v.vx, vy: v.vy, valid: true };
+  }
+
+  function loadPuzzle(n) {
+    const def = BC.Puzzle.get(n);
+    if (!def) return goPuzzles();
+    G.mode = 'puzzle';
+    G.pz = { n: n, def: def, placed: def.pieces.map(() => null), sel: -1, drag: null, aim: puzzleAim(def), hint: 0 };
+    const two = def.pieces.length > 1;
+    startLevel(BC.Puzzle.build(def, G.pz.placed, n), {
+      world: 'PUZLE ' + n,
+      label: two ? '2 PIEZAS' : '1 PIEZA',
+      hint: two ? 'El tiro es fijo: coloca las 2 piezas y pulsa LANZAR' : 'El tiro es fijo: coloca la pieza y pulsa LANZAR',
+    });
+    refreshPuzzle();
+  }
+
+  /** Reconstruye la simulación con las piezas donde están ahora */
+  function rebuildPuzzle() {
+    const P = G.pz;
+    const lv = BC.Puzzle.build(P.def, P.placed, P.n);
+    G.level = lv;
+    G.sim = new Simulation(lv);
+    refreshPuzzle();
+  }
+
+  function refreshPuzzle() {
+    const P = G.pz;
+    if (G.mode !== 'puzzle' || !P || !G.sim) return UI.puzzleBar(null);
+    UI.puzzleBar(
+      {
+        show: G.sim.state === 'aim' && !G.replay,
+        pieces: P.def.pieces,
+        placed: P.placed,
+        sel: P.sel,
+        ok: P.placed.map((p, i) => !!p && BC.Puzzle.okOne(P.def, P.placed, i)),
+        canGo: BC.Puzzle.allOk(P.def, P.placed),
+      },
+      { slot: puzzleSlot, rotate: puzzleRotate, go: puzzleGo }
+    );
+  }
+
+  const puzzleCanEdit = () => G.screen === 'play' && G.mode === 'puzzle' && G.pz && G.sim && G.sim.state === 'aim' && !G.paused && !G.pending && !G.replay && !UI.overlayOpen();
+
+  function puzzleSlot(i) {
+    if (!puzzleCanEdit()) return;
+    Audio.click();
+    UI.hideIntro();
+    const P = G.pz;
+    if (!P.placed[i]) P.placed[i] = BC.Puzzle.freeSpot(P.def, P.placed, i, 640, 330);
+    P.sel = i;
+    rebuildPuzzle();
+  }
+
+  function puzzleRotate(dir) {
+    const P = G.pz;
+    const p = P && P.placed[P.sel];
+    if (!p || p.kind === 'bumper' || !puzzleCanEdit()) return;
+    Audio.click();
+    P.placed[P.sel] = BC.Puzzle.snap(Object.assign({}, p, { angle: p.angle + dir * BC.Puzzle.STEP }));
+    rebuildPuzzle();
+  }
+
+  function puzzleGo() {
+    const P = G.pz;
+    if (!puzzleCanEdit() || !BC.Puzzle.allOk(P.def, P.placed)) return;
+    P.sel = -1;
+    P.drag = null;
+    const a = P.aim;
+    onRelease(a.vx, a.vy, a.power);
+    refreshPuzzle();
+  }
+
+  /** Arrastrar piezas por el escenario (ratón y táctil) */
+  function initPuzzleInput(canvas) {
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!puzzleCanEdit()) return;
+      const P = G.pz;
+      const w = R.toWorld(e.clientX, e.clientY);
+      let i = BC.Puzzle.hit(P.placed, w.x, w.y);
+      const direct = i >= 0;
+      if (i < 0) i = P.sel >= 0 ? P.sel : P.placed.findIndex((p) => !p);
+      if (i < 0) i = 0;
+      e.preventDefault();
+      UI.hideIntro();
+      const p = P.placed[i];
+      P.sel = i;
+      P.drag = { id: e.pointerId, i: i, ox: direct ? p.x - w.x : 0, oy: direct ? p.y - w.y : 0 };
+      if (!direct) P.placed[i] = BC.Puzzle.snap(BC.Puzzle.piece(P.def, i, { x: w.x, y: w.y, angle: p ? p.angle : 0 }));
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* sin captura */
+      }
+      Audio.click();
+      rebuildPuzzle();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const P = G.pz;
+      if (!P || !P.drag || P.drag.id !== e.pointerId || !puzzleCanEdit()) return;
+      e.preventDefault();
+      const w = R.toWorld(e.clientX, e.clientY);
+      const p = P.placed[P.drag.i];
+      const q = BC.Puzzle.snap(Object.assign({}, p, { x: w.x + P.drag.ox, y: w.y + P.drag.oy }));
+      q.x = Math.max(20, Math.min(1260, q.x));
+      q.y = Math.max(60, Math.min(670, q.y));
+      if (q.x !== p.x || q.y !== p.y) {
+        P.placed[P.drag.i] = q;
+        rebuildPuzzle();
+      }
+    });
+    const end = (e) => {
+      const P = G.pz;
+      if (P && P.drag && P.drag.id === e.pointerId) {
+        P.drag = null;
+        refreshPuzzle();
+      }
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  // ───────────── pase de temporada ─────────────
+  function goSeason() {
+    setScreen('season');
+    refreshEco();
+    UI.renderSeason(() => {
+      refreshEco();
+      checkNewSkins();
+      applyCosmetics();
+    });
   }
 
   function play() {
@@ -387,6 +537,8 @@
   // ───────────── inicio de un nivel ─────────────
   function startLevel(level, intro) {
     dropReplay();
+    if (BC.Season) BC.Season.takeRecent();
+    if (G.mode !== 'puzzle') UI.puzzleBar(null);
     G.level = level;
     if (G.mode === 'endless' && G.endless) UI.setHearts(G.endless.lives, ENDLESS_LIVES, G.endless.stage > 1 ? 'refill' : null);
     else UI.setHearts(0, 0);
@@ -444,6 +596,7 @@
     if (G.best) R.fx.ghost = G.best.path;
     refreshHud(false);
     refreshGems();
+    if (G.mode === 'puzzle') refreshPuzzle();
   }
 
   /** Guarda el mejor intento fallido para enseñarlo como fantasma */
@@ -469,6 +622,7 @@
     if (G.mode === 'custom') return G.custom && G.custom.fromEditor ? 'TU NIVEL' : 'NIVEL DE UN AMIGO';
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     if (G.mode === 'secret') return '★ SECRETO';
+    if (G.mode === 'puzzle') return 'PUZLE ' + G.pz.n;
     if (G.mode === 'pack') return 'EXPEDICIÓN ' + ['I', 'II', 'III', 'IV'][G.level.pack] + ' · ' + (G.level.id - BC.PACKS[G.level.pack].from + 1);
     return 'NIVEL ' + G.level.id;
   }
@@ -477,7 +631,7 @@
     const s = G.sim;
     UI.setHud(hudLabel(), 'Intento ' + (s.state === 'aim' ? G.attempts + 1 : G.attempts));
     UI.setCounter(s.bounces, s.required, pop);
-    UI.setHintButton(G.fails >= HINT_AFTER && s.state === 'aim' && !!solutionFor(G.level), G.hintOn);
+    UI.setHintButton(G.fails >= (G.mode === 'puzzle' ? 2 : HINT_AFTER) && s.state === 'aim' && hasHint(), G.hintOn);
   }
 
   function pause() {
@@ -528,7 +682,17 @@
     };
   }
 
+  function hasHint() {
+    return G.mode === 'puzzle' ? !!G.pz : !!solutionFor(G.level);
+  }
+
   function toggleHint(force) {
+    if (G.mode === 'puzzle' && G.pz) {
+      G.hintOn = force != null ? force : !G.hintOn;
+      G.pz.hint = G.hintOn ? (G.fails >= 5 ? 2 : 1) : 0;
+      refreshHud(false);
+      return;
+    }
     if (!solutionFor(G.level)) return;
     G.hintOn = force != null ? force : !G.hintOn;
     const full = G.fails >= FULL_HINT_AFTER;
@@ -593,6 +757,21 @@
           track('portal');
           R.fxPortal(ev);
           Audio.portal();
+          break;
+        case 'pop':
+          track('balloon');
+          R.fxPop(ev);
+          Audio.pop();
+          vibrate(15);
+          break;
+        case 'switch':
+          track('switch');
+          R.fxSwitch(ev);
+          Audio.toggle();
+          break;
+        case 'flip':
+          if (ev.on) track('flip');
+          Audio.flip(ev.on);
           break;
         case 'cannon':
           track('cannon');
@@ -800,6 +979,35 @@
     const reward = { coins: 0, gems: gemsNow, gemsMax: sim.coins.length, clean: clean, newGems: 0 };
 
     G.lastAttempts = attempts;
+    const Season = BC.Season;
+    if (G.mode === 'puzzle') {
+      const P = G.pz;
+      const stars = attempts <= 1 ? 3 : attempts <= 3 ? 2 : 1;
+      const first = !Storage.puzzleStars(P.n);
+      Storage.setPuzzleStars(P.n, stars);
+      Economy.track('puzzle');
+      reward.coins += first ? 30 : 3;
+      Economy.add(reward.coins, 'win');
+      if (Season) Season.gain(first ? 50 : 5);
+      checkNewSkins();
+      const total = BC.Puzzle.list().length;
+      const hasNext = !!BC.Puzzle.get(P.n + 1);
+      G.pending = {
+        t: 1.2,
+        fn: () =>
+          UI.showWin({
+            mode: 'puzzle',
+            stars: stars,
+            title: Storage.puzzlesDone() === total && first ? '¡TODOS LOS PUZLES!' : '¡PUZLE RESUELTO!',
+            info: attempts === 1 ? '¡Al primer lanzamiento!' : 'Resuelto en ' + attempts + ' lanzamientos',
+            sub: stars < 3 ? 'Resuélvelo al primer lanzamiento para conseguir 3 estrellas' : '',
+            nextLabel: hasNext ? 'SIGUIENTE PUZLE' : 'VER LOS PUZLES',
+            reward: reward,
+          }),
+      };
+      return;
+    }
+    if (Season) Season.gain(G.mode === 'custom' || G.mode === 'challenge' ? 10 : 0);
     if (G.mode === 'custom') {
       const mine = G.custom.fromEditor;
       if (mine) BC.Editor.verified(attempts);
@@ -840,6 +1048,7 @@
       reward.coins += reward.newGems * Economy.REWARD.gem;
       reward.gemsTotal = Economy.gemCount(G.level.id);
       if (clean) reward.coins += Economy.setClean(G.level.id) ? Economy.REWARD.clean : Economy.REWARD.cleanAgain;
+      if (Season) Season.gain(firstWin ? 40 : 5);
       const lockedBefore = packsInfo().map((p) => p.locked);
       Storage.setStars(G.level.id, stars);
       if (firstWin) Economy.track('pack');
@@ -870,6 +1079,7 @@
       const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
       const firstWin = !Storage.getStars(G.level.id);
       reward.coins += firstWin ? 40 : Economy.REWARD.rewin;
+      if (Season) Season.gain(firstWin ? 60 : 5);
       reward.newGems = Economy.takeGems(G.level.id, gemMask);
       reward.coins += reward.newGems * Economy.REWARD.gem;
       reward.gemsTotal = Economy.gemCount(G.level.id);
@@ -897,6 +1107,7 @@
       const stars = attempts <= 1 ? 3 : attempts === 2 ? 2 : 1;
       const firstWin = !Storage.getStars(G.level.id);
       reward.coins += firstWin ? Economy.REWARD.firstWin : Economy.REWARD.rewin;
+      if (Season) Season.gain(firstWin ? 40 : 5);
       reward.newGems = Economy.takeGems(G.level.id, gemMask);
       reward.coins += reward.newGems * Economy.REWARD.gem;
       reward.gemsTotal = Economy.gemCount(G.level.id);
@@ -965,8 +1176,8 @@
     const reason = BC.LOSE_REASONS[ev.reason] || 'Has fallado';
     const delay = ev.reason === 'too_many' ? 0.75 : 0.95;
     const info = 'Rebotes: ' + sim.bounces + ' de ' + sim.required;
-    const hintAvail = G.fails >= HINT_AFTER && !!solutionFor(G.level);
-    const hintFull = G.fails >= FULL_HINT_AFTER;
+    const hintAvail = G.fails >= (G.mode === 'puzzle' ? 2 : HINT_AFTER) && hasHint();
+    const hintFull = G.mode === 'puzzle' ? G.fails >= 5 && G.pz.def.pieces.length > 1 : G.fails >= FULL_HINT_AFTER;
     const skip = G.mode === 'levels' && G.fails >= SKIP_AFTER && G.levelIdx < LEVELS.length - 1;
     const title = ev.near ? '¡CASI!' : 'INTÉNTALO DE NUEVO';
 
@@ -1212,8 +1423,10 @@
     if (G.screen === 'play' && G.sim) {
       if (!G.paused) stepGame(dt);
       const aimingNow = G.sim.state === 'aim';
+      const pz = G.mode === 'puzzle' && G.pz && !G.replay;
       R.render(G.paused ? 0 : dt, G.sim, {
-        aim: Input.aim,
+        aim: pz ? G.pz.aim : Input.aim,
+        overlay: pz ? (ctx) => BC.Puzzle.drawOverlay(ctx, G.pz.def, G.pz.placed, G.pz.sel, R.time, G.hintOn ? G.pz.hint : 0) : null,
         guide: Storage.setting('aim'),
         hint: aimingNow && G.hintOn ? G.hint : null,
         tutorial: aimingNow ? G.tutorial : null,
@@ -1282,15 +1495,17 @@
 
   function start() {
     Storage.load();
+    Storage.fixUnlocked(LEVELS.length);
     Audio.setEnabled(Storage.setting('sound'));
     Audio.setMusic(Storage.setting('music'));
     R.init(document.getElementById('game'));
     R.skin = Skins.get(Storage.skin);
     Storage.newSkins(); // las ya desbloqueadas no cuentan como nuevas
     Input.init(R.canvas, {
-      canAim: () => G.screen === 'play' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
+      canAim: () => G.screen === 'play' && G.mode !== 'puzzle' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
       onRelease: onRelease,
     });
+    initPuzzleInput(R.canvas);
     UI.init({
       play: play,
       levels: () => goLevels(G.screen === 'play' ? (G.mode === 'pack' ? 'exp' : 'map') : null),
@@ -1342,6 +1557,10 @@
       next: () => G.mode === 'pack' ? (packOpen(G.packId + 1) && BC.packLevel(G.packId + 1) && BC.packLevel(G.packId + 1).pack === G.level.pack ? loadPack(G.packId + 1) : goLevels('exp')) : (G.mode !== 'secret' && G.levelIdx < LEVELS.length - 1 ? goLevelWithScene(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,
+      puzzles: goPuzzles,
+      nextPuzzle: () => (G.pz && BC.Puzzle.get(G.pz.n + 1) ? loadPuzzle(G.pz.n + 1) : goPuzzles()),
+      replayPuzzle: () => loadPuzzle(G.pz ? G.pz.n : 1),
+      season: goSeason,
       missions: goMissions,
       editor: goEditor,
       editBack: goEditor,
@@ -1376,6 +1595,16 @@
       Audio.unlockSkin();
       UI.setAchCount(BC.Achievements.count(), BC.Achievements.LIST.length);
     });
+    if (BC.Season)
+      BC.Season.on((kind, v) => {
+        if (kind === 'tier') {
+          setTimeout(() => {
+            UI.toast('🎟️ ¡Nivel ' + v + ' del pase de temporada! Recoge tu premio en el menú', 3000);
+            Audio.unlockSkin();
+          }, 1500);
+        }
+        UI.updateSeasonChip();
+      });
     Economy.on((kind, d) => {
       if (kind === 'mission') {
         setTimeout(() => {
@@ -1387,7 +1616,7 @@
       if (kind === 'buy' || kind === 'equip') applyCosmetics();
     });
     try {
-      if (localStorage.getItem('bouncecount.seenWorlds') === '17') document.body.classList.add('seen-new');
+      if (localStorage.getItem('bouncecount.seenWorlds') === '20') document.body.classList.add('seen-new');
     } catch (e) {}
     document.getElementById('btnPause').addEventListener('click', () => {
       Audio.click();
@@ -1475,6 +1704,9 @@
   G.goMenu = goMenu;
   G.playCustom = playCustom;
   G.loadSecret = loadSecret;
+  G.loadPuzzle = loadPuzzle;
+  G.goSeason = goSeason;
+  G.goPuzzles = goPuzzles;
   BC.game = G;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

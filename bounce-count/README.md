@@ -6,14 +6,17 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Modos de juego
 
-- **Niveles:** 85 niveles en 17 mundos de 5. El último nivel de cada mundo es un jefe (copa que se mueve o cuyo número cambia con el tiempo).
+- **Niveles:** 100 niveles en 20 mundos de 5. El último nivel de cada mundo es un jefe (copa que se mueve o cuyo número cambia con el tiempo).
 - **Mundos 15-17 (nuevos):** Volcán con **géiseres** que entran en erupción cada pocos segundos (un reloj indica cuándo), Tormenta con **imanes** que atraen (azules) o repelen (rojos) la pelota, y Castillo con **cañones** que atrapan la pelota y la disparan hacia donde apuntan (algunos oscilan). Cada mundo tiene su escenario, su copa y su habitante: un dragoncito, una nubecita y un caballerito.
-- **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 17 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
+- **Mundos 18-20 (Temporada 1):** Dulcelandia con **globos** que explotan al tocarlos y lanzan la pelota hacia arriba (no cuentan como rebote), Cueva de cristal con **interruptores de color** que encienden y apagan los bloques de su mismo color, y Mundo al revés con **zonas de gravedad invertida** donde la pelota cae hacia arriba. Habitantes nuevos: un osito de gominola, un golem de amatista y un murciélago.
+- **Puzles «pon tú la pieza»:** 30 puzles con el tiro ya decidido (se ve la flecha y la potencia). Hay que colocar 1 o 2 piezas (tablas o bumpers) arrastrándolas por el escenario y girarlas con ↺ ↻ para que la pelota haga los rebotes exactos; después, LANZAR. Las piezas se ajustan a una rejilla de 10 px y 15°. Cada puzle sale de un nivel del mapa al que se le han quitado piezas clave, y `tools/build-puzzles.js` comprueba que sin ellas el tiro falla y con ellas gana. Estrellas según los lanzamientos (3 al primero, 2 hasta el tercero) y pista tras 2 fallos. Siempre hay 3 puzles abiertos por delante.
+- **Pase de temporada (Temporada 1 · Dulce gravedad):** 30 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, puzles, fases de supervivencia, misiones y mecánicas). Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 5 bolas (Chicle, Aurora, Ovni, Koi y Corona), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
+- **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 20 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
 - **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Expedición:** 60 niveles extra en 3 expediciones de 20 (Valle de los rebotes, Cumbres y El abismo), dentro del mapa en la pestaña «Expedición». Están generados por ordenador, mezclan mecánicas (bumpers, bloques ±, puertas, copas móviles) y se han verificado uno a uno. La primera se abre al superar 10 niveles de la campaña y cada una de las siguientes al superar 12 de la anterior; dentro de cada expedición siempre hay 3 niveles abiertos por delante.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
 - **Supervivencia:** fases generadas sin fin con 3 vidas por fase. Empieza fácil (1–2 rebotes y muchos tiros que entran) y se endurece poco a poco hasta 4–5 rebotes con tiros muy precisos. Guarda el récord.
-- **Editor (Crear):** coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas y bloques ±; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. La lava pegada al suelo se mete a ras como un charco. Tiene deshacer/rehacer (↶ ↷, Ctrl+Z / Ctrl+Y), atajos de teclado (flechas para mover, Supr para borrar, R para girar, Ctrl+D para duplicar, Esc para deseleccionar) y contador de piezas. El nivel viaja dentro del enlace (`#n=…`), sin servidor.
+- **Editor (Crear):** coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas, bloques ±, géiseres, imanes, cañones, globos, interruptores, bloques de color y zonas al revés; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. La lava pegada al suelo se mete a ras como un charco. Tiene deshacer/rehacer (↶ ↷, Ctrl+Z / Ctrl+Y), atajos de teclado (flechas para mover, Supr para borrar, R para girar, Ctrl+D para duplicar, Esc para deseleccionar) y contador de piezas. El nivel viaja dentro del enlace (`#n=…`), sin servidor.
 - **Retos:** tras ganar un nivel, «Retar a un amigo» comparte un enlace (`#r=nivel.intentos`) que abre ese mismo nivel y compara los intentos.
 
 ## Monedas, gemas y misiones
@@ -22,8 +25,8 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Tiro limpio:** si la pelota entra sin tocar el borde de la copa, aparece «¡LIMPIO!» y da monedas extra.
 - **Monedas:** se ganan al superar niveles (20 la primera vez), con gemas nuevas (10), tiros limpios (15), el desafío diario (40), la supervivencia y las misiones.
 - **Misiones diarias:** 3 cada día (por ejemplo «Rompe 3 cristales»), más un premio si se completan todas.
-- **Tienda:** 43 bolas, 15 estelas, 8 efectos de victoria y 14 copas. Las bolas de la colección «Maravillas» (gatito, pecera, bola mágica, Tierra, mini sol, huevo de dragón…) se ganan con logros, estrellas y niveles de Expedición.
-- **Logros:** 38 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
+- **Tienda:** 55 bolas, 19 estelas, 10 efectos de victoria y 17 copas (los del pase de temporada solo se consiguen en el pase). Las bolas de la colección «Maravillas» (gatito, pecera, bola mágica, Tierra, mini sol, huevo de dragón…) se ganan con logros, estrellas y niveles de Expedición.
+- **Logros:** 44 logros con premio en monedas (rebotes, estrellas, gemas, mundos, secretos, rachas, supervivencia, expedición…). Se ven desde el trofeo del menú y avisan al conseguirse.
 
 ## La copa, repeticiones y GIF
 
@@ -106,7 +109,10 @@ bounce-count/
 │   ├── art.js            Arte procedural: materiales, lava, láseres, bumpers, ventiladores y copa
 │   ├── cups.js           Copas de cada mundo y sus habitantes animados
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
-│   ├── levels.js         Los 85 niveles, los 5 secretos y los 17 mundos, como datos
+│   ├── levels.js         Los 100 niveles, los 5 secretos y los 20 mundos, como datos
+│   ├── puzzles.js        Los 30 puzles (GENERADO por tools/build-puzzles.js)
+│   ├── puzzle.js         Modo puzle: piezas, rejilla, solapes y bandeja
+│   ├── season.js         Pase de temporada: XP, niveles y premios
 │   ├── pack.js           Los 60 niveles de Expedición (GENERADO por tools/build-pack.js)
 │   ├── solutions.js      Soluciones para las pistas (GENERADO por tools/verify-levels.js)
 │   ├── generator.js      Generador de niveles resolubles (desafío diario y supervivencia)
@@ -124,6 +130,7 @@ bounce-count/
 │   └── game.js           Bucle principal y modos de juego
 └── tools/
     ├── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
+    ├── build-puzzles.js  Genera y verifica los puzles a partir de niveles del mapa
     └── build-pack.js     Genera y selecciona los niveles de Expedición
 ```
 

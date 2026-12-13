@@ -23,6 +23,11 @@
       { id: 'ink', name: 'Tinta', price: 400, desc: 'Pincelada de caligrafía' },
       { id: 'comet', name: 'Cometa', price: 600, desc: 'Cola helada de estrella fugaz' },
       { id: 'dna', name: 'Hélice', price: 700, desc: 'Doble espiral de colores' },
+      // Temporada 1: solo en el pase
+      { id: 'candy', name: 'Caramelos', season: 2, desc: 'Una lluvia de caramelos y fideos de colores' },
+      { id: 'shards', name: 'Cristales', season: 12, gold: true, desc: 'Esquirlas de amatista que brillan' },
+      { id: 'moons', name: 'Lunas', season: 18, desc: 'Lunas y estrellas que caen hacia arriba' },
+      { id: 'aurora', name: 'Aurora', season: 27, gold: true, desc: 'Una cinta de aurora boreal' },
     ],
     win: [
       { id: 'confetti', name: 'Confeti', price: 0, desc: 'Confeti y fuegos artificiales' },
@@ -33,6 +38,8 @@
       { id: 'rainbow', name: 'Arcoíris', price: 500, desc: 'Un arco sobre la copa' },
       { id: 'sakura', name: 'Hanami', price: 450, desc: 'Lluvia de pétalos de cerezo' },
       { id: 'fireworks', name: 'Fuegos artificiales', price: 650, desc: 'Cohetes que estallan en el cielo' },
+      { id: 'sprinkles', name: 'Fideos de colores', season: 7, desc: 'Una explosión de fideos de azúcar' },
+      { id: 'upside', name: 'Al revés', season: 21, gold: true, desc: 'Estrellas que caen hacia el cielo' },
     ],
     cup: [
       { id: 'world', name: 'Del mundo', price: 0, desc: 'Cada mundo con su copa y su habitante' },
@@ -50,6 +57,8 @@
       { id: 'ice', name: 'Glaciar', price: 550, desc: 'Hielo con carámbanos' },
       { id: 'magma', name: 'Magma', price: 700, desc: 'Roca con grietas de lava viva' },
       { id: 'galaxy', name: 'Galaxia', price: 800, desc: 'Un universo entero' },
+      { id: 'amethyst', name: 'Amatista', season: 9, gold: true, desc: 'Tallada en una geoda' },
+      { id: 'champion', name: 'Campeón', season: 24, desc: 'La copa de la Temporada 1' },
     ],
   };
 
@@ -82,6 +91,10 @@
     { key: 'gate', text: 'Abre {n} puertas numeradas', ns: [2, 4], coins: [50, 70], min: 61 },
     { key: 'plusminus', text: 'Toca {n} bloques +2 o −1', ns: [3, 6], coins: [50, 70], min: 66 },
     { key: 'cannon', text: 'Sal disparado de {n} cañones', ns: [2, 4], coins: [50, 70], min: 81 },
+    { key: 'balloon', text: 'Explota {n} globos', ns: [2, 4], coins: [50, 70], min: 86 },
+    { key: 'switch', text: 'Pulsa {n} interruptores', ns: [2, 4], coins: [50, 70], min: 91 },
+    { key: 'flip', text: 'Cruza {n} zonas al revés', ns: [2, 4], coins: [50, 70], min: 96 },
+    { key: 'puzzle', text: 'Resuelve {n} puzles', ns: [1, 2], coins: [50, 80] },
   ];
 
   function hash(str) {
@@ -187,13 +200,21 @@
     buy(cat, id) {
       const it = Economy.item(cat, id);
       const e = eco();
-      if (!it || Economy.owns(cat, id)) return false;
+      if (!it || it.season || Economy.owns(cat, id)) return false;
       if (e.coins < it.price) return false;
       e.coins -= it.price;
       e.owned.push(cat + ':' + id);
       e.equip[cat] = id;
       save();
       emit('buy', { cat: cat, id: id });
+      return true;
+    },
+    /** Regalo (pase de temporada): se añade a lo comprado sin coste */
+    grant(cat, id) {
+      if (Economy.owns(cat, id)) return false;
+      eco().owned.push(cat + ':' + id);
+      save();
+      emit('grant', { cat: cat, id: id });
       return true;
     },
     equip(cat, id) {

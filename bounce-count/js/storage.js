@@ -84,6 +84,15 @@
     isUnlocked: (id) => id <= data.unlocked,
     getStars: (id) => data.stars[id] || 0,
     totalStars: () => Object.values(data.stars).reduce((a, b) => a + b, 0),
+    /** Partidas de antes de añadir mundos: si ya superaron el último nivel que había, se abre el siguiente */
+    fixUnlocked(total) {
+      let changed = false;
+      while (data.unlocked < total && (data.stars[data.unlocked] || 0) > 0) {
+        data.unlocked++;
+        changed = true;
+      }
+      if (changed) save();
+    },
     /** Registra una victoria: guarda las mejores estrellas y desbloquea el siguiente. */
     completeLevel(id, stars, total) {
       data.stars[id] = Math.max(data.stars[id] || 0, stars);
@@ -96,6 +105,16 @@
       save();
     },
     /** Niveles de Expedición superados (todas o una expedición) */
+    // ── Puzles ──
+    puzzleStars: (n) => (data.puzzles && data.puzzles[n]) || 0,
+    setPuzzleStars(n, s) {
+      data.puzzles = data.puzzles || {};
+      const first = !data.puzzles[n];
+      data.puzzles[n] = Math.max(data.puzzles[n] || 0, s);
+      save();
+      return first;
+    },
+    puzzlesDone: () => Object.keys(data.puzzles || {}).length,
     packDone(pack) {
       let n = 0;
       for (const l of BC.PACK_LEVELS || []) if ((pack == null || l.pack === pack) && (data.stars[l.id] || 0) > 0) n++;

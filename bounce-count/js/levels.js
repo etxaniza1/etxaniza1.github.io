@@ -14,6 +14,9 @@
  *   geysers:   [{x, y, w, h, force, on, off, phase}] chorro intermitente hacia arriba (y = boca)
  *   magnets:   [{x, y, r, force, pol}] imán: pol 1 atrae, pol -1 repele
  *   cannons:   [{x, y, angle, speed, sweep, period}] atrapa la pelota y la dispara
+ *   balloons:  [{x, y, r, bob, boost, color}] globo: explota al tocarlo y lanza hacia arriba
+ *   flips:     [{x, y, w, h}] zona de gravedad invertida
+ *   plataformas type 'switch' / 'cblock' (color, off): interruptor y bloques de color
  *   hint:      texto opcional que aparece al empezar
  */
 (function (root) {
@@ -1041,6 +1044,140 @@
       hazards: [{ x: 1080, y: 76, w: 300, h: 12 }],
       cannons: [{ x: 720, y: 590, angle: -81, speed: 1340, sweep: 8, period: 1.8 }],
     },
+
+    // ───────── Mundo 18 · Dulcelandia: globos ─────────
+    {
+      name: 'Globo',
+      bounces: 1,
+      hint: 'Toca un globo y ¡pum!: explota y te lanza hacia arriba. No cuenta como rebote.',
+      ball: { x: 160, y: 420 },
+      target: { x: 1060, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 520, w: 40, h: 280 }],
+      balloons: [{ x: 460, y: 560, r: 34, bob: 8, color: 'pink' }],
+    },
+    {
+      name: 'Ramillete',
+      bounces: 2,
+      ball: { x: 140, y: 590 },
+      target: { x: 1110, y: 330 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 290, y: 470, w: 580, h: 30 }, { x: 1110, y: 426, w: 240, h: 24 }],
+      hazards: [{ x: 960, y: 680, w: 560, h: 40 }],
+      balloons: [{ x: 720, y: 600, r: 28, color: 'mint', bob: 6 }, { x: 860, y: 420, r: 28, color: 'lemon', bob: 10 }],
+    },
+    {
+      name: 'Pompas',
+      bounces: 2,
+      ball: { x: 160, y: 420 },
+      target: { x: 1080, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 470, w: 40, h: 380 }],
+      balloons: [{ x: 460, y: 520, r: 30, color: 'grape' }, { x: 820, y: 300, r: 30, color: 'pink' }],
+    },
+    {
+      name: 'Feria',
+      bounces: 3,
+      ball: { x: 150, y: 300 },
+      target: { x: 1120, y: 330 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 150, y: 380, w: 200, h: 24 }, { x: 1120, y: 426, w: 220, h: 24 }, { x: 760, y: 500, w: 40, h: 320 }],
+      hazards: [{ x: 960, y: 680, w: 560, h: 40 }],
+      balloons: [{ x: 600, y: 560, r: 28, color: 'pink', bob: 30 }, { x: 900, y: 560, r: 28, color: 'mint', bob: 30 }],
+    },
+    {
+      name: 'Pastel gigante',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! La copa se mueve y los globos suben y bajan.',
+      ball: { x: 150, y: 420 },
+      target: { x: 980, y: 576, move: { x: 150, period: 3.2 } },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 640, y: 450, w: 40, h: 420 }, { x: 150, y: 516, w: 200, h: 24 }],
+      balloons: [{ x: 470, y: 520, r: 28, color: 'lemon', bob: 26 }, { x: 800, y: 300, r: 28, color: 'grape', bob: 20 }],
+    },
+
+    // ───────── Mundo 19 · Cueva de cristal: interruptores de color ─────────
+    {
+      name: 'Interruptor',
+      bounces: 1,
+      hint: 'Rebota en un interruptor y los bloques de su color aparecen o desaparecen.',
+      ball: { x: 160, y: 420 },
+      target: { x: 1080, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 780, y: 440, w: 30, h: 440, type: 'cblock', color: 'red' }, { x: 560, y: 648, w: 260, h: 24, type: 'switch', color: 'red' }],
+    },
+    {
+      name: 'Puente',
+      bounces: 2,
+      ball: { x: 140, y: 300 },
+      target: { x: 1130, y: 576 },
+      platforms: [{ x: 200, y: 680, w: 400, h: 40 }, { x: 1140, y: 680, w: 280, h: 40 }, WALL_L, WALL_R, { x: 140, y: 380, w: 200, h: 24 }, { x: 420, y: 470, w: 120, h: 26, type: 'switch', color: 'blue' }, { x: 710, y: 600, w: 580, h: 24, type: 'cblock', color: 'blue', off: true }],
+      hazards: [{ x: 700, y: 680, w: 600, h: 40 }],
+    },
+    {
+      name: 'Dos colores',
+      bounces: 3,
+      ball: { x: 150, y: 300 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 150, y: 380, w: 200, h: 24 }, { x: 860, y: 450, w: 30, h: 420, type: 'cblock', color: 'red' }, { x: 1110, y: 470, w: 220, h: 24, type: 'cblock', color: 'blue', off: true }, { x: 560, y: 640, w: 120, h: 26, type: 'switch', color: 'red' }, { x: 640, y: 200, w: 120, h: 26, type: 'switch', color: 'blue' }],
+    },
+    {
+      name: 'Geoda',
+      bounces: 2,
+      ball: { x: 150, y: 520 },
+      target: { x: 640, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 520, y: 560, w: 30, h: 220 }, { x: 760, y: 560, w: 30, h: 220 }, { x: 640, y: 440, w: 270, h: 24, type: 'cblock', color: 'green' }, { x: 320, y: 300, w: 170, h: 26, type: 'switch', color: 'green' }],
+    },
+    {
+      name: 'Corazón de la geoda',
+      bounces: 3,
+      boss: true,
+      hint: '¡JEFE! El número cambia y los cristales se encienden y apagan.',
+      ball: { x: 150, y: 300 },
+      target: { x: 1080, y: 576, cycle: [2, 3, 4], every: 1.6 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 150, y: 380, w: 200, h: 24 }, { x: 1080, y: 470, w: 220, h: 24, type: 'cblock', color: 'red' }, { x: 700, y: 640, w: 120, h: 26, type: 'switch', color: 'red' }, { x: 640, y: 300, w: 30, h: 240, type: 'cblock', color: 'blue', off: true }, { x: 420, y: 640, w: 120, h: 26, type: 'switch', color: 'blue' }],
+    },
+
+    // ───────── Mundo 20 · Mundo al revés: gravedad invertida ─────────
+    {
+      name: 'Al revés',
+      bounces: 1,
+      hint: 'En las zonas moradas la gravedad va al revés: la pelota cae hacia arriba.',
+      ball: { x: 160, y: 420 },
+      target: { x: 1060, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, { x: 640, y: 520, w: 40, h: 280 }],
+      flips: [{ x: 420, y: 420, w: 200, h: 200 }],
+    },
+    {
+      name: 'Techo',
+      bounces: 2,
+      ball: { x: 160, y: 420 },
+      target: { x: 1080, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 640, y: 470, w: 40, h: 380 }],
+      flips: [{ x: 420, y: 300, w: 220, h: 300 }],
+    },
+    {
+      name: 'Balancín',
+      bounces: 2,
+      ball: { x: 150, y: 300 },
+      target: { x: 1110, y: 330 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 150, y: 380, w: 200, h: 24 }, { x: 1110, y: 426, w: 240, h: 24 }],
+      hazards: [{ x: 700, y: 680, w: 900, h: 40 }],
+      flips: [{ x: 560, y: 470, w: 200, h: 340 }, { x: 860, y: 230, w: 180, h: 260 }],
+    },
+    {
+      name: 'Remolino',
+      bounces: 3,
+      ball: { x: 150, y: 520 },
+      target: { x: 1110, y: 576 },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 560, y: 300, w: 40, h: 440 }, { x: 860, y: 470, w: 40, h: 380 }],
+      flips: [{ x: 400, y: 300, w: 220, h: 300 }, { x: 710, y: 470, w: 220, h: 300 }],
+    },
+    {
+      name: 'Cielo del revés',
+      bounces: 2,
+      boss: true,
+      hint: '¡JEFE! La copa se mueve bajo un cielo que tira hacia arriba.',
+      ball: { x: 150, y: 420 },
+      target: { x: 1000, y: 576, move: { x: 140, period: 3 } },
+      platforms: [FLOOR, WALL_L, WALL_R, ROOF, { x: 150, y: 516, w: 200, h: 24 }, { x: 680, y: 420, w: 40, h: 480 }],
+      flips: [{ x: 460, y: 260, w: 240, h: 300 }, { x: 900, y: 200, w: 260, h: 200 }],
+    },
   ];
 
   // Un mundo cada 5 niveles: nombre y mecánica que presenta
@@ -1062,6 +1199,9 @@
     { name: 'Volcán', desc: 'Géiseres que entran en erupción' },
     { name: 'Tormenta', desc: 'Imanes que atraen y repelen' },
     { name: 'Castillo', desc: 'Cañones que atrapan y disparan' },
+    { name: 'Dulcelandia', desc: 'Globos que explotan y te lanzan' },
+    { name: 'Cueva de cristal', desc: 'Interruptores que encienden bloques de color' },
+    { name: 'Mundo al revés', desc: 'Zonas donde la gravedad va hacia arriba' },
   ];
 
   LEVELS.forEach((l, i) => {

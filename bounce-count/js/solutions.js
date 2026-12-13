@@ -362,6 +362,66 @@
     "Asedio": {
       "angle": -18,
       "power": 0.716
+    },
+    "Globo": {
+      "angle": -155,
+      "power": 0.68
+    },
+    "Ramillete": {
+      "angle": -153,
+      "power": 0.79
+    },
+    "Pompas": {
+      "angle": 51,
+      "power": 0.98
+    },
+    "Feria": {
+      "angle": -132.5,
+      "power": 0.53
+    },
+    "Pastel gigante": {
+      "angle": -60,
+      "power": 0.83
+    },
+    "Interruptor": {
+      "angle": 18.5,
+      "power": 0.69
+    },
+    "Puente": {
+      "angle": 12.5,
+      "power": 0.83
+    },
+    "Dos colores": {
+      "angle": 23.5,
+      "power": 0.36
+    },
+    "Geoda": {
+      "angle": -111,
+      "power": 0.91
+    },
+    "Corazón de la geoda": {
+      "angle": -170.5,
+      "power": 0.92
+    },
+    "Al revés": {
+      "angle": -24.5,
+      "power": 0.86
+    },
+    "Techo": {
+      "angle": -54.5,
+      "power": 0.62
+    },
+    "Balancín": {
+      "angle": 18.5,
+      "power": 0.5
+    },
+    "Remolino": {
+      "angle": 5,
+      "power": 0.67
+    },
+    "Cielo del revés": {
+      "angle": -34.5,
+      "power": 0.78
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

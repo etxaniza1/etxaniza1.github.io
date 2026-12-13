@@ -26,6 +26,11 @@
  *  - magnets [{x, y, r, force, pol}]: imán que atrae (pol 1) o repele (pol -1) dentro de su radio
  *  - cannons [{x, y, angle, speed, sweep, period, phase}]: atrapa la pelota y la dispara en su
  *    dirección; con sweep (grados) el cañón oscila. No cuenta rebote.
+ *  - balloons [{x, y, r, bob, boost}]: globo que flota; al tocarlo explota y lanza la pelota
+ *    hacia arriba. Un solo uso, no cuenta rebote.
+ *  - plataformas type 'switch' (color): interruptor; cada rebote en él enciende/apaga los
+ *    bloques type 'cblock' del mismo color (off: true = empiezan apagados). Cuenta rebote.
+ *  - flips [{x, y, w, h}]: zona de gravedad invertida (dentro, la pelota cae hacia arriba).
  */
 (function (root) {
   'use strict';
@@ -42,7 +47,7 @@
     MIN_DRAG: 22, // por debajo, el lanzamiento se cancela
     DT: 1 / 240,
     // Pérdida de energía por rebote (coeficiente de restitución) según el tipo de superficie
-    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98, conveyor: 0.62, gate: 0.7, plus: 0.8, minus: 0.8 },
+    RESTITUTION: { normal: 0.72, bouncy: 0.95, soft: 0.42, glass: 0.62, bumper: 0.98, conveyor: 0.62, gate: 0.7, plus: 0.8, minus: 0.8, switch: 0.78, cblock: 0.74 },
     COIN_R: 16,
     BUMPER_KICK: 460, // velocidad mínima de salida de un bumper
     TANGENT_KEEP: 0.9, // velocidad tangencial conservada en cada rebote
@@ -189,6 +194,8 @@
         });
       }
       this.magnets = (level.magnets || []).map((m) => ({ x: m.x, y: m.y, r: m.r || 210, force: m.force || 2600, pol: m.pol === -1 ? -1 : 1, def: m }));
+      this.balloonDefs = level.balloons || [];
+      this.flips = (level.flips || []).map((z) => ({ x0: z.x - z.w / 2, x1: z.x + z.w / 2, y0: z.y - z.h / 2, y1: z.y + z.h / 2, def: z }));
       this.cannons = (level.cannons || []).map((c) => ({
         x: c.x, y: c.y, base: ((c.angle == null ? -45 : c.angle) * Math.PI) / 180, angle: 0, speed: c.speed || 1000,
         sweep: ((c.sweep || 0) * Math.PI) / 180, period: c.period || 2.4, phase: c.phase || 0, def: c, kick: 0,
@@ -230,6 +237,8 @@
       this.required = this.cycle ? this.cycle[0] : this.level.bounces;
       this.coins = this.coinDefs.map((c) => ({ x: c.x, y: c.y, taken: false }));
       this.coinsTaken = 0;
+      this.balloons = this.balloonDefs.map((d, i) => ({ x: d.x, y: d.y, r: d.r || 30, popped: false, def: d, i: i }));
+      this.inFlip = false;
       this.held = null; // cañón que tiene la pelota dentro
       this.cannonLock = null;
       this._timed(0);
@@ -237,6 +246,10 @@
         b.lastTouch = -1;
         b.broken = false;
         b.opened = false;
+        if (b.type === 'cblock') {
+          b.off = !!b.def.off;
+          b.pendingOn = false;
+        }
         placeBody(b, 0);
       }
       this._placeCup(0);
@@ -271,6 +284,8 @@
         f.on = f.cyc < P.on;
       }
       for (const c of this.cannons) c.angle = c.base + (c.sweep ? c.sweep * Math.sin(((2 * Math.PI) / c.period) * t + c.phase) : 0);
+      // Los globos suben y bajan suavemente
+      for (const bl of this.balloons || []) bl.y = bl.def.y + Math.sin(t * 1.6 + bl.i * 1.3) * (bl.def.bob == null ? 14 : bl.def.bob);
     }
 
     /** Número pedido en el instante t (copas con número cambiante) */
@@ -334,7 +349,14 @@
         return;
       }
 
-      b.vy += this.g * dt;
+      // Zonas de gravedad invertida
+      let flip = false;
+      for (const z of this.flips) if (b.x > z.x0 && b.x < z.x1 && b.y > z.y0 && b.y < z.y1) flip = true;
+      if (flip !== this.inFlip) {
+        this.inFlip = flip;
+        if (live) events.push({ type: 'flip', on: flip, x: b.x, y: b.y });
+      }
+      b.vy += (flip ? -this.g : this.g) * dt;
       if (this.drag) {
         const k = Math.max(0, 1 - this.drag * dt);
         b.vx *= k;
@@ -380,6 +402,28 @@
         }
       }
 
+      // Globos: explotan al tocarlos y lanzan la pelota hacia arriba
+      if (live && this.balloons.length) {
+        for (const bl of this.balloons) {
+          if (bl.popped) continue;
+          const rr = R + bl.r * 0.9;
+          if ((b.x - bl.x) * (b.x - bl.x) + (b.y - bl.y) * (b.y - bl.y) < rr * rr) {
+            bl.popped = true;
+            const boost = bl.def.boost || 950;
+            b.vy = Math.min(b.vy * 0.3, 0) - boost;
+            b.vx *= 0.85;
+            events.push({ type: 'pop', x: bl.x, y: bl.y, color: bl.def.color });
+          }
+        }
+      }
+      // Bloques de color que esperan a que la pelota salga para encenderse
+      for (const body of this.bodies) {
+        if (body.pendingOn && !C.circleRect(b.x, b.y, R + 1, body.rect)) {
+          body.pendingOn = false;
+          body.off = false;
+        }
+      }
+
       // Portales
       if (this.portals.length) this._portals(events);
       // Gemas
@@ -400,7 +444,7 @@
       // Dos pasadas para resolver bien las esquinas
       for (let pass = 0; pass < 2; pass++) {
         for (const body of this.bodies) {
-          if (body.broken || body.opened) continue;
+          if (body.broken || body.opened || body.off) continue;
           const hit = body.shape === 'circle' ? C.circleCircle(b.x, b.y, R, body.rect.cx, body.rect.cy, body.radius) : C.circleRect(b.x, b.y, R, body.rect);
           if (!hit) continue;
           touching = true;
@@ -477,6 +521,20 @@
               if (this.bounces > this.maxRequired) this._finish(false, 'too_many', events);
             } else if (impact > 200) {
               events.push({ type: 'tap', x: b.x, y: b.y, speed: impact, kind: body.kind });
+            }
+            // Interruptor: enciende o apaga los bloques de su color
+            if (body.type === 'switch' && isNewContact) {
+              const col = body.def.color || 'red';
+              for (const o of this.bodies) {
+                if (o.type !== 'cblock' || (o.def.color || 'red') !== col) continue;
+                if (o.off || o.pendingOn) {
+                  // Si la pelota está dentro del bloque, se enciende en cuanto salga
+                  if (C.circleRect(b.x, b.y, R + 1, o.rect)) o.pendingOn = true;
+                  else o.off = false;
+                } else o.off = true;
+              }
+              body.pressT = this.t;
+              events.push({ type: 'switch', color: col, x: body.rect.cx, y: body.rect.cy });
             }
             if (body.type === 'glass' && !body.broken) {
               body.broken = true;

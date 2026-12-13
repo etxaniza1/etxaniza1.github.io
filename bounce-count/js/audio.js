@@ -235,6 +235,17 @@
       tone(300, 0.25, { type: 'sine', to: 1200, vol: 0.2 });
       tone(600, 0.2, { type: 'triangle', to: 150, vol: 0.1, delay: 0.08 });
     },
+    pop() {
+      noise(0.12, { from: 3000, to: 600, vol: 0.3 });
+      tone(880, 0.08, { type: 'triangle', to: 1320, vol: 0.12 });
+    },
+    toggle() {
+      tone(520, 0.06, { type: 'square', vol: 0.1 });
+      tone(780, 0.08, { type: 'square', vol: 0.08, delay: 0.06 });
+    },
+    flip(on) {
+      tone(on ? 300 : 600, 0.25, { type: 'sine', to: on ? 700 : 260, vol: 0.12 });
+    },
     cannonIn() {
       tone(180, 0.12, { type: 'square', to: 90, vol: 0.12 });
     },
