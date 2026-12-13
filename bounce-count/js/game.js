@@ -205,6 +205,7 @@
     G.screen = name;
     document.body.classList.toggle('mode-custom', name === 'play' && G.mode === 'custom' && !!(G.custom && G.custom.fromEditor));
     document.body.classList.toggle('mode-puzzle', name === 'play' && G.mode === 'puzzle');
+    document.body.classList.toggle('mode-surv', name === 'play' && G.mode === 'endless');
     G.paused = false;
     G.pending = null;
     Input.cancel();
@@ -270,7 +271,7 @@
 
   function goSettings() {
     setScreen('settings');
-
+    if (UI.paintAimCols) UI.paintAimCols();
   }
 
   // ───────────── Competir (online) ─────────────
@@ -868,6 +869,15 @@
     refreshHud(false);
     refreshGems();
     if (G.mode === 'puzzle') refreshPuzzle();
+  }
+
+  /** Reinicio pedido por el jugador (botón, pausa o tecla R): en supervivencia no se puede */
+  function manualRestart() {
+    if (G.mode === 'endless') {
+      UI.toast('En supervivencia no se puede reiniciar', 1600);
+      return;
+    }
+    restartAttempt();
   }
 
   /** Guarda el mejor intento fallido para enseñarlo como fantasma */
@@ -1853,7 +1863,7 @@
       collection: goCollection,
       menu: goMenu,
       resume: resume,
-      restart: restartAttempt,
+      restart: manualRestart,
       retry: restartAttempt,
       hint: () => {
         restartAttempt();
@@ -1975,7 +1985,7 @@
     });
     document.getElementById('btnRestart').addEventListener('click', () => {
       Audio.click();
-      restartAttempt();
+      manualRestart();
     });
     document.getElementById('btnHint').addEventListener('click', () => {
       Audio.click();
@@ -2001,7 +2011,7 @@
         if (G.paused) resume();
         else pause();
       } else if (e.key === 'r' || e.key === 'R') {
-        restartAttempt();
+        manualRestart();
       }
     });
     // ── Horizontal: pantalla completa y bloqueo de orientación donde se pueda ──

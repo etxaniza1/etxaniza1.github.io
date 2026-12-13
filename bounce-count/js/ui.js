@@ -60,6 +60,36 @@
       bind('setMusic', 'music', (v) => BC.Audio.setMusic(v));
       bind('setAim', 'aim');
       bind('setVibrate', 'vibrate');
+      // Color del indicador de tiro
+      const cols = $('aimCols');
+      const paintCols = () => {
+        const cur = BC.Storage.setting('aimColor') || 'white';
+        cols.innerHTML = '';
+        for (const c of BC.Renderer.AIM_COLORS) {
+          const owned = BC.Renderer.aimOwned(c.id);
+          const b = document.createElement('button');
+          b.className = 'aimcol' + (c.id === cur ? ' on' : '') + (c.id === 'rainbow' ? ' rainbow' : '') + (c.pass ? ' pass' : '') + (owned ? '' : ' locked');
+          if (c.css) b.style.background = c.css;
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', c.id === cur ? 'true' : 'false');
+          b.setAttribute('aria-label', c.name);
+          b.title = c.name;
+          if (c.hex) b.style.background = c.hex;
+          b.addEventListener('click', () => {
+            BC.Audio.click();
+            if (!owned) {
+              const at = BC.Season && BC.Season.tierOf('aim:' + c.id);
+              UI.toast('🎟️ ' + c.name + ': premio del nivel ' + (at ? at.tier : '?') + ' del pase' + (at && at.gold ? ' dorado' : ''), 2200);
+              return;
+            }
+            BC.Storage.setSetting('aimColor', c.id);
+            paintCols();
+          });
+          cols.appendChild(b);
+        }
+      };
+      paintCols();
+      UI.paintAimCols = paintCols;
       const reset = $('btnReset');
       let armed = 0;
       reset.addEventListener('click', () => {
@@ -1349,6 +1379,10 @@
             const sk = BC.Skins.get(r.skin);
             BC.Renderer.drawBallSkin(c, 32, 32, 24, sk, 0, null, true);
             label = 'Bola ' + sk.name;
+          } else if (r.aim) {
+            UI.drawAimThumb(c, r.aim);
+            const ac = BC.Renderer.AIM_COLORS.find((x) => x.id === r.aim);
+            label = '🎯 ' + (ac ? ac.name : r.aim);
           } else {
             const [cat, id] = r.item.split(':');
             UI.drawItemThumb(c, cat, id);
@@ -1379,11 +1413,72 @@
         col.appendChild(cell('g', t));
         track.appendChild(col);
       }
+      // Pase completo: cofres extra cada 100 XP
+      {
+        const col = document.createElement('div');
+        const ready = Se.extraReady();
+        col.className = 'ss-col ss-extra' + (tier >= S.tiers ? ' reached' : '');
+        col.innerHTML = '<span class="ss-n">+</span>';
+        const el = document.createElement('div');
+        el.className = 'ss-cell f ' + (ready ? 'ready' : 'future');
+        el.innerHTML = '<span class="ss-chest">🎁' + (ready ? '<b>×' + ready + '</b>' : '') + '</span><small>Cofre extra · ' + Se.EXTRA_COINS + ' monedas cada 100 XP</small>';
+        el.addEventListener('click', () => {
+          const got = Se.claimExtra();
+          if (got) {
+            BC.Audio.cash();
+            UI.toast('🎁 +' + got + ' monedas', 1800);
+            onChange && onChange();
+            UI.renderSeason(onChange);
+          } else UI.toast(tier >= S.tiers ? 'Sigue ganando XP: cada 100 XP, un cofre' : 'Completa los ' + S.tiers + ' niveles del pase para abrir cofres extra', 2200);
+        });
+        col.appendChild(el);
+        track.appendChild(col);
+      }
+      UI.renderWeekly();
       if (keep) track.scrollLeft = keep;
       else setTimeout(() => {
         const cur = track.children[Math.max(0, tier - 1)];
         if (cur) track.scrollLeft = Math.max(0, cur.offsetLeft - track.clientWidth / 3);
       }, 30);
+    },
+
+    /** Puntos de muestra con un color del indicador */
+    drawAimThumb(c, id) {
+      const prev = BC.Storage.setting('aimColor');
+      const R = BC.Renderer;
+      // Se dibuja con ese color aunque aún no se tenga (solo la muestra)
+      const own = R.aimOwned;
+      R.aimOwned = () => true;
+      BC.Storage.data().settings.aimColor = id;
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const x = 10 + t * 44;
+        const y = 50 - Math.sin(t * Math.PI * 0.9) * 34;
+        c.fillStyle = R.aimRGBA(i * 2, 1);
+        c.strokeStyle = 'rgba(20,10,50,0.5)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(x, y, 6.5 - i * 0.6, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      BC.Storage.data().settings.aimColor = prev;
+      R.aimOwned = own;
+    },
+
+    /** Retos de la semana (pantalla del pase) */
+    renderWeekly() {
+      const box = $('ssWeek');
+      if (!box || !BC.Season) return;
+      const list = BC.Season.weekly();
+      const d = BC.Season.weekDaysLeft();
+      $('ssWeekDays').textContent = 'Cambian en ' + d + (d === 1 ? ' día' : ' días');
+      box.innerHTML = list
+        .map(
+          (w) =>
+            '<div class="ss-wk' + (w.done ? ' done' : '') + '"><span>' + w.text + '</span><i><i style="width:' + Math.round((w.prog / w.n) * 100) + '%"></i></i><small>' + (w.done ? '✓ Hecho' : w.prog + ' / ' + w.n) + ' · +' + w.xp + ' XP</small></div>'
+        )
+        .join('');
     },
 
     hudHeight() {

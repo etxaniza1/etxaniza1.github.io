@@ -7,7 +7,7 @@
   const defaults = () => ({
     unlocked: 1, // nivel más alto desbloqueado
     stars: {}, // { "3": 2, ... } mejores estrellas por nivel
-    settings: { sound: true, music: true, aim: true, vibrate: true },
+    settings: { sound: true, music: true, aim: true, vibrate: true, aimColor: 'white' },
     skin: 'classic',
     seenSkins: ['classic'], // para avisar de bolas nuevas
     tutorialDone: false,

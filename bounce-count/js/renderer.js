@@ -2219,6 +2219,63 @@
     return R.skin || (BC.Skins ? BC.Skins.get('classic') : { core: '#fff3b0', mid: '#ffb627', rim: '#f26a1b', trail: '255,220,120', pattern: 'none' });
   }
 
+  /** Colores del indicador de tiro (Ajustes) */
+  const AIM_COLORS = [
+    { id: 'white', name: 'Blanco', hex: '#ffffff', rgb: [255, 255, 255] },
+    { id: 'yellow', name: 'Amarillo', hex: '#ffd23f', rgb: [255, 210, 63] },
+    { id: 'orange', name: 'Naranja', hex: '#ff9a3d', rgb: [255, 154, 61] },
+    { id: 'red', name: 'Rojo', hex: '#ff5d6c', rgb: [255, 93, 108] },
+    { id: 'pink', name: 'Rosa', hex: '#ff7ac8', rgb: [255, 122, 200] },
+    { id: 'purple', name: 'Morado', hex: '#b98cff', rgb: [185, 140, 255] },
+    { id: 'cyan', name: 'Cian', hex: '#5ce1ff', rgb: [92, 225, 255] },
+    { id: 'green', name: 'Verde', hex: '#3ddc84', rgb: [61, 220, 132] },
+    { id: 'rainbow', name: 'Arcoíris', hex: null, rgb: null },
+    // Exclusivos del pase de temporada
+    { id: 'fire', name: 'Fuego', pass: true, css: 'linear-gradient(135deg,#ff3b2f,#ffb020 60%,#fff07a)', ramp: [[255, 59, 47], [255, 176, 32], [255, 240, 122]] },
+    { id: 'ice', name: 'Hielo', pass: true, css: 'linear-gradient(135deg,#ffffff,#9fe8ff 55%,#3a8bff)', ramp: [[255, 255, 255], [159, 232, 255], [58, 139, 255]] },
+    { id: 'galaxy', name: 'Galaxia', pass: true, css: 'linear-gradient(135deg,#7c3aed,#ff5ec4 50%,#38e1ff)', ramp: [[124, 58, 237], [255, 94, 196], [56, 225, 255]], drift: true },
+    { id: 'neon', name: 'Neón', pass: true, css: 'radial-gradient(circle,#eaff6b,#7dff3a 60%,#1f8a1f)', rgb: [150, 255, 60], flicker: true },
+    { id: 'ghost', name: 'Fantasma', pass: true, css: 'radial-gradient(circle,#ffffff,#d4c6ff 55%,#6b5aa8)', rgb: [220, 205, 255], ghost: true },
+    { id: 'sunset', name: 'Ocaso', pass: true, css: 'linear-gradient(135deg,#ff5e8a,#ff9a3d 55%,#ffe07a)', ramp: [[255, 94, 138], [255, 154, 61], [255, 224, 122]] },
+    { id: 'gold', name: 'Oro', pass: true, css: 'linear-gradient(135deg,#fff3b0,#ffcf3a 45%,#b8860b)', rgb: [255, 207, 58], sparkle: true },
+  ];
+  /** ¿Puede usarse este color? (los del pase hay que ganarlos) */
+  R.aimOwned = (id) => {
+    const c = AIM_COLORS.find((x) => x.id === id);
+    if (!c) return false;
+    return !c.pass || !!(BC.Season && BC.Season.owns('aim:' + id));
+  };
+  R.AIM_COLORS = AIM_COLORS;
+  /** Color del punto i del indicador: 'rgba(r,g,b,a)' */
+  R.aimRGBA = function (i, a) {
+    const id = (BC.Storage && BC.Storage.setting('aimColor')) || 'white';
+    let c = AIM_COLORS.find((x) => x.id === id) || AIM_COLORS[0];
+    if (c.pass && !R.aimOwned(c.id)) c = AIM_COLORS[0];
+    let rgb = c.rgb;
+    if (c.ramp) {
+      // Degradado a lo largo de los puntos
+      const t = c.drift ? (((i * 0.14 + R.time * 0.4) % 2) + 2) % 2 : Math.min(1, i / 12) * 2;
+      const k = t > 1 ? 2 - t : t;
+      const seg = k < 0.5 ? 0 : 1;
+      const u = (k - seg * 0.5) * 2;
+      const A0 = c.ramp[seg];
+      const B0 = c.ramp[seg + 1];
+      rgb = [0, 1, 2].map((j) => Math.round(A0[j] + (B0[j] - A0[j]) * u));
+    } else if (c.flicker) a *= 0.75 + 0.25 * Math.sin(R.time * 23 + i * 1.7);
+    else if (c.ghost) a *= 0.45 + 0.3 * Math.sin(R.time * 3 + i * 0.6);
+    else if (c.sparkle && (Math.floor(R.time * 6) + i) % 4 === 0) rgb = [255, 250, 225];
+    if (!rgb) {
+      // Arcoíris: cada punto con su tono, que además se desplaza poco a poco
+      const h = (((i * 32 + R.time * 90) % 360) + 360) % 360;
+      const f = (n) => {
+        const k = (n + h / 30) % 12;
+        return Math.round(255 * (0.62 - 0.38 * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+      };
+      rgb = [f(0), f(8), f(4)];
+    }
+    return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (+a).toFixed(3) + ')';
+  };
+
   function drawAim(ctx, sim, aim, showGuide) {
     const b = sim.ball;
     const p = aim.power;
@@ -2233,12 +2290,12 @@
     ctx.arc(b.x, b.y, P.BALL_R + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
     ctx.stroke();
     // Porcentaje de potencia
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillStyle = R.aimRGBA(0, 0.95);
     ctx.font = '600 20px Fredoka, system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(Math.round(p * 100) + '%', b.x, b.y - P.BALL_R - 34);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = R.aimRGBA(0, 0.45);
     ctx.lineWidth = 3;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
@@ -2270,7 +2327,7 @@
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(ang);
-        ctx.fillStyle = 'rgba(255,255,255,' + Math.max(0.35, a).toFixed(3) + ')';
+        ctx.fillStyle = R.aimRGBA(i, Math.max(0.35, a));
         ctx.beginPath();
         ctx.moveTo(10, 0);
         ctx.lineTo(-6, -7);
@@ -2281,7 +2338,7 @@
         ctx.restore();
         break;
       }
-      ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+      ctx.fillStyle = R.aimRGBA(i, a);
       ctx.beginPath();
       ctx.arc(x, y, 7 - i * 0.3, 0, Math.PI * 2);
       ctx.fill();

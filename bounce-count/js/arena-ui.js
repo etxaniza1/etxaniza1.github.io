@@ -250,6 +250,8 @@
       coins = 10;
     } else coins = 20;
     if (A.mode === 'online') rec.online = (rec.online || 0) + 1;
+    BC.Economy.track('arena');
+    if (res.win === true) BC.Economy.track('arenaWin');
     BC.Storage.save();
     if (coins && BC.Economy) BC.Economy.add(coins, 'duel');
     if (BC.Season) BC.Season.gain(res.win === true ? 25 : 10);

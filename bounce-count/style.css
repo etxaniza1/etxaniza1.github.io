@@ -1601,3 +1601,49 @@ body[data-screen="arena"] #screen-arena { display: flex; }
 }
 .du-emo { font-style: normal; font-size: 18px; line-height: 1; display: block; animation: duClash 2.2s ease-in-out infinite; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 @media (max-height: 460px) { .du-emo { font-size: 15px; } }
+
+/* Supervivencia: sin reiniciar (cada tiro cuenta) */
+body.mode-surv #btnRestart, body.mode-surv .no-surv { display: none !important; }
+
+/* Ajustes: color del indicador de tiro */
+.aimcol-row { flex-wrap: wrap; gap: 8px; }
+.aimcols { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.aimcol { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); transition: transform 0.12s; }
+.aimcol.rainbow { background: conic-gradient(#ff5d6c, #ffd23f, #3ddc84, #5ce1ff, #b98cff, #ff7ac8, #ff5d6c); }
+.aimcol:hover { transform: scale(1.1); }
+.aimcol.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18); transform: scale(1.12); }
+@media (max-height: 520px) { .aimcol { width: 24px; height: 24px; } }
+
+/* Pase: cofre extra, colores del indicador y retos de la semana */
+.ss-extra .ss-cell { grid-row: 2 / 4; }
+.ss-chest { position: relative; font-size: 30px; line-height: 1; }
+.ss-chest b { position: absolute; right: -14px; top: -6px; font-size: 12px; padding: 1px 5px; border-radius: 8px; background: #ffd23f; color: #3a2200; }
+.ss-weekly { width: min(1100px, 100%); flex: none; margin-top: 10px; }
+.ss-wk-head { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 6px; }
+.ss-wk-head b { font-size: 14px; }
+.ss-wk-head small { font-size: 12px; color: var(--dim); }
+.ss-wk-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ss-wk { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); font-size: 12.5px; font-weight: 600; min-width: 0; }
+.ss-wk span { line-height: 1.2; }
+.ss-wk > i { display: block; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.ss-wk > i > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ff8fc8, #ffd23f); }
+.ss-wk small { font-size: 11px; color: var(--dim); font-weight: 500; }
+.ss-wk.done { border-color: rgba(61, 220, 132, 0.6); background: rgba(61, 220, 132, 0.12); }
+.ss-wk.done small { color: #7dffb2; }
+.aimcol.locked { filter: saturate(0.5) brightness(0.65); position: relative; }
+.aimcol.locked::after { content: "🔒"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; }
+.aimcol.pass:not(.locked)::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 2px rgba(30, 15, 70, 0.8); }
+.aimcol.pass { position: relative; }
+@media (max-height: 520px) {
+  .ss-weekly { margin-top: 6px; }
+  .ss-wk-head { margin-bottom: 4px; }
+  .ss-wk { padding: 5px 8px; gap: 3px; font-size: 11px; }
+  .ss-wk small { font-size: 10px; }
+}
+@media (max-width: 640px) and (orientation: portrait) { .ss-wk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ss-cell small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; flex: none; }
+.ss-cell canvas { flex: none; }
+@media (max-height: 520px) {
+  .ss-cell canvas { width: 34px; height: 34px; }
+  .ss-cell small { font-size: 9.5px; }
+}

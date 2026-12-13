@@ -243,8 +243,12 @@
     <div class="ss-rows"><span>GRATIS</span><span class="gold">DORADO</span></div>
     <div class="ss-track" id="ssTrack"></div>
   </div>
+  <div class="ss-weekly">
+    <div class="ss-wk-head"><b>Retos de la semana</b><small id="ssWeekDays"></small></div>
+    <div class="ss-wk-list" id="ssWeek"></div>
+  </div>
   <div class="ss-foot">
-    <p id="ssHow">Gana XP superando niveles, el desafío diario, puzles, fases de supervivencia y misiones.</p>
+    <p id="ssHow">Gana XP superando niveles, el desafío diario, puzles, supervivencia, duelos de copas, misiones y retos de la semana.</p>
     <button class="btn ss-gold" id="ssGold"></button>
   </div>
 </section>
@@ -410,6 +414,7 @@
     <label class="setting"><span>Efectos de sonido</span><input type="checkbox" id="setSound"><i class="switch"></i></label>
     <label class="setting"><span>Música</span><input type="checkbox" id="setMusic"><i class="switch"></i></label>
     <label class="setting"><span>Guía de apuntado</span><input type="checkbox" id="setAim"><i class="switch"></i></label>
+    <div class="setting aimcol-row"><span>Color del indicador</span><div class="aimcols" id="aimCols" role="radiogroup" aria-label="Color del indicador de tiro"></div></div>
     <label class="setting"><span>Vibración</span><input type="checkbox" id="setVibrate"><i class="switch"></i></label>
     <div class="settings-actions">
       <button class="btn" data-action="tutorial">Ver tutorial</button>
@@ -425,7 +430,7 @@
   <div class="card">
     <h2>Pausa</h2>
     <button class="btn primary" data-action="resume">Continuar</button>
-    <button class="btn" data-action="restart">Reiniciar</button>
+    <button class="btn no-surv" data-action="restart">Reiniciar</button>
     <button class="btn only-custom" data-action="editBack">Volver al editor</button>
     <button class="btn ghost" data-action="menu">Menú</button>
   </div>

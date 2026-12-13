@@ -729,7 +729,7 @@
       if (i === 0) return;
       const k = 1 - i / pts.length;
       ctx.globalAlpha = 0.45 + 0.55 * k;
-      ctx.fillStyle = p.mods.guide ? '#e4d2ff' : '#ffffff';
+      ctx.fillStyle = BC.Renderer.aimRGBA(i, 1);
       ctx.beginPath();
       ctx.arc(x, y, 5 + 5 * k, 0, Math.PI * 2);
       ctx.fill();
@@ -738,7 +738,7 @@
     ctx.globalAlpha = 1;
     // Potencia
     const L = LAUNCH[0];
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeStyle = BC.Renderer.aimRGBA(0, 0.55);
     ctx.lineWidth = 3;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
