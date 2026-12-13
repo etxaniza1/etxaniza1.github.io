@@ -2620,7 +2620,8 @@
     ctx.restore();
     // Manitas del habitante sobre el borde
     if (face && face.creature && BC.Cups) BC.Cups.drawFront(ctx, cup, t, face, cupWorld);
-    // Medallón con el número
+    // Medallón con el número (sin número: sin medallón)
+    if (required == null) return;
     const mx = inn.x;
     const my = y0 + inn.depth * 0.6;
     const mr = Math.min(17, inn.half * 0.4 + 4);
@@ -2895,6 +2896,7 @@
     setCupWorld(w) {
       cupWorld = w || 0;
     },
+    cupStyleId: () => cupStyleId,
     surfaceBelow,
     world: (i) => WORLDS[((i || 0) % WORLDS.length + WORLDS.length) % WORLDS.length],
     dustColor: (world, type) => (type === 'bumper' ? '#fff6b0' : type === 'bouncy' ? '#a6fbff' : type === 'soft' ? '#c79bff' : type === 'glass' ? '#e6f7ff' : type === 'conveyor' ? '#ffc23a' : type === 'plus' ? '#7dffb2' : type === 'minus' ? '#ff9ab0' : type === 'gate' ? '#ffd23f' : WORLDS[world % WORLDS.length].mat.dust),

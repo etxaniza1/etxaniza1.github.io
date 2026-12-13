@@ -2251,13 +2251,16 @@
       const inn = cup.inner;
       const T = BC.Collisions.CUP.WALL;
       const s = (inn.half * 2 + T * 2) / 124;
-      const dt = Math.max(0, Math.min(0.1, t - st.last));
-      st.last = t;
+      // Cada copa puede llevar su propio estado (duelo: dos copas a la vez)
+      const S = face.st || st;
+      const dt = Math.max(0, Math.min(0.1, t - (S.last || 0)));
+      S.last = t;
+      if (S.rise == null) S.rise = 0;
       const target = riseTarget(face, t);
-      st.rise += (target - st.rise) * Math.min(1, dt * (face.mood === 'happy' ? 18 : 7));
+      S.rise += (target - S.rise) * Math.min(1, dt * (face.mood === 'happy' ? 18 : 7));
       // Al entrar la pelota, se agacha un instante como si la atrapara
       const ck = face.catchK || 0;
-      const cy = cup.mouth.y - 19 * s - st.rise * s + Math.sin(ck * Math.PI) * 12 * s;
+      const cy = cup.mouth.y - 19 * s - S.rise * s + Math.sin(ck * Math.PI) * 12 * s;
       ctx.save();
       // El habitante solo asoma por la boca: lo que queda dentro lo tapa el frontal
       // Por encima de la boca puede asomar a lo ancho; por dentro, solo el hueco de la copa

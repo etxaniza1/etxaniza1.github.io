@@ -221,7 +221,10 @@
 
   function goMenu() {
     dropReplay();
+    if (BC.Arena.state) BC.Arena.stop();
     setScreen('menu');
+    BC.ArenaUI.refreshMenu();
+    BC.ArenaUI.announce();
     announceExp();
     expDot();
     refreshMenu();
@@ -1747,6 +1750,9 @@
       if (G.replay && G.replay.record && !G.paused) captureFrame(dt);
     } else if (G.screen === 'editor') {
       BC.Editor.render(dt);
+    } else if (G.screen === 'arena' && BC.Arena.state) {
+      BC.Arena.update(dt);
+      BC.Arena.render(dt);
     } else {
       R.renderScene(dt);
     }
@@ -1773,6 +1779,11 @@
       const bottom = document.getElementById('edPal').offsetHeight + 8;
       R.resize({ top: top, left: 0, right: 0, bottom: bottom });
       BC.Editor.layout();
+      return;
+    }
+    if (G.screen === 'arena') {
+      const top = document.querySelector('.ar-top');
+      BC.Arena.layout(top ? top.offsetHeight + 6 : 60);
       return;
     }
     if (G.screen !== 'play') {
@@ -1814,8 +1825,11 @@
     R.skin = Skins.get(Storage.skin);
     Storage.newSkins(); // las ya desbloqueadas no cuentan como nuevas
     Input.init(R.canvas, {
-      canAim: () => G.screen === 'play' && G.mode !== 'puzzle' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
-      onRelease: onRelease,
+      canAim: () =>
+        G.screen === 'arena'
+          ? BC.Arena.canAim() && !UI.overlayOpen()
+          : G.screen === 'play' && G.mode !== 'puzzle' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
+      onRelease: (vx, vy, power) => (G.screen === 'arena' ? BC.Arena.release(vx, vy, power) : onRelease(vx, vy, power)),
     });
     initPuzzleInput(R.canvas);
     BC.OnlineUI.init({
@@ -1827,6 +1841,7 @@
       startDuel: () => startDuel(),
       showDuel: showDuel,
     });
+    BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
       publishLevel();
@@ -1887,6 +1902,12 @@
       replayPuzzle: () => loadPuzzle(G.pz ? G.pz.n : 1),
       season: goSeason,
       online: goOnline,
+      duel: () => {
+        dropReplay();
+        BC.ArenaUI.goDuel();
+      },
+      chars: () => BC.ArenaUI.goChars(),
+      charsBack: () => BC.ArenaUI.charsBack(),
       like: likeLevel,
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
