@@ -297,9 +297,10 @@
     launch(vx, vy) {
       if (this.state !== 'aim') return false;
       const sp = Math.hypot(vx, vy);
-      if (sp > PHYS.MAX_SPEED) {
-        vx *= PHYS.MAX_SPEED / sp;
-        vy *= PHYS.MAX_SPEED / sp;
+      const maxS = this.level.maxSpeed || PHYS.MAX_SPEED; // el duelo permite tiros más largos
+      if (sp > maxS) {
+        vx *= maxS / sp;
+        vy *= maxS / sp;
       }
       this.ball.vx = vx;
       this.ball.vy = vy;
@@ -576,7 +577,9 @@
       }
 
       // Límites del escenario
-      if (b.x < -R * 2 || b.x > PHYS.W + R * 2 || b.y > PHYS.H + R * 2) {
+      const X0 = this.level.x0 != null ? this.level.x0 : 0; // campo más ancho en el duelo
+      const X1 = this.level.x1 != null ? this.level.x1 : PHYS.W;
+      if (b.x < X0 - R * 2 || b.x > X1 + R * 2 || b.y > PHYS.H + R * 2) {
         this._finish(false, 'out', events);
         return;
       }

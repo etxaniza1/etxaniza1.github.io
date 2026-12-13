@@ -368,6 +368,8 @@
 
   function drawBody(ctx, body) {
     if (body.broken) return;
+    // Cada pieza se ve con su orientación con sentido (hierba arriba, caras activas hacia el centro…)
+    if (BC.Art && BC.Art.viewBody && body.kind !== 'cup' && body.shape !== 'circle' && !body.vis) body = BC.Art.viewBody(body, R.centerX);
     if (BC.Art && body.kind === 'hazard') {
       BC.Art.drawHazard(ctx, body, R.time, R.worldIdx || 0);
       return;
@@ -2513,6 +2515,54 @@
       else if (opts.tutorial) drawTutorial(ctx, sim, opts.tutorial);
     }
 
+    drawFxLayer(ctx, dt);
+    ctx.restore();
+
+    // Viñeta de cámara lenta
+    if (opts.slowmo > 0.01) {
+      const g = ctx.createRadialGradient(R.cw / 2, R.ch / 2, Math.min(R.cw, R.ch) * 0.3, R.cw / 2, R.ch / 2, Math.max(R.cw, R.ch) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(10,5,30,' + (0.45 * opts.slowmo).toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, R.cw, R.ch);
+    }
+
+    // Transición de entrada: un círculo que se abre desde la pelota
+    if (R.trans) {
+      R.trans.t += dt;
+      const k = R.trans.t / 0.6;
+      if (k >= 1) R.trans = null;
+      else {
+        const e = k * k * (3 - 2 * k);
+        const cx = R.ox + R.trans.x * R.scale;
+        const cy = R.oy + R.trans.y * R.scale;
+        const rad = e * Math.hypot(R.cw, R.ch);
+        ctx.fillStyle = '#120c2e';
+        ctx.beginPath();
+        ctx.rect(0, 0, R.cw, R.ch);
+        ctx.arc(cx, cy, Math.max(1, rad), 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+      }
+    }
+
+    // Indicador si la pelota sale por arriba de la pantalla
+    if (sim.state === 'flying' && sim.ball.y < -P.BALL_R) {
+      const px = R.ox + sim.ball.x * R.scale;
+      const py = Math.max(R.oy, 4) + 16;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(px, py - 10);
+      ctx.lineTo(px - 10, py + 6);
+      ctx.lineTo(px + 10, py + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  };
+
+
+  /** Anillos, partículas, esquirlas, números flotantes, confeti y cartel central (en coordenadas de mundo) */
+  function drawFxLayer(ctx, dt) {
+    const f = R.fx;
     // Anillos de impacto
     f.rings = f.rings.filter((r) => (r.t += dt) < 0.45);
     ctx.globalCompositeOperation = 'lighter';
@@ -2629,47 +2679,17 @@
         ctx.restore();
       }
     }
-    ctx.restore();
+  }
 
-    // Viñeta de cámara lenta
-    if (opts.slowmo > 0.01) {
-      const g = ctx.createRadialGradient(R.cw / 2, R.ch / 2, Math.min(R.cw, R.ch) * 0.3, R.cw / 2, R.ch / 2, Math.max(R.cw, R.ch) * 0.75);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(10,5,30,' + (0.45 * opts.slowmo).toFixed(3) + ')');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, R.cw, R.ch);
-    }
-
-    // Transición de entrada: un círculo que se abre desde la pelota
-    if (R.trans) {
-      R.trans.t += dt;
-      const k = R.trans.t / 0.6;
-      if (k >= 1) R.trans = null;
-      else {
-        const e = k * k * (3 - 2 * k);
-        const cx = R.ox + R.trans.x * R.scale;
-        const cy = R.oy + R.trans.y * R.scale;
-        const rad = e * Math.hypot(R.cw, R.ch);
-        ctx.fillStyle = '#120c2e';
-        ctx.beginPath();
-        ctx.rect(0, 0, R.cw, R.ch);
-        ctx.arc(cx, cy, Math.max(1, rad), 0, Math.PI * 2, true);
-        ctx.fill('evenodd');
-      }
-    }
-
-    // Indicador si la pelota sale por arriba de la pantalla
-    if (sim.state === 'flying' && sim.ball.y < -P.BALL_R) {
-      const px = R.ox + sim.ball.x * R.scale;
-      const py = Math.max(R.oy, 4) + 16;
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.beginPath();
-      ctx.moveTo(px, py - 10);
-      ctx.lineTo(px - 10, py + 6);
-      ctx.lineTo(px + 10, py + 6);
-      ctx.closePath();
-      ctx.fill();
-    }
+  /** Piezas de dibujo para otros modos (duelo 1v1) */
+  R.lib = {
+    drawBody: (ctx, b) => drawBody(ctx, b),
+    drawBallSkin: (...a) => drawBallSkin(...a),
+    drawBackground: (ctx, w, menu) => drawBackground(ctx, w, menu),
+    computeJoins: (bodies) => computeJoins(bodies),
+    drawFxLayer: (ctx, dt) => drawFxLayer(ctx, dt),
+    currentSkin: () => currentSkin(),
+    roundRectPath: (...a) => roundRectPath(...a),
   };
 
   /** Escena del menú: solo el paisaje, recorriendo los mundos */

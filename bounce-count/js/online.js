@@ -140,6 +140,9 @@
       await http(FS + '/' + path + '?' + mask + '&currentDocument.exists=true', { method: 'PATCH', headers: await authHeaders(), body: JSON.stringify({ fields: fieldsOf(data) }) })
     );
   }
+  async function delDoc(path) {
+    await http(FS + '/' + path, { method: 'DELETE', headers: await authHeaders() });
+  }
   /** Consulta: parent '' (raíz) o 'daily/2026-12-13'; q = {coll, order, dir, where:[campo, op, valor], limit} */
   async function query(parent, q) {
     const sq = { from: [{ collectionId: q.coll }], limit: q.limit || 50 };
@@ -354,6 +357,9 @@
       return a.concat(b).sort((x, y) => (y.created || 0) - (x.created || 0));
     },
   };
+
+  // Acceso directo para el duelo online en tiempo real (arena-net.js)
+  Online.api = { getDoc: getDoc, setDoc: setDoc, updateDoc: updateDoc, delDoc: delDoc, query: query };
 
   BC.Online = Online;
 })(typeof window !== 'undefined' ? window : globalThis);

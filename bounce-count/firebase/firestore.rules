@@ -57,6 +57,40 @@ service cloud.firestore {
       }
     }
 
+    // Duelo de copas en tiempo real (1v1 online)
+    // Sala: la abre el anfitrión; se une un solo invitado; cualquiera de los dos la cierra una vez
+    match /arena/{id} {
+      allow read: if true;
+      allow create: if signed() && data().host == request.auth.uid && okName(data().hostName)
+        && data().status == 'open' && data().guest == null
+        && data().keys().hasOnly(['host', 'hostName', 'hostChar', 'guest', 'guestName', 'guestChar', 'status', 'layout', 'world', 'created', 'ping']);
+      allow update: if signed() && (
+        // El anfitrión da señales de vida mientras espera
+        (request.auth.uid == resource.data.host && resource.data.status == 'open'
+          && data().diff(resource.data).affectedKeys().hasOnly(['ping']))
+        // Se une un invitado (solo si la sala sigue libre)
+        || (resource.data.status == 'open' && resource.data.guest == null && request.auth.uid != resource.data.host
+          && data().guest == request.auth.uid && okName(data().guestName) && data().status == 'play'
+          && data().diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName', 'guestChar', 'status', 'start']))
+        // Fin del duelo: lo declara uno de los dos, una sola vez
+        || ((request.auth.uid == resource.data.host || request.auth.uid == resource.data.guest)
+          && resource.data.status == 'play' && data().status == 'done'
+          && (data().winner == resource.data.host || data().winner == resource.data.guest || data().winner == 'draw')
+          && data().diff(resource.data).affectedKeys().hasOnly(['status', 'winner', 'reason', 'end']))
+      );
+      allow delete: if signed() && request.auth.uid == resource.data.host && resource.data.status == 'open';
+
+      // Lo de cada jugador: sus tiros, su vida y su latido. Solo lo escribe él
+      match /p/{uid} {
+        allow read: if true;
+        allow write: if me(uid)
+          && (get(/databases/$(database)/documents/arena/$(id)).data.host == uid || get(/databases/$(database)/documents/arena/$(id)).data.guest == uid)
+          && data().keys().hasOnly(['shots', 'hp', 'ping', 'char'])
+          && data().shots is list && data().shots.size() <= 120
+          && data().hp is number && data().hp >= 0 && data().hp <= 200;
+      }
+    }
+
     // Duelos: el anfitrión los crea; el rival responde una sola vez
     match /duels/{id} {
       allow read: if true;

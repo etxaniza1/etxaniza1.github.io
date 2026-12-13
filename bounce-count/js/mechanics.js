@@ -304,6 +304,7 @@
     // Dirección de disparo
     ctx.save();
     ctx.rotate(a);
+    if (Math.cos(a) < -0.01) ctx.scale(1, -1); // apuntando a la izquierda: el brillo sigue arriba
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 3;
     ctx.setLineDash([3, 10]);
