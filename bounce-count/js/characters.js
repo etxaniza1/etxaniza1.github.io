@@ -16,14 +16,14 @@
    *  gravity × (sus bolas), combo (+daño por acierto seguido), shield (golpes a mitad),
    *  crit × (4+ rebotes), regen (vida/s), rescue (cura una vez al bajar de 30),
    *  bolt (cada 4º acierto daño extra), armor (daño recibido ×), perBounce (+% por rebote),
-   *  twin (cada 3er tiro, dos bolas), guide × (guía de tiro más larga)
+   *  charge (cada 3er tiro, daño doble), guide × (guía de tiro más larga)
    */
   const LIST = [
     { id: 'bunny', world: 0, name: 'Coni', kind: 'Conejita', col: '#ffb3c1', ab: 'Patas rápidas', desc: 'Recarga un 30 % más rápido.', mods: { reload: 0.7 } },
     { id: 'snake', world: 1, name: 'Sisi', kind: 'Serpiente', col: '#7bd36a', ab: 'Veneno', desc: 'Cada acierto envenena: 3 de daño por segundo durante 4 s.', mods: { poison: { dps: 3, dur: 4 } } },
     { id: 'turtle', world: 2, name: 'Tortu', kind: 'Tortuga', col: '#8cd18a', ab: 'Caparazón', desc: 'Empieza con 140 de vida.', mods: { hp: 140 } },
     { id: 'raccoon', world: 3, name: 'Rapi', kind: 'Mapache', col: '#9aa0b4', ab: 'Ladronzuelo', desc: 'Recupera la mitad del daño que hace.', mods: { lifesteal: 0.5 } },
-    { id: 'robot', world: 4, name: 'Robi', kind: 'Robot', col: '#9fb4d0', ab: 'Doble cañón', desc: 'Cada tercer tiro lanza dos bolas.', mods: { twin: 3 } },
+    { id: 'robot', world: 4, name: 'Robi', kind: 'Robot', col: '#9fb4d0', ab: 'Supercarga', desc: 'Cada tercer tiro hace el doble de daño.', mods: { charge: 3 } },
     { id: 'penguin', world: 5, name: 'Nevi', kind: 'Pingüino', col: '#7ec8ff', ab: 'Escarcha', desc: 'Cada acierto congela la recarga del rival 2 s.', mods: { freeze: 2 } },
     { id: 'alien', world: 6, name: 'Zorg', kind: 'Alien', col: '#7be05a', ab: 'Rayo tractor', desc: 'Sus bolas se curvan hacia la copa al acercarse.', mods: { homing: 1 } },
     { id: 'frog', world: 7, name: 'Rita', kind: 'Rana', col: '#3eb04c', ab: 'Lengüetazo', desc: 'Los tiros directos (sin rebote) hacen el triple de daño.', mods: { direct: 3 } },
@@ -97,7 +97,7 @@
     bars(id) {
       const s = Chars.stats(id);
       const m = s.mods;
-      const atk = Math.min(1, 0.45 * s.dmg * (m.crit ? 1.15 : 1) * (m.perBounce ? 1.2 : 1) * (m.direct ? 1.1 : 1) * (m.combo ? 1.1 : 1) * (m.bolt ? 1.1 : 1) * (m.twin ? 1.2 : 1));
+      const atk = Math.min(1, 0.45 * s.dmg * (m.crit ? 1.15 : 1) * (m.perBounce ? 1.2 : 1) * (m.direct ? 1.1 : 1) * (m.combo ? 1.1 : 1) * (m.bolt ? 1.1 : 1) * (m.charge ? 1.2 : 1));
       const def = Math.min(1, 0.45 * (s.hp / 100) * (m.armor ? 1.3 : 1) * (m.shield ? 1.15 : 1) * (m.regen ? 1.15 : 1) * (m.rescue ? 1.15 : 1) * (m.lifesteal ? 1.15 : 1));
       const spd = Math.min(1, 0.5 * (1.5 / s.reload) * (m.freeze ? 1.1 : 1));
       return { atk: atk, def: def, spd: spd };

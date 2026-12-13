@@ -225,20 +225,21 @@
     }
     p.cd = p.st.reload;
     p.shots++;
-    const list = [[vx, vy]];
-    if (p.mods.twin && p.shots % p.mods.twin === 0) {
-      // Doble cañón: dos bolas un poco abiertas
-      const a = Math.atan2(vy, vx);
-      const s = Math.hypot(vx, vy);
-      list.length = 0;
-      list.push([Math.cos(a - 0.06) * s, Math.sin(a - 0.06) * s], [Math.cos(a + 0.06) * s * 0.97, Math.sin(a + 0.06) * s * 0.97]);
+    // Un tiro nuevo hace desaparecer las bolas anteriores de ese jugador que siguen botando
+    // Solo una bola por jugador en el campo: la anterior desaparece
+    for (const b of A.balls) {
+      if (b.side !== side) continue;
+      // Online: si según su resultado ya habría entrado, el golpe cuenta igual que en el otro aparato
+      if (!b.done && b.res && A.t >= b.t0 + b.res.land) ballFinished(b, b.res.hit ? b.res.b : null);
+      popBall(b);
     }
+    const list = [[vx, vy]];
     const lv = shotLevel(side, A.layout, A.world, p.mods);
     const out = [];
     for (const [x, y] of list) {
       const sim = newShotSim(lv);
       sim.launch(x, y);
-      const ball = { side: side, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0 };
+      const ball = { side: side, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, t0: A.t, charged: !!(p.mods.charge && p.shots % p.mods.charge === 0) };
       if (A.mode === 'online' && side === 0) ball.res = predict(lv, x, y, side, p.mods);
       A.balls.push(ball);
       out.push({ vx: x, vy: y, res: ball.res });
@@ -254,9 +255,35 @@
     const lv = shotLevel(1, A.layout, A.world, p.mods);
     const sim = newShotSim(lv);
     sim.launch(-s.vx, s.vy);
+    const t = s.t == null ? A.t : s.t; // hora del tiro en el reloj del rival
+    // Sus bolas anteriores: si ya habrían llegado antes de este tiro, cuentan; si no, desaparecen
+    for (const b of A.balls) {
+      if (b.side !== 1) continue;
+      if (!b.done && b.remote && t >= b.t0 + b.res.land) ballFinished(b, null);
+      popBall(b);
+    }
     p.cd = p.st.reload;
     p.shots++;
-    A.balls.push({ side: 1, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, res: s.res || { hit: false, b: 0, land: 9 }, remote: true });
+    A.balls.push({ side: 1, sim: sim, trail: [], done: false, doneT: 0, hit: false, id: ++A.seq, spin: 0, t0: t, res: s.res || { hit: false, b: 0, land: 9 }, remote: true, charged: !!(p.mods.charge && p.shots % p.mods.charge === 0) });
+  }
+
+  /** Bola que desaparece con un «puf» (no cuenta ni como acierto ni como fallo) */
+  function popBall(b) {
+    if (b.popped) return;
+    const was = b.done;
+    b.done = true;
+    b.popped = true;
+    b.sim.state = 'done';
+    if (was) return; // ya había terminado: se quita sin efecto
+    const x = b.sim.ball.x;
+    const y = b.sim.ball.y;
+    const f = BC.Renderer.fx;
+    f.rings.push({ x: x, y: y, t: 0, col: b.side === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(255,120,140,0.9)' });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const sp = 120 + Math.random() * 120;
+      f.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 0.35, t: 0, col: i % 2 ? '#ffffff' : b.side === 0 ? '#ffd27a' : '#ff8aa0', r: 3, add: true });
+    }
   }
 
   function ballFinished(ball, hitB) {
@@ -266,19 +293,23 @@
     const def = A.P[1 - ball.side];
     // En el online, los tiros del rival se resuelven con su resultado (el suyo manda)
     if (ball.remote) {
-      if (ball.res.hit) onHit(att, def, ball.res.b);
+      if (ball.res.hit) onHit(att, def, ball.res.b, ball.charged);
       else att.streak = 0;
       return;
     }
-    if (hitB != null) onHit(att, def, hitB);
+    if (hitB != null) onHit(att, def, hitB, ball.charged);
     else att.streak = 0;
   }
 
-  function onHit(att, def, b) {
+  function onHit(att, def, b, charged) {
     if (A.phase !== 'play') return;
     const m = att.mods;
     let d = baseDamage(b) * att.st.dmg;
     const tags = [];
+    if (charged) {
+      d *= 2;
+      tags.push('¡Supercarga!');
+    }
     if (b === 0 && m.direct) {
       d *= m.direct;
       tags.push('¡Lengüetazo!');
@@ -485,7 +516,7 @@
         if (ball.trail.length > 14) ball.trail.shift();
       } else if (ball.trail.length) ball.trail.shift();
     }
-    A.balls = A.balls.filter((b) => b.doneT < (b.hit ? 0.5 : 0.35));
+    A.balls = A.balls.filter((b) => !b.popped && b.doneT < (b.hit ? 0.5 : 0.35));
     if (A.net) A.net.tick(dt, A);
     // Fin
     if (A.phase === 'play') {
@@ -646,6 +677,20 @@
     ctx.arc(L.x, L.y, P.BALL_R + 10, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
     ctx.stroke();
     ctx.restore();
+    // Con su bola todavía en el campo no se ve otra: solo el aro (al tirar, la vieja desaparece)
+    const onField = A.balls.some((b) => b.side === p.side && !b.popped);
+    if (onField) {
+      if (ready) {
+        ctx.save();
+        ctx.globalAlpha = 0.5 + 0.4 * Math.sin(R.time * 6);
+        ctx.fillStyle = 'rgba(125,255,178,0.35)';
+        ctx.beginPath();
+        ctx.arc(L.x, L.y, P.BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
     if (ready) {
       const bob = aiming ? 0 : Math.sin(R.time * 4 + p.side) * 3;
       R.lib.drawBallSkin(ctx, L.x, L.y + bob, P.BALL_R, skin, 0, null, true);
@@ -752,6 +797,14 @@
       const b = ball.sim.ball;
       ctx.globalAlpha = ball.done && !ball.hit ? Math.max(0, 1 - ball.doneT / 0.35) : 1;
       R.lib.drawBallSkin(ctx, b.x, b.y, P.BALL_R, skin, ball.spin, null, true);
+      // Supercarga de Robi: aro dorado
+      if (ball.charged && !ball.done) {
+        ctx.strokeStyle = 'rgba(255,214,60,' + (0.6 + 0.4 * Math.sin(R.time * 20)).toFixed(2) + ')';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, P.BALL_R + 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       // Marca del rival: aro rojo
       if (ball.side === 1) {
         ctx.strokeStyle = 'rgba(255,80,110,0.85)';
