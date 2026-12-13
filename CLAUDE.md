@@ -38,17 +38,17 @@ Party game 3D estilo Brawl Stars + Mario Party contra bots: circuito de 40 casil
 En la nube no se puede levantar un servidor local, pero Playwright sí puede cargar el juego desde disco:
 
 ```
-node .claude/tools/captura.js "$(pwd)" "parchis-chaos/index.html?auto=1&nointro=1" /tmp/tablero.png m 25000
+node .claude/tools/captura.js "$(pwd)" "parchis-chaos/index.html?auto=1&nointro=1" /tmp/tablero.png g86 25000
 ```
 
-- `m` = móvil horizontal 844×390 táctil. Mira siempre la captura antes de dar algo por bueno.
+- `g86` = el móvil de aritz (Motorola Moto G86: 6,67", 2712×1220, Dimensity 7300 con GPU Mali-G615 MC2), en horizontal unos 986×443 px de CSS a pantalla completa (unos 986×390 con la barra del navegador). `m` = móvil pequeño 844×390. Mira siempre la captura antes de dar algo por bueno.
 - Parámetros útiles: `?auto=1` (juega solo), `&nointro=1`, `&bots=all`, `&test=duel|ffa|race|hundir|dados|bomba|corona|coches|callejera`, `&bd=skip`, `&speed=3`, `?q=fast|hd`.
 - El FPS que imprime es de render por software: sirve para comparar, no como FPS real de móvil.
 
 ### Lista de calidad antes de enseñar un cambio
 
 - [ ] Sin errores nuevos en consola (los avisos de "GPU stall" y de AudioContext sin gesto son normales).
-- [ ] En 844×390 nada se pisa ni se corta; la UI no tapa más de un cuarto de la escena.
+- [ ] En `g86` y en `m` (844×390) nada se pisa ni se corta; la UI no tapa más de un cuarto de la escena.
 - [ ] Botones táctiles de 44 px o más, como mucho 3 grandes a la vez.
 - [ ] Cada acción del jugador tiene respuesta: sonido, animación o partícula.
 - [ ] Sigue `ARTE.md` (paleta, contorno, tamaño y polígonos).
