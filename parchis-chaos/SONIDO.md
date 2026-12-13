@@ -37,7 +37,7 @@ Hoy todo el sonido está sintetizado en `js/audio.js` (pitidos de WebAudio y 2 c
 | `assets/sfx/cofre.mp3` | `box` | Tal cual |
 | `assets/sfx/voz_bienvenida.mp3` | `voice('bienvenida')` al pulsar JUGAR | Voz "Jota" (ElevenLabs, eleven_v4); baja la música mientras habla |
 
-Para añadir uno: copiar el MP3 a `assets/sfx/`, añadirlo a `SAMPLES` (efectos) o `VOICES` (frases) en `js/audio.js`. Los audios se normalizan con ffmpeg (`loudnorm=I=-16:TP=-2`, mono, 96 kbps, silencios recortados).
+Se reproducen con **Howler.js** (`vendor/howler.core.min.js`), que comparte su AudioContext con el sonido sintetizado y lo desbloquea en el móvil (`autoSuspend` apagado para que no calle la música). Para añadir uno: copiar el MP3 a `assets/sfx/`, añadirlo a `SAMPLES` (efectos) o `VOICES` (frases) en `js/audio.js`. Los audios se normalizan con ffmpeg (`loudnorm=I=-16:TP=-2`, mono, 96 kbps, silencios recortados).
 
 ## Reglas técnicas
 

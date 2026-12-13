@@ -26,6 +26,7 @@ Juguete cartoon de colores saturados en una isla de día, como Brawl Stars: form
 - Luz: hemisférica blanca/verde + sol cálido `#fff3dc`. Sin bloom (se quitó: tironeaba y ensuciaba).
 - El escenario no compite con los personajes: rocas, muros y suelos con colores planos y algo de detalle, nunca gris liso.
 - Lo que brilla (lava, plasma, runas) es una pieza sólida con color emisivo, no partículas sueltas por todas partes.
+- Partículas (`js/particles.js`, three.quarks): monedas cartoon con contorno, bola de fuego opaca amarillo→naranja→rojo, humo lila claro, polvo crema y llamas. Atlas 2x2 dibujado en canvas, 2 materiales, +1 llamada de dibujo. En calidad baja salen la mitad.
 
 ## Presupuesto por modelo (móvil)
 

@@ -1,18 +1,19 @@
-// Sonido sintetizado con WebAudio (sin archivos): efectos y música en bucle
+// Sonido: audios grabados (ElevenLabs) con Howler.js (vendor/howler.core.min.js) y, de respaldo,
+// efectos y música sintetizados con WebAudio. Todo va por el mismo AudioContext (el de Howler).
 let ctx = null, master = null, sfxBus = null, musBus = null, noiseBuf = null;
 let muted = false;
 try { muted = localStorage.getItem('parchisMute') === '1'; } catch (e) {}
 
 function init() {
   if (ctx) return ctx;
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  ctx = new AC();
+  const H = window.Howler;
+  if (H) { H.autoSuspend = false; loadSamples(); ctx = H.ctx; }   // Howler monta su AudioContext al crear los Howl y lo desbloquea en el móvil; autoSuspend apagado para que no calle la música sintetizada
+  if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ctx = new AC(); }
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   master.connect(comp); comp.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
   musBus = ctx.createGain(); musBus.gain.value = 0.32; musBus.connect(master);
-  loadSamples();
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return ctx;
@@ -25,6 +26,7 @@ export function unlockAudio() {
 export function isMuted() { return muted; }
 export function setMuted(m) {
   muted = m; try { localStorage.setItem('parchisMute', m ? '1' : '0'); } catch (e) {}
+  if (window.Howler) window.Howler.mute(m);
   if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05);
 }
 
@@ -54,28 +56,26 @@ const SAMPLES = {
   box: { file: 'cofre', vol: 0.75, rate: [1, 1] },
 };
 const VOICES = { bienvenida: 'voz_bienvenida' };
-const buffers = {};
+const howls = {};   // archivo -> Howl (solo cuenta cuando ya ha cargado)
 function loadSamples() {
   const files = new Set([...Object.values(SAMPLES).map(s => s.file), ...Object.values(VOICES)]);
-  for (const f of files) fetch(`assets/sfx/${f}.mp3?v=${window.__APP_V || 1}`)
-    .then(r => r.ok ? r.arrayBuffer() : Promise.reject())
-    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej)))
-    .then(buf => { buffers[f] = buf; }).catch(() => {});
+  for (const f of files) {
+    const h = new window.Howl({ src: [`assets/sfx/${f}.mp3?v=${window.__APP_V || 1}`], format: ['mp3'], preload: true, mute: muted });
+    h.once('load', () => { howls[f] = h; });
+  }
 }
-function playBuffer(buf, t, { vol = 1, rate = 1, bus = sfxBus } = {}) {
-  const s = ctx.createBufferSource(), g = ctx.createGain();
-  s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol;
-  s.connect(g); g.connect(bus); s.start(t);
-  return s;
+function playHowl(h, { vol = 1, rate = 1 } = {}) {
+  const id = h.play(); h.volume(Math.min(1, vol * 0.8), id); h.rate(rate, id);   // 0,8 = mismo nivel que el bus de efectos
+  return id;
 }
 // voz del presentador; baja la música mientras habla
 export function voice(name) {
   if (!ctx || muted || ctx.state !== 'running') return;
-  const buf = buffers[VOICES[name]]; if (!buf) return;
-  const t = ctx.currentTime + 0.05;
-  playBuffer(buf, t, { vol: 1.2 });
+  const h = howls[VOICES[name]]; if (!h) return;
+  playHowl(h, { vol: 1.2 });
+  const t = ctx.currentTime;
   musBus.gain.setTargetAtTime(0.1, t, 0.08);
-  musBus.gain.setTargetAtTime(0.32, t + buf.duration, 0.3);
+  musBus.gain.setTargetAtTime(0.32, t + h.duration(), 0.3);
 }
 
 const last = {};
@@ -118,9 +118,9 @@ export function sfx(name, minGap = 0.03) {
   if (last[name] && now - last[name] < minGap) return;
   last[name] = now;
   try {
-    const S = SAMPLES[name], buf = S && buffers[S.file];
-    if (buf) {
-      playBuffer(buf, now + 0.005, { vol: S.vol, rate: S.rate[0] + Math.random() * (S.rate[1] - S.rate[0]) });
+    const S = SAMPLES[name], h = S && howls[S.file];
+    if (h) {
+      playHowl(h, { vol: S.vol, rate: S.rate[0] + Math.random() * (S.rate[1] - S.rate[0]) });
       if (S.synth) tone(now + 0.005, { f: 120, f2: 30, dur: 0.35, vol: 0.6 });   // refuerzo grave
       return;
     }

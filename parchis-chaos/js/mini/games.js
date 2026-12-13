@@ -258,7 +258,7 @@ export const BOMBA = {
     if (ctx.passCd <= 0) for (const o of ctx.alive()) if (o !== h && Math.hypot(o.x - h.x, o.z - h.z) < 1.0 && !(o === ctx.lastFrom && ctx.passCd > -0.4)) { this.give(ctx, o, h); break; }
     if (ctx.fuse <= 0) {
       // ¡BUM!
-      sfx('boom'); ctx.world.punch(1.4); ctx.world.hitStop = 0.12;
+      sfx('boom'); ctx.world.punch(1.4); ctx.world.hitStop = 0.12; ctx.world.particles.explosion(V(h.x, 1, h.z), 1.4);
       ctx.world.fx.burst(V(h.x, 1, h.z), 0xff6a00, 60, 11, 0.2); ctx.world.fx.burst(V(h.x, 1, h.z), 0x333333, 30, 6, 0.25); ctx.world.fx.ring(V(h.x, 0.1, h.z), 0xffaa00, 5);
       ctx.banner(`¡BUM! ${h.cls.name} sale volando`, 1200);
       const [dx, dz] = toward({ x: STAGE.x, z: STAGE.z }, h.x + 0.01, h.z);

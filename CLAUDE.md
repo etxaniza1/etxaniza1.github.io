@@ -8,7 +8,7 @@ Repo de juegos de navegador de aritz, publicado con GitHub Pages. Cada juego viv
 - Todo va por PR. Commits en español con el estilo `NOMBRE update N: qué cambia`.
 - **No se mergea nada sin el "Si" de aritz.**
 - **No se gastan créditos de Tripo ni de ElevenLabs sin su permiso** en ese hilo.
-- JavaScript de módulos sin build: nada de npm, Vite ni TypeScript en los juegos. Three.js está en `vendor/` de cada juego (r187 en Parchís Arena) con un importmap en `index.html`.
+- JavaScript de módulos sin build: nada de npm, Vite ni TypeScript en los juegos. Three.js está en `vendor/` de cada juego (r187 en Parchís Arena) con un importmap en `index.html`. En Parchís Arena también están en `vendor/` three.quarks 0.18 (partículas, por el importmap) y Howler.js 2.2.4 (audio, `<script>` global).
 - Al cambiar JS o CSS, sube el `?v=` de `index.html` (`__APP_V`, `style.css?v=`, `main.js?v=`) para que los móviles no usen la versión vieja.
 
 ## Parchís Arena (`parchis-chaos/`)
@@ -30,7 +30,8 @@ Party game 3D estilo Brawl Stars + Mario Party contra bots: circuito de 40 casil
 | `js/chars.js`, `js/mago.js`, `js/rig.js` | Personajes GLB, esqueletos y animaciones |
 | `js/vehicles.js` | Vehículos (GLB por piezas y hechos en código) |
 | `js/world.js` | Render, calidad automática, cielo, mar |
-| `js/audio.js` | Sonido (ahora sintetizado con WebAudio) |
+| `js/audio.js` | Sonido: audios de `assets/sfx/` con Howler.js y, de respaldo, sintetizado con WebAudio |
+| `js/fx.js`, `js/particles.js` | Chispas simples (fx) y partículas con three.quarks: `world.particles.coins/explosion/dust/fire(pos)` |
 | `js/profile.js`, `js/meta.js` | Colección, trofeos y misiones (localStorage) |
 
 ### Probar sin servidor
