@@ -2242,6 +2242,11 @@
   const Cups = {
     WORLD_CUPS,
     CREATURES,
+    LOWER,
+    PAWS,
+    zzz,
+    /** Postura de los brazos que toca ahora (happy = arriba, sad/sleepy = recogidos) */
+    armMood: () => curMood,
     of: (w) => WORLD_CUPS[((w || 0) % WORLD_CUPS.length + WORLD_CUPS.length) % WORLD_CUPS.length],
     /** Habitante detrás del frontal de la copa (se dibuja antes de la pelota) */
     drawCreature(ctx, cup, t, face, world) {
