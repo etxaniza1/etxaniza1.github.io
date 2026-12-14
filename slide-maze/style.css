@@ -68,3 +68,10 @@ html,body{position:fixed;inset:0;overflow:hidden;background:#0b0820;color:#fff;f
 .stats div{background:rgba(255,255,255,.08);border-radius:14px;padding:8px 14px;min-width:90px}
 .stats b{display:block;font-size:22px}.stats small{opacity:.7;font-size:12px}
 .bigIcon{font-size:56px}
+.bar{position:relative;height:8px;margin:5px auto 0;width:min(52vw,220px);border-radius:6px;background:rgba(255,255,255,.15);overflow:visible}
+#hBar{height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#7dfcff,#ffd23f);transition:width .2s}
+#hFlag{position:absolute;right:-14px;top:-7px;font-size:14px}
+.lbar{height:12px;width:min(70vw,260px);border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
+#loseBar{height:100%;width:0;background:linear-gradient(90deg,#ff4f8b,#ffd23f)}
+.starList{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700}
+.starList div{opacity:.45}.starList div.ok{opacity:1;color:#ffd23f}

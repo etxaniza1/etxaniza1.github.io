@@ -17,7 +17,8 @@
     <button class="icon" id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
     <div class="hmid">
       <div id="hLevel">Nivel 1</div>
-      <div class="hrow"><span id="hGems" class="pill gem">◆ 0/5</span><span id="hKey" class="pill key hidden">🔑</span><span id="hTime" class="pill">0.0s</span></div>
+      <div class="bar"><div id="hBar"></div><span id="hFlag">🏁</span></div>
+      <div class="hrow"><span id="hGems" class="pill gem">◆ 0/0</span><span id="hPct" class="pill">0%</span></div>
     </div>
     <button class="icon" id="bMute" aria-label="Sonido"></button>
   </div>
@@ -29,40 +30,35 @@
 
   <div id="banner" class="hidden">
     <div class="bnum" id="bnNum">NIVEL 1</div>
-    <div class="bname" id="bnName">Jardín Neón</div>
+    <div class="bname" id="bnName"></div>
     <div class="bmech" id="bnMech"></div>
     <div class="bdesc" id="bnDesc"></div>
     <div class="bgo" id="bnGo">Desliza para empezar</div>
   </div>
-
   <div id="toast" class="hidden"></div>
 
-  <!-- MENÚ -->
   <section class="screen" id="sMenu">
     <div class="logo"><span class="l1">SLIDE</span><span class="l2">MAZE</span></div>
-    <p class="tag">Una serpiente. Un laberinto. Cero roces.</p>
+    <p class="tag">El camino aparece mientras avanzas. ¡No toques las paredes!</p>
     <button class="btn big" id="mPlay">JUGAR</button>
     <button class="btn" id="mChars">Personajes</button>
     <button class="btn ghost" id="mMute">Sonido: sí</button>
     <p class="foot" id="mStars">★ 0 / 15</p>
   </section>
 
-  <!-- PERSONAJES -->
   <section class="screen hidden" id="sChars">
-    <h2>Elige tu serpiente</h2>
+    <h2>Elige tu cubo</h2>
     <div class="cards" id="cards"></div>
     <button class="btn big" id="cGo">¡Vamos!</button>
     <button class="btn ghost" id="cBack">Volver</button>
   </section>
 
-  <!-- NIVELES -->
   <section class="screen hidden" id="sLevels">
     <h2>Niveles</h2>
     <div class="levels" id="levels"></div>
     <button class="btn ghost" id="lBack">Cambiar personaje</button>
   </section>
 
-  <!-- PAUSA -->
   <section class="screen hidden dim" id="sPause">
     <h2>Pausa</h2>
     <button class="btn big" id="pResume">Continuar</button>
@@ -70,36 +66,34 @@
     <button class="btn ghost" id="pExit">Salir a niveles</button>
   </section>
 
-  <!-- PERDER -->
   <section class="screen hidden dim" id="sLose">
     <div class="bigIcon">💥</div>
-    <h2 id="loseTitle">¡Pared!</h2>
-    <p id="loseText">Te has estampado contra un muro.</p>
+    <h2 id="loseTitle">¡Chocaste!</h2>
+    <p id="loseText"></p>
+    <div class="lbar"><div id="loseBar"></div></div>
     <p class="small" id="loseProg"></p>
     <button class="btn big" id="lsRetry">Reintentar</button>
     <button class="btn ghost" id="lsExit">Niveles</button>
   </section>
 
-  <!-- GANAR NIVEL -->
   <section class="screen hidden dim" id="sWin">
-    <h2>¡Nivel superado!</h2>
+    <h2>¡Meta alcanzada!</h2>
     <div class="stars" id="wStars"><span>★</span><span>★</span><span>★</span></div>
+    <div class="starList" id="wList"></div>
     <div class="stats">
       <div><b id="wScore">0</b><small>puntos</small></div>
       <div><b id="wTime">0s</b><small>tiempo</small></div>
       <div><b id="wBest">0</b><small>récord</small></div>
     </div>
-    <p class="small" id="wTip"></p>
     <button class="btn big" id="wNext">Siguiente nivel</button>
     <button class="btn" id="wRetry">Repetir</button>
     <button class="btn ghost" id="wExit">Niveles</button>
   </section>
 
-  <!-- FINAL -->
   <section class="screen hidden dim" id="sEnd">
     <div class="bigIcon">🏆</div>
     <h2>¡Has dominado Slide Maze!</h2>
-    <p>Has superado los 5 laberintos sin tocar una sola pared... al final.</p>
+    <p>Has recorrido los 5 caminos invisibles sin rozar una sola pared.</p>
     <div class="stars" id="eStars"></div>
     <p class="small" id="eText"></p>
     <button class="btn big" id="eMenu">Menú principal</button>
