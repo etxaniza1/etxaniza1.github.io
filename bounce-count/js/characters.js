@@ -495,7 +495,7 @@
      * Retrato: el habitante asomado a la copa de su mundo.
      * ctx en px; (cx, by) = centro abajo; size = ancho de la copa en px.
      */
-    drawPortrait(ctx, id, cx, by, size, t, mood, st, accOverride) {
+    drawPortrait(ctx, id, cx, by, size, t, mood, st, accOverride, look) {
       const c = Chars.get(id);
       const k = size / 124;
       const cup = BC.Collisions.cupGeometry({ x: 0, y: 0 });
@@ -505,7 +505,7 @@
       ctx.scale(k, k);
       BC.Art.setCupStyle('world');
       BC.Art.setCupWorld(c.world);
-      const face = { lx: 0, ly: 0.2, mood: mood || 'idle', creature: true, acc: accOverride !== undefined ? accOverride : Chars.wearing(id), st: st || (Chars._pst || (Chars._pst = {}))[id] || (Chars._pst[id] = {}) };
+      const face = { lx: look ? look.lx : 0, ly: look ? look.ly : 0.2, mood: mood || 'idle', creature: true, acc: accOverride !== undefined ? accOverride : Chars.wearing(id), st: st || (Chars._pst || (Chars._pst = {}))[id] || (Chars._pst[id] = {}) };
       BC.Art.drawCupBack(ctx, cup, 0, null, t, false);
       BC.Cups.drawCreature(ctx, cup, t, face, c.world);
       BC.Art.drawCupFront(ctx, cup, null, t, null, face);

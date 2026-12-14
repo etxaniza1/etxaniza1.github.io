@@ -148,6 +148,7 @@
           <span class="hide" id="dailyDiff"></span><span class="hide" id="dailySub"></span>
         </button>
         <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
+        <button class="dock-btn" data-action="house"><span class="dock-ico ico-house">🏠<i class="dot" id="houseDot"></i></span><b>Casa</b><small id="houseSub">Habitantes</small></button>
         <button class="dock-btn" data-action="chars"><span class="dock-ico ico-chars">🐰<i class="dot" id="charsDot"></i></span><b>Personajes</b><small id="charsSub">1 / 20</small></button>
         <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-bag"/></svg><i class="dot" id="collDot"></i></span><b>Tienda</b><small id="collSub">1 / 30</small></button>
         <button class="dock-btn" data-action="editor"><span class="dock-ico ico-edit"><svg><use href="#i-edit"/></svg></span><b>Crear</b><small>Tu nivel</small></button>
@@ -343,6 +344,23 @@
       <button class="btn" id="arWaitAi">Jugar contra la máquina</button>
       <button class="btn ghost" id="arWaitCancel">Cancelar</button>
     </div>
+  </div>
+</section>
+
+<!-- ───── LA CASA DE LOS HABITANTES ───── -->
+<section id="screen-house" class="screen house-screen">
+  <header class="screen-head hs-head">
+    <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
+    <h2>La casa de los habitantes</h2>
+    <div class="chip chip-coins"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
+  </header>
+  <div class="hs-stage"><canvas id="hsCanvas" aria-label="Habitación con los habitantes"></canvas></div>
+  <div class="hs-bottom">
+    <div class="hs-bar">
+      <div class="seg hs-tabs" id="hsTabs"><button data-t="chars">🏠 Habitantes</button><button data-t="food">🍪 Comida</button><button data-t="deco">🛋️ Decorar</button></div>
+      <div class="hs-info" id="hsInfo"></div>
+    </div>
+    <div class="hs-panel" id="hsPanel"></div>
   </div>
 </section>
 
@@ -626,6 +644,7 @@
 <script src="js/online.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/league.js"></script>
+<script src="js/house.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>

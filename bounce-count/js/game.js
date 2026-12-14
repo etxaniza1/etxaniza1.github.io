@@ -1627,6 +1627,8 @@
       if (G.replay && G.replay.record && !G.paused) captureFrame(dt);
     } else if (G.screen === 'editor') {
       BC.Editor.render(dt);
+    } else if (G.screen === 'house') {
+      BC.House.frame(dt);
     } else if (G.screen === 'arena' && BC.Arena.state) {
       BC.Arena.update(dt);
       BC.Arena.render(dt);
@@ -1718,6 +1720,7 @@
       showDuel: showDuel,
     });
     BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
+    BC.House.init({ refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
       publishLevel();
@@ -1780,6 +1783,12 @@
         BC.ArenaUI.goDuel();
       },
       chars: () => BC.ArenaUI.goChars(),
+      house: () => {
+        dropReplay();
+        setScreen('house');
+        refreshEco();
+        BC.House.open();
+      },
       charsBack: () => BC.ArenaUI.charsBack(),
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
