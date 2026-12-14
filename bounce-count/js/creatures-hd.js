@@ -92,6 +92,33 @@
   }
 
   /**
+   * Vista de la cara: de perfil (f.turn = ±1) los rasgos se desplazan hacia ese lado
+   * y se estrechan; de espaldas (f.back) no se dibujan (recorte vacío).
+   * faceOn → rasgos → faceHat → gorros y cosas que se ven también por detrás → faceOff
+   */
+  function faceOn(ctx, f, x, s) {
+    ctx.save();
+    const T = f.turn || 0;
+    if (T) {
+      ctx.translate(x + T * 9 * s, 0);
+      ctx.scale(1 - Math.abs(T) * 0.28, 1);
+      ctx.translate(-x, 0);
+    }
+    ctx.save();
+    if (f.back) {
+      ctx.beginPath();
+      ctx.rect(-1e5, -1e5, 0, 0);
+      ctx.clip();
+    }
+  }
+  function faceHat(ctx) {
+    ctx.restore();
+  }
+  function faceOff(ctx) {
+    ctx.restore();
+  }
+
+  /**
    * Ojos con una forma distinta para cada expresión.
    * o: {gap, r, lid (color del pelo para el párpado), seed}
    */
@@ -106,9 +133,18 @@
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    const T = f.turn || 0;
     for (const sx of [-1, 1]) {
       let ex = x + sx * gap;
       let ey = y;
+      const farK = T && -sx * T > 0 ? 1 - Math.abs(T) * 0.3 : 1;
+      if (farK < 1) {
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.scale(farK, 1);
+        ctx.translate(-ex, -ey);
+      }
+      const done = () => farK < 1 && ctx.restore();
       // Contento: arcos «^ ^» con una pestañita
       if (mood === 'happy') {
         ctx.strokeStyle = o.closed || INK;
@@ -116,11 +152,14 @@
         ctx.beginPath();
         ctx.arc(ex, ey + r * 0.55, r * 0.95, Math.PI * 1.12, Math.PI * 1.88);
         ctx.stroke();
-        ctx.lineWidth = r * 0.32;
-        ctx.beginPath();
-        ctx.moveTo(ex + sx * r * 0.85, ey - r * 0.05);
-        ctx.lineTo(ex + sx * r * 1.3, ey - r * 0.4);
-        ctx.stroke();
+        if (o.lashes) {
+          ctx.lineWidth = r * 0.32;
+          ctx.beginPath();
+          ctx.moveTo(ex + sx * r * 0.85, ey - r * 0.05);
+          ctx.lineTo(ex + sx * r * 1.3, ey - r * 0.4);
+          ctx.stroke();
+        }
+        done();
         continue;
       }
       // Dormido: curvas hacia abajo con pestañas
@@ -131,7 +170,7 @@
         ctx.arc(ex, ey - r * 0.35, r * 0.9, Math.PI * 0.15, Math.PI * 0.85);
         ctx.stroke();
         ctx.lineWidth = r * 0.28;
-        for (const k of [-0.5, 0, 0.5]) {
+        for (const k of o.lashes ? [-0.5, 0, 0.5] : []) {
           const a = Math.PI * (0.5 + k * 0.55);
           const bx = ex + Math.cos(a) * r * 0.9;
           const by = ey - r * 0.35 + Math.sin(a) * r * 0.9;
@@ -140,6 +179,7 @@
           ctx.lineTo(bx + Math.cos(a) * r * 0.35, by + Math.sin(a) * r * 0.35);
           ctx.stroke();
         }
+        done();
         continue;
       }
       let sc = 1;
@@ -242,11 +282,13 @@
         ctx.strokeStyle = INK;
         ctx.lineWidth = r * 0.22;
         ctx.stroke(eye);
-        ctx.lineWidth = r * 0.3;
-        ctx.beginPath();
-        ctx.moveTo(ex + sx * rx * 0.78, ey - ry * 0.62);
-        ctx.quadraticCurveTo(ex + sx * rx * 1.18, ey - ry * 0.78, ex + sx * rx * 1.36, ey - ry * 1.02);
-        ctx.stroke();
+        if (o.lashes) {
+          ctx.lineWidth = r * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(ex + sx * rx * 0.78, ey - ry * 0.62);
+          ctx.quadraticCurveTo(ex + sx * rx * 1.18, ey - ry * 0.78, ex + sx * rx * 1.36, ey - ry * 1.02);
+          ctx.stroke();
+        }
       }
       // Cejas: triste y preocupado suben por dentro
       if ((mood === 'sad' || mood === 'worried') && !(gap === 0 && sx < 0)) {
@@ -282,6 +324,7 @@
         ctx.fill();
         ctx.globalAlpha = 1;
       }
+      done();
     }
     ctx.restore();
   }
@@ -447,7 +490,7 @@
     }
   }
 
-  const HD = { INK, blob, inkStroke, feetHD, armsHD, ink, shade, rim, ellPath, union, fluffPath, blush, eyes, mouth, sweat, armInk, star4 };
+  const HD = { faceOn, faceHat, faceOff, INK, blob, inkStroke, feetHD, armsHD, ink, shade, rim, ellPath, union, fluffPath, blush, eyes, mouth, sweat, armInk, star4 };
 
   // ═════════════ Coni, el conejito de la Pradera ═════════════
   const B = { fur: '#f7f3ef', furSh: 'rgba(150,120,160,0.55)', ear: '#f3eee9', inner: '#ffb3c1', belly: '#ffffff' };
@@ -498,6 +541,7 @@
     ink(ctx, [head].concat(tufts), B.fur, lw);
     shade(ctx, all, x, y, 26 * s, 22 * s, B.furSh);
     rim(ctx, head, 1.6 * s, 'rgba(255,255,255,0.9)');
+    faceOn(ctx, f, x, s);
     // Hocico: la parte de abajo de la cara, más blanca y mullida
     ctx.save();
     ctx.clip(head);
@@ -511,7 +555,7 @@
     ctx.fill();
     ctx.restore();
     // Ojos, coloretes, nariz y boca
-    eyes(ctx, x, y - 3 * s, s, f, t, { gap: 10 * s, r: 4.6 * s, lid: '#efe7e4', seed: 0 });
+    eyes(ctx, x, y - 3 * s, s, f, t, { gap: 10 * s, r: 4.6 * s, lid: '#efe7e4', lashes: true, seed: 0 });
     const bk = mood === 'happy' ? 1.35 : mood === 'sad' || mood === 'sleepy' ? 0.7 : 1;
     for (const sx of [-1, 1]) {
       blush(ctx, x + sx * 14.5 * s, y + 5.5 * s, 6 * s, 4 * s, bk);
@@ -552,6 +596,8 @@
     }
     mouth(ctx, x, y + 8.6 * s, s * 0.85, f, t);
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 10 * s, 3.4 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
 
@@ -689,6 +735,7 @@
       ctx.arc(hx + dx * s, y + dy * s, r * s, 0, TAU);
       ctx.fill();
     }
+    faceOn(ctx, f, x, s);
     eyes(ctx, hx, y - 8 * s, s, f, t, { gap: 7 * s, r: 4.2 * s, white: true, lid: '#3aa35a', seed: 0.7 });
     for (const sx of [-1, 1]) blush(ctx, hx + sx * 11 * s, y - 2 * s, 4.5 * s, 3 * s, mood === 'happy' ? 1.2 : 0.8);
     // Orificios de la nariz
@@ -711,6 +758,8 @@
       }, 1.6 * s, '#e8304f', 0.5 * s);
     } else mouth(ctx, hx, y + 0.5 * s, s * 0.72, f, t);
     if (mood === 'worried') sweat(ctx, hx + 15 * s, y - 14 * s, 3 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function snakeBody(ctx, x, y, s, t, f, g) {
@@ -795,6 +844,7 @@
       ctx.arc(x + dx * s, hy + dy * s, r * s, 0, TAU);
       ctx.fill();
     }
+    faceOn(ctx, f, x, s);
     eyes(ctx, x, hy - 2 * s, s, f, t, { gap: 7 * s, r: 4.3 * s, white: true, lid: TU.skinD, seed: 1.4 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 11 * s, hy + 4 * s, 4.6 * s, 3.2 * s, mood === 'happy' ? 1.2 : 0.85);
     // Nariz: dos puntitos
@@ -806,6 +856,8 @@
     }
     mouth(ctx, x, hy + 6 * s, s * 0.72, f, t);
     if (mood === 'worried') sweat(ctx, x + 16 * s, hy - 8 * s, 3 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 20 * s, y - 24 * s, t, s);
   }
   function turtleBody(ctx, x, y, s, t, f, g) {
@@ -896,6 +948,7 @@
     ink(ctx, [head].concat(tufts), RA.fur, lw);
     shade(ctx, union([head].concat(tufts)), x, y, 26 * s, 21 * s, RA.sh, 'rgba(255,255,255,0.35)');
     rim(ctx, head, 1.5 * s, 'rgba(255,255,255,0.6)');
+    faceOn(ctx, f, x, s);
     // Frente clara y hocico blanco
     ctx.save();
     ctx.clip(head);
@@ -933,6 +986,7 @@
     ctx.ellipse(x - 1 * s, y + 4.2 * s, 1.1 * s, 0.6 * s, 0, 0, TAU);
     ctx.fill();
     mouth(ctx, x, y + 10 * s, s * 0.72, f, t);
+    faceHat(ctx);
     // Tapa de la papelera como sombrero
     ctx.save();
     ctx.translate(x + 4 * s, y - 20 * s);
@@ -956,6 +1010,7 @@
     }
     ctx.restore();
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 6 * s, 3.2 * s, t);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 26 * s, t, s);
   }
   function raccoonBody(ctx, x, y, s, t, f, g) {
@@ -1060,6 +1115,7 @@
       ctx.arc(x + dx * s, y + dy * s, 1.6 * s, 0, TAU);
       ctx.fill();
     }
+    faceOn(ctx, f, x, s);
     // Pantalla
     const scr = rrPath(x - 20 * s, y - 15 * s, 40 * s, 26 * s, 6 * s);
     ctx.fillStyle = RB.screen;
@@ -1158,6 +1214,8 @@
     ctx.fill();
     ctx.restore();
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 14 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function robotBody(ctx, x, y, s, t, f, g) {
@@ -1235,6 +1293,7 @@
     ink(ctx, [body], PG.dark, lw);
     shade(ctx, body, x, y + 6 * s, 26 * s, 26 * s, 'rgba(0,0,0,0.5)', 'rgba(150,180,255,0.35)');
     rim(ctx, body, 1.6 * s, 'rgba(160,190,255,0.55)');
+    faceOn(ctx, f, x, s);
     // Cara blanca con la «capucha» oscura arriba
     const face = ellPath(x, y + 2 * s, 19 * s, 17 * s);
     ctx.save();
@@ -1284,6 +1343,7 @@
       // Pico un poco hacia abajo: boca triste debajo
       mouth(ctx, x, y + 10.5 * s, s * 0.55, f, t);
     }
+    faceHat(ctx);
     // Gorro de lana con pompón
     const hat = new Path2D();
     hat.ellipse(x, y - 20 * s, 20 * s, 9 * s, 0, Math.PI, 0);
@@ -1326,6 +1386,7 @@
     ctx.restore();
     shade(ctx, sc, x, y + 27 * s, 21 * s, 5.5 * s, 'rgba(80,0,20,0.4)');
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 6 * s, 3.2 * s, t);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function penguinBody(ctx, x, y, s, t, f, g) {
@@ -1387,12 +1448,15 @@
       ctx.arc(x + dx * s, y + dy * s, r * s, 0, TAU);
       ctx.fill();
     }
+    faceOn(ctx, f, x, s);
     // Tres ojos
     eyes(ctx, x, y - 1 * s, s, f, t, { gap: 11 * s, r: 4 * s, white: true, lid: AL.gD, seed: 1.3 });
     eyes(ctx, x, y - 12 * s, s, f, t + 0.7, { gap: 0, r: 5 * s, white: true, iris: '#7b2fff', irisLight: '#b98cff', lid: AL.gD, seed: 2.2 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 17 * s, y + 6 * s, 5 * s, 3.4 * s, mood === 'happy' ? 1.2 : 0.8);
     mouth(ctx, x, y + 8.5 * s, s * 0.85, f, t);
     if (mood === 'worried') sweat(ctx, x + 23 * s, y - 8 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 20 * s, t, s);
   }
   function alienBody(ctx, x, y, s, t, f, g) {
@@ -1446,10 +1510,16 @@
     const thr = 1 + Math.sin(t * 5) * 0.06;
     // Cabeza ancha con los bultos de los ojos
     const head = ellPath(x, y + 2 * s, 28 * s, 18 * s);
-    const bumps = [ellPath(x - 13 * s, y - 12 * s, 10 * s, 10 * s), ellPath(x + 13 * s, y - 12 * s, 10 * s, 10 * s)];
+    // De perfil los bultos de los ojos siguen a los ojos (el lejano, más pequeño)
+    const T = f.turn || 0;
+    const bumps = [-1, 1].map((sx) => {
+      const far = T && -sx * T > 0 ? 0.82 : 1;
+      return ellPath(x + T * 9 * s + sx * 13 * s * (1 - Math.abs(T) * 0.28), y - 12 * s, 10 * s * far, 10 * s);
+    });
     ink(ctx, bumps.concat([head]), FR.g, lw);
     shade(ctx, union(bumps.concat([head])), x, y - 2 * s, 28 * s, 22 * s, 'rgba(10,70,20,0.45)', 'rgba(255,255,255,0.4)');
     rim(ctx, head, 1.5 * s, 'rgba(230,255,200,0.7)');
+    faceOn(ctx, f, x, s);
     // Papada que se hincha
     ctx.save();
     ctx.clip(head);
@@ -1468,7 +1538,7 @@
       ctx.fill();
     }
     ctx.restore();
-    eyes(ctx, x, y - 13 * s, s, f, t, { gap: 13 * s, r: 7 * s, white: true, iris: '#e8304f', irisLight: '#ff7a8a', lid: FR.g, browY: 1.2, seed: 0.9 });
+    eyes(ctx, x, y - 13 * s, s, f, t, { gap: 13 * s, r: 7 * s, white: true, iris: '#e8304f', irisLight: '#ff7a8a', lid: FR.g, browY: 1.2, lashes: true, seed: 0.9 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 19 * s, y + 3 * s, 5.5 * s, 3.5 * s, mood === 'happy' ? 1.2 : 0.8);
     // Orificios de la nariz
     ctx.fillStyle = 'rgba(20,80,30,0.8)';
@@ -1525,6 +1595,8 @@
     }
     ctx.restore();
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 14 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 26 * s, y - 22 * s, t, s);
   }
   function frogBody(ctx, x, y, s, t, f, g) {
@@ -1588,6 +1660,7 @@
     ink(ctx, [head].concat(fluff), CH.y, lw);
     shade(ctx, union([head].concat(fluff)), x, cy, 22 * S, 20 * S, 'rgba(200,110,0,0.45)', 'rgba(255,255,255,0.55)');
     rim(ctx, head, 1.4 * s, 'rgba(255,255,220,0.95)');
+    faceOn(ctx, f, x, s);
     eyes(ctx, x, cy - 4 * S, s, f, t, { gap: 8 * S, r: 3.9 * S, lid: CH.y, low: '#6a3f30', seed: 0.2 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 13 * S, cy + 3 * S, 4.8 * S, 3.2 * S, mood === 'happy' ? 1.3 : 1);
     // Pico de dos partes: se abre
@@ -1616,6 +1689,8 @@
     ctx.fill();
     if (mood === 'sad' || mood === 'worried') mouth(ctx, x, cy + 7.5 * S, S * 0.5, f, t);
     if (mood === 'worried') sweat(ctx, x + 17 * S, cy - 10 * S, 3 * S, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 18 * s, y - 10 * s, t, s);
   }
   function chickBody(ctx, x, y, s, t, f, g) {
@@ -1623,7 +1698,8 @@
     const lw = 2.3 * s;
     const cy = y + 8 * s;
     const ey1 = g.fb + 2 * s;
-    const eh = 58 * S;
+    // De pie fuera de la copa el cascarón es más bajito (como unos pantalones)
+    const eh = (g.free ? 40 : 58) * S;
     const ey0 = ey1 - eh;
     const ew = 25 * S;
     // Interior del huevo
@@ -1649,9 +1725,9 @@
     // Alitas
     const fl = f.mood === 'happy' || f.mood === 'wow' ? Math.sin(t * 22) * 0.6 : Math.sin(t * 2) * 0.08;
     for (const sx of [-1, 1]) blob(ctx, x + sx * 17 * S, by - 2 * S, 5 * S, 9 * S, CH.yD, lw, 'rgba(200,110,0,0.45)', -sx * (0.5 + fl));
-    // Nido
+    // Nido (solo dentro de la copa)
     ctx.lineCap = 'round';
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (g.free ? 0 : 9); i++) {
       const yy = g.fb - (i % 3) * 3 * s;
       for (const [c, w] of [['#7a5228', 3.2], ['#c99a5a', 2]]) {
         ctx.strokeStyle = c;
@@ -1845,6 +1921,7 @@
     ink(ctx, [head].concat(tufts), MO.fur, lw);
     shade(ctx, union([head].concat(tufts)), x, y + 2 * s, 26 * s, 23 * s, 'rgba(20,5,0,0.5)', 'rgba(255,220,190,0.35)');
     rim(ctx, head, 1.5 * s, 'rgba(255,210,170,0.55)');
+    faceOn(ctx, f, x, s);
     // Hocico claro
     const mg = ctx.createRadialGradient(x, y + 9 * s, 1 * s, x, y + 9 * s, 15 * s);
     mg.addColorStop(0, '#dcb59c');
@@ -1876,6 +1953,7 @@
         ctx.stroke();
       }
     mouth(ctx, x, y + 12 * s, s * 0.7, f, t);
+    faceHat(ctx);
     // Casco con lámpara y su haz de luz
     const helm = new Path2D();
     helm.ellipse(x, y - 12 * s, 24 * s, 17 * s, 0, Math.PI, 0);
@@ -1886,6 +1964,7 @@
     rim(ctx, helm, 1.5 * s, 'rgba(255,255,220,0.9)');
     ink(ctx, [brim], '#c98a0a', lw);
     const lamp = ellPath(x, y - 22 * s, 5.5 * s, 5.5 * s);
+    if (!f.back) {
     ink(ctx, [ellPath(x, y - 22 * s, 7.5 * s, 7.5 * s)], '#8a8f9c', lw);
     ctx.fillStyle = '#fff6c9';
     ctx.fill(lamp);
@@ -1901,7 +1980,9 @@
     ctx.arc(x, y - 22 * s, 40 * s, la - 0.35, la + 0.35);
     ctx.fill();
     ctx.restore();
+    }
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 4 * s, 3.2 * s, t);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function moleBody(ctx, x, y, s, t, f, g) {
@@ -2018,7 +2099,9 @@
     }
     // Globos blancos de los ojos (siempre se ven, también con los ojos cerrados)
     for (const sx of [-1, 1]) blob(ctx, x + sx * 9 * s + sway, ey, 6.8 * s, 6.8 * s, '#ffffff', lw, 'rgba(120,120,170,0.4)');
+    faceOn(ctx, f, x, s);
     eyes(ctx, x + sway, ey, s, f, t, { gap: 9 * s, r: 4.6 * s, white: true, lid: '#f3eef0', seed: 0.5 });
+    faceHat(ctx);
     // Caparazón ancho con el borde dentado
     const cy = y + 9 * s;
     const sh = new Path2D();
@@ -2056,9 +2139,12 @@
       ctx.arc(x + dx * s, cy + dy * s, r * s, 0, TAU);
       ctx.fill();
     }
-    for (const sx of [-1, 1]) blush(ctx, x + sx * 15 * s, cy + 4 * s, 5.5 * s, 3.4 * s, 0.9);
-    mouth(ctx, x, cy + 5.5 * s, s * 0.75, f, t);
+    if (!f.back) {
+      for (const sx of [-1, 1]) blush(ctx, x + sx * 15 * s, cy + 4 * s, 5.5 * s, 3.4 * s, 0.9);
+      mouth(ctx, x, cy + 5.5 * s, s * 0.75, f, t);
+    }
     if (mood === 'worried') sweat(ctx, x + 26 * s, cy - 12 * s, 3.2 * s, t);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 26 * s, y - 24 * s, t, s);
   }
 
@@ -2115,6 +2201,7 @@
     for (const p of tufts) ctx.fill(p);
     shade(ctx, union([head].concat(tufts)), x, y, 27 * s, 22 * s, 'rgba(90,20,0,0.45)', 'rgba(255,240,210,0.45)');
     rim(ctx, head, 1.5 * s, 'rgba(255,220,180,0.7)');
+    faceOn(ctx, f, x, s);
     ctx.save();
     ctx.clip(head);
     ctx.fillStyle = RP.cream;
@@ -2149,6 +2236,8 @@
     ctx.fill();
     mouth(ctx, x, y + 10 * s, s * 0.72, f, t);
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 6 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function redpandaBody(ctx, x, y, s, t, f, g) {
@@ -2216,7 +2305,8 @@
       ctx.arc(x + dx * s, y + dy * s, r * s, 0, TAU);
       ctx.fill();
     }
-    eyes(ctx, x, y - 2 * s, s, f, t, { gap: 13 * s, r: 3.8 * s, lid: AX.skin, seed: 2.6 });
+    faceOn(ctx, f, x, s);
+    eyes(ctx, x, y - 2 * s, s, f, t, { gap: 13 * s, r: 3.8 * s, lid: AX.skin, lashes: true, seed: 2.6 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 15 * s, y + 5 * s, 5.5 * s, 3.4 * s, mood === 'happy' ? 1.3 : 1);
     // Sonrisa ancha de ajolote
     if (mood === 'idle') {
@@ -2228,6 +2318,8 @@
       ctx.stroke();
     } else mouth(ctx, x, y + 6 * s, s * 0.9, f, t);
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 10 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 20 * s, t, s);
   }
   function axolotlBody(ctx, x, y, s, t, f, g) {
@@ -2295,6 +2387,7 @@
       ctx.arc(x + dx * s, y + dy * s, 2.2 * s, 0.2, Math.PI - 0.2);
       ctx.stroke();
     }
+    faceOn(ctx, f, x, s);
     // Hocico
     const sn = ellPath(x, y + 8 * s, 15 * s, 9 * s);
     ink(ctx, [sn], DR.snout, lw * 0.8);
@@ -2341,6 +2434,8 @@
       }
     }
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 14 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function dragonBody(ctx, x, y, s, t, f, g) {
@@ -2473,6 +2568,7 @@
         ctx.stroke();
       }
     }
+    faceOn(ctx, f, x, s);
     eyes(ctx, x, y + 1 * s, s, f, t, { gap: 9 * s, r: 4.3 * s, lid: sad ? '#8c98ac' : '#e8eef8', low: '#4a5a90', seed: 3.1 });
     for (const sx of [-1, 1]) {
       const bg = ctx.createRadialGradient(x + sx * 14 * s, y + 7 * s, 0, x + sx * 14 * s, y + 7 * s, 6 * s);
@@ -2495,6 +2591,8 @@
       }
     }
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 6 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function cloudyBody(ctx, x, y, s, t, f, g) {
@@ -2608,6 +2706,7 @@
     ctx.restore();
     shade(ctx, helm, x, y - 4 * s, 24 * s, 22 * s, 'rgba(20,30,60,0.4)', 'rgba(255,255,255,0.6)');
     rim(ctx, helm, 1.6 * s, 'rgba(255,255,255,0.95)');
+    faceOn(ctx, f, x, s);
     // Abertura de la cara
     const face = rrPath(x - 16 * s, y - 12 * s, 32 * s, 22 * s, 7 * s);
     ctx.fillStyle = KN.skin;
@@ -2623,6 +2722,7 @@
     eyes(ctx, x, y - 2 * s, s, f, t, { gap: 7 * s, r: 3.8 * s, lid: '#f0c8ac', low: '#5a3a30', seed: 0.6 });
     for (const sx of [-1, 1]) blush(ctx, x + sx * 10.5 * s, y + 3 * s, 4 * s, 2.6 * s, mood === 'happy' ? 1.3 : 1);
     mouth(ctx, x, y + 5 * s, s * 0.62, f, t);
+    faceHat(ctx);
     // Visera levantada con rendijas
     const vis = rrPath(x - 19 * s, y - 21 * s, 38 * s, 8 * s, 3 * s);
     ink(ctx, [vis], '#b9c2ce', 1.8 * s);
@@ -2635,6 +2735,7 @@
     // Remaches
     for (const sx of [-1, 1]) blob(ctx, x + sx * 20 * s, y + 12 * s, 1.7 * s, 1.7 * s, '#e8edf3', 0.8 * s);
     if (mood === 'worried') sweat(ctx, x + 23 * s, y - 2 * s, 3.2 * s, t);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function knightFront(ctx, x, y0, s, t, f) {
@@ -2698,15 +2799,18 @@
     ctx.restore();
     star4(ctx, x + 13 * s, y - 6 * s, 2.6 * s, 'rgba(255,255,255,0.9)');
     sugar(ctx, x, y, 16 * s, 12 * s, s, 0);
+    faceOn(ctx, f, x, s);
     // Hocico
     const sn = ellPath(x, y + 6 * s, 10 * s, 7 * s);
     ctx.fillStyle = 'rgba(255,160,190,0.95)';
     ctx.fill(sn);
-    eyes(ctx, x, y - 3 * s, s, f, t, { gap: 9 * s, r: 4.2 * s, lid: '#ff5a90', palette: ['#3a0418', '#5a0a2a', '#a8305a'], seed: 2.9 });
+    eyes(ctx, x, y - 3 * s, s, f, t, { gap: 9 * s, r: 4.2 * s, lid: '#ff5a90', palette: ['#3a0418', '#5a0a2a', '#a8305a'], lashes: true, seed: 2.9 });
     const nose = ellPath(x, y + 3 * s, 2.6 * s, 2 * s);
     ink(ctx, [nose], '#6a0a2a', 0.8 * s);
     mouth(ctx, x, y + 8 * s, s * 0.7, f, t);
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 8 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function gummyBody(ctx, x, y, s, t, f, g) {
@@ -2817,6 +2921,7 @@
     ctx.lineTo(x + 20 * s, y + 16 * s);
     ctx.stroke();
     rim(ctx, head, 1.4 * s, 'rgba(220,200,255,0.6)');
+    faceOn(ctx, f, x, s);
     // Ojos que brillan (más apagados si está triste)
     const gl = mood === 'sad' ? 0.35 : 1;
     for (const sx of [-1, 1]) {
@@ -2832,6 +2937,8 @@
     for (const sx of [-1, 1]) blush(ctx, x + sx * 14 * s, y + 6 * s, 5 * s, 3 * s, 0.9);
     mouth(ctx, x, y + 9 * s, s * 0.7, f, t, '#d8ccff');
     if (mood === 'worried') sweat(ctx, x + 23 * s, y - 10 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 24 * s, t, s);
   }
   function golemBody(ctx, x, y, s, t, f, g) {
@@ -2931,6 +3038,7 @@
     rim(ctx, head, 1.5 * s, 'rgba(210,200,255,0.7)');
     ctx.fillStyle = '#4a3a90';
     ctx.fill(tuft);
+    faceOn(ctx, f, x, s);
     ctx.save();
     ctx.clip(head);
     const mg = ctx.createRadialGradient(x, y + 5 * s, 1, x, y + 5 * s, 15 * s);
@@ -2958,6 +3066,8 @@
       }
     }
     if (mood === 'worried') sweat(ctx, x + 21 * s, y - 8 * s, 3.2 * s, t);
+    faceHat(ctx);
+    faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
   }
   function batBody(ctx, x, y, s, t, f, g) {
@@ -3070,6 +3180,9 @@
     }
   }
   HD.install = install;
+  HD.clawHD = clawHD;
+  HD.pixelBlock = pixelBlock;
+  HD.pixelHead = pixelHead;
   HD.has = (id) => !!DONE[id];
   BC.HD = HD;
   // ?nohd=1 deja los dibujos de antes (para comparar)
