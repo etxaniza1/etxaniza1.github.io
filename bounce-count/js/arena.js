@@ -1,7 +1,7 @@
 /* BOUNCE COUNT — Duelo de copas (1 contra 1 en tiempo real)
  * Campo más ancho (1600 × 720) con una copa en cada banda. Cada jugador lanza
  * desde encima de su copa a la copa del rival, sin turnos: solo espera a recargar.
- * Entrar en la copa rival hace daño, y cuantos más rebotes, más daño.
+ * Entrar en la copa rival hace daño, y cuantos más rebotes, más daño. Sin rebote no cuenta.
  * Cada personaje (habitante de un mundo) tiene su habilidad.
  * El jugador local siempre está a la izquierda (en el online se refleja el campo).
  */
@@ -306,6 +306,13 @@
 
   function onHit(att, def, b, charged) {
     if (A.phase !== 'play') return;
+    // Sin rebote no cuenta: hay que hacerla botar al menos una vez
+    if (b === 0) {
+      att.streak = 0;
+      floater(CUPS[def.side].x + (def.side === 0 ? 170 : -170), CUPS[def.side].y - 300, '¡Sin rebote no cuenta!', '#bfe6ff', 1.1);
+      if (att.side === 1) aiEmote('😤', 0.3);
+      return;
+    }
     const m = att.mods;
     let d = baseDamage(b) * att.st.dmg;
     const tags = [];
@@ -313,7 +320,7 @@
       d *= 2;
       tags.push('¡Supercarga!');
     }
-    if (b === 0 && m.direct) {
+    if (b === 1 && m.direct) {
       d *= m.direct;
       tags.push('¡Lengüetazo!');
     }
@@ -447,7 +454,7 @@
         ai.tries++;
         const [vx, vy] = randShot(p.side);
         const r = predict(lv, vx, vy, p.side, p.mods, 7);
-        if (r.hit) ai.table.push({ vx: vx, vy: vy, b: r.b });
+        if (r.hit && r.b >= 1) ai.table.push({ vx: vx, vy: vy, b: r.b });
       }
     }
     if (A.phase !== 'play' || p.cd > 0 || p.hp <= 0) return;
