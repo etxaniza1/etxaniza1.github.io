@@ -1729,7 +1729,7 @@
       showDuel: showDuel,
     });
     BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
-    BC.House.init({ refreshEco: refreshEco });
+    BC.House.init({ refreshEco: refreshEco, setScreen: setScreen });
     BC.Wardrobe.init({ setScreen: setScreen, refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
@@ -1800,7 +1800,7 @@
         BC.House.open();
       },
       charsBack: () => BC.ArenaUI.charsBack(),
-      wardrobeBack: () => BC.ArenaUI.backFromWardrobe(),
+      wardrobeBack: () => (BC.House._back ? BC.House.reopen() : BC.ArenaUI.backFromWardrobe()),
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
       endlessRank: () => goOnline('endless'),
