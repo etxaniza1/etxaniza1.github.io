@@ -484,18 +484,20 @@
    * rx = medio ancho del cuerpo; w = grosor del brazo; hand = color de la mano.
    */
   function fuseArms(x, g, s, rx, w, hand) {
-    if (!g.free) return [];
     const am = BC.Cups.armMood();
-    if (am === 'sad' || am === 'sleepy' || am === 'happy') return [];
+    if (am === 'sad' || am === 'sleepy') return [];
+    // Contento: los brazos suben de una pieza con el cuerpo (en la copa y de pie)
+    const up = am === 'happy';
+    if (!g.free && !up) return [];
     const out = [];
     const r0 = w * 0.6 * s;
-    const r1 = w * 0.66 * s;
-    const sy = g.neck + 15 * s;
-    const hy = Math.min(g.y0 - 1 * s, g.hip - 3 * s);
+    const r1 = (up ? w * 0.78 : w * 0.66) * s;
+    const sy = g.neck + (up ? 12 : 15) * s;
+    const hy = up ? sy - 32 * s : Math.min(g.y0 - 1 * s, g.hip - 3 * s);
     const geo = [];
     for (const sx of [-1, 1]) {
       const x0 = x + sx * (rx - 7.5) * s;
-      const x1 = x + sx * (rx + 1) * s;
+      const x1 = x + sx * (up ? 30 : rx + 1) * s;
       let dx = x1 - x0;
       let dy = hy - sy;
       const L = Math.hypot(dx, dy) || 1;
@@ -520,7 +522,7 @@
       p.moveTo(x1 + r1, hy);
       p.arc(x1, hy, r1, 0, TAU);
       out.push(p);
-      geo.push({ sx, x0, x1, hy, r1 });
+      geo.push({ sx, x0, x1, hy, r1, up });
     }
     g.fused = { geo, hand, sy };
     return out;
@@ -530,6 +532,18 @@
     const F = g.fused;
     if (!F || g.noCrease) return;
     for (const a of F.geo) {
+      if (a.up) {
+        // Brazo arriba: solo la mano (el brazo ya es parte del cuerpo)
+        if (F.hand) {
+          ctx.save();
+          ctx.fillStyle = F.hand;
+          ctx.beginPath();
+          ctx.arc(a.x1, a.hy, a.r1 - lw * 0.5, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+        continue;
+      }
       if (F.hand) {
         ctx.save();
         ctx.fillStyle = F.hand;
@@ -707,6 +721,7 @@
         blob(ctx, 0, 0, w * 0.6 * s, w * 1.2 * s, col, lw);
         ctx.restore();
       } else if (am === 'happy') {
+        if (g.fused) continue;
         armInk(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, w * s, lw * 0.5, col);
         blob(ctx, x + sx * 30 * s, sy - 32 * s, w * 0.72 * s, w * 0.72 * s, hand || col, lw);
       } else {
@@ -890,9 +905,11 @@
         shade(ctx, p, 0, 0, 5.4 * s, 10.8 * s, 'rgba(150,120,160,0.45)');
         ctx.restore();
       } else if (am === 'happy') {
-        armInk(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, 9 * s, lw * 0.5, col);
-        const h = ellPath(x + sx * 30 * s, sy - 32 * s, 6.5 * s, 6.5 * s);
-        ink(ctx, [h], col, lw);
+        if (!g.fused) {
+          armInk(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, 9 * s, lw * 0.5, col);
+          const h = ellPath(x + sx * 30 * s, sy - 32 * s, 6.5 * s, 6.5 * s);
+          ink(ctx, [h], col, lw);
+        }
         ctx.fillStyle = '#ffb3c1';
         ctx.beginPath();
         ctx.ellipse(x + sx * 30 * s, sy - 31 * s, 2.8 * s, 2.3 * s, 0, 0, TAU);
@@ -2668,8 +2685,11 @@
       blob(ctx, x + sx * 16 * s, y + dy * s, 7 * s, 3.2 * s, AX.limb, lw, 'rgba(200,60,120,0.4)', sx * (0.5 + k));
     }
     const body = ellPath(x, y + 40 * s, 15 * s, 26 * s);
-    ink(ctx, [body], AX.body, lw);
-    shade(ctx, body, x, y + 40 * s, 15 * s, 26 * s, 'rgba(200,60,120,0.35)', 'rgba(255,255,255,0.5)');
+    // Contento: los bracitos suben de una pieza con el cuerpo
+    const fa = BC.Cups.armMood() === 'happy' ? fuseArms(x, g, s, 15, 7, AX.limb) : [];
+    ink(ctx, [body].concat(fa), AX.body, lw);
+    shade(ctx, fa.length ? union([body].concat(fa)) : body, x, y + 40 * s, 15 * s, 26 * s, 'rgba(200,60,120,0.35)', 'rgba(255,255,255,0.5)');
+    if (fa.length) fusedDetail(ctx, g, s, lw);
     ctx.fillStyle = AX.belly;
     ctx.beginPath();
     ctx.ellipse(x, y + 44 * s, 9 * s, 18 * s, 0, 0, TAU);
