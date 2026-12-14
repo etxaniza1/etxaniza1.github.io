@@ -24,6 +24,7 @@
     friends: () => store().slice(),
     uids: () => store().map((f) => f.uid),
     isFriend: (uid) => store().some((f) => f.uid === uid),
+    ghostCount: () => G.ghosts.length,
     /** Añade por código: devuelve el amigo o lanza un error con message legible */
     async addByCode(code) {
       const p = await BC.Online.findByCode(code);

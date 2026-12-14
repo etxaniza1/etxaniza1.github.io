@@ -65,7 +65,7 @@
   }
   function cs(id) {
     const h = st();
-    if (!h.chars[id]) h.chars[id] = { aff: 0, fed: Date.now(), pets: 0, petDay: '' };
+    if (!h.chars[id]) h.chars[id] = { aff: 0, fed: Date.now() - 6 * 3600 * 1000, pets: 0, petDay: '' }; // ni lleno ni con hambre
     return h.chars[id];
   }
   const level = (aff) => Math.min(5, Math.floor(aff / 20));
@@ -1132,7 +1132,7 @@
       const h = st();
       if (!h.firstVisit) {
         h.firstVisit = Date.now();
-        h.home.forEach((id) => (cs(id).fed = Date.now()));
+        h.home.forEach((id) => cs(id));
         BC.Storage.save();
       }
       if (h.giftDay !== today()) {

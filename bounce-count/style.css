@@ -1747,3 +1747,10 @@ body[data-screen="house"] #screen-house { display: flex; animation: screenIn 0.2
   .hs-slots, .hs-items { flex-wrap: wrap; overflow: visible; }
   .hs-items .hs-it { flex: 1 1 calc(50% - 6px); }
 }
+
+/* Ajustes: idioma */
+.lang-row { flex-wrap: wrap; gap: 8px; }
+.langs { display: flex; gap: 6px; padding: 3px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); }
+.lang { padding: 7px 13px; border-radius: 11px; font: 600 14px/1 inherit; font-family: inherit; color: var(--dim); background: transparent; transition: background 0.15s, color 0.15s; }
+.lang.on { color: #fff; background: var(--grad); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+@media (max-height: 520px) { .lang { padding: 6px 10px; font-size: 13px; } }

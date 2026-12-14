@@ -60,6 +60,17 @@
       bind('setMusic', 'music', (v) => BC.Audio.setMusic(v));
       bind('setAim', 'aim');
       bind('setVibrate', 'vibrate');
+      // Idioma
+      const langs = $('langs');
+      for (const l of BC.i18n.LANGS) {
+        const b = document.createElement('button');
+        b.className = 'lang' + (l.id === BC.i18n.lang ? ' on' : '');
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', l.id === BC.i18n.lang ? 'true' : 'false');
+        b.textContent = l.flag + ' ' + l.name;
+        b.addEventListener('click', () => BC.i18n.set(l.id));
+        langs.appendChild(b);
+      }
       // Color del indicador de tiro
       const cols = $('aimCols');
       const paintCols = () => {

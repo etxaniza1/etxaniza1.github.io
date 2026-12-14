@@ -48,9 +48,10 @@
   }
 
   function prettyDate(d) {
-    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const en = BC.i18n && BC.i18n.lang === 'en';
+    const meses = en ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const [, m, dd] = d.split('-').map(Number);
-    return dd + ' ' + meses[m - 1];
+    return en ? meses[m - 1] + ' ' + dd : dd + ' ' + meses[m - 1];
   }
 
   function refreshMenu() {
@@ -401,7 +402,7 @@
           txt.textContent = '¡Gracias por valorar!';
         })
         .catch((err) => {
-          if (err && err.status === 403) txt.textContent = 'Ya lo habías valorado';
+          if (err && (err.status === 403 || err.status === 409 || err.status === 400)) txt.textContent = 'Ya lo habías valorado';
           else {
             paint(0, false);
             UI.toast('Sin conexión', 1600);
@@ -1124,7 +1125,7 @@
     } catch (e) {
       /* navegador antiguo */
     }
-    const text = '¡Mira mi tiro en BOUNCE COUNT! ' + URL_GAME;
+    const text = (BC.i18n ? BC.i18n.t('¡Mira mi tiro en BOUNCE COUNT!') : '¡Mira mi tiro en BOUNCE COUNT!') + ' ' + URL_GAME;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
       UI.toast('¡GIF listo!', 1500);
       navigator.share({ files: [file], text: text }).catch(() => {});
@@ -1437,6 +1438,7 @@
   }
 
   function share(text) {
+    if (BC.i18n) text = BC.i18n.t(text);
     if (navigator.share) {
       navigator.share({ text: text }).catch(() => {});
     } else if (navigator.clipboard) {

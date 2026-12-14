@@ -251,7 +251,7 @@
     },
     missionText(m) {
       const def = MISSIONS.find((x) => x.key === m.key);
-      return def ? def.text.replace('{n}', m.n) : m.key;
+      return def ? (BC.i18n ? BC.i18n.t(def.text) : def.text).replace('{n}', m.n) : m.key;
     },
     /** Avanza las misiones de un contador */
     track(key, amount) {

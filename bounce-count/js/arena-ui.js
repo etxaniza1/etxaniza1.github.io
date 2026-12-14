@@ -90,7 +90,7 @@
     const bars = BC.Chars.bars(c.id);
     $('chWorld').textContent = worldName(c.world).toUpperCase();
     $('chName').textContent = locked ? '???' : c.name;
-    $('chKind').textContent = locked ? 'Desbloquea el mundo ' + (c.world + 1) + ' (' + worldName(c.world) + ')' : c.kind + ' de ' + worldName(c.world);
+    $('chKind').textContent = locked ? 'Desbloquea el mundo ' + (c.world + 1) + ' (' + worldName(c.world) + ')' : c.kind + ' · ' + worldName(c.world);
     $('chAb').textContent = c.ab;
     $('chDesc').textContent = c.desc;
     $('chHp').textContent = st.hp;

@@ -59,7 +59,7 @@
     const n = d.rN || 0;
     if (!n) return '<span class="on-stars none">☆ sin votos</span>';
     const avg = (d.rSum || 0) / n;
-    return '<span class="on-stars">★ ' + avg.toFixed(1).replace('.', ',') + ' <small>(' + n + ')</small></span>';
+    return '<span class="on-stars">★ ' + (BC.i18n && BC.i18n.lang === 'en' ? avg.toFixed(1) : avg.toFixed(1).replace('.', ',')) + ' <small>(' + n + ')</small></span>';
   }
 
   let H = {};
@@ -76,10 +76,17 @@
       '<br><br><button class="btn" id="onRetry" style="width:auto;padding:9px 18px">Reintentar</button></div>';
     $('onRetry').onclick = () => OnlineUI.render(tab);
   }
+  // nombres de jugadores y niveles: no se traducen
+  function who(s) {
+    s = String(s == null ? '' : s);
+    const you = / \(tú\)$/.test(s);
+    if (you) s = s.slice(0, -5);
+    return '<bdi translate="no">' + esc(s) + '</bdi>' + (you ? ' (tú)' : '');
+  }
   function row(pos, name, sub, score, scoreSub, me) {
     return (
       '<div class="on-row' + (me ? ' me' : '') + '"><span class="pos' + (pos <= 3 ? ' p' + pos : '') + '">' + pos + '</span>' +
-      '<span class="nm">' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      '<span class="nm">' + who(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
       '<span class="sc">' + esc(score) + (scoreSub ? '<small>' + esc(scoreSub) + '</small>' : '') + '</span></div>'
     );
   }
@@ -219,8 +226,8 @@
         const df = DIFFS[diffOf(d)];
         const fr = BC.Social.isFriend(d.uid) ? ' · 👥' : '';
         el.innerHTML =
-          '<span class="lvthumb"><canvas></canvas></span><span class="nm">' + esc(d.title) +
-          '<small>de ' + esc(d.author) + fr + ' · ' + d.bounces + (d.bounces === 1 ? ' rebote' : ' rebotes') + ' · ' + esc(BC.WORLDS[d.world] ? BC.WORLDS[d.world].name : '') + '</small>' +
+          '<span class="lvthumb"><canvas></canvas></span><span class="nm">' + who(d.title) +
+          '<small>de ' + who(d.author) + fr + ' · ' + d.bounces + (d.bounces === 1 ? ' rebote' : ' rebotes') + ' · ' + esc(BC.WORLDS[d.world] ? BC.WORLDS[d.world].name : '') + '</small>' +
           '<small class="on-tags"><i>' + c[2] + ' ' + c[1] + '</i><i style="color:' + df[1] + '">' + df[0] + '</i></small></span>' +
           '<span class="sc">' + starsHtml(d) + '<small>' + (d.plays || 0) + ' partidas' + (rate != null ? ' · ' + rate + '% lo superan' : '') + '</small></span>';
         const cv = el.querySelector('canvas');
@@ -244,7 +251,7 @@
     $('onTop').innerHTML =
       '<div class="on-title"><b>Amigos</b><small>Comparte tu código. Con amigos ves sus fantasmas en los niveles del mapa, su ranking del desafío y sus niveles.</small></div>' +
       '<div class="fr-code"><small>TU CÓDIGO</small><b id="frMine">' + (code || '······') + '</b><button class="btn" id="frCopy">Copiar</button></div>' +
-      '<div class="fr-add"><input id="frInput" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="Código de tu amigo"><button class="btn primary" id="frAdd">Añadir</button></div>';
+      '<div class="fr-add"><input id="frInput" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="Su código"><button class="btn primary" id="frAdd">Añadir</button></div>';
     $('frCopy').onclick = () => {
       BC.Audio.click();
       const txt = '¡Juega conmigo a BOUNCE COUNT! Mi código de amigo es ' + code + ' → ' + location.origin + location.pathname;
@@ -288,7 +295,7 @@
         const el = document.createElement('div');
         el.className = 'on-row fr-row';
         el.innerHTML =
-          '<span class="fr-face"><canvas></canvas></span><span class="nm">' + esc(f.name) +
+          '<span class="fr-face"><canvas></canvas></span><span class="nm">' + who(f.name) +
           '<small>' + (div ? div.ico + ' ' + div.name + ' · ' : '') + (f.trophies || 0) + ' trofeos · juega con ' + esc(c.name) + '</small>' +
           '<small>' + (dd ? '✅ Desafío de hoy en ' + dd.attempts + (dd.attempts === 1 ? ' intento' : ' intentos') : '⏳ Aún no ha hecho el desafío de hoy') + '</small></span>' +
           '<button class="icon-btn fr-del" aria-label="Quitar amigo">✕</button>';
@@ -342,7 +349,7 @@
         const el = document.createElement('div');
         el.className = 'on-row click';
         el.innerHTML =
-          '<span class="pos">⚔️</span><span class="nm">' + (rival ? 'contra ' + esc(rival) : 'Sin rival todavía') + '<small>Tú: ' + mine + (theirs != null ? ' · ' + esc(rival) + ': ' + theirs : '') + ' intentos · ' + new Date(d.created).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + '</small></span>' + badge;
+          '<span class="pos">⚔️</span><span class="nm">' + (rival ? 'contra ' + who(rival) : 'Sin rival todavía') + '<small>Tú: ' + mine + (theirs != null ? ' · ' + esc(rival) + ': ' + theirs : '') + ' intentos · ' + new Date(d.created).toLocaleDateString(BC.i18n ? BC.i18n.locale : 'es-ES', { day: 'numeric', month: 'short' }) + '</small></span>' + badge;
         el.addEventListener('click', () => {
           BC.Audio.click();
           H.showDuel(d);
