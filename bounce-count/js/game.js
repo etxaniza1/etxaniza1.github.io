@@ -1389,9 +1389,14 @@
         G.pending = { t: delay, fn: () => UI.showGameOver(E.score, Storage.endlessBest, record && E.score > 0) };
         return;
       }
+      // Solo se pierde una vida: sin ventana, se vuelve a tirar en el acto
+      R.banner(E.lives === 1 ? '¡ÚLTIMA VIDA!' : '−1 VIDA', '#ff5d6c');
       G.pending = {
-        t: delay,
-        fn: () => UI.showLose({ title: title, reason: reason, info: info + ' · Te quedan ' + E.lives + (E.lives === 1 ? ' vida en esta fase' : ' vidas en esta fase'), hint: hintAvail, retryLabel: 'REINTENTAR' }),
+        t: Math.min(delay, 1.1),
+        fn: () => {
+          restartAttempt();
+          UI.toast('💔 ' + reason + ' · ' + (E.lives === 1 ? 'Te queda 1 vida' : 'Te quedan ' + E.lives + ' vidas'), 1800);
+        },
       };
       return;
     }
@@ -1631,6 +1636,8 @@
       BC.Editor.render(dt);
     } else if (G.screen === 'house') {
       BC.House.frame(dt);
+    } else if (G.screen === 'wardrobe') {
+      BC.Wardrobe.frame(dt);
     } else if (G.screen === 'arena' && BC.Arena.state) {
       BC.Arena.update(dt);
       BC.Arena.render(dt);
@@ -1723,6 +1730,7 @@
     });
     BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
     BC.House.init({ refreshEco: refreshEco });
+    BC.Wardrobe.init({ setScreen: setScreen, refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
       publishLevel();
@@ -1792,6 +1800,7 @@
         BC.House.open();
       },
       charsBack: () => BC.ArenaUI.charsBack(),
+      wardrobeBack: () => BC.ArenaUI.backFromWardrobe(),
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
       endlessRank: () => goOnline('endless'),

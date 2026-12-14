@@ -104,46 +104,23 @@
     pick.textContent = locked ? '🔒 Bloqueado' : isSel ? '✓ Elegido' : 'Elegir a ' + c.name;
     document.querySelector('.ch-detail').classList.toggle('locked', locked);
   }
-  /** Trajes: el que lleva el personaje y los que se pueden comprar o ganar */
+  /** Traje: lo que lleva puesto y el botón del vestidor */
   function renderAccs(c, locked) {
     const box = $('chAccs');
     if (!box) return;
     const cur = BC.Chars.wearing(c.id);
-    box.innerHTML = '';
-    const mk = (a) => {
-      const b = document.createElement('button');
-      const own = !a || BC.Chars.ownsAcc(a.id);
-      b.className = 'ch-acc' + ((a ? a.id : null) === cur ? ' on' : '') + (own ? '' : ' locked');
-      b.title = a ? a.name : 'Sin traje';
-      b.innerHTML = a ? '<span>' + a.ico + '</span>' + (own ? '' : a.from.coins ? '<small>' + a.from.coins + '</small>' : '<small>🔒</small>') : '<span>∅</span>';
-      b.onclick = () => {
-        BC.Audio.click();
-        if (locked) return BC.UI.toast('Desbloquea antes a ' + c.name, 1600);
-        if (!a) {
-          BC.Chars.wear(c.id, null);
-          return renderDetail();
-        }
-        if (!own) {
-          if (a.from.coins) {
-            if (BC.Economy.coins < a.from.coins) return BC.UI.toast('Te faltan ' + (a.from.coins - BC.Economy.coins) + ' monedas para ' + a.name, 2000);
-            if (S.armAcc !== a.id || Date.now() - S.armT > 2500) {
-              S.armAcc = a.id;
-              S.armT = Date.now();
-              return BC.UI.toast(a.ico + ' ' + a.name + ': ' + a.from.coins + ' monedas. Toca otra vez para comprarlo', 2400);
-            }
-            if (!BC.Chars.buyAcc(a.id)) return;
-            BC.Audio.cash();
-            H.refreshEco && H.refreshEco();
-          } else return BC.UI.toast(a.ico + ' ' + a.name + ': se consigue en ' + BC.Chars.accSource(a.id), 2400);
-        }
-        BC.Chars.wear(c.id, a.id);
-        BC.UI.toast(a.ico + ' ¡' + c.name + ' lleva ' + a.name.toLowerCase() + '!', 1500);
-        renderDetail();
-      };
-      box.appendChild(b);
+    box.innerHTML = BC.Chars.SLOTS.map((sl) => {
+      const a = cur && cur[sl.id] ? BC.Chars.acc(cur[sl.id]) : null;
+      return '<span class="ch-acc' + (a ? ' on' : '') + '" title="' + (a ? a.name : sl.name) + '"><span>' + (a ? a.ico : '·') + '</span></span>';
+    }).join('');
+    const btn = $('chDress');
+    btn.disabled = !!locked;
+    btn.onclick = () => {
+      BC.Audio.click();
+      if (locked) return BC.UI.toast('Desbloquea antes a ' + c.name, 1600);
+      S.anim = 0;
+      BC.Wardrobe.open(c.id);
     };
-    mk(null);
-    BC.Chars.ACCS.forEach(mk);
   }
 
   function animDetail(t) {
@@ -214,7 +191,7 @@
     const g = BC.League.progress();
     $('lgSub').textContent = 'Ganar da +' + BC.League.WIN + ' trofeos y perder quita ' + BC.League.LOSE + '. Cada mes se cobra el premio de tu mejor división · Quedan ' + BC.League.daysLeft() + ' días';
     $('lgDivs').innerHTML = BC.League.DIVS.map((d) => {
-      const acc = { plat: 'tophat', diamond: 'crown', legend: 'halo' }[d.id];
+      const acc = { gold: 'medal', plat: 'tophat', diamond: 'crown', legend: 'halo' }[d.id];
       const a = acc ? BC.Chars.acc(acc) : null;
       return '<div class="lg-div' + (d.id === g.div.id ? ' on' : '') + '" style="--c:' + d.col + '"><span>' + d.ico + '</span><b>' + d.name + '</b><small>' + d.min + '+</small><small>🪙 ' + d.prize + (a ? ' · ' + a.ico : '') + '</small></div>';
     }).join('');
@@ -251,7 +228,17 @@
     const me = BC.Chars.selected;
     const opts = { mode: 'ai', me: me, meName: BC.Online && BC.Online.hasName() ? BC.Online.name : 'Tú', rival: randomRival(me), ai: S.diff, world: randomWorld() };
     opts.rivalName = BC.Chars.get(opts.rival).name + ' (' + BC.Arena.AI[S.diff].name + ')';
-    if (Math.random() < 0.6) opts.rivalAcc = BC.Chars.ACCS[Math.floor(Math.random() * BC.Chars.ACCS.length)].id;
+    // La máquina se viste al azar: alguna pieza por hueco, a veces con color
+    if (Math.random() < 0.75) {
+      const parts = [];
+      for (const sl of BC.Chars.SLOTS) {
+        if (Math.random() > 0.5) continue;
+        const opts2 = BC.Chars.ACCS.filter((a) => a.slot === sl.id);
+        const a = opts2[Math.floor(Math.random() * opts2.length)];
+        parts.push(a.id + (a.tint && Math.random() < 0.6 ? '.' + (1 + Math.floor(Math.random() * (BC.Chars.TINTS.length - 1))) : ''));
+      }
+      if (parts.length) opts.rivalAcc = parts.join(',');
+    }
     launch(opts);
   }
 
@@ -303,7 +290,7 @@
     S.searching = false;
     if (!m || S.cancel) return;
     m.myChar = me;
-    m.myAcc = BC.Chars.wearing(me) || '';
+    m.myAcc = BC.Chars.encodeOutfit(BC.Chars.wearing(me));
     const net = BC.ArenaNet.connect(m);
     BC.Audio.unlockSkin();
     let rivalTr = null;
@@ -485,6 +472,13 @@
     },
     goDuel,
     goChars,
+    backFromWardrobe() {
+      const id = BC.Wardrobe.charId;
+      H.setScreen('chars');
+      S.view = id;
+      renderChars();
+      startAnim();
+    },
     charsBack() {
       if (S.back === 'menu') H.menu();
       else goDuel();

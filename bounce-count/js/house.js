@@ -15,15 +15,8 @@
   const MAX_HOME = 6;
   const PETS_PER_DAY = 5;
   const HUNGRY_AFTER = 8 * 3600 * 1000;
-  // Sitios de las copas: fila de atrás (más pequeños) y de delante
-  const SPOTS = [
-    { x: 440, y: 590, k: 0.78 },
-    { x: 640, y: 585, k: 0.78 },
-    { x: 840, y: 590, k: 0.78 },
-    { x: 290, y: 700, k: 1 },
-    { x: 640, y: 705, k: 1 },
-    { x: 990, y: 700, k: 1 },
-  ];
+  // Las copas (sus camas) van en fila junto a la pared; el suelo queda libre para jugar
+  const SPOTS = [265, 415, 565, 715, 865, 1015].map((x, i) => ({ x: x, y: 588 + (i % 2) * 6, k: 0.84 }));
 
   const FOODS = [
     { id: 'cookie', name: 'Galleta', ico: '🍪', price: 10, aff: 8 },
@@ -108,10 +101,27 @@
     V.cv.height = Math.round(V.h * V.dpr);
     // Se puede recortar lo alto de la pared (y < 120) para que los habitantes se vean más grandes
     const CROP = 120;
-    V.k = Math.min(V.w / W, V.h / (H - CROP));
-    V.ox = (V.w - W * V.k) / 2;
+    const kFit = Math.min(V.w / W, V.h / (H - CROP));
+    // En pantallas pequeñas se acerca la cámara al suelo y la habitación se recorre arrastrando
+    const kZoom = V.h / (H - 250);
+    V.k = Math.max(kFit, Math.min(kZoom, kFit * 1.75));
+    V.zoomed = V.k > kFit * 1.05;
     const free = V.h - H * V.k;
-    V.oy = free > 0 ? free / 2 : free;
+    V.oy = V.zoomed ? free : free > 0 ? free / 2 : free;
+    camera(0);
+  }
+  /** Cámara horizontal: sigue al seleccionado salvo que se haya arrastrado hace poco */
+  function camera(dt) {
+    const half = V.w / (2 * V.k);
+    if (half * 2 >= W) {
+      V.camX = W / 2;
+    } else {
+      if (V.camX == null) V.camX = W / 2;
+      const a = V.sel && actors[V.sel];
+      if (dt && a && a.out && V.t - (V.dragT || -9) > 4) V.camX += (a.x - V.camX) * Math.min(1, dt * 1.5);
+      V.camX = Math.max(half, Math.min(W - half, V.camX));
+    }
+    V.ox = V.w / 2 - V.camX * V.k;
   }
   function toWorld(e) {
     const r = V.cv.getBoundingClientRect();
@@ -725,6 +735,299 @@
     }
   }
 
+  // ───────────── de día, fuera de las copas ─────────────
+  // Cada habitante es un «actor»: sale de su copa de un salto, pasea, charla con
+  // otro, juegan a la pelota o bailan. De noche vuelven a sus copas a dormir.
+  const FX0 = 150;
+  const FX1 = 1130;
+  const FY0 = 628;
+  const FY1 = 692;
+  const TALK = ['⚽', '🎵', '🍕', '😂', '❤️', '🌟', '🎮', '🍰', '☀️', '👋', '🏆', '🍦', '🎈', '💤', '🤔', '😮'];
+  const actors = {};
+  const kAt = (y) => 0.9 + ((y - 620) / 80) * 0.2;
+  const SC = 1.18; // tamaño del habitante de pie
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const outside = () => !isNight();
+  function cupTop(i) {
+    const sp = SPOTS[i];
+    return { x: sp.x, y: sp.y - 150 * sp.k * 0.55 };
+  }
+  function cupFront(i) {
+    const sp = SPOTS[i];
+    // Delante de su copa (o detrás, la fila de delante), siempre dentro del suelo
+    return { x: sp.x, y: FY0 + 6 };
+  }
+  function actor(id, i) {
+    let a = actors[id];
+    if (!a) {
+      a = actors[id] = { id: id, i: i, out: false, mode: 'home', x: SPOTS[i].x, y: SPOTS[i].y, k: SPOTS[i].k, dir: 1, step: 0, hop: 0, until: 0, conv: null, st: {}, say: null, sayT: 0, delay: 0.3 + i * 0.45, spd: rnd(80, 115) };
+    }
+    a.i = i;
+    return a;
+  }
+  function goWalk(a, tx, ty, next) {
+    a.mode = 'walk';
+    a.tx = Math.max(FX0, Math.min(FX1, tx));
+    a.ty = Math.max(FY0, Math.min(FY1, ty));
+    a.next = next || null;
+  }
+  function freeActors(except) {
+    return st().home.map((id) => actors[id]).filter((b) => b && b !== except && b.out && !b.conv && (b.mode === 'idle' || b.mode === 'walk') && !(V.flying && V.flying.id === b.id));
+  }
+  function startConv(a, b, kind) {
+    const mx = Math.max(FX0 + 90, Math.min(FX1 - 90, (a.x + b.x) / 2 + rnd(-60, 60)));
+    const my = rnd(FY0 + 10, FY1 - 10);
+    const gap = kind === 'play' ? 150 : 62;
+    const conv = { kind: kind, a: a, b: b, start: 0, until: 0, who: 0, next: 0 };
+    a.conv = b.conv = conv;
+    const left = a.x < b.x ? a : b;
+    const right = left === a ? b : a;
+    goWalk(left, mx - gap, my, 'conv');
+    goWalk(right, mx + gap, my, 'conv');
+  }
+  function endConv(conv) {
+    for (const p of [conv.a, conv.b]) {
+      if (p.conv !== conv) continue;
+      p.conv = null;
+      p.mode = 'idle';
+      p.until = V.t + rnd(0.8, 2);
+      p.jump = 0.55;
+    }
+  }
+  function decide(a) {
+    const r = Math.random();
+    const mood = moodOf(a.id);
+    if (r < 0.3 || mood === 'sad') return goWalk(a, rnd(FX0, FX1), rnd(FY0, FY1));
+    const others = freeActors(a);
+    if (r < 0.58 && others.length) return startConv(a, others[Math.floor(Math.random() * others.length)], 'chat');
+    if (r < 0.74 && others.length) return startConv(a, others[Math.floor(Math.random() * others.length)], 'play');
+    if (r < 0.86) {
+      a.mode = 'dance';
+      a.until = V.t + rnd(2.5, 4);
+      return;
+    }
+    a.mode = 'idle';
+    a.until = V.t + rnd(1, 2.5);
+  }
+  function updateActors(dt) {
+    const h = st();
+    const day = outside();
+    h.home.forEach((id, i) => {
+      const a = actor(id, i);
+      a.jump = Math.max(0, (a.jump || 0) - dt);
+      if (a.sayT > 0) a.sayT -= dt;
+      // Salir de la copa por la mañana, volver por la noche
+      if (!a.out) {
+        if (a.mode === 'home' && day) {
+          a.delay -= dt;
+          if (a.delay <= 0) {
+            const f = cupFront(i);
+            const c = cupTop(i);
+            a.mode = 'exit';
+            a.u = 0;
+            a.from = { x: c.x, y: c.y, k: SPOTS[i].k };
+            a.to = { x: f.x, y: f.y, k: kAt(f.y) };
+            a.out = true;
+            BC.Audio.bounce && BC.Audio.bounce(1, 3);
+          }
+        }
+        return;
+      }
+      if (!day && a.mode !== 'enter' && a.mode !== 'gohome') {
+        if (a.conv) endConv(a.conv);
+        const f = cupFront(i);
+        goWalk(a, f.x, f.y, 'gohome');
+      }
+      if (a.mode === 'exit' || a.mode === 'enter') {
+        a.u = Math.min(1, a.u + dt * 1.6);
+        const e = a.u;
+        a.x = a.from.x + (a.to.x - a.from.x) * e;
+        a.y = a.from.y + (a.to.y - a.from.y) * e;
+        a.k = a.from.k + (a.to.k - a.from.k) * e;
+        a.hop = Math.sin(e * Math.PI) * 120;
+        a.dir = a.to.x >= a.from.x ? 1 : -1;
+        if (a.u >= 1) {
+          a.hop = 0;
+          if (a.mode === 'enter') {
+            a.out = false;
+            a.mode = 'home';
+            a.delay = 0.5 + i * 0.3;
+          } else {
+            a.mode = 'idle';
+            a.until = V.t + rnd(0.4, 1.4);
+          }
+        }
+        return;
+      }
+      // La comida llega: se queda quieto mirándola
+      if (V.flying && V.flying.id === id) {
+        a.hop = 0;
+        return;
+      }
+      const sad = moodOf(id) === 'sad';
+      if (a.mode === 'walk') {
+        const dx = a.tx - a.x;
+        const dy = a.ty - a.y;
+        const d = Math.hypot(dx, dy);
+        const v = a.spd * (sad ? 0.55 : 1) * a.k;
+        if (d < 4) {
+          a.hop = 0;
+          if (a.next === 'gohome') {
+            const c = cupTop(i);
+            a.mode = 'enter';
+            a.u = 0;
+            a.from = { x: a.x, y: a.y, k: a.k };
+            a.to = { x: c.x, y: c.y, k: SPOTS[i].k };
+          } else if (a.next === 'conv' && a.conv) a.mode = 'conv';
+          else {
+            a.mode = 'idle';
+            a.until = V.t + rnd(0.6, 2.2);
+          }
+        } else {
+          a.x += (dx / d) * Math.min(d, v * dt);
+          a.y += (dy / d) * Math.min(d, v * dt);
+          if (Math.abs(dx) > 2) a.dir = dx > 0 ? 1 : -1;
+          a.step += dt * (sad ? 1.6 : 2.6);
+          a.hop = Math.abs(Math.sin(a.step * Math.PI)) * (sad ? 4 : 10);
+        }
+      } else if (a.mode === 'idle') {
+        a.hop = 0;
+        if (V.t > a.until) decide(a);
+      } else if (a.mode === 'dance') {
+        a.step += dt * 2.4;
+        a.hop = Math.abs(Math.sin(a.step * Math.PI)) * 22;
+        if (Math.floor(a.step) % 2 === 0) a.dir = Math.sin(a.step * Math.PI) > 0 ? 1 : -1;
+        if (Math.random() < dt * 2.2) V.fx.push({ x: a.x + rnd(-30, 30), y: a.y - 150 * a.k, text: Math.random() < 0.5 ? '♪' : '♫', col: '#fff3a0', r: 26, t: 0, life: 1.1 });
+        if (V.t > a.until) {
+          a.mode = 'idle';
+          a.until = V.t + rnd(0.5, 1.5);
+        }
+      } else if (a.mode === 'conv') {
+        const c = a.conv;
+        if (!c) {
+          a.mode = 'idle';
+          return;
+        }
+        const o = c.a === a ? c.b : c.a;
+        a.hop = 0;
+        a.dir = o.x > a.x ? 1 : -1;
+        if (!c.start && c.a.mode === 'conv' && c.b.mode === 'conv') {
+          c.start = V.t;
+          c.until = V.t + (c.kind === 'play' ? rnd(5, 8) : rnd(4, 6.5));
+          c.next = V.t;
+        }
+        if (c.start && c === a.conv && a === c.a) {
+          if (c.kind === 'chat' && V.t >= c.next) {
+            const sp = c.who ? c.b : c.a;
+            sp.say = TALK[Math.floor(Math.random() * TALK.length)];
+            sp.sayT = 1.15;
+            c.who = 1 - c.who;
+            c.next = V.t + 1.2;
+          }
+          if (V.t > c.until) endConv(c);
+        }
+        // Si el otro se ha ido (de noche, a comer), se acaba
+        if (o.conv !== c) endConv(c);
+      }
+    });
+  }
+  function drawBubble(ctx, x, y, text, k) {
+    const r = 24 * k;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.moveTo(x - 8 * k, y + r - 4 * k);
+    ctx.lineTo(x - 14 * k, y + r + 12 * k);
+    ctx.lineTo(x + 4 * k, y + r - 2 * k);
+    ctx.fill();
+    ctx.font = Math.round(26 * k) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000';
+    ctx.fillText(text, x, y + 1);
+  }
+  function drawActor(ctx, a) {
+    const id = a.id;
+    const mood = moodOf(id);
+    const s = a.k * SC;
+    // Sombra (se encoge con el salto)
+    const sh = Math.max(0.35, 1 - a.hop / 160);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(a.x, a.y, 38 * s * sh, 9 * s * sh, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (V.sel === id) {
+      ctx.strokeStyle = 'rgba(255,230,120,' + (0.6 + 0.4 * Math.sin(V.t * 5)).toFixed(2) + ')';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y, 50 * s, 12 * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    let lx = a.dir * 0.7;
+    let ly = 0.15;
+    const tgt = V.flying && V.flying.id === id ? V.flying : V.sel === id || (V.joy[id] && V.joy[id] > V.t) ? { x: V.px, y: V.py } : null;
+    if (tgt) {
+      const dx = tgt.x - a.x;
+      const dy = tgt.y - (a.y - 110 * s);
+      const dd = Math.hypot(dx, dy) || 1;
+      lx = (dx / dd) * a.dir;
+      ly = dy / dd;
+    }
+    const happy = (V.joy[id] && V.joy[id] > V.t) || (a.jump || 0) > 0;
+    const hop = a.hop + (a.jump > 0 ? Math.sin((1 - a.jump / 0.55) * Math.PI) * 26 : 0);
+    ctx.save();
+    if (a.dir < 0) {
+      ctx.translate(a.x, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-a.x, 0);
+    }
+    BC.Cups.drawFree(ctx, id, a.x, a.y, s, V.t + a.i * 0.7, {
+      mood: happy ? 'happy' : mood === 'sleepy' ? 'idle' : mood,
+      arms: happy || a.mode === 'dance' ? 'up' : null,
+      lx: lx,
+      ly: ly,
+      hop: hop / s,
+      step: a.mode === 'walk' ? a.step : null,
+      acc: BC.Chars.wearing(id),
+      st: a.st,
+    });
+    ctx.restore();
+    // Pelota entre dos que juegan
+    const c = a.conv;
+    if (c && c.kind === 'play' && c.start && a === c.a) {
+      const per = 1.3;
+      const u = ((V.t - c.start) % (per * 2)) / per;
+      const e = u <= 1 ? u : 2 - u;
+      const bx = c.a.x + (c.b.x - c.a.x) * e;
+      const by = c.a.y + (c.b.y - c.a.y) * e - 20 * s - Math.sin(e * Math.PI) * 110 * s;
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(bx, c.a.y + (c.b.y - c.a.y) * e, 12 * s, 3 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const g = ctx.createRadialGradient(bx - 4 * s, by - 4 * s, 1, bx, by, 13 * s);
+      g.addColorStop(0, '#fff0a0');
+      g.addColorStop(1, '#ff8a3d');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(bx, by, 12 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  function drawActorTop(ctx, a) {
+    const s = a.k * SC;
+    const top = a.y - 150 * s - a.hop;
+    if (a.sayT > 0 && a.say) drawBubble(ctx, a.x + 26 * s * a.dir, top - 18 * s + Math.sin(V.t * 6) * 2, a.say, a.k);
+    else if (moodOf(a.id) === 'sad' && Math.sin(V.t * 1.3 + a.i) > 0.3) drawBubble(ctx, a.x + 26 * s, top - 18 * s, '🍽️', a.k);
+    if (V.sel === a.id) {
+      const lv = level(cs(a.id).aff);
+      for (let k = 0; k < 5; k++) {
+        ctx.globalAlpha = k < lv ? 1 : 0.3;
+        heart(ctx, a.x - 36 * a.k + k * 18 * a.k, top - 4 * s, 6.5 * a.k, k < lv ? '#ff4d7d' : '#ffffff');
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function moodOf(id) {
     const c = cs(id);
     const now = Date.now();
@@ -742,6 +1045,7 @@
     if (box.clientWidth !== Math.round(V.w) || box.clientHeight !== Math.round(V.h)) resize();
     if (!(V.w > 10 && V.h > 10 && V.k > 0.01)) return;
     V.t += dt;
+    camera(dt);
     ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
     ctx.clearRect(0, 0, V.w, V.h);
     ctx.save();
@@ -778,10 +1082,19 @@
       ctx.fill();
       ctx.restore();
     }
-    // Habitantes en sus copas (los de atrás primero)
+    // Copas y habitantes, de atrás hacia delante
+    updateActors(dt);
+    const items = [];
     h.home.forEach((id, i) => {
+      if (!SPOTS[i]) return;
+      const a = actor(id, i);
+      items.push({ y: SPOTS[i].y, f: () => drawSpot(id, i, a) });
+      if (a.out) items.push({ y: a.mode === 'exit' || a.mode === 'enter' ? Math.max(a.y, SPOTS[i].y + 0.5) : a.y, f: () => drawActor(ctx, a) });
+    });
+    items.sort((p, q) => p.y - q.y).forEach((it) => it.f());
+    h.home.forEach((id) => actors[id] && actors[id].out && drawActorTop(ctx, actors[id]));
+    function drawSpot(id, i, a) {
       const sp = SPOTS[i];
-      if (!sp) return;
       const size = 150 * sp.k;
       const mood = moodOf(id);
       const f = V.faces[id] || (V.faces[id] = { st: {} });
@@ -797,14 +1110,16 @@
       ctx.beginPath();
       ctx.ellipse(sp.x, sp.y - 2, size * 0.48, size * 0.1, 0, 0, Math.PI * 2);
       ctx.fill();
-      if (V.sel === id) {
+      if (V.sel === id && !a.out) {
         ctx.strokeStyle = 'rgba(255,230,120,' + (0.6 + 0.4 * Math.sin(V.t * 5)).toFixed(2) + ')';
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.ellipse(sp.x, sp.y - 2, size * 0.58, size * 0.14, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      BC.Chars.drawPortrait(ctx, id, sp.x, sp.y, size, V.t + i * 0.7, mood, f.st, undefined, { lx: dx / dd, ly: dy / dd });
+      // Copa vacía mientras el habitante anda por ahí
+      BC.Chars.drawPortrait(ctx, id, sp.x, sp.y, size, V.t + i * 0.7, mood, f.st, undefined, { lx: dx / dd, ly: dy / dd }, a.out);
+      if (a.out) return;
       // Corazones de cariño encima
       const lv = level(cs(id).aff);
       const hy = sp.y - size * 1.42;
@@ -829,7 +1144,7 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(need, bx, by + 1);
       }
-    });
+    }
     drawFloorDeco(ctx, true);
     // Comida volando
     if (V.flying) {
@@ -904,7 +1219,10 @@
 
   function spotOf(id) {
     const i = st().home.indexOf(id);
-    return i >= 0 ? SPOTS[i] : null;
+    if (i < 0) return null;
+    const a = actors[id];
+    if (a && a.out) return { x: a.x, y: a.y - a.hop + 40 * a.k, k: a.k };
+    return SPOTS[i];
   }
 
   function onTap(e) {
@@ -927,10 +1245,23 @@
     }
     // ¿Un habitante?
     let hit = null;
+    let best = -1;
     h.home.forEach((id, i) => {
+      const a = actors[id];
+      if (a && a.out) {
+        const s = a.k * SC;
+        if (Math.abs(p.x - a.x) < 48 * s && p.y < a.y + 10 && p.y > a.y - a.hop - 150 * s && a.y > best) {
+          hit = id;
+          best = a.y;
+        }
+        return;
+      }
       const sp = SPOTS[i];
       const size = 150 * sp.k;
-      if (Math.abs(p.x - sp.x) < size * 0.55 && p.y < sp.y + 6 && p.y > sp.y - size * 1.45) hit = id;
+      if (Math.abs(p.x - sp.x) < size * 0.55 && p.y < sp.y + 6 && p.y > sp.y - size * 1.45 && sp.y > best) {
+        hit = id;
+        best = sp.y;
+      }
     });
     if (!hit) return;
     V.sel = hit;
@@ -956,6 +1287,13 @@
     }
     c.pets++;
     V.joy[hit] = V.t + 1.6;
+    const ac = actors[hit];
+    if (ac && ac.out && !ac.conv && ac.mode !== 'exit' && ac.mode !== 'enter') {
+      ac.mode = 'idle';
+      ac.until = V.t + 1.8;
+      ac.jump = 0.55;
+      ac.dir = p.x >= ac.x ? 1 : -1;
+    }
     hearts(sp.x, sp.y - 200 * sp.k, 4);
     BC.Audio.bounce(c.pets, PETS_PER_DAY);
     addAff(hit, 3);
@@ -979,7 +1317,7 @@
       x0: 640,
       y0: 760,
       x1: sp.x,
-      y1: sp.y - 120 * sp.k,
+      y1: sp.y - (actors[id] && actors[id].out ? 150 : 120) * sp.k,
       x: 640,
       y: 760,
       k: 0,
@@ -1112,12 +1450,34 @@
       HK = h || {};
       V.cv = $('hsCanvas');
       V.ctx = V.cv.getContext('2d');
-      V.cv.addEventListener('pointerdown', onTap);
+      // Tocar = mimos / regalo; arrastrar = mover la cámara (si la habitación no cabe)
+      V.cv.addEventListener('pointerdown', (e) => {
+        V.down = { x: e.clientX, cam: V.camX, moved: false, id: e.pointerId };
+        try {
+          V.cv.setPointerCapture(e.pointerId);
+        } catch (err) {}
+      });
       V.cv.addEventListener('pointermove', (e) => {
+        if (V.down && V.down.id === e.pointerId) {
+          const dx = e.clientX - V.down.x;
+          if (Math.abs(dx) > 8 && V.zoomed) V.down.moved = true;
+          if (V.down.moved) {
+            V.camX = V.down.cam - dx / V.k;
+            V.dragT = V.t;
+            camera(0);
+          }
+        }
         const p = toWorld(e);
         V.px = p.x;
         V.py = p.y;
       });
+      const up = (e) => {
+        const d = V.down;
+        V.down = null;
+        if (d && !d.moved && e.type === 'pointerup') onTap(e);
+      };
+      V.cv.addEventListener('pointerup', up);
+      V.cv.addEventListener('pointercancel', up);
       $('hsTabs').addEventListener('click', (e) => {
         const b = e.target.closest('[data-t]');
         if (!b) return;
@@ -1136,8 +1496,8 @@
         BC.Storage.save();
       }
       if (h.giftDay !== today()) {
-        const xs = [200, 520, 760, 1080];
-        V.gift = { x: xs[Math.floor(Math.random() * xs.length)], y: 610 };
+        const xs = [190, 470, 810, 1090];
+        V.gift = { x: xs[Math.floor(Math.random() * xs.length)], y: 700 };
       }
       V.sel = h.home[0];
       requestAnimationFrame(() => {
@@ -1157,6 +1517,7 @@
       return m;
     },
     /** ¿Hay algo que hacer en casa? (hambre o regalo) */
+    _actors: actors,
     needsVisit() {
       const h = BC.Storage.data().house;
       if (!h || !h.home) return false;
