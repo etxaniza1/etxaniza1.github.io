@@ -541,40 +541,99 @@
     if (!L) return [];
     const out = [];
     const top = g.hip - 10 * s;
-    const bot = g.fb - 2 * s;
+    const sole = g.fb + L.fry * 0.45 * s;
+    const fh = Math.max(8.5, L.fry * 1.9) * s; // alto del pie
+    const ankle = sole - fh * 0.85;
+    const fr = fh * 0.55; // redondez de la punta y el talón
     L.geo = [];
     for (const dx of L.xs) {
       const sx = Math.sign(dx) || 0;
+      const d = sx || 1;
       const cx = x + dx * s;
-      out.push(ellPath(cx, (top + bot) / 2, L.w * s, (bot - top) / 2));
-      const fx = x + (dx + sx * L.fdx) * s;
-      out.push(ellPath(fx, g.fb, L.frx * s, L.fry * s));
-      L.geo.push({ sx, cx, fx });
+      const w = L.w * 0.85 * s; // muslo rechoncho pero sin llenar todo el ancho
+      const wa = w * 0.72; // tobillo más fino
+      // Pie redondo, más ancho que el tobillo por los dos lados y más hacia fuera
+      const bo = Math.max(5.5 * s, (L.frx - L.w * 0.6 + L.fdx) * s);
+      const bi = sx ? bo * 0.5 : bo;
+      const xi = cx - d * w;
+      const xo = cx + d * w;
+      const xia = cx - d * wa;
+      const xoa = cx + d * wa;
+      const H = ankle - top;
+      const pts = [
+        ['M', xi, top],
+        ['C', xi, top + H * 0.55, xia, ankle - H * 0.3, xia, ankle],
+        // talón: sale hacia dentro en curva y baja a la planta
+        ['C', xia - d * bi * 0.5, ankle + fh * 0.05, xia - d * bi, sole - fr * 0.9, xia - d * bi, sole - fr * 0.45],
+        ['C', xia - d * bi, sole - fr * 0.1, xia - d * bi + d * fr * 0.2, sole, xia - d * bi + d * fr * 0.6, sole],
+        ['L', xoa + d * bo - d * fr * 0.8, sole],
+        // punta: redonda y un poco más alta que el talón
+        ['C', xoa + d * bo - d * fr * 0.2, sole, xoa + d * bo + d * 0.5 * s, sole - fr * 0.3, xoa + d * bo, sole - fr * 0.85],
+        ['C', xoa + d * bo - d * 0.5 * s, ankle - fh * 0.1, xoa + d * bo * 0.35, ankle - fh * 0.12, xoa, ankle - fh * 0.05],
+        ['C', xoa, ankle - H * 0.35, xo, top + H * 0.45, xo, top],
+      ];
+      // Mismo sentido de giro en las dos piernas (si no, al rellenar juntas se anulan)
+      let area = 0;
+      const an = pts.map((q) => [q[q.length - 2], q[q.length - 1]]);
+      for (let i = 0; i < an.length; i++) {
+        const [ax, ay] = an[i];
+        const [bx, by] = an[(i + 1) % an.length];
+        area += ax * by - bx * ay;
+      }
+      const p = new Path2D();
+      if (area >= 0) {
+        for (const q of pts) {
+          if (q[0] === 'M') p.moveTo(q[1], q[2]);
+          else if (q[0] === 'L') p.lineTo(q[1], q[2]);
+          else p.bezierCurveTo(q[1], q[2], q[3], q[4], q[5], q[6]);
+        }
+      } else {
+        // recorrido al revés
+        p.moveTo(an[an.length - 1][0], an[an.length - 1][1]);
+        for (let i = pts.length - 1; i > 0; i--) {
+          const q = pts[i];
+          const prev = an[i - 1];
+          if (q[0] === 'C') p.bezierCurveTo(q[3], q[4], q[1], q[2], prev[0], prev[1]);
+          else p.lineTo(prev[0], prev[1]);
+        }
+      }
+      p.closePath();
+      out.push(p);
+      L.geo.push({ sx, cx, d, xo: xoa, bo, w });
     }
+    L.sole = sole;
     g.legFused = true;
     return out;
   }
-  /** Pies (color y dedos) y un pliegue suave donde la pierna sale del cuerpo */
+  /** Dedos o almohadillas en la punta del pie y un pliegue suave en la ingle */
   function legDetail(ctx, g, s, lw) {
     const L = g.legSpec;
     if (!L || !g.legFused || L.done) return;
     L.done = true;
     for (const a of L.geo) {
-      if (L.foot) {
-        const fp = ellPath(a.fx, g.fb, L.frx * s - lw * 0.5, L.fry * s - lw * 0.5);
-        ctx.save();
-        ctx.fillStyle = L.foot;
-        ctx.fill(fp);
-        ctx.restore();
-        shade(ctx, fp, a.fx, g.fb, L.frx * s, L.fry * s, L.dark || 'rgba(40,30,70,0.35)');
-      }
       if (L.toes) {
         ctx.fillStyle = L.toes;
+        const tx = a.sx ? a.xo + a.d * a.bo * 0.35 - a.d * 3.2 * s : a.cx;
         for (let k = 0; k < 3; k++) {
           ctx.beginPath();
-          ctx.ellipse(a.fx + (k - 1) * L.frx * 0.33 * s, g.fb + L.fry * 0.35 * s, 1.5 * s, 1.2 * s, 0, 0, TAU);
+          ctx.ellipse(tx + (k - 1) * 3.2 * s, L.sole - 1.6 * s, 1.3 * s, 1.1 * s, 0, 0, TAU);
           ctx.fill();
         }
+      } else if (a.sx) {
+        // separación de los dedos: dos rayitas en la punta
+        ctx.save();
+        ctx.strokeStyle = INK;
+        ctx.globalAlpha = 0.45;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = lw * 0.5;
+        for (const k of [0, 1]) {
+          const tx = a.xo + a.d * a.bo - a.d * (2.6 + k * 2.6) * s;
+          ctx.beginPath();
+          ctx.moveTo(tx, L.sole - 0.5 * s);
+          ctx.lineTo(tx, L.sole - 2.6 * s);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
       // pliegue de la ingle: se lee la pierna sin separarla del cuerpo
       if (a.sx) {
@@ -777,7 +836,7 @@
     const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
     ink(ctx, [body0].concat(fa, fl), '#f3eee9', lw);
     shade(ctx, body, x, g.ty, 19 * s, g.ry, B.furSh);
-    rim(ctx, body0, 1.4 * s, 'rgba(255,255,255,0.85)');
+    if (!fa.length && !fl.length) rim(ctx, body0, 1.4 * s, 'rgba(255,255,255,0.85)');
     const bg = ctx.createRadialGradient(x - 2 * s, g.ty, 1 * s, x, g.ty + 4 * s, 13 * s);
     bg.addColorStop(0, '#ffffff');
     bg.addColorStop(0.8, '#fffdfb');
@@ -1642,7 +1701,7 @@
     const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
     ink(ctx, [body0].concat(fa, fl), AL.suit, lw);
     shade(ctx, body, x, g.ty, 18 * s, g.ry, 'rgba(40,30,90,0.4)', 'rgba(255,255,255,0.5)');
-    rim(ctx, body, 1.4 * s, 'rgba(255,255,255,0.8)');
+    if (!fa.length && !fl.length) rim(ctx, body0, 1.4 * s, 'rgba(255,255,255,0.8)');
     ctx.save();
     ctx.clip(body);
     ctx.fillStyle = 'rgba(123,92,255,0.6)';
