@@ -530,8 +530,73 @@
       ctx.restore();
     }
   }
+  /**
+   * Piernas de una pieza con el cuerpo (de pie, fuera de la copa): feetHD (o el
+   * cuerpo) apunta aquí cómo son las piernas y el cuerpo las mete en su silueta.
+   * spec: {xs: posiciones de cada pierna, w: medio ancho, frx/fry: pie, fdx: pie
+   * un poco hacia fuera, foot: color del pie, toes: color de los dedos}
+   */
+  function fuseLegs(x, g, s) {
+    const L = g.legSpec;
+    if (!L) return [];
+    const out = [];
+    const top = g.hip - 10 * s;
+    const bot = g.fb - 2 * s;
+    L.geo = [];
+    for (const dx of L.xs) {
+      const sx = Math.sign(dx) || 0;
+      const cx = x + dx * s;
+      out.push(ellPath(cx, (top + bot) / 2, L.w * s, (bot - top) / 2));
+      const fx = x + (dx + sx * L.fdx) * s;
+      out.push(ellPath(fx, g.fb, L.frx * s, L.fry * s));
+      L.geo.push({ sx, cx, fx });
+    }
+    g.legFused = true;
+    return out;
+  }
+  /** Pies (color y dedos) y un pliegue suave donde la pierna sale del cuerpo */
+  function legDetail(ctx, g, s, lw) {
+    const L = g.legSpec;
+    if (!L || !g.legFused || L.done) return;
+    L.done = true;
+    for (const a of L.geo) {
+      if (L.foot) {
+        const fp = ellPath(a.fx, g.fb, L.frx * s - lw * 0.5, L.fry * s - lw * 0.5);
+        ctx.save();
+        ctx.fillStyle = L.foot;
+        ctx.fill(fp);
+        ctx.restore();
+        shade(ctx, fp, a.fx, g.fb, L.frx * s, L.fry * s, L.dark || 'rgba(40,30,70,0.35)');
+      }
+      if (L.toes) {
+        ctx.fillStyle = L.toes;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.ellipse(a.fx + (k - 1) * L.frx * 0.33 * s, g.fb + L.fry * 0.35 * s, 1.5 * s, 1.2 * s, 0, 0, TAU);
+          ctx.fill();
+        }
+      }
+      // pliegue de la ingle: se lee la pierna sin separarla del cuerpo
+      if (a.sx) {
+        ctx.save();
+        ctx.strokeStyle = INK;
+        ctx.globalAlpha = 0.4;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = lw * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(a.cx - a.sx * L.w * 0.15 * s, g.hip - 3 * s);
+        ctx.quadraticCurveTo(a.cx - a.sx * L.w * 0.75 * s, g.hip + 1 * s, a.cx - a.sx * L.w * 0.95 * s, g.hip + 6 * s);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
   /** Pies genéricos con contorno (misma geometría que los de siempre) */
   function feetHD(ctx, x, g, s, gap, rx, ry, leg, foot, toes, lw, dark) {
+    if (g.free && !g.noFuseLegs) {
+      g.legSpec = { xs: [-gap, gap], w: rx, fdx: 2, frx: rx + 3, fry: ry, foot: foot, toes: toes, dark: dark };
+      return;
+    }
     for (const sx of [-1, 1]) {
       const legP = ellPath(x + sx * gap * s, g.fb - 9 * s, rx * s, Math.max(4 * s, Math.min(12 * s, g.fb - g.hip)));
       const footP = ellPath(x + sx * (gap + 2) * s, g.fb, (rx + 3) * s, ry * s);
@@ -552,6 +617,7 @@
   function armsHD(ctx, x, g, s, hx, w, col, lw, hand) {
     const am = BC.Cups.armMood();
     const sy = g.neck + 12 * s;
+    legDetail(ctx, g, s, lw);
     if (g.fused) fusedDetail(ctx, g, s, lw);
     for (const sx of [-1, 1]) {
       if (am === 'sad' || am === 'sleepy') {
@@ -690,7 +756,8 @@
     ink(ctx, [tail], '#ffffff', lw);
     shade(ctx, tail, x + 18 * s, g.hip - 2 * s, 8 * s, 8 * s, 'rgba(150,120,160,0.5)');
     // Pies con almohadillas
-    for (const sx of [-1, 1]) {
+    if (g.free) g.legSpec = { xs: [-12, 12], w: 10, fdx: 2, frx: 13, fry: 5.5, foot: null, toes: '#ffb3c1' };
+    else for (const sx of [-1, 1]) {
       const legH = Math.max(4 * s, Math.min(12 * s, g.fb - g.hip));
       const leg = ellPath(x + sx * 12 * s, g.fb - 9 * s, 10 * s, legH);
       const foot = ellPath(x + sx * 14 * s, g.fb, 13 * s, 5.5 * s);
@@ -706,8 +773,9 @@
     // Cuerpo y tripa
     const body0 = ellPath(x, g.ty, 19 * s, g.ry);
     const fa = fuseArms(x, g, s, 19, 9);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), '#f3eee9', lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), '#f3eee9', lw);
     shade(ctx, body, x, g.ty, 19 * s, g.ry, B.furSh);
     rim(ctx, body0, 1.4 * s, 'rgba(255,255,255,0.85)');
     const bg = ctx.createRadialGradient(x - 2 * s, g.ty, 1 * s, x, g.ty + 4 * s, 13 * s);
@@ -730,6 +798,7 @@
     // Brazos (misma postura que los demás habitantes)
     const sy = g.neck + 12 * s;
     const col = '#f3eee9';
+    legDetail(ctx, g, s, lw);
     if (g.fused) fusedDetail(ctx, g, s, lw);
     for (const sx of [-1, 1]) {
       if (am === 'sad' || am === 'sleepy') {
@@ -947,6 +1016,7 @@
   }
   function turtleBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
+    g.noFuseLegs = true;
     feetHD(ctx, x, g, s, 14, 8, 4, TU.skinD, '#7ac078', null, lw, TU.sh);
     // Cuello hasta el caparazón
     const nh = Math.max(4 * s, g.ty - g.ry - y);
@@ -1119,8 +1189,9 @@
     feetHD(ctx, x, g, s, 11, 8, 4.5, '#7a7f8c', RA.dark, null, lw, RA.sh);
     const body0 = ellPath(x, g.ty, 20 * s, g.ry);
     const fa = fuseArms(x, g, s, 20, 9, RA.dark);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), RA.furD, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), RA.furD, lw);
     shade(ctx, body, x, g.ty, 20 * s, g.ry, RA.sh, 'rgba(255,255,255,0.3)');
     const bg = ctx.createRadialGradient(x, g.ty + 4 * s, 1 * s, x, g.ty + 4 * s, 13 * s);
     bg.addColorStop(0, '#e9ecf1');
@@ -1556,7 +1627,8 @@
   }
   function alienBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
-    for (const dx of [-12, 0, 12]) {
+    if (g.free) g.legSpec = { xs: [-12, 0, 12], w: 4.2, fdx: 0, frx: 6, fry: 3.5, foot: '#4aa838', toes: null };
+    else for (const dx of [-12, 0, 12]) {
       inkStroke(ctx, () => {
         ctx.beginPath();
         ctx.moveTo(x + dx * 0.6 * s, g.hip - 4 * s);
@@ -1566,8 +1638,9 @@
     }
     const body0 = ellPath(x, g.ty, 18 * s, g.ry);
     const fa = fuseArms(x, g, s, 18, 8, AL.g);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), AL.suit, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), AL.suit, lw);
     shade(ctx, body, x, g.ty, 18 * s, g.ry, 'rgba(40,30,90,0.4)', 'rgba(255,255,255,0.5)');
     rim(ctx, body, 1.4 * s, 'rgba(255,255,255,0.8)');
     ctx.save();
@@ -1698,7 +1771,8 @@
   }
   function frogBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
-    for (const sx of [-1, 1]) {
+    if (g.free) g.legSpec = { xs: [-15, 15], w: 11, fdx: 6, frx: 14, fry: 4.5, foot: FR.g, toes: FR.toe };
+    else for (const sx of [-1, 1]) {
       const leg = ellPath(x + sx * 18 * s, g.fb - 12 * s, 13 * s, Math.min(15 * s, g.fb - g.neck), sx * 0.4);
       ink(ctx, [leg], FR.gD, lw);
       shade(ctx, leg, x + sx * 18 * s, g.fb - 12 * s, 13 * s, 14 * s, 'rgba(10,70,20,0.45)');
@@ -1708,8 +1782,9 @@
     }
     const body0 = ellPath(x, g.ty, 22 * s, g.ry);
     const fa = fuseArms(x, g, s, 22, 8);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), '#43b552', lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), '#43b552', lw);
     shade(ctx, body, x, g.ty, 22 * s, g.ry, 'rgba(10,70,20,0.45)', 'rgba(255,255,255,0.35)');
     const bg = ctx.createRadialGradient(x, g.ty + 4 * s, 1 * s, x, g.ty + 4 * s, 16 * s);
     bg.addColorStop(0, '#effcd9');
@@ -2110,8 +2185,9 @@
     feetHD(ctx, x, g, s, 11, 8, 5, MO.fur, '#e8b8a0', null, lw, 'rgba(120,60,40,0.4)');
     const body0 = ellPath(x, g.ty, 22 * s, g.ry);
     const fa = fuseArms(x, g, s, 22, 9);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), MO.fur, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), MO.fur, lw);
     shade(ctx, body, x, g.ty, 22 * s, g.ry, 'rgba(20,5,0,0.5)', 'rgba(255,220,190,0.3)');
     ctx.save();
     ctx.clip(body);
@@ -2361,8 +2437,9 @@
     feetHD(ctx, x, g, s, 11, 8, 4.5, RP.limb, '#1a0a06', null, lw, 'rgba(0,0,0,0.4)');
     const body0 = ellPath(x, g.ty, 21 * s, g.ry);
     const fa = fuseArms(x, g, s, 21, 9, RP.limb);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), RP.furD, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), RP.furD, lw);
     shade(ctx, body, x, g.ty, 21 * s, g.ry, 'rgba(80,20,0,0.45)', 'rgba(255,220,180,0.35)');
     ctx.save();
     ctx.clip(body);
@@ -2586,8 +2663,9 @@
     feetHD(ctx, x, g, s, 11, 9, 5, '#d84a22', DR.r, '#fff0d0', lw, 'rgba(90,10,0,0.4)');
     const body0 = ellPath(x, g.ty, 20 * s, g.ry);
     const fa = fuseArms(x, g, s, 20, 9);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), DR.r, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), DR.r, lw);
     shade(ctx, body, x, g.ty, 20 * s, g.ry, 'rgba(90,10,0,0.45)', 'rgba(255,220,160,0.4)');
     ctx.save();
     ctx.clip(body);
@@ -2928,11 +3006,12 @@
     feetHD(ctx, x, g, s, 11, 9, 5, 'rgba(220,40,90,0.95)', GU.c, null, lw, 'rgba(120,0,40,0.4)');
     const body0 = ellPath(x, g.ty, 20 * s, g.ry);
     const fa = fuseArms(x, g, s, 20, 10);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = lw;
-    for (const q of [body0].concat(fa)) ctx.stroke(q);
+    for (const q of [body0].concat(fa, fl)) ctx.stroke(q);
     const bg = ctx.createRadialGradient(x - 6 * s, g.ty - g.ry * 0.4, 2, x, g.ty, Math.max(20 * s, g.ry));
     bg.addColorStop(0, GU.hi);
     bg.addColorStop(0.55, GU.c);
@@ -3063,12 +3142,13 @@
     tr.lineTo(x - 16 * s, g.hip + 4 * s);
     tr.closePath();
     const fa = fuseArms(x, g, s, 19, 11, '#4a3a7a');
-    const trAll = fa.length ? union([tr].concat(fa)) : tr;
+    const fl = fuseLegs(x, g, s);
+    const trAll = fa.length || fl.length ? union([tr].concat(fa, fl)) : tr;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = lw;
-    for (const q of [tr].concat(fa)) ctx.stroke(q);
+    for (const q of [tr].concat(fa, fl)) ctx.stroke(q);
     const tg = ctx.createLinearGradient(0, g.neck, 0, g.hip);
     tg.addColorStop(0, '#7a6aa8');
     tg.addColorStop(1, '#4a3a7a');
@@ -3213,8 +3293,9 @@
     feetHD(ctx, x, g, s, 8, 6, 4, '#3a2c74', BT.wing, '#ffffff', lw, 'rgba(10,0,40,0.4)');
     const body0 = ellPath(x, g.ty, 15 * s, g.ry);
     const fa = fuseArms(x, g, s, 15, 7);
-    const body = fa.length ? union([body0].concat(fa)) : body0;
-    ink(ctx, [body0].concat(fa), BT.furD, lw);
+    const fl = fuseLegs(x, g, s);
+    const body = fa.length || fl.length ? union([body0].concat(fa, fl)) : body0;
+    ink(ctx, [body0].concat(fa, fl), BT.furD, lw);
     shade(ctx, body, x, g.ty, 15 * s, g.ry, 'rgba(20,10,60,0.5)', 'rgba(255,255,255,0.3)');
     ctx.fillStyle = '#8a7ad0';
     ctx.beginPath();
