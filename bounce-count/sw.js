@@ -2,7 +2,7 @@
  * Estrategia "red primero": siempre intenta la versión más reciente y, si no
  * hay conexión, usa la copia guardada. Así las actualizaciones llegan solas.
  */
-const CACHE = 'bounce-count-v37';
+const CACHE = 'bounce-count-v39';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/lang-en.js', 'js/i18n.js', 'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/mechanics.js', 'js/cups.js', 'js/creatures-hd.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/generator.js', 'js/endless-pool.js', 'js/skins.js',

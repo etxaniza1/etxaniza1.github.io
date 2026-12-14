@@ -1554,6 +1554,9 @@
       if (curMood === 'happy') {
         arm(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, w * s, col);
         circ(ctx, x + sx * 30 * s, sy - 32 * s, w * 0.72 * s, col);
+      } else if (g.free) {
+        // De pie: brazo pegado al costado, de una pieza con el cuerpo
+        arm(ctx, x + sx * 12 * s, sy + 4 * s, x + sx * (hx - 3) * s, g.y0 - 1 * s, w * s, col);
       } else arm(ctx, x + sx * 14 * s, sy, x + sx * hx * s, g.y0 + 1 * s, w * s, col);
     }
   }
@@ -2005,9 +2008,10 @@
         // Escarpe (bota de metal en punta)
         ctx.fillStyle = vg(ctx, g.fb - 6 * s, g.fb + 4 * s, ['#c9d0da', '#6f7988']);
         ctx.beginPath();
-        ctx.moveTo(lx - 6 * s, g.fb - 5 * s);
-        ctx.lineTo(lx + 5 * s, g.fb - 5 * s);
-        ctx.quadraticCurveTo(lx + sx * 13 * s + 4 * s * (sx > 0 ? 1 : 0), g.fb, lx + sx * 13 * s, g.fb + 3 * s);
+        // (mismo dibujo en los dos pies, en espejo)
+        ctx.moveTo(lx - sx * 6 * s, g.fb - 5 * s);
+        ctx.lineTo(lx + sx * 5 * s, g.fb - 5 * s);
+        ctx.quadraticCurveTo(lx + sx * 15 * s, g.fb - 3 * s, lx + sx * 13 * s, g.fb + 3 * s);
         ctx.lineTo(lx - sx * 6 * s, g.fb + 3 * s);
         ctx.closePath();
         ctx.fill();
@@ -2298,10 +2302,12 @@
     drawFree(ctx, creature, x, groundY, s, t, face) {
       const C = CREATURES[creature];
       if (!C) return;
+      // Algunos van más bajitos de pie (el cangrejo no tiene cuerpo bajo el caparazón)
       const hop = face.hop || 0;
+      const drop = C.freeDrop || 0;
       // Al andar, el cuerpo se estira y se aplasta un poco con cada paso
       const sq = face.step != null ? Math.sin(face.step * Math.PI * 2) * 0.04 : 0;
-      const cy = groundY - (86 + hop) * s;
+      const cy = groundY - (86 + hop - drop) * s;
       ctx.save();
       ctx.translate(x, groundY - hop * s);
       ctx.scale(1 - sq, 1 + sq);
