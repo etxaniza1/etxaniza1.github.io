@@ -1707,8 +1707,10 @@
       shade(ctx, ft, x + sx * 10 * s, g.fb, 10 * s, 4.5 * s, 'rgba(140,60,0,0.45)');
     }
     const body = ellPath(x, g.ty - 2 * s, 24 * s, g.ry + 6 * s);
-    ink(ctx, [body], PG.dark, lw);
-    shade(ctx, body, x, g.ty - 2 * s, 24 * s, g.ry + 6 * s, 'rgba(0,0,0,0.5)', 'rgba(150,180,255,0.3)');
+    // Sin manos: contento, sus aletas suben de una pieza con el cuerpo
+    const fa = BC.Cups.armMood() === 'happy' ? fuseArms(x, g, s, 24, 7) : [];
+    ink(ctx, [body].concat(fa), PG.dark, lw);
+    shade(ctx, fa.length ? union([body].concat(fa)) : body, x, g.ty - 2 * s, 24 * s, g.ry + 6 * s, 'rgba(0,0,0,0.5)', 'rgba(150,180,255,0.3)');
     rim(ctx, body, 1.5 * s, 'rgba(160,190,255,0.5)');
     const bg = ctx.createRadialGradient(x - 3 * s, g.ty - 2 * s, 1 * s, x, g.ty + 2 * s, 18 * s);
     bg.addColorStop(0, '#ffffff');
@@ -1718,11 +1720,8 @@
     ctx.ellipse(x, g.ty + 2 * s, 17 * s, g.ry, 0, 0, TAU);
     ctx.fill();
   }
-  function penguinFront(ctx, x, y0, s, t, f) {
-    if (f.mood === 'sad' || f.mood === 'sleepy') return;
-    const fl = f.mood === 'happy' ? Math.sin(t * 18) * 0.5 : 0;
-    for (const sx of [-1, 1]) blob(ctx, x + sx * 24 * s, y0 + 2 * s, 11 * s, 4.5 * s, PG.dark, 2.3 * s, 'rgba(0,0,0,0.5)', sx * (0.4 - fl));
-  }
+  /** El pingüino no tiene manos: nada sobre el borde */
+  function penguinFront() {}
 
   // ═════════════ Zorg, el extraterrestre del Espacio ═════════════
   const AL = { g: '#7be05a', gD: '#6ad04f', suit: '#c8cfff', ink: '#1d3a10' };
