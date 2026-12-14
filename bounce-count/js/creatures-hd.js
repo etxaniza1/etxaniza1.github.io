@@ -91,6 +91,11 @@
     ctx.fill();
   }
 
+  /** ¿Lleva puesto algo en ese hueco? (así el gorro propio no choca con el traje) */
+  function wears(f, slot) {
+    const o = f && f.acc && BC.Chars && BC.Chars.normOutfit ? BC.Chars.normOutfit(f.acc) : null;
+    return !!(o && o[slot]);
+  }
   /**
    * Vista de la cara: de perfil (f.turn = ±1) los rasgos se desplazan hacia ese lado
    * y se estrechan; de espaldas (f.back) no se dibujan (recorte vacío).
@@ -987,6 +992,7 @@
     ctx.fill();
     mouth(ctx, x, y + 10 * s, s * 0.72, f, t);
     faceHat(ctx);
+    if (!wears(f, 'head')) {
     // Tapa de la papelera como sombrero
     ctx.save();
     ctx.translate(x + 4 * s, y - 20 * s);
@@ -1009,6 +1015,7 @@
       ctx.stroke();
     }
     ctx.restore();
+    }
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 6 * s, 3.2 * s, t);
     faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 26 * s, t, s);
@@ -1070,6 +1077,7 @@
   function robotHead(ctx, x, y, s, t, f) {
     const mood = f.mood || 'idle';
     const lw = 2.3 * s;
+    if (!wears(f, 'head')) {
     // Antena con bombilla que late
     inkStroke(ctx, () => {
       ctx.beginPath();
@@ -1087,6 +1095,7 @@
     ctx.beginPath();
     ctx.arc(x - 1.5 * s, y - 35.5 * s, 1.3 * s, 0, TAU);
     ctx.fill();
+    }
     // Orejas-tornillo
     for (const sx of [-1, 1]) {
       const e = rrPath(x + (sx > 0 ? 25 : -30) * s, y - 9 * s, 5 * s, 16 * s, 2 * s);
@@ -1344,6 +1353,7 @@
       mouth(ctx, x, y + 10.5 * s, s * 0.55, f, t);
     }
     faceHat(ctx);
+    if (!wears(f, 'head')) {
     // Gorro de lana con pompón
     const hat = new Path2D();
     hat.ellipse(x, y - 20 * s, 20 * s, 9 * s, 0, Math.PI, 0);
@@ -1368,6 +1378,8 @@
     ctx.restore();
     ink(ctx, [band], '#ffffff', lw);
     shade(ctx, band, x, y - 16 * s, 21 * s, 3 * s, 'rgba(120,130,170,0.45)');
+    }
+    if (!wears(f, 'neck')) {
     // Bufanda de rayas
     const sw = Math.sin(t * 3) * 1.5 * s;
     const tail = new Path2D();
@@ -1385,6 +1397,7 @@
     for (let k = -2; k <= 2; k++) ctx.fillRect(x + k * 8 * s - 1.5 * s, y + 21 * s, 3 * s, 12 * s);
     ctx.restore();
     shade(ctx, sc, x, y + 27 * s, 21 * s, 5.5 * s, 'rgba(80,0,20,0.4)');
+    }
     if (mood === 'worried') sweat(ctx, x + 22 * s, y - 6 * s, 3.2 * s, t);
     faceOff(ctx);
     if (mood === 'sleepy' && BC.Cups.zzz) BC.Cups.zzz(ctx, x + 24 * s, y - 22 * s, t, s);
@@ -1954,6 +1967,7 @@
       }
     mouth(ctx, x, y + 12 * s, s * 0.7, f, t);
     faceHat(ctx);
+    if (!wears(f, 'head')) {
     // Casco con lámpara y su haz de luz
     const helm = new Path2D();
     helm.ellipse(x, y - 12 * s, 24 * s, 17 * s, 0, Math.PI, 0);
@@ -1980,6 +1994,7 @@
     ctx.arc(x, y - 22 * s, 40 * s, la - 0.35, la + 0.35);
     ctx.fill();
     ctx.restore();
+    }
     }
     if (mood === 'worried') sweat(ctx, x + 24 * s, y - 4 * s, 3.2 * s, t);
     faceOff(ctx);
@@ -2669,6 +2684,7 @@
   function knightHead(ctx, x, y, s, t, f) {
     const mood = f.mood || 'idle';
     const lw = 2.3 * s;
+    if (!wears(f, 'head')) {
     // Penacho de plumas
     const wv = Math.sin(t * 3) * 0.12 + (mood === 'sad' ? 0.5 : 0);
     ctx.save();
@@ -2684,6 +2700,7 @@
       ctx.fill(p);
     });
     ctx.restore();
+    }
     // Yelmo
     const helm = new Path2D();
     helm.moveTo(x - 24 * s, y + 18 * s);
