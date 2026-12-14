@@ -32,8 +32,6 @@
     { id: 'balloon', ico: '🎈', name: 'Revientaglobos', desc: 'Explota 25 globos', stat: 'balloon', n: 25, coins: 60 },
     { id: 'switch', ico: '💡', name: 'Electricista', desc: 'Pulsa 20 interruptores', stat: 'switch', n: 20, coins: 60 },
     { id: 'flip', ico: '🙃', name: 'Antigravedad', desc: 'Cruza 15 zonas al revés', stat: 'flip', n: 15, coins: 60 },
-    { id: 'pz10', ico: '🧩', name: 'Rompecabezas', desc: 'Resuelve 10 puzles', get: () => (BC.Storage.puzzlesDone ? BC.Storage.puzzlesDone() : 0), n: 10, coins: 120 },
-    { id: 'pz30', ico: '🧠', name: 'Mente maestra', desc: 'Resuelve los 30 puzles', get: () => (BC.Storage.puzzlesDone ? BC.Storage.puzzlesDone() : 0), n: 30, coins: 350 },
     { id: 'season', ico: '🎟️', name: 'Pase completo', desc: 'Llega al nivel 30 del pase de temporada', get: () => (BC.Season ? BC.Season.tier() : 0), n: 30, coins: 400 },
     { id: 'publish', ico: '🌍', name: 'Creador', desc: 'Publica un nivel en la comunidad', stat: 'publish', n: 1, coins: 80 },
     { id: 'duel', ico: '⚔️', name: 'Duelista', desc: 'Juega 3 duelos', stat: 'duel', n: 3, coins: 80 },

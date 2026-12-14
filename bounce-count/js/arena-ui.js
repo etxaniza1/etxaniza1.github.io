@@ -99,10 +99,53 @@
     $('chSpd').style.width = (bars.spd * 100).toFixed(0) + '%';
     const pick = $('chPick');
     const isSel = BC.Chars.selected === c.id;
+    renderAccs(c, locked);
     pick.disabled = locked || isSel;
     pick.textContent = locked ? '🔒 Bloqueado' : isSel ? '✓ Elegido' : 'Elegir a ' + c.name;
     document.querySelector('.ch-detail').classList.toggle('locked', locked);
   }
+  /** Trajes: el que lleva el personaje y los que se pueden comprar o ganar */
+  function renderAccs(c, locked) {
+    const box = $('chAccs');
+    if (!box) return;
+    const cur = BC.Chars.wearing(c.id);
+    box.innerHTML = '';
+    const mk = (a) => {
+      const b = document.createElement('button');
+      const own = !a || BC.Chars.ownsAcc(a.id);
+      b.className = 'ch-acc' + ((a ? a.id : null) === cur ? ' on' : '') + (own ? '' : ' locked');
+      b.title = a ? a.name : 'Sin traje';
+      b.innerHTML = a ? '<span>' + a.ico + '</span>' + (own ? '' : a.from.coins ? '<small>' + a.from.coins + '</small>' : '<small>🔒</small>') : '<span>∅</span>';
+      b.onclick = () => {
+        BC.Audio.click();
+        if (locked) return BC.UI.toast('Desbloquea antes a ' + c.name, 1600);
+        if (!a) {
+          BC.Chars.wear(c.id, null);
+          return renderDetail();
+        }
+        if (!own) {
+          if (a.from.coins) {
+            if (BC.Economy.coins < a.from.coins) return BC.UI.toast('Te faltan ' + (a.from.coins - BC.Economy.coins) + ' monedas para ' + a.name, 2000);
+            if (S.armAcc !== a.id || Date.now() - S.armT > 2500) {
+              S.armAcc = a.id;
+              S.armT = Date.now();
+              return BC.UI.toast(a.ico + ' ' + a.name + ': ' + a.from.coins + ' monedas. Toca otra vez para comprarlo', 2400);
+            }
+            if (!BC.Chars.buyAcc(a.id)) return;
+            BC.Audio.cash();
+            H.refreshEco && H.refreshEco();
+          } else return BC.UI.toast(a.ico + ' ' + a.name + ': se consigue en ' + BC.Chars.accSource(a.id), 2400);
+        }
+        BC.Chars.wear(c.id, a.id);
+        BC.UI.toast(a.ico + ' ¡' + c.name + ' lleva ' + a.name.toLowerCase() + '!', 1500);
+        renderDetail();
+      };
+      box.appendChild(b);
+    };
+    mk(null);
+    BC.Chars.ACCS.forEach(mk);
+  }
+
   function animDetail(t) {
     if (document.body.dataset.screen !== 'chars' && document.body.dataset.screen !== 'duel') {
       S.anim = 0;
@@ -151,8 +194,47 @@
     const r = BC.Chars.record();
     $('duRec').textContent = r.wins + ' – ' + r.losses;
     $('duStatus').textContent = '';
+    const prize = BC.League.rollMonth();
+    if (prize) BC.UI.toast('🏆 Fin de mes en la liga: +' + prize.coins + ' monedas por llegar a ' + BC.League.byId(prize.div).name, 3200);
+    paintLeague();
     document.querySelectorAll('#duDiff button').forEach((b) => b.classList.toggle('on', b.dataset.diff === S.diff));
     startAnim();
+  }
+
+  function paintLeague() {
+    const g = BC.League.progress();
+    $('duDivIco').textContent = g.div.ico;
+    $('duDivName').textContent = g.div.name;
+    $('duDivName').style.color = g.div.col;
+    $('duTrophies').textContent = g.tr + ' trofeos' + (g.next ? ' · ' + (g.next.min - g.tr) + ' para ' + g.next.name : '');
+    $('duLbar').style.width = Math.round(g.k * 100) + '%';
+  }
+  async function showLeague() {
+    BC.UI.showOverlay('league');
+    const g = BC.League.progress();
+    $('lgSub').textContent = 'Ganar da +' + BC.League.WIN + ' trofeos y perder quita ' + BC.League.LOSE + '. Cada mes se cobra el premio de tu mejor división · Quedan ' + BC.League.daysLeft() + ' días';
+    $('lgDivs').innerHTML = BC.League.DIVS.map((d) => {
+      const acc = { plat: 'tophat', diamond: 'crown', legend: 'halo' }[d.id];
+      const a = acc ? BC.Chars.acc(acc) : null;
+      return '<div class="lg-div' + (d.id === g.div.id ? ' on' : '') + '" style="--c:' + d.col + '"><span>' + d.ico + '</span><b>' + d.name + '</b><small>' + d.min + '+</small><small>🪙 ' + d.prize + (a ? ' · ' + a.ico : '') + '</small></div>';
+    }).join('');
+    const list = $('lgList');
+    list.innerHTML = '<div class="on-empty">Cargando…</div>';
+    try {
+      if (BC.Online.hasName()) await BC.Online.saveProfile().catch(() => {});
+      const r = await BC.Online.leagueBoard();
+      const me = BC.Online.uid;
+      const esc = (t) => String(t || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+      let html = r.list.length ? '' : '<div class="on-empty">Todavía nadie tiene trofeos. ¡Juega online y sé el primero!</div>';
+      r.list.forEach((p, i) => {
+        const d = BC.League.division(p.trophies || 0);
+        html += '<div class="on-row' + (p._id === me ? ' me' : '') + '"><span class="pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</span><span class="nm">' + esc(p.name) + (BC.Social.isFriend(p._id) ? ' 👥' : '') + '<small>' + d.ico + ' ' + d.name + ' · ' + esc(BC.Chars.get(p.char).name) + '</small></span><span class="sc">' + (p.trophies || 0) + '<small>trofeos</small></span></div>';
+      });
+      if (r.pos > r.list.length && BC.Online.hasName()) html += '<div class="on-sep">· · ·</div><div class="on-row me"><span class="pos">' + r.pos + '</span><span class="nm">' + esc(BC.Online.name) + ' (tú)<small>' + g.div.ico + ' ' + g.div.name + '</small></span><span class="sc">' + g.tr + '<small>trofeos</small></span></div>';
+      list.innerHTML = html;
+    } catch (e) {
+      list.innerHTML = '<div class="on-empty">No hay conexión con el servidor.</div>';
+    }
   }
 
   function randomRival(exclude) {
@@ -169,6 +251,7 @@
     const me = BC.Chars.selected;
     const opts = { mode: 'ai', me: me, meName: BC.Online && BC.Online.hasName() ? BC.Online.name : 'Tú', rival: randomRival(me), ai: S.diff, world: randomWorld() };
     opts.rivalName = BC.Chars.get(opts.rival).name + ' (' + BC.Arena.AI[S.diff].name + ')';
+    if (Math.random() < 0.6) opts.rivalAcc = BC.Chars.ACCS[Math.floor(Math.random() * BC.Chars.ACCS.length)].id;
     launch(opts);
   }
 
@@ -220,9 +303,18 @@
     S.searching = false;
     if (!m || S.cancel) return;
     m.myChar = me;
+    m.myAcc = BC.Chars.wearing(me) || '';
     const net = BC.ArenaNet.connect(m);
     BC.Audio.unlockSkin();
-    launch({ mode: 'online', net: net, me: me, meName: BC.Online.name, rival: m.rival.char || 'bunny', rivalName: m.rival.name || 'Rival', world: m.world || 0, layout: m.layout || 0, online: true });
+    let rivalTr = null;
+    try {
+      const rp = await Promise.race([BC.Online.getPlayer(m.rival.uid), new Promise((r) => setTimeout(() => r(null), 1500))]);
+      if (rp) rivalTr = rp.trophies || 0;
+    } catch (e) {
+      /* sin perfil */
+    }
+    const rdiv = rivalTr != null ? BC.League.division(rivalTr) : null;
+    launch({ mode: 'online', net: net, me: me, meName: BC.Online.name, rival: m.rival.char || 'bunny', rivalName: (m.rival.name || 'Rival') + (rdiv ? ' ' + rdiv.ico + ' ' + rivalTr : ''), rivalTrophies: rivalTr, world: m.world || 0, layout: m.layout || 0, online: true });
   }
   function cancelSearch() {
     S.cancel = true;
@@ -266,6 +358,19 @@
       '<span><b>' + me.best + '</b> rebotes máx.</span>';
     $('arRew').innerHTML = coins ? '<span class="coin-ico-txt">+' + coins + ' monedas</span>' + (rec.streak > 1 ? ' · racha de ' + rec.streak : '') : '';
     $('arAgain').textContent = A.mode === 'online' ? 'Otro rival' : 'Revancha';
+    const lg = $('arLeague');
+    lg.innerHTML = '';
+    if (A.mode === 'online') {
+      const L = BC.League.result(res.win, A.rivalTrophies);
+      const g = BC.League.progress();
+      lg.innerHTML =
+        '<span class="' + (L.delta > 0 ? 'up' : L.delta < 0 ? 'down' : '') + '">' + (L.delta > 0 ? '+' : '') + L.delta + ' 🏆</span> ' + g.div.ico + ' ' + g.div.name + ' · ' + g.tr + ' trofeos' +
+        (L.up ? '<b class="lg-up">¡Subes a ' + L.up.name + '!</b>' : '') + (L.down ? '<b class="lg-down">Bajas a ' + L.down.name + '</b>' : '');
+      if (L.acc) {
+        const a = BC.Chars.acc(L.acc);
+        setTimeout(() => BC.UI.toast('🎁 ¡Traje nuevo: ' + a.ico + ' ' + a.name + '! Póntelo en Personajes', 3200), 800);
+      }
+    }
     $('arEnd').classList.add('show');
     if (res.win === true) BC.Audio.win();
     else BC.Audio.lose();
@@ -319,6 +424,24 @@
       $('duPlayAi').addEventListener('click', () => {
         BC.Audio.click();
         playAi();
+      });
+      $('duLeague').addEventListener('click', () => {
+        BC.Audio.click();
+        showLeague();
+      });
+      $('arEmoBtn').addEventListener('click', () => {
+        BC.Audio.click();
+        $('arEmotes').classList.toggle('open');
+      });
+      $('arEmotes').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-e]');
+        if (!b) return;
+        $('arEmotes').classList.remove('open');
+        const A = BC.Arena.state;
+        if (!A || A.phase === 'end') return;
+        if (!BC.Arena.emote(0, b.dataset.e)) return;
+        b.classList.add('used');
+        setTimeout(() => b.classList.remove('used'), 2500);
       });
       $('duFind').addEventListener('click', () => {
         BC.Audio.click();

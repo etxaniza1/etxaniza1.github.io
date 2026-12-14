@@ -5,8 +5,8 @@
 const CACHE = 'bounce-count-v31';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/mechanics.js', 'js/cups.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/puzzles.js', 'js/generator.js', 'js/endless-pool.js', 'js/skins.js',
-  'js/storage.js', 'js/economy.js', 'js/achievements.js', 'js/season.js', 'js/online.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/puzzle.js', 'js/online-ui.js', 'js/arena.js', 'js/arena-net.js', 'js/arena-ui.js', 'js/gif.js', 'js/game.js',
+  'js/collisions.js', 'js/physics.js', 'js/art.js', 'js/mechanics.js', 'js/cups.js', 'js/scenery.js', 'js/levels.js', 'js/pack.js', 'js/solutions.js', 'js/generator.js', 'js/endless-pool.js', 'js/skins.js',
+  'js/storage.js', 'js/economy.js', 'js/achievements.js', 'js/season.js', 'js/online.js', 'js/characters.js', 'js/fx.js', 'js/audio.js', 'js/renderer.js', 'js/input.js', 'js/ui.js', 'js/editor.js', 'js/online-ui.js', 'js/arena.js', 'js/arena-net.js', 'js/arena-ui.js', 'js/gif.js', 'js/game.js',
   'assets/icon-192.png', 'assets/icon-512.png',
   'assets/fonts/fredoka-latin-500-normal.woff2', 'assets/fonts/fredoka-latin-600-normal.woff2', 'assets/fonts/fredoka-latin-700-normal.woff2',
 ];

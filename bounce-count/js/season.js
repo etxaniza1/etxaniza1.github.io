@@ -1,5 +1,5 @@
 /* BOUNCE COUNT — Pase de temporada
- * Se gana XP jugando (niveles, desafío diario, puzles, supervivencia, misiones).
+ * Se gana XP jugando (niveles, desafío diario, supervivencia, duelos, misiones).
  * Cada 100 XP se sube un nivel del pase (30 en total). Cada nivel tiene un premio
  * gratis y otro del pase dorado, que se compra con monedas del juego.
  * Todo se guarda en la partida (clave season), sin servidor.
@@ -22,6 +22,7 @@
   const skin = (id) => ({ skin: id });
   const item = (cat, id) => ({ item: cat + ':' + id });
   const aim = (id) => ({ aim: id }); // color exclusivo del indicador de tiro
+  const acc = (id) => ({ acc: id }); // traje para los personajes
   // [gratis, dorado] por nivel (1..30)
   const REWARDS = [
     [c(30), c(60)],
@@ -56,23 +57,23 @@
     [c(300), skin('crown')],
     // Ampliación: niveles 31–50
     [aim('fire'), c(220)],
-    [c(120), c(240)],
+    [c(120), acc('wizard')],
     [skin('nebula'), c(220)],
     [c(130), aim('ice')],
     [c(140), c(260)],
     [c(150), skin('sunset')],
     [aim('galaxy'), c(260)],
-    [c(150), c(280)],
+    [acc('bow'), c(280)],
     [c(160), aim('neon')],
     [skin('frost'), c(300)],
     [c(170), c(300)],
-    [c(180), c(320)],
+    [c(180), acc('horns')],
     [c(180), skin('cherry')],
     [aim('ghost'), c(320)],
     [c(200), c(340)],
-    [c(200), c(350)],
+    [acc('flower'), c(350)],
     [c(220), aim('sunset')],
-    [c(240), c(380)],
+    [c(240), acc('headphones')],
     [c(260), c(400)],
     [aim('gold'), skin('royal')],
   ];
@@ -85,7 +86,6 @@
     { key: 'first', n: 6, xp: 200, text: 'Supera 6 niveles a la primera' },
     { key: 'daily', n: 3, xp: 200, text: 'Completa 3 desafíos diarios' },
     { key: 'endless', n: 10, xp: 180, text: 'Suma 10 fases en supervivencia' },
-    { key: 'puzzle', n: 5, xp: 180, text: 'Resuelve 5 puzles' },
     { key: 'arenaWin', n: 3, xp: 220, text: 'Gana 3 duelos de copas' },
     { key: 'arena', n: 5, xp: 150, text: 'Juega 5 duelos de copas' },
     { key: 'bounces', n: 300, xp: 150, text: 'Haz 300 rebotes' },
@@ -108,7 +108,7 @@
     return h >>> 0;
   }
 
-  // XP por cada cosa que cuenta Economy.track (los niveles y puzles la dan desde game.js:
+  // XP por cada cosa que cuenta Economy.track (los niveles la dan desde game.js:
   // mucha la primera vez y poca al repetir)
   const XP = { daily: 80, endless: 12, duel: 60, publish: 60, balloon: 1, switch: 1, flip: 1, gate: 1, cannon: 1, glass: 1, portal: 1, bumper: 1, plusminus: 1 };
   const XP_MISSION = 50;
@@ -127,12 +127,12 @@
   let recent = 0; // XP ganada desde la última vez que se enseñó
 
   function rewardKey(r) {
-    return r.skin ? 'skin:' + r.skin : r.aim ? 'aim:' + r.aim : r.item || null;
+    return r.skin ? 'skin:' + r.skin : r.aim ? 'aim:' + r.aim : r.acc ? 'acc:' + r.acc : r.item || null;
   }
   function week() {
     const s = st();
     const id = weekId();
-    if (!s.week || s.week.id !== id) {
+    if (!s.week || s.week.id !== id || s.week.list.some((k) => !WEEKLY.find((x) => x.key === k))) {
       // 4 retos distintos, siempre los mismos para todos en esa semana
       let h = hashStr('week-' + id);
       const pool = WEEKLY.slice();

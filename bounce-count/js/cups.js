@@ -2278,6 +2278,8 @@
       const L = LOWER[W.creature];
       if (L) L(ctx, inn.x, cy, s, t, face, g);
       C.draw(ctx, inn.x, cy, s, t, face);
+      // Traje (gorro, gafas…) si lo lleva
+      if (face.acc && BC.Chars && BC.Chars.drawAcc) BC.Chars.drawAcc(ctx, face.acc, W.creature, inn.x, cy, s, t);
       ctx.restore();
     },
     /** Manitas o pinzas sobre el borde (después del frontal) */

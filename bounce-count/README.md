@@ -9,8 +9,7 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Niveles:** 100 niveles en 20 mundos de 5. El último nivel de cada mundo es un jefe (copa que se mueve o cuyo número cambia con el tiempo).
 - **Mundos 15-17 (nuevos):** Volcán con **géiseres** que entran en erupción cada pocos segundos (un reloj indica cuándo), Tormenta con **imanes** que atraen (azules) o repelen (rojos) la pelota, y Castillo con **cañones** que atrapan la pelota y la disparan hacia donde apuntan (algunos oscilan). Cada mundo tiene su escenario, su copa y su habitante: un dragoncito, una nubecita y un caballerito.
 - **Mundos 18-20 (Temporada 1):** Dulcelandia con **globos** que explotan al tocarlos y lanzan la pelota hacia arriba (no cuentan como rebote), Cueva de cristal con **interruptores de color** que encienden y apagan los bloques de su mismo color, y Mundo al revés con **zonas de gravedad invertida** donde la pelota cae hacia arriba. Habitantes nuevos: un osito de gominola, un golem de amatista y un murciélago.
-- **Puzles «pon tú la pieza»:** 30 puzles con el tiro ya decidido (se ve la flecha y la potencia). Hay que colocar 1 o 2 piezas (tablas o bumpers) arrastrándolas por el escenario y girarlas con ↺ ↻ para que la pelota haga los rebotes exactos; después, LANZAR. Las piezas se ajustan a una rejilla de 10 px y 15°. Cada puzle sale de un nivel del mapa al que se le han quitado piezas clave, y `tools/build-puzzles.js` comprueba que sin ellas el tiro falla y con ellas gana. Estrellas según los lanzamientos (3 al primero, 2 hasta el tercero) y pista tras 2 fallos. Siempre hay 3 puzles abiertos por delante.
-- **Pase de temporada (Temporada 1 · Dulce gravedad):** 50 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, puzles, fases de supervivencia, duelos de copas, misiones, mecánicas y **retos de la semana**: 4 retos que cambian cada lunes y dan XP extra). Al completarlo, cada 100 XP más abre un cofre extra de 60 monedas. Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 10 bolas (Chicle, Aurora, Ovni, Koi, Corona, Nebulosa, Atardecer, Escarcha, Cereza y Real), 7 colores del indicador de tiro (Fuego, Hielo, Galaxia, Neón, Fantasma, Ocaso y Oro), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
+- **Pase de temporada (Temporada 1 · Dulce gravedad):** 50 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, fases de supervivencia, duelos de copas, misiones, mecánicas y **retos de la semana**: 4 retos que cambian cada lunes y dan XP extra). Al completarlo, cada 100 XP más abre un cofre extra de 60 monedas. Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 10 bolas (Chicle, Aurora, Ovni, Koi, Corona, Nebulosa, Atardecer, Escarcha, Cereza y Real), 7 colores del indicador de tiro (Fuego, Hielo, Galaxia, Neón, Fantasma, Ocaso y Oro), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
 - **Competir (online, Firebase):** botón COMPETIR del menú. Sin registro: cada aparato tiene una cuenta anónima y solo se pide un nombre.
   - **Ranking del desafío diario:** gana quien lo supera en menos intentos y, si hay empate, quien lo hizo antes.
   - **Supervivencia:** liga semanal (se reinicia cada lunes) e histórico.
@@ -120,8 +119,6 @@ bounce-count/
 │   ├── cups.js           Copas de cada mundo y sus habitantes animados
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
 │   ├── levels.js         Los 100 niveles, los 5 secretos y los 20 mundos, como datos
-│   ├── puzzles.js        Los 30 puzles (GENERADO por tools/build-puzzles.js)
-│   ├── puzzle.js         Modo puzle: piezas, rejilla, solapes y bandeja
 │   ├── season.js         Pase de temporada: XP, niveles y premios
 │   ├── online.js         Firebase por REST: cuenta anónima, rankings, comunidad y duelos
 │   ├── online-ui.js      Pantalla Competir
@@ -146,7 +143,6 @@ bounce-count/
 │   └── game.js           Bucle principal y modos de juego
 └── tools/
     ├── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
-    ├── build-puzzles.js  Genera y verifica los puzles a partir de niveles del mapa
     └── build-pack.js     Genera y selecciona los niveles de Expedición
 ```
 

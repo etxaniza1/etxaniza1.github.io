@@ -153,9 +153,10 @@
   let hooks = {};
   const $ = (id) => document.getElementById(id);
 
-  function makePlayer(side, charId, name, ai) {
+  function makePlayer(side, charId, name, ai, acc) {
     const st = BC.Chars.stats(charId);
     return {
+      acc: acc || null,
       side: side,
       char: charId,
       c: BC.Chars.get(charId),
@@ -194,7 +195,9 @@
       count: 3.2,
       acc: 0,
       balls: [],
-      P: [makePlayer(0, opts.me, opts.meName || 'Tú'), makePlayer(1, opts.rival, opts.rivalName || BC.Chars.get(opts.rival).name, opts.ai ? { diff: opts.ai, table: [], wait: 1.5, tries: 0 } : null)],
+      P: [makePlayer(0, opts.me, opts.meName || 'Tú', null, BC.Chars.wearing(opts.me)), makePlayer(1, opts.rival, opts.rivalName || BC.Chars.get(opts.rival).name, opts.ai ? { diff: opts.ai, table: [], wait: 1.5, tries: 0 } : null, opts.rivalAcc || null)],
+      emotes: [],
+      rivalTrophies: opts.rivalTrophies != null ? opts.rivalTrophies : null,
       result: null,
       paused: false,
       lastCount: 4,
@@ -342,6 +345,8 @@
     att.best = Math.max(att.best, b);
     att.joyT = A.t;
     damage(def, d, b);
+    if (att.side === 1) aiEmote(b >= 3 ? '😎' : '😂', 0.35);
+    else aiEmote(d >= 30 ? '😱' : '😭', 0.3);
     if (m.lifesteal) heal(att, d * m.lifesteal);
     if (m.poison) def.poison.push({ t: 0, dur: m.poison.dur, dps: m.poison.dps });
     if (m.freeze) {
@@ -392,6 +397,33 @@
   }
 
   // ───────────── la máquina ─────────────
+  // ───────────── emotes ─────────────
+  const EMOTES = {
+    '😂': { mood: 'happy' },
+    '😭': { mood: 'sad' },
+    '😡': { mood: 'worried' },
+    '👏': { mood: 'happy' },
+    '😎': { mood: 'happy' },
+    '😱': { mood: 'wow' },
+  };
+  function emote(side, e, remote) {
+    if (!A || !EMOTES[e]) return false;
+    if (side === 0 && !remote) {
+      if (A.t - (A.lastEmote || -9) < 2.5) return false;
+      A.lastEmote = A.t;
+      if (A.net) A.net.sendEmote(e);
+    }
+    A.emotes = A.emotes.filter((x) => A.t - x.t < 2.2 && x.side !== side);
+    A.emotes.push({ side: side, e: e, t: A.t });
+    if (BC.Audio.click) BC.Audio.click();
+    return true;
+  }
+  /** La máquina también se expresa a veces */
+  function aiEmote(e, chance) {
+    if (!A || A.mode !== 'ai' || Math.random() > chance) return;
+    setTimeout(() => A && A.phase !== 'end' && emote(1, e, true), 350 + Math.random() * 500);
+  }
+
   const AI = {
     easy: { acc: 0.28, noise: 0.05, react: [1.4, 2.6], name: 'Fácil' },
     normal: { acc: 0.55, noise: 0.022, react: [0.7, 1.5], name: 'Normal' },
@@ -615,6 +647,10 @@
       mood = won === true ? 'happy' : won === false ? 'sad' : 'idle';
     }
     if (p.frozen > 0) mood = 'worried';
+    // Emote reciente: la cara acompaña
+    const em = A.emotes.find((e) => e.side === p.side && A.t - e.t < 1.6);
+    if (em && A.phase !== 'end') mood = EMOTES[em.e] ? EMOTES[em.e].mood : mood;
+    p.face.acc = p.acc;
     p.face.lx = lx;
     p.face.ly = ly;
     p.face.mood = mood;
@@ -822,6 +858,36 @@
     for (const p of A.P) drawCupSide(ctx, p, false);
     BC.Art.setCupStyle(prevCup);
     drawGuide(ctx);
+    // Emotes (bocadillos encima de cada copa)
+    for (const em of A.emotes) {
+      const k = (A.t - em.t) / 2.2;
+      if (k < 0 || k > 1) continue;
+      const c = CUPS[em.side];
+      const pop = k < 0.12 ? k / 0.12 : 1;
+      const x = c.x + (em.side === 0 ? 70 : -70);
+      const y = c.y - 230 - k * 30;
+      ctx.save();
+      ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+      ctx.translate(x, y);
+      ctx.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.strokeStyle = 'rgba(30,15,70,0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(em.side === 0 ? -22 : 22, 36);
+      ctx.lineTo(em.side === 0 ? -40 : 40, 66);
+      ctx.lineTo(em.side === 0 ? -2 : 2, 44);
+      ctx.fill();
+      ctx.font = '54px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(em.e, 0, 3);
+      ctx.restore();
+    }
     // Rayo de Nubi
     if (A.bolt) {
       const k = 1 - A.bolt.t / 0.5;
@@ -955,6 +1021,8 @@
     release,
     remoteShot,
     finish,
+    emote,
+    EMOTES,
     pause(on) {
       if (A && A.mode === 'ai') A.paused = !!on;
     },

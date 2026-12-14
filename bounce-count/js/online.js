@@ -167,7 +167,10 @@
   /** Escrituras atómicas: [{create: path, data}, {inc: path, field}] */
   async function commit(ops) {
     const writes = ops.map((o) => {
-      if (o.inc) return { transform: { document: DOCS + '/' + o.inc, fieldTransforms: [{ fieldPath: o.field, increment: { integerValue: String(o.by || 1) } }] } };
+      if (o.inc) {
+        const list = o.fields || [[o.field, o.by || 1]];
+        return { transform: { document: DOCS + '/' + o.inc, fieldTransforms: list.map(([f, by]) => ({ fieldPath: f, increment: { integerValue: String(by) } })) } };
+      }
       return { update: { name: DOCS + '/' + o.create, fields: fieldsOf(o.data) }, currentDocument: { exists: false } };
     });
     return http(FS + ':commit', { method: 'POST', headers: await authHeaders(), body: JSON.stringify({ writes: writes }) });
@@ -209,10 +212,90 @@
       n = clean(n, 16);
       if (n.length < 2) throw new Error('name');
       await token();
-      await setDoc('players/' + sess.uid, { name: n, at: Date.now() });
       sess.name = n;
       saveSess();
+      await Online.saveProfile();
       return n;
+    },
+    /** Código de amigo: 6 letras y números sacados de la cuenta (siempre el mismo) */
+    get friendCode() {
+      if (!sess || !sess.uid) return '';
+      let h = 2166136261;
+      for (let i = 0; i < sess.uid.length; i++) h = Math.imul(h ^ sess.uid.charCodeAt(i), 16777619);
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) {
+        out += A[h & 31];
+        h = Math.imul(h ^ (h >>> 7), 2654435761) >>> 0;
+      }
+      return out;
+    },
+    /** Perfil público: nombre, código de amigo, trofeos de la liga y personaje */
+    async saveProfile() {
+      if (!Online.hasName()) return false;
+      await token();
+      const d = BC.Storage.data();
+      const lg = d.league || {};
+      await setDoc('players/' + sess.uid, {
+        name: sess.name,
+        at: Date.now(),
+        code: Online.friendCode,
+        trophies: Math.max(0, Math.min(20000, Math.round(lg.trophies || 0))),
+        char: (BC.Chars && BC.Chars.selected) || 'bunny',
+      });
+      return true;
+    },
+    getPlayer: (uid) => getDoc('players/' + uid),
+    async findByCode(code) {
+      code = String(code || '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 6);
+      if (code.length !== 6) return null;
+      const list = await query('', { coll: 'players', where: ['code', 'EQUAL', code], limit: 1 });
+      return list[0] || null;
+    },
+    // ── Liga del duelo (trofeos) ──
+    async leagueBoard() {
+      const list = await query('', { coll: 'players', order: 'trophies', dir: 'desc', limit: 50 });
+      const me = Online.uid ? list.find((r) => r._id === Online.uid) : null;
+      let pos = me ? list.indexOf(me) + 1 : 0;
+      const mine = (BC.Storage.data().league || {}).trophies || 0;
+      if (!pos && Online.hasName()) pos = (await count('', 'players', ['trophies', 'GREATER_THAN', mine])) + 1;
+      return { list: list, pos: pos };
+    },
+    // ── Fantasmas de amigos (su tiro ganador en cada nivel del mapa) ──
+    async saveGhost(levelId, vx, vy, attempts) {
+      if (!Online.hasName()) return false;
+      const uid = await Online.ready();
+      const path = 'ghosts/' + levelId + '/by/' + uid;
+      const old = await getDoc(path);
+      if (old && old.n <= attempts) return false;
+      await setDoc(path, { name: Online.name, vx: Math.round(vx * 100) / 100, vy: Math.round(vy * 100) / 100, n: attempts, at: Date.now() });
+      return true;
+    },
+    async friendGhosts(levelId, uids) {
+      const out = [];
+      await Promise.all(
+        uids.slice(0, 10).map((u) =>
+          getDoc('ghosts/' + levelId + '/by/' + u)
+            .then((g) => g && out.push(Object.assign(g, { uid: u })))
+            .catch(() => {})
+        )
+      );
+      return out.sort((a, b) => a.n - b.n);
+    },
+    /** Resultado de hoy de cada amigo en el desafío diario */
+    async friendsDaily(date, uids) {
+      const out = [];
+      await Promise.all(
+        uids.slice(0, 30).map((u) =>
+          getDoc('daily/' + date + '/scores/' + u)
+            .then((r) => r && out.push(Object.assign(r, { _id: u })))
+            .catch(() => {})
+        )
+      );
+      return out.sort((a, b) => a.score - b.score);
     },
     async ready() {
       await token();
@@ -291,7 +374,7 @@
     },
 
     // ── Niveles de la comunidad ──
-    async publishLevel(code, title, bounces, world) {
+    async publishLevel(code, title, bounces, world, cat) {
       const uid = await Online.ready();
       const doc = await addDoc('levels', {
         code: code,
@@ -300,17 +383,22 @@
         uid: uid,
         bounces: bounces,
         world: world,
+        cat: cat || 'classic',
         likes: 0,
         plays: 0,
         wins: 0,
+        rSum: 0,
+        rN: 0,
         created: Date.now(),
       });
       return doc._id;
     },
+    /** order: new (nuevos) · top (mejor valorados) · played (más jugados) */
     async levels(order) {
-      const list = await query('', { coll: 'levels', order: order === 'top' ? 'likes' : 'created', dir: 'desc', limit: 40 });
-      return list;
+      const field = order === 'top' ? 'rSum' : order === 'played' ? 'plays' : 'created';
+      return query('', { coll: 'levels', order: field, dir: 'desc', limit: 60 });
     },
+    friendLevels: (uids) => (uids.length ? query('', { coll: 'levels', where: ['uid', 'IN', uids.slice(0, 30)], limit: 60 }) : Promise.resolve([])),
     myLevels: () => query('', { coll: 'levels', where: ['uid', 'EQUAL', Online.uid || '-'], limit: 40 }),
     getLevel: (id) => getDoc('levels/' + id),
     async countPlay(id) {
@@ -322,6 +410,17 @@
     async like(id) {
       const uid = await Online.ready();
       await commit([{ create: 'levels/' + id + '/likes/' + uid, data: { at: Date.now() } }, { inc: 'levels/' + id, field: 'likes' }]);
+    },
+    /** Valoración con estrellas (1–5), una por jugador */
+    async rate(id, stars) {
+      const uid = await Online.ready();
+      stars = Math.max(1, Math.min(5, stars | 0));
+      await commit([{ create: 'levels/' + id + '/ratings/' + uid, data: { s: stars, at: Date.now() } }, { inc: 'levels/' + id, fields: [['rN', 1], ['rSum', stars]] }]);
+    },
+    async myRating(id) {
+      if (!Online.uid) return 0;
+      const r = await getDoc('levels/' + id + '/ratings/' + Online.uid);
+      return r ? r.s : 0;
     },
     async liked(id) {
       if (!Online.uid) return false;
