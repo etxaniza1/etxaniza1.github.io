@@ -19,7 +19,7 @@
   ];
   const WIN = 30;
   const LOSE = 20;
-  const ACC_AT = { plat: 'tophat', diamond: 'crown', legend: 'halo' };
+  const ACC_AT = { gold: 'medal', plat: 'tophat', diamond: 'crown', legend: 'halo' };
 
   const month = (d) => {
     d = d || new Date();

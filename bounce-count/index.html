@@ -293,7 +293,7 @@
           <span>Defensa</span><i><i id="chDef"></i></i>
           <span>Rapidez</span><i><i id="chSpd"></i></i>
         </div>
-        <div class="ch-accs"><small>TRAJE</small><div class="ch-acc-list" id="chAccs"></div></div>
+        <div class="ch-accs"><small>TRAJE</small><div class="ch-acc-row"><div class="ch-acc-list" id="chAccs"></div><button class="btn ch-dress" id="chDress">👕 Vestir</button></div></div>
         <button class="btn primary" id="chPick">Elegir</button>
       </div>
     </div>
@@ -361,6 +361,24 @@
       <div class="hs-info" id="hsInfo"></div>
     </div>
     <div class="hs-panel" id="hsPanel"></div>
+  </div>
+</section>
+
+<!-- ───── VESTIDOR ───── -->
+<section id="screen-wardrobe" class="screen panel-screen wardrobe-screen">
+  <header class="screen-head">
+    <button class="icon-btn" data-action="wardrobeBack" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
+    <h2>Vestidor · <span id="wdName" translate="no">Coni</span></h2>
+    <div class="chip chip-coins"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
+  </header>
+  <div class="wd-body">
+    <div class="wd-stage"><canvas id="wdCanvas" aria-label="Tu personaje con su traje"></canvas></div>
+    <div class="wd-panel">
+      <div class="seg wd-tabs" id="wdTabs"><button data-slot="head">🎩 Cabeza <i></i></button><button data-slot="face">👓 Cara <i></i></button><button data-slot="neck">🧣 Cuello <i></i></button></div>
+      <div class="wd-items" id="wdItems"></div>
+      <div class="wd-color-row" id="wdColorRow"><small>COLOR</small><div class="wd-colors" id="wdColors"></div></div>
+      <button class="btn ghost wd-off" id="wdOff">Quitar todo</button>
+    </div>
   </div>
 </section>
 
@@ -648,6 +666,7 @@
 <script src="js/characters.js"></script>
 <script src="js/league.js"></script>
 <script src="js/house.js"></script>
+<script src="js/wardrobe.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>

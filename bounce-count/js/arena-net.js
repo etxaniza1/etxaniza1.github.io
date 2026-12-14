@@ -170,7 +170,10 @@
                 this.emoSeen = d.emo.n;
                 if (BC.Arena.state === A) BC.Arena.emote(1, d.emo.e, true);
               }
-              if (d.acc && BC.Arena.state === A && A.P[1].acc !== d.acc) A.P[1].acc = BC.Chars.acc(d.acc) ? d.acc : null;
+              if (typeof d.acc === 'string' && BC.Arena.state === A && A.P[1].accStr !== d.acc) {
+                A.P[1].accStr = d.acc;
+                A.P[1].acc = BC.Chars.normOutfit(d.acc.slice(0, 60));
+              }
               if (typeof d.hp === 'number') {
                 this.rivalHp = d.hp;
                 if (d.hp <= 0 && !this.ended) this.win('ko');

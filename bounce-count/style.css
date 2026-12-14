@@ -1754,3 +1754,46 @@ body[data-screen="house"] #screen-house { display: flex; animation: screenIn 0.2
 .lang { padding: 7px 13px; border-radius: 11px; font: 600 14px/1 inherit; font-family: inherit; color: var(--dim); background: transparent; transition: background 0.15s, color 0.15s; }
 .lang.on { color: #fff; background: var(--grad); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
 @media (max-height: 520px) { .lang { padding: 6px 10px; font-size: 13px; } }
+
+/* Supervivencia: los corazones ocupan el sitio del botón de reiniciar (en columna) */
+body.mode-endless .hud-right .hearts { position: static; transform: none; flex-direction: column; align-items: center; align-self: flex-end; padding: 8px 7px; gap: 4px; }
+body.mode-endless .hud-right .heart { width: 22px; height: 20px; }
+
+/* ───── Vestidor ───── */
+.ch-acc-row { display: flex; align-items: center; gap: 6px; }
+.ch-acc-row .ch-acc-list { flex: none; }
+.ch-dress { flex: 1; padding: 8px 10px; font-size: 14px; min-width: 0; }
+.wardrobe-screen { padding-bottom: calc(10px + var(--safe-bottom)); }
+.wd-body { flex: 1; min-height: 0; width: min(1100px, 100%); display: grid; grid-template-columns: minmax(200px, 0.85fr) 1.15fr; gap: 12px; }
+.wd-stage { position: relative; min-height: 0; border-radius: 22px; background: radial-gradient(120% 90% at 50% 20%, rgba(120, 90, 220, 0.35), rgba(20, 12, 50, 0.6)); border: 1px solid var(--line); overflow: hidden; }
+.wd-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.wd-panel { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.wd-tabs { margin: 0; align-self: flex-start; }
+.wd-tabs button { padding: 7px 12px; font-size: 13.5px; }
+.wd-tabs i { font-style: normal; margin-left: 2px; }
+.wd-items { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 7px; align-content: start; padding: 2px; scrollbar-width: thin; }
+.wd-it { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 7px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line); color: #fff; transition: transform 0.12s, background 0.15s; }
+.wd-it:hover { transform: translateY(-2px); }
+.wd-it canvas { width: 56px; height: 52px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02)); }
+.wd-it b { font-size: 11px; line-height: 1.15; text-align: center; }
+.wd-it small { position: absolute; top: 4px; right: 4px; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 7px; background: #2a1a5e; color: #ffe27a; }
+.wd-it.locked canvas { filter: grayscale(0.6) brightness(0.7); }
+.wd-it.on { border-color: #ffd23f; background: rgba(255, 210, 63, 0.14); box-shadow: 0 0 0 2px rgba(255, 210, 63, 0.3); }
+.wd-color-row { display: flex; align-items: center; gap: 8px; }
+.wd-color-row.off { opacity: 0.35; pointer-events: none; }
+.wd-color-row > small { font-size: 10.5px; letter-spacing: 0.14em; color: var(--dim); font-weight: 600; }
+.wd-colors { display: flex; gap: 6px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+.wd-col { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+.wd-col.orig { background: conic-gradient(#ff5d9e, #ffd23f, #3ddc84, #38a8ff, #9b5cff, #ff5d9e); }
+.wd-col.on { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.wd-off { align-self: flex-end; padding: 6px 14px; width: auto; }
+@media (max-height: 480px) {
+  .wd-body { gap: 8px; }
+  .wd-tabs button { padding: 5px 9px; font-size: 12px; }
+  .wd-items { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 5px; }
+  .wd-it canvas { width: 48px; height: 44px; }
+  .wd-it b { font-size: 10px; }
+  .wd-col { width: 22px; height: 22px; }
+  .wd-off { padding: 4px 10px; font-size: 12px; }
+}
+body[data-screen="wardrobe"] #screen-wardrobe { display: flex; animation: screenIn 0.28s ease both; }

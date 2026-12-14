@@ -2279,7 +2279,34 @@
       if (L) L(ctx, inn.x, cy, s, t, face, g);
       C.draw(ctx, inn.x, cy, s, t, face);
       // Traje (gorro, gafas…) si lo lleva
-      if (face.acc && BC.Chars && BC.Chars.drawAcc) BC.Chars.drawAcc(ctx, face.acc, W.creature, inn.x, cy, s, t);
+      if (face.acc && BC.Chars && BC.Chars.drawOutfit) BC.Chars.drawOutfit(ctx, face.acc, W.creature, inn.x, cy, s, t);
+      ctx.restore();
+    },
+    /**
+     * Habitante de cuerpo entero, de pie y fuera de la copa (la casa).
+     * (x, groundY) = pies; s = escala (1 = tamaño de la copa de 124 px).
+     * face: {mood, lx, ly, acc, hop (salto en px de copa), step (0..1 del paso), arms ('up' | 'wave' | null)}
+     */
+    drawFree(ctx, creature, x, groundY, s, t, face) {
+      const C = CREATURES[creature];
+      if (!C) return;
+      const hop = face.hop || 0;
+      // Al andar, el cuerpo se estira y se aplasta un poco con cada paso
+      const sq = face.step != null ? Math.sin(face.step * Math.PI * 2) * 0.04 : 0;
+      const cy = groundY - (86 + hop) * s;
+      ctx.save();
+      ctx.translate(x, groundY - hop * s);
+      ctx.scale(1 - sq, 1 + sq);
+      ctx.translate(-x, -(groundY - hop * s));
+      curMood = face.arms === 'up' ? 'happy' : face.mood === 'happy' && !face.arms ? 'idle' : face.mood || 'idle';
+      const fb = groundY - hop * s;
+      const neck = cy + 16 * s;
+      const hip = fb - 15 * s;
+      const g = { fb: fb, neck: neck, hip: hip, ty: (neck + hip) / 2 + 3 * s, ry: Math.max(15 * s, (hip - neck) / 2 + 5 * s), y0: neck + 40 * s, free: true };
+      const L = LOWER[creature];
+      if (L) L(ctx, x, cy, s, t, face, g);
+      C.draw(ctx, x, cy, s, t, face);
+      if (face.acc && BC.Chars && BC.Chars.drawOutfit) BC.Chars.drawOutfit(ctx, face.acc, creature, x, cy, s, t);
       ctx.restore();
     },
     /** Manitas o pinzas sobre el borde (después del frontal) */
