@@ -456,6 +456,80 @@
     ctx.stroke();
     ctx.restore();
   }
+  /**
+   * De pie (fuera de la copa) los brazos van pegados al cuerpo y son de una pieza
+   * con él: se añaden a la silueta del cuerpo (mismo contorno y mismo relleno).
+   * Devuelve las formas de los dos brazos (o nada si no toca) para meterlas en ink().
+   * rx = medio ancho del cuerpo; w = grosor del brazo; hand = color de la mano.
+   */
+  function fuseArms(x, g, s, rx, w, hand) {
+    if (!g.free) return [];
+    const am = BC.Cups.armMood();
+    if (am === 'sad' || am === 'sleepy' || am === 'happy') return [];
+    const out = [];
+    const r0 = w * 0.6 * s;
+    const r1 = w * 0.66 * s;
+    const sy = g.neck + 15 * s;
+    const hy = Math.min(g.y0 - 1 * s, g.hip - 3 * s);
+    const geo = [];
+    for (const sx of [-1, 1]) {
+      const x0 = x + sx * (rx - 7.5) * s;
+      const x1 = x + sx * (rx + 1) * s;
+      let dx = x1 - x0;
+      let dy = hy - sy;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L;
+      const ny = dx / L;
+      // Todas las piezas en el mismo sentido de giro: si no, al rellenarlas juntas
+      // se anulan y quedan huecos
+      let q = [[x0 + nx * r0, sy + ny * r0], [x1 + nx * r1, hy + ny * r1], [x1 - nx * r1, hy - ny * r1], [x0 - nx * r0, sy - ny * r0]];
+      let area = 0;
+      for (let i = 0; i < 4; i++) {
+        const [ax, ay] = q[i];
+        const [bx, by] = q[(i + 1) % 4];
+        area += ax * by - bx * ay;
+      }
+      if (area < 0) q = q.reverse();
+      const p = new Path2D();
+      p.moveTo(x0 + r0, sy);
+      p.arc(x0, sy, r0, 0, TAU);
+      p.moveTo(q[0][0], q[0][1]);
+      for (let i = 1; i < 4; i++) p.lineTo(q[i][0], q[i][1]);
+      p.closePath();
+      p.moveTo(x1 + r1, hy);
+      p.arc(x1, hy, r1, 0, TAU);
+      out.push(p);
+      geo.push({ sx, x0, x1, hy, r1 });
+    }
+    g.fused = { geo, hand, sy };
+    return out;
+  }
+  /** Lo que se ve del brazo dentro del cuerpo: un pliegue suave y la mano */
+  function fusedDetail(ctx, g, s, lw) {
+    const F = g.fused;
+    if (!F) return;
+    for (const a of F.geo) {
+      if (F.hand) {
+        ctx.save();
+        ctx.fillStyle = F.hand;
+        ctx.beginPath();
+        ctx.arc(a.x1, a.hy + a.r1 * 0.08, a.r1 - lw * 0.5, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.globalAlpha = 0.45;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = lw * 0.55;
+      const ix = a.x1 - a.sx * a.r1 * 0.95;
+      ctx.beginPath();
+      ctx.moveTo(ix - a.sx * 1.2 * s, F.sy + (a.hy - F.sy) * 0.4);
+      ctx.quadraticCurveTo(ix, a.hy - a.r1 * 0.2, ix + a.sx * a.r1 * 0.35, a.hy + a.r1 * 0.75);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   /** Pies genéricos con contorno (misma geometría que los de siempre) */
   function feetHD(ctx, x, g, s, gap, rx, ry, leg, foot, toes, lw, dark) {
     for (const sx of [-1, 1]) {
@@ -478,6 +552,7 @@
   function armsHD(ctx, x, g, s, hx, w, col, lw, hand) {
     const am = BC.Cups.armMood();
     const sy = g.neck + 12 * s;
+    if (g.fused) fusedDetail(ctx, g, s, lw);
     for (const sx of [-1, 1]) {
       if (am === 'sad' || am === 'sleepy') {
         ctx.save();
@@ -489,6 +564,7 @@
         armInk(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, w * s, lw * 0.5, col);
         blob(ctx, x + sx * 30 * s, sy - 32 * s, w * 0.72 * s, w * 0.72 * s, hand || col, lw);
       } else {
+        if (g.fused) continue;
         armInk(ctx, x + sx * 14 * s, sy, x + sx * hx * s, g.y0 + 1 * s, w * s, lw * 0.5, col);
         if (g.free) blob(ctx, x + sx * hx * s, g.y0 + 1 * s, w * 0.62 * s, w * 0.62 * s, hand || col, lw);
       }
@@ -628,10 +704,12 @@
       }
     }
     // Cuerpo y tripa
-    const body = ellPath(x, g.ty, 19 * s, g.ry);
-    ink(ctx, [body], '#f3eee9', lw);
+    const body0 = ellPath(x, g.ty, 19 * s, g.ry);
+    const fa = fuseArms(x, g, s, 19, 9);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), '#f3eee9', lw);
     shade(ctx, body, x, g.ty, 19 * s, g.ry, B.furSh);
-    rim(ctx, body, 1.4 * s, 'rgba(255,255,255,0.85)');
+    rim(ctx, body0, 1.4 * s, 'rgba(255,255,255,0.85)');
     const bg = ctx.createRadialGradient(x - 2 * s, g.ty, 1 * s, x, g.ty + 4 * s, 13 * s);
     bg.addColorStop(0, '#ffffff');
     bg.addColorStop(0.8, '#fffdfb');
@@ -652,6 +730,7 @@
     // Brazos (misma postura que los demás habitantes)
     const sy = g.neck + 12 * s;
     const col = '#f3eee9';
+    if (g.fused) fusedDetail(ctx, g, s, lw);
     for (const sx of [-1, 1]) {
       if (am === 'sad' || am === 'sleepy') {
         ctx.save();
@@ -670,6 +749,7 @@
         ctx.ellipse(x + sx * 30 * s, sy - 31 * s, 2.8 * s, 2.3 * s, 0, 0, TAU);
         ctx.fill();
       } else {
+        if (g.fused) continue;
         armInk(ctx, x + sx * 14 * s, sy, x + sx * 24 * s, g.y0 + 1 * s, 9 * s, lw * 0.5, col);
         if (g.free) {
           const h = ellPath(x + sx * 24 * s, g.y0 + 1 * s, 5.5 * s, 5.5 * s);
@@ -1037,8 +1117,10 @@
     });
     ctx.restore();
     feetHD(ctx, x, g, s, 11, 8, 4.5, '#7a7f8c', RA.dark, null, lw, RA.sh);
-    const body = ellPath(x, g.ty, 20 * s, g.ry);
-    ink(ctx, [body], RA.furD, lw);
+    const body0 = ellPath(x, g.ty, 20 * s, g.ry);
+    const fa = fuseArms(x, g, s, 20, 9, RA.dark);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), RA.furD, lw);
     shade(ctx, body, x, g.ty, 20 * s, g.ry, RA.sh, 'rgba(255,255,255,0.3)');
     const bg = ctx.createRadialGradient(x, g.ty + 4 * s, 1 * s, x, g.ty + 4 * s, 13 * s);
     bg.addColorStop(0, '#e9ecf1');
@@ -1482,8 +1564,10 @@
       }, 6 * s, '#5cc046', lw * 0.5);
       blob(ctx, x + dx * s, g.fb, 6 * s, 3.5 * s, '#4aa838', lw);
     }
-    const body = ellPath(x, g.ty, 18 * s, g.ry);
-    ink(ctx, [body], AL.suit, lw);
+    const body0 = ellPath(x, g.ty, 18 * s, g.ry);
+    const fa = fuseArms(x, g, s, 18, 8, AL.g);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), AL.suit, lw);
     shade(ctx, body, x, g.ty, 18 * s, g.ry, 'rgba(40,30,90,0.4)', 'rgba(255,255,255,0.5)');
     rim(ctx, body, 1.4 * s, 'rgba(255,255,255,0.8)');
     ctx.save();
@@ -1622,8 +1706,10 @@
       ink(ctx, [ft], FR.g, lw);
       for (let k = 0; k < 3; k++) blob(ctx, x + sx * (14 + k * 7) * s, g.fb + 2 * s, 2.4 * s, 2.4 * s, FR.toe, 1.1 * s, 'rgba(150,60,0,0.4)');
     }
-    const body = ellPath(x, g.ty, 22 * s, g.ry);
-    ink(ctx, [body], '#43b552', lw);
+    const body0 = ellPath(x, g.ty, 22 * s, g.ry);
+    const fa = fuseArms(x, g, s, 22, 8);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), '#43b552', lw);
     shade(ctx, body, x, g.ty, 22 * s, g.ry, 'rgba(10,70,20,0.45)', 'rgba(255,255,255,0.35)');
     const bg = ctx.createRadialGradient(x, g.ty + 4 * s, 1 * s, x, g.ty + 4 * s, 16 * s);
     bg.addColorStop(0, '#effcd9');
@@ -2022,8 +2108,10 @@
       ctx.fill();
     }
     feetHD(ctx, x, g, s, 11, 8, 5, MO.fur, '#e8b8a0', null, lw, 'rgba(120,60,40,0.4)');
-    const body = ellPath(x, g.ty, 22 * s, g.ry);
-    ink(ctx, [body], MO.fur, lw);
+    const body0 = ellPath(x, g.ty, 22 * s, g.ry);
+    const fa = fuseArms(x, g, s, 22, 9);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), MO.fur, lw);
     shade(ctx, body, x, g.ty, 22 * s, g.ry, 'rgba(20,5,0,0.5)', 'rgba(255,220,190,0.3)');
     ctx.save();
     ctx.clip(body);
@@ -2271,8 +2359,10 @@
     });
     ctx.restore();
     feetHD(ctx, x, g, s, 11, 8, 4.5, RP.limb, '#1a0a06', null, lw, 'rgba(0,0,0,0.4)');
-    const body = ellPath(x, g.ty, 21 * s, g.ry);
-    ink(ctx, [body], RP.furD, lw);
+    const body0 = ellPath(x, g.ty, 21 * s, g.ry);
+    const fa = fuseArms(x, g, s, 21, 9, RP.limb);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), RP.furD, lw);
     shade(ctx, body, x, g.ty, 21 * s, g.ry, 'rgba(80,20,0,0.45)', 'rgba(255,220,180,0.35)');
     ctx.save();
     ctx.clip(body);
@@ -2494,8 +2584,10 @@
     ink(ctx, [tip], DR.crest, lw);
     ctx.restore();
     feetHD(ctx, x, g, s, 11, 9, 5, '#d84a22', DR.r, '#fff0d0', lw, 'rgba(90,10,0,0.4)');
-    const body = ellPath(x, g.ty, 20 * s, g.ry);
-    ink(ctx, [body], DR.r, lw);
+    const body0 = ellPath(x, g.ty, 20 * s, g.ry);
+    const fa = fuseArms(x, g, s, 20, 9);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), DR.r, lw);
     shade(ctx, body, x, g.ty, 20 * s, g.ry, 'rgba(90,10,0,0.45)', 'rgba(255,220,160,0.4)');
     ctx.save();
     ctx.clip(body);
@@ -2620,6 +2712,7 @@
       const wob = Math.sin(t * 2 + k) * 2 * s;
       for (const dx of [-12, 0, 12]) parts.push(ellPath(x + dx * s + wob, yy, (12 - k * 1.2) * s, (12 - k * 1.2) * s));
     }
+    for (const q of fuseArms(x, g, s, 23, 10)) parts.push(q);
     const all = union(parts);
     ctx.save();
     ctx.strokeStyle = INK;
@@ -2833,11 +2926,13 @@
   function gummyBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
     feetHD(ctx, x, g, s, 11, 9, 5, 'rgba(220,40,90,0.95)', GU.c, null, lw, 'rgba(120,0,40,0.4)');
-    const body = ellPath(x, g.ty, 20 * s, g.ry);
+    const body0 = ellPath(x, g.ty, 20 * s, g.ry);
+    const fa = fuseArms(x, g, s, 20, 10);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = lw;
-    ctx.stroke(body);
+    for (const q of [body0].concat(fa)) ctx.stroke(q);
     const bg = ctx.createRadialGradient(x - 6 * s, g.ty - g.ry * 0.4, 2, x, g.ty, Math.max(20 * s, g.ry));
     bg.addColorStop(0, GU.hi);
     bg.addColorStop(0.55, GU.c);
@@ -2967,16 +3062,18 @@
     tr.lineTo(x + 16 * s, g.hip + 4 * s);
     tr.lineTo(x - 16 * s, g.hip + 4 * s);
     tr.closePath();
+    const fa = fuseArms(x, g, s, 19, 11, '#4a3a7a');
+    const trAll = fa.length ? union([tr].concat(fa)) : tr;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = lw;
-    ctx.stroke(tr);
+    for (const q of [tr].concat(fa)) ctx.stroke(q);
     const tg = ctx.createLinearGradient(0, g.neck, 0, g.hip);
     tg.addColorStop(0, '#7a6aa8');
     tg.addColorStop(1, '#4a3a7a');
     ctx.fillStyle = tg;
-    ctx.fill(tr);
+    ctx.fill(trAll);
     ctx.restore();
     rim(ctx, tr, 1.3 * s, 'rgba(220,200,255,0.5)');
     const pu = 0.6 + 0.4 * Math.sin(t * 3);
@@ -3114,8 +3211,10 @@
       ctx.restore();
     }
     feetHD(ctx, x, g, s, 8, 6, 4, '#3a2c74', BT.wing, '#ffffff', lw, 'rgba(10,0,40,0.4)');
-    const body = ellPath(x, g.ty, 15 * s, g.ry);
-    ink(ctx, [body], BT.furD, lw);
+    const body0 = ellPath(x, g.ty, 15 * s, g.ry);
+    const fa = fuseArms(x, g, s, 15, 7);
+    const body = fa.length ? union([body0].concat(fa)) : body0;
+    ink(ctx, [body0].concat(fa), BT.furD, lw);
     shade(ctx, body, x, g.ty, 15 * s, g.ry, 'rgba(20,10,60,0.5)', 'rgba(255,255,255,0.3)');
     ctx.fillStyle = '#8a7ad0';
     ctx.beginPath();

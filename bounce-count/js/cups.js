@@ -1554,6 +1554,9 @@
       if (curMood === 'happy') {
         arm(ctx, x + sx * 14 * s, sy, x + sx * 30 * s, sy - 32 * s, w * s, col);
         circ(ctx, x + sx * 30 * s, sy - 32 * s, w * 0.72 * s, col);
+      } else if (g.free) {
+        // De pie: brazo pegado al costado, de una pieza con el cuerpo
+        arm(ctx, x + sx * 12 * s, sy + 4 * s, x + sx * (hx - 3) * s, g.y0 - 1 * s, w * s, col);
       } else arm(ctx, x + sx * 14 * s, sy, x + sx * hx * s, g.y0 + 1 * s, w * s, col);
     }
   }
