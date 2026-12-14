@@ -456,6 +456,27 @@
     ctx.stroke();
     ctx.restore();
   }
+  /** Brazo o pierna redondeado de (x0,y0) a (x1,y1), más grueso al final (r0 → r1) */
+  function capsule(x0, y0, x1, y1, r0, r1) {
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+    const L = Math.hypot(dx, dy) || 1;
+    const nx = -dy / L;
+    const ny = dx / L;
+    let q = [[x0 + nx * r0, y0 + ny * r0], [x1 + nx * r1, y1 + ny * r1], [x1 - nx * r1, y1 - ny * r1], [x0 - nx * r0, y0 - ny * r0]];
+    let area = 0;
+    for (let i = 0; i < 4; i++) area += q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1];
+    if (area < 0) q = q.reverse();
+    const p = new Path2D();
+    p.moveTo(x0 + r0, y0);
+    p.arc(x0, y0, r0, 0, TAU);
+    p.moveTo(q[0][0], q[0][1]);
+    for (let i = 1; i < 4; i++) p.lineTo(q[i][0], q[i][1]);
+    p.closePath();
+    p.moveTo(x1 + r1, y1);
+    p.arc(x1, y1, r1, 0, TAU);
+    return p;
+  }
   /**
    * De pie (fuera de la copa) los brazos van pegados al cuerpo y son de una pieza
    * con él: se añaden a la silueta del cuerpo (mismo contorno y mismo relleno).
@@ -507,7 +528,7 @@
   /** Lo que se ve del brazo dentro del cuerpo: un pliegue suave y la mano */
   function fusedDetail(ctx, g, s, lw) {
     const F = g.fused;
-    if (!F) return;
+    if (!F || g.noCrease) return;
     for (const a of F.geo) {
       if (F.hand) {
         ctx.save();
@@ -619,7 +640,7 @@
           ctx.ellipse(tx + (k - 1) * 3.2 * s, L.sole - 1.6 * s, 1.3 * s, 1.1 * s, 0, 0, TAU);
           ctx.fill();
         }
-      } else if (a.sx) {
+      } else if (a.sx && !L.noToes) {
         // separación de los dedos: dos rayitas en la punta
         ctx.save();
         ctx.strokeStyle = INK;
@@ -636,7 +657,7 @@
         ctx.restore();
       }
       // pliegue de la ingle: se lee la pierna sin separarla del cuerpo
-      if (a.sx) {
+      if (a.sx && !g.noCrease) {
         ctx.save();
         ctx.strokeStyle = INK;
         ctx.globalAlpha = 0.4;
@@ -815,7 +836,7 @@
     ink(ctx, [tail], '#ffffff', lw);
     shade(ctx, tail, x + 18 * s, g.hip - 2 * s, 8 * s, 8 * s, 'rgba(150,120,160,0.5)');
     // Pies con almohadillas
-    if (g.free) g.legSpec = { xs: [-12, 12], w: 10, fdx: 2, frx: 13, fry: 5.5, foot: null, toes: '#ffb3c1' };
+    if (g.free) g.legSpec = { xs: [-12, 12], w: 10, fdx: 2, frx: 13, fry: 5.5, foot: null, toes: null, noToes: true };
     else for (const sx of [-1, 1]) {
       const legH = Math.max(4 * s, Math.min(12 * s, g.fb - g.hip));
       const leg = ellPath(x + sx * 12 * s, g.fb - 9 * s, 10 * s, legH);
@@ -1076,13 +1097,15 @@
   function turtleBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
     g.noFuseLegs = true;
-    feetHD(ctx, x, g, s, 14, 8, 4, TU.skinD, '#7ac078', null, lw, TU.sh);
+    // De pie: brazos y piernas salen del caparazón (entre el caparazón y el peto)
+    const out = g.free && BC.Cups.armMood() !== 'happy';
+    if (!out) feetHD(ctx, x, g, s, 14, 8, 4, TU.skinD, '#7ac078', null, lw, TU.sh);
     // Cuello hasta el caparazón
     const nh = Math.max(4 * s, g.ty - g.ry - y);
     const neck = new Path2D();
     neck.rect(x - 8 * s, y + 4 * s, 16 * s, nh + 4 * s);
     ink(ctx, [neck], TU.skinD, lw);
-    armsHD(ctx, x, g, s, 26, 8, TU.skinD, lw);
+    if (!out) armsHD(ctx, x, g, s, 26, 8, TU.skinD, lw);
     // Caparazón con placas
     const shell = ellPath(x, g.ty, 28 * s, g.ry + 2 * s);
     ink(ctx, [shell], TU.shell, lw);
@@ -1101,6 +1124,19 @@
     }
     ctx.restore();
     rim(ctx, shell, 1.6 * s, 'rgba(200,240,150,0.6)');
+    if (out) {
+      // Piernas: salen por abajo del caparazón, de una pieza con su pie
+      g.legSpec = { xs: [-11, 11], w: 8, fdx: 3, frx: 11, fry: 4.5, foot: null, toes: null, noToes: true };
+      g.noCrease = true;
+      const legs = fuseLegs(x, g, s);
+      ink(ctx, legs, TU.skin, lw);
+      shade(ctx, union(legs), x, g.fb - 6 * s, 22 * s, 10 * s, TU.sh);
+      // Brazos: salen por los lados, colgando hacia fuera
+      const ay = g.ty - g.ry * 0.35;
+      const arms = [-1, 1].map((sx) => capsule(x + sx * 17 * s, ay, x + sx * 31 * s, g.ty + g.ry * 0.25, 5 * s, 5.8 * s));
+      ink(ctx, arms, TU.skin, lw);
+      shade(ctx, union(arms), x, g.ty, 32 * s, g.ry, TU.sh);
+    }
     // Peto
     const pr = Math.max(8 * s, g.ry - 4 * s);
     const pl = ellPath(x, g.ty + 2 * s, 19 * s, pr);
@@ -1488,7 +1524,39 @@
       ctx.fill();
       ctx.restore();
     }
-    armsHD(ctx, x, { neck: bottom - h - 4 * s, y0: g.y0, free: g.free }, s, 24, 5, RB.arm, lw, RB.dark);
+    const am = BC.Cups.armMood();
+    if (g.free && am !== 'happy' && am !== 'sad' && am !== 'sleepy') {
+      // De pie: hombro en el lateral del torso, brazo articulado colgando junto al costado y pinza
+      for (const sx of [-1, 1]) {
+        const shx = x + sx * 22 * s;
+        const shy = bottom - h + 9 * s;
+        const elx = x + sx * 27 * s;
+        const ely = shy + h * 0.42;
+        const hx = x + sx * 27.5 * s;
+        const hy = Math.min(bottom - 2 * s, shy + h * 0.8);
+        inkStroke(ctx, () => {
+          ctx.beginPath();
+          ctx.moveTo(shx, shy);
+          ctx.lineTo(elx, ely);
+        }, 5.5 * s, RB.arm, lw * 0.5);
+        inkStroke(ctx, () => {
+          ctx.beginPath();
+          ctx.moveTo(elx, ely);
+          ctx.lineTo(hx, hy);
+        }, 5 * s, RB.metalD, lw * 0.5);
+        blob(ctx, elx, ely, 3.4 * s, 3.4 * s, RB.dark, lw * 0.8);
+        blob(ctx, shx, shy, 4.8 * s, 4.8 * s, RB.dark, lw);
+        // Pinza de dos dedos
+        for (const k of [-1, 1]) {
+          inkStroke(ctx, () => {
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.quadraticCurveTo(hx + k * 4 * s, hy + 3 * s, hx + k * 2 * s, hy + 6.5 * s);
+          }, 2.6 * s, RB.dark, lw * 0.4);
+        }
+        blob(ctx, hx, hy, 3 * s, 3 * s, RB.metal, lw * 0.7);
+      }
+    } else armsHD(ctx, x, { neck: bottom - h - 4 * s, y0: g.y0, free: g.free }, s, 24, 5, RB.arm, lw, RB.dark);
   }
   function robotFront(ctx, x, y0, s, t, f) {
     const mood = f.mood || 'idle';
@@ -1686,7 +1754,7 @@
   }
   function alienBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
-    if (g.free) g.legSpec = { xs: [-12, 0, 12], w: 4.2, fdx: 0, frx: 6, fry: 3.5, foot: '#4aa838', toes: null };
+    if (g.free) g.legSpec = { xs: [-8, 8], w: 6.5, fdx: 2, frx: 9, fry: 4.5, foot: null, toes: null };
     else for (const dx of [-12, 0, 12]) {
       inkStroke(ctx, () => {
         ctx.beginPath();
@@ -1830,7 +1898,7 @@
   }
   function frogBody(ctx, x, y, s, t, f, g) {
     const lw = 2.3 * s;
-    if (g.free) g.legSpec = { xs: [-15, 15], w: 11, fdx: 6, frx: 14, fry: 4.5, foot: FR.g, toes: FR.toe };
+    if (g.free) g.legSpec = { xs: [-15, 15], w: 11, fdx: 6, frx: 14, fry: 4.5, foot: null, toes: null, noToes: true };
     else for (const sx of [-1, 1]) {
       const leg = ellPath(x + sx * 18 * s, g.fb - 12 * s, 13 * s, Math.min(15 * s, g.fb - g.neck), sx * 0.4);
       ink(ctx, [leg], FR.gD, lw);
@@ -1929,20 +1997,20 @@
   function chickBody(ctx, x, y, s, t, f, g) {
     const S = s * 0.78;
     const lw = 2.3 * s;
-    const cy = y + 8 * s;
+    const cy = y + (g.free ? 2 : 8) * s;
     const ey1 = g.fb + 2 * s;
-    // De pie fuera de la copa el cascarón es más bajito (como unos pantalones)
-    const eh = (g.free ? 40 : 58) * S;
+    // De pie: un huevo alto donde el pollito va metido hasta la tripa
+    const eh = (g.free ? 66 : 58) * S;
     const ey0 = ey1 - eh;
-    const ew = 25 * S;
+    const ew = (g.free ? 27 : 25) * S;
     // Interior del huevo
     ctx.fillStyle = '#d8c8a6';
     ctx.beginPath();
     ctx.ellipse(x, ey0 + 2 * S, ew - 1 * S, 6 * S, 0, 0, TAU);
     ctx.fill();
     // Cuerpecito
-    const top = cy + 8 * S;
-    const bot = ey0 + 10 * S;
+    const top = cy + (g.free ? 4 : 8) * S;
+    const bot = ey0 + (g.free ? 16 : 10) * S;
     const by = (top + bot) / 2;
     const bry = Math.max(10 * S, Math.min(20 * S, (bot - top) / 2 + 4 * S));
     const body = ellPath(x, by, 17 * S, bry);
@@ -2256,12 +2324,34 @@
     ctx.fill();
     // Peto de minero con tirantes
     const py = g.ty + 2 * s;
-    const bib = rrPath(x - 14 * s, py, 28 * s, Math.max(6 * s, g.hip - py + 30 * s), 3 * s);
-    ctx.fillStyle = '#3a5a8a';
-    ctx.fill(bib);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.4 * s;
-    ctx.stroke(bib);
+    let bib;
+    if (fl.length) {
+      // Peto y perneras hasta el tobillo (los pies quedan fuera)
+      const hem = g.fb - 7 * s;
+      bib = new Path2D();
+      bib.addPath(rrPath(x - 14 * s, py, 28 * s, Math.max(6 * s, g.hip - py + 2 * s), 3 * s));
+      bib.addPath(rrPath(x - 40 * s, g.hip - 4 * s, 80 * s, hem - g.hip + 4 * s, 0.1 * s));
+      ctx.fillStyle = '#3a5a8a';
+      ctx.fill(bib);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4 * s;
+      ctx.stroke(rrPath(x - 14 * s, py, 28 * s, Math.max(6 * s, g.hip - py + 2 * s), 3 * s));
+      ctx.lineWidth = 1.6 * s;
+      ctx.beginPath();
+      ctx.moveTo(x - 40 * s, hem);
+      ctx.lineTo(x + 40 * s, hem);
+      ctx.stroke();
+      // dobladillo
+      ctx.fillStyle = '#4c70a8';
+      ctx.fillRect(x - 40 * s, hem - 3 * s, 80 * s, 2.2 * s);
+    } else {
+      bib = rrPath(x - 14 * s, py, 28 * s, Math.max(6 * s, g.hip - py + 30 * s), 3 * s);
+      ctx.fillStyle = '#3a5a8a';
+      ctx.fill(bib);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4 * s;
+      ctx.stroke(bib);
+    }
     for (const sx of [-1, 1]) {
       const st = rrPath(x + (sx < 0 ? -12 : 8) * s, g.neck + 4 * s, 4 * s, Math.max(2 * s, py - g.neck - 4 * s), 1 * s);
       ctx.fillStyle = '#3a5a8a';
@@ -2575,9 +2665,6 @@
     shade(ctx, tail, x + 14 * s, y + 62 * s, 20 * s, 10 * s, 'rgba(200,60,120,0.35)');
     for (const [sx, dy] of [[-1, 28], [1, 28], [-1, 56], [1, 56]]) {
       const k = Math.sin(t * 3 + dy) * 0.25;
-      const toes = [];
-      for (let q = 0; q < 3; q++) toes.push(ellPath(x + sx * (21 + q * 1.5) * s, y + (dy - 2 + q * 2) * s, 1.6 * s, 1.6 * s));
-      ink(ctx, toes, AX.limb, 1 * s);
       blob(ctx, x + sx * 16 * s, y + dy * s, 7 * s, 3.2 * s, AX.limb, lw, 'rgba(200,60,120,0.4)', sx * (0.5 + k));
     }
     const body = ellPath(x, y + 40 * s, 15 * s, 26 * s);
@@ -2859,8 +2946,6 @@
     ctx.fill(all);
     ctx.restore();
     shade(ctx, all, x, (g.neck + g.fb) / 2, 24 * s, (g.fb - g.neck) / 2, 'rgba(60,80,140,0.35)', 'rgba(255,255,255,0.6)');
-    const bolt = boltPath(x, g.fb - 2 * s, s * 0.8);
-    ink(ctx, [bolt], '#ffd23f', 1.4 * s);
     armsHD(ctx, x, g, s, 24, 9, col, lw);
   }
 
@@ -3197,10 +3282,11 @@
     const tr = new Path2D();
     tr.moveTo(x - 20 * s, g.neck + 4 * s);
     tr.lineTo(x + 20 * s, g.neck + 4 * s);
-    tr.lineTo(x + 16 * s, g.hip + 4 * s);
-    tr.lineTo(x - 16 * s, g.hip + 4 * s);
+    tr.lineTo(x + 16 * s, g.hip + (g.free ? -4 : 4) * s);
+    tr.lineTo(x - 16 * s, g.hip + (g.free ? -4 : 4) * s);
     tr.closePath();
-    const fa = fuseArms(x, g, s, 19, 11, '#4a3a7a');
+    const fa = fuseArms(x, g, s, 19, 11);
+    if (g.free) g.noCrease = true;
     const fl = fuseLegs(x, g, s);
     const trAll = fa.length || fl.length ? union([tr].concat(fa, fl)) : tr;
     ctx.save();
@@ -3214,7 +3300,7 @@
     ctx.fillStyle = tg;
     ctx.fill(trAll);
     ctx.restore();
-    rim(ctx, tr, 1.3 * s, 'rgba(220,200,255,0.5)');
+    if (!fa.length && !fl.length) rim(ctx, tr, 1.3 * s, 'rgba(220,200,255,0.5)');
     const pu = 0.6 + 0.4 * Math.sin(t * 3);
     const cy = (g.neck + g.hip) / 2;
     const gg = ctx.createRadialGradient(x, cy, 0, x, cy, 12 * s);
@@ -3307,17 +3393,21 @@
     for (const sx of [-1, 1]) blush(ctx, x + sx * 15 * s, y + 4 * s, 5 * s, 3.2 * s, mood === 'happy' ? 1.3 : 1);
     const nose = ellPath(x, y + 3 * s, 2.6 * s, 1.8 * s);
     ink(ctx, [nose], '#3a2c74', 0.7 * s);
-    mouth(ctx, x, y + 8 * s, s * 0.7, f, t);
-    if (mood !== 'wow') {
+    // Colmillos que cuelgan de la boca: bajo cada lado de la «w», o del labio de arriba si la abre
+    const fangs = (fx, fy, len) => {
       for (const sx of [-1, 1]) {
         const fang = new Path2D();
-        fang.moveTo(x + sx * 2 * s, y + (mood === 'happy' ? 7.5 : 8.5) * s);
-        fang.lineTo(x + sx * 3.6 * s, y + (mood === 'happy' ? 11 : 12) * s);
-        fang.lineTo(x + sx * 5.2 * s, y + (mood === 'happy' ? 7.5 : 8.5) * s);
+        fang.moveTo(x + sx * (fx - 1.3) * s, fy * s + y);
+        fang.lineTo(x + sx * fx * s, (fy + len) * s + y);
+        fang.lineTo(x + sx * (fx + 1.3) * s, fy * s + y);
         fang.closePath();
-        ink(ctx, [fang], '#ffffff', 0.8 * s);
+        ink(ctx, [fang], '#ffffff', 0.7 * s);
       }
-    }
+    };
+    const open = mood === 'happy' || mood === 'wow' || mood === 'sleepy';
+    if (!open) fangs(mood === 'sad' ? 2.4 : 1.9, mood === 'sad' ? 8.6 : 9.1, 2.8);
+    mouth(ctx, x, y + 8 * s, s * 0.7, f, t);
+    if (mood === 'happy') fangs(2.6, 7.2, 2.6);
     if (mood === 'worried') sweat(ctx, x + 21 * s, y - 8 * s, 3.2 * s, t);
     faceHat(ctx);
     faceOff(ctx);
@@ -3386,6 +3476,39 @@
     bat: { head: batHead, body: batBody, front: pawFront({ hx: 22, col: BT.wing, claws: '#ffffff', dark: 'rgba(10,0,40,0.45)' }) },
   };
 
+  /** Cangrejo de pie (vestidor): tres patitas por lado hasta el suelo y dos pinzas */
+  function crabFree(ctx, x, y, s, t, f, g) {
+    const lw = 2.3 * s;
+    const mood = f.mood || 'idle';
+    for (const sx of [-1, 1])
+      for (let k = 2; k >= 0; k--) {
+        const wig = Math.sin(t * 5 + k * 1.3 + sx) * 1.2 * s;
+        const hx = x + sx * (12 + k * 4) * s;
+        const hy = y + (8 + k * 2) * s;
+        const kx = x + sx * (31 + k * 3) * s;
+        const ky = y + (12 + k * 2) * s + wig;
+        const fx = x + sx * (25 + k * 5) * s;
+        inkStroke(ctx, () => {
+          ctx.beginPath();
+          ctx.moveTo(hx, hy);
+          ctx.lineTo(kx, ky);
+          ctx.lineTo(fx, g.fb);
+        }, 3.8 * s, k === 1 ? CR.r : CR.rD, lw * 0.5);
+      }
+    // Pinzas a los lados, un poco levantadas (arriba del todo si está contento)
+    const up = mood === 'happy' ? 1 : 0;
+    const snap = mood === 'happy' || mood === 'wow' ? Math.abs(Math.sin(t * 14)) : Math.max(0, Math.sin(t * 1.7)) > 0.96 ? 1 : 0.15;
+    for (const sx of [-1, 1]) {
+      const cx = x + sx * 30 * s;
+      const cy = y - (8 + up * 12) * s;
+      inkStroke(ctx, () => {
+        ctx.beginPath();
+        ctx.moveTo(x + sx * 18 * s, y + 4 * s);
+        ctx.quadraticCurveTo(x + sx * 30 * s, y + 6 * s, cx, cy + 6 * s);
+      }, 5 * s, CR.rD, lw * 0.5);
+      clawHD(ctx, cx, cy, s, sx, snap, -0.55 - up * 0.4);
+    }
+  }
   /** Mete los habitantes HD en cups.js (se llama al cargar) */
   function install() {
     const C = BC.Cups;
@@ -3408,7 +3531,12 @@
       if (d.wrap === 'crab') {
         const oldBody = C.LOWER.crab;
         const oldFront = old.front;
+        next.freeDrop = 44;
         C.LOWER.crab = function (ctx, x, y, s, t, f, g) {
+          if (g.free) {
+            crabFree(ctx, x, y, s, t, f, g);
+            return;
+          }
           oldBody(ctx, x, y, s, t, f, g);
           // Pinzas recogidas con contorno (tapan las de antes)
           if (f.mood === 'sad' || f.mood === 'sleepy') for (const sx of [-1, 1]) clawHD(ctx, x + sx * 30 * s, y + 7 * s, s * 0.9, sx, 0.1, 0.3);
