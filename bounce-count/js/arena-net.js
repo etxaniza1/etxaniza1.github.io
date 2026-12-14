@@ -111,6 +111,9 @@
         m: m,
         shots: [],
         seen: 0,
+        emo: null,
+        emoN: 0,
+        emoSeen: 0,
         dirty: true,
         sendT: 0,
         beatT: 0,
@@ -125,6 +128,12 @@
         hp: 100,
         startedAt: Date.now(),
         timeUpAt: 0,
+        sendEmote(e) {
+          this.emoN++;
+          this.emo = { n: this.emoN, e: e };
+          this.dirty = true;
+          this.sendT = Math.min(this.sendT, 0.05);
+        },
         sendShots(list, t) {
           for (const s of list) this.shots.push({ n: this.shots.length, t: Math.round(t * 1000) / 1000, vx: s.vx, vy: s.vy, h: s.res && s.res.hit ? 1 : 0, b: s.res ? s.res.b : 0, l: s.res ? Math.round(s.res.land * 1000) / 1000 : 0 });
           this.dirty = true;
@@ -135,7 +144,9 @@
           this.busy = true;
           this.dirty = false;
           try {
-            await api().setDoc(myPath, { shots: this.shots.slice(-120), hp: Math.max(0, Math.round(this.hp * 10) / 10), ping: Date.now(), char: m.myChar || 'bunny' });
+            const doc = { shots: this.shots.slice(-120), hp: Math.max(0, Math.round(this.hp * 10) / 10), ping: Date.now(), char: m.myChar || 'bunny', acc: m.myAcc || '' };
+            if (this.emo) doc.emo = this.emo;
+            await api().setDoc(myPath, doc);
           } catch (e) {
             this.dirty = true;
           }
@@ -155,6 +166,11 @@
                 this.seen = s.n + 1;
                 if (BC.Arena.state === A) BC.Arena.remoteShot({ vx: s.vx, vy: s.vy, t: s.t, res: { hit: !!s.h, b: s.b || 0, land: s.l || 4 } });
               }
+              if (d.emo && d.emo.n > this.emoSeen) {
+                this.emoSeen = d.emo.n;
+                if (BC.Arena.state === A) BC.Arena.emote(1, d.emo.e, true);
+              }
+              if (d.acc && BC.Arena.state === A && A.P[1].acc !== d.acc) A.P[1].acc = BC.Chars.acc(d.acc) ? d.acc : null;
               if (typeof d.hp === 'number') {
                 this.rivalHp = d.hp;
                 if (d.hp <= 0 && !this.ended) this.win('ko');

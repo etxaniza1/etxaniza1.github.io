@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bounce Count">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 100 niveles, 20 mundos, puzles, pase de temporada, desafío diario, supervivencia, tienda y editor de niveles.">
+<meta name="description" content="BOUNCE COUNT: lanza la pelota y haz que rebote el número exacto de veces antes de entrar. 100 niveles, 20 mundos, duelos 1v1, pase de temporada, desafío diario, supervivencia, tienda y editor de niveles.">
 <meta property="og:title" content="BOUNCE COUNT">
-<meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 100 niveles, 20 mundos, puzles, pase de temporada, desafío diario, supervivencia y editor de niveles.">
+<meta property="og:description" content="¿Puedes hacer que la pelota rebote exactamente 3 veces antes de entrar? 100 niveles, 20 mundos, duelos 1v1, pase de temporada, desafío diario, supervivencia y editor de niveles.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://etxaniza1.github.io/bounce-count/">
 <meta property="og:image" content="https://etxaniza1.github.io/bounce-count/assets/og.jpg">
@@ -77,15 +77,6 @@
   </div>
 </div>
 
-<!-- Bandeja del modo puzle -->
-<div id="pzBar" class="pz-bar">
-  <div class="pz-slots" id="pzSlots"></div>
-  <div class="pz-rot">
-    <button class="pz-r" id="pzRotL" aria-label="Girar a la izquierda">↺</button>
-    <button class="pz-r" id="pzRotR" aria-label="Girar a la derecha">↻</button>
-  </div>
-  <button class="pz-go" id="pzGo"><svg><use href="#i-play"/></svg>LANZAR</button>
-</div>
 
 <!-- Presentación de cada nivel -->
 <div id="intro" class="intro">
@@ -135,10 +126,6 @@
           <span class="surv-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-8-4.9-8-10.6A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.9c0 5.7-8 10.6-8 10.6z" fill="currentColor"/></svg></span>
           <span class="surv-txt"><b>SUPERVIVENCIA</b><small id="endlessSub">Récord: 0</small></span>
         </button>
-        <button class="surv-btn pz-btn" data-action="puzzles">
-          <span class="surv-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h3.2v2a1.8 1.8 0 1 0 3.6 0v-2H19a1.5 1.5 0 0 1 1.5 1.5v3.2h-2a1.8 1.8 0 1 0 0 3.6h2V19a1.5 1.5 0 0 1-1.5 1.5h-3.2v-2a1.8 1.8 0 1 0-3.6 0v2H5A1.5 1.5 0 0 1 3.5 19v-3.2h2a1.8 1.8 0 1 0 0-3.6h-2V5A1.5 1.5 0 0 1 5 3.5z" fill="currentColor"/></svg></span>
-          <span class="surv-txt"><b>PUZLES</b><small id="pzSub">0 / 30</small></span>
-        </button>
         <button class="surv-btn on-btn" data-action="online">
           <span class="surv-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5H4.2v1.6A3.4 3.4 0 0 0 7.6 10M17 5h2.8v1.6a3.4 3.4 0 0 1-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.2h2.8v3.6h-2.8z M7.8 17.6h8.4v2.9H7.8z" fill="currentColor"/></svg></span>
           <span class="surv-txt"><b>COMPETIR</b><small id="onSub">Rankings y duelos</small></span>
@@ -161,6 +148,7 @@
           <span class="hide" id="dailyDiff"></span><span class="hide" id="dailySub"></span>
         </button>
         <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
+        <button class="dock-btn" data-action="house"><span class="dock-ico ico-house">🏠<i class="dot" id="houseDot"></i></span><b>Casa</b><small id="houseSub">Habitantes</small></button>
         <button class="dock-btn" data-action="chars"><span class="dock-ico ico-chars">🐰<i class="dot" id="charsDot"></i></span><b>Personajes</b><small id="charsSub">1 / 20</small></button>
         <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-bag"/></svg><i class="dot" id="collDot"></i></span><b>Tienda</b><small id="collSub">1 / 30</small></button>
         <button class="dock-btn" data-action="editor"><span class="dock-ico ico-edit"><svg><use href="#i-edit"/></svg></span><b>Crear</b><small>Tu nivel</small></button>
@@ -215,17 +203,6 @@
   </div>
 </section>
 
-<!-- ───── PUZLES ───── -->
-<section id="screen-puzzles" class="screen panel-screen">
-  <header class="screen-head">
-    <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
-    <h2>Puzles · pon tú la pieza</h2>
-    <div class="chip"><svg class="star-ico"><use href="#i-star"/></svg><span id="pzStars">0</span></div>
-  </header>
-  <p class="pz-intro">El tiro ya está decidido: coloca la pieza que falta para que la pelota haga los rebotes exactos.</p>
-  <div class="pz-grid" id="pzGrid"></div>
-</section>
-
 <!-- ───── PASE DE TEMPORADA ───── -->
 <section id="screen-season" class="screen panel-screen">
   <header class="screen-head">
@@ -243,8 +220,12 @@
     <div class="ss-rows"><span>GRATIS</span><span class="gold">DORADO</span></div>
     <div class="ss-track" id="ssTrack"></div>
   </div>
+  <div class="ss-weekly">
+    <div class="ss-wk-head"><b>Retos de la semana</b><small id="ssWeekDays"></small></div>
+    <div class="ss-wk-list" id="ssWeek"></div>
+  </div>
   <div class="ss-foot">
-    <p id="ssHow">Gana XP superando niveles, el desafío diario, puzles, fases de supervivencia y misiones.</p>
+    <p id="ssHow">Gana XP superando niveles, el desafío diario, supervivencia, duelos de copas, misiones y retos de la semana.</p>
     <button class="btn ss-gold" id="ssGold"></button>
   </div>
 </section>
@@ -277,7 +258,12 @@
         <button class="btn primary" id="duPlayAi">¡A pelear!</button>
       </div>
       <div class="du-card du-on">
-        <div class="du-ct"><b>🌍 Online</b><small>Contra otra persona en tiempo real</small></div>
+        <div class="du-ct"><b>🌍 Online · Liga</b><small>Contra otra persona en tiempo real. Ganas trofeos y subes de división</small></div>
+        <button class="du-league" id="duLeague" aria-label="Ver la liga">
+          <span class="du-div" id="duDivIco">🥉</span>
+          <span class="du-lt"><b id="duDivName">Bronce</b><small id="duTrophies">0 trofeos</small><i class="du-lbar"><i id="duLbar"></i></i></span>
+          <span class="du-rank">Ranking ›</span>
+        </button>
         <span class="du-status" id="duStatus"></span>
         <button class="btn primary" id="duFind">Buscar rival</button>
       </div>
@@ -307,6 +293,7 @@
           <span>Defensa</span><i><i id="chDef"></i></i>
           <span>Rapidez</span><i><i id="chSpd"></i></i>
         </div>
+        <div class="ch-accs"><small>TRAJE</small><div class="ch-acc-list" id="chAccs"></div></div>
         <button class="btn primary" id="chPick">Elegir</button>
       </div>
     </div>
@@ -323,6 +310,7 @@
     </div>
     <div class="ar-mid">
       <button class="icon-btn ar-exit" id="arExit" aria-label="Salir del duelo"><svg><use href="#i-back"/></svg></button>
+      <button class="icon-btn ar-emo-btn" id="arEmoBtn" aria-label="Emotes">😀</button>
       <b id="arClock">1:30</b>
       <small id="arLayout"></small>
     </div>
@@ -331,12 +319,16 @@
       <canvas class="ar-face" id="arFace1" aria-hidden="true"></canvas>
     </div>
   </div>
+  <div class="ar-emotes" id="arEmotes" aria-label="Emotes">
+    <button data-e="😂" aria-label="Risa">😂</button><button data-e="😭" aria-label="Llanto">😭</button><button data-e="😡" aria-label="Enfado">😡</button><button data-e="👏" aria-label="Aplauso">👏</button><button data-e="😎" aria-label="Chulería">😎</button>
+  </div>
   <div class="ar-end" id="arEnd">
     <div class="ar-card">
       <h3 id="arTitle">¡Victoria!</h3>
       <p id="arSub"></p>
       <div class="ar-stats" id="arStats"></div>
       <div class="ar-rew" id="arRew"></div>
+      <div class="ar-league" id="arLeague"></div>
       <div class="ar-btns">
         <button class="btn primary" id="arAgain">Revancha</button>
         <button class="btn" id="arChars">Personajes</button>
@@ -355,6 +347,34 @@
   </div>
 </section>
 
+<!-- ───── LA CASA DE LOS HABITANTES ───── -->
+<section id="screen-house" class="screen house-screen">
+  <header class="screen-head hs-head">
+    <button class="icon-btn" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
+    <h2>La casa de los habitantes</h2>
+    <div class="chip chip-coins"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
+  </header>
+  <div class="hs-stage"><canvas id="hsCanvas" aria-label="Habitación con los habitantes"></canvas></div>
+  <div class="hs-bottom">
+    <div class="hs-bar">
+      <div class="seg hs-tabs" id="hsTabs"><button data-t="chars">🏠 Habitantes</button><button data-t="food">🍪 Comida</button><button data-t="deco">🛋️ Decorar</button></div>
+      <div class="hs-info" id="hsInfo"></div>
+    </div>
+    <div class="hs-panel" id="hsPanel"></div>
+  </div>
+</section>
+
+<!-- ───── LIGA DEL DUELO ───── -->
+<div id="overlay-league" class="overlay">
+  <div class="card league-card">
+    <h2>Liga del duelo</h2>
+    <p class="result-sub" id="lgSub"></p>
+    <div class="lg-divs" id="lgDivs"></div>
+    <div class="lg-list" id="lgList"></div>
+    <button class="btn ghost" data-action="closeOverlay">Cerrar</button>
+  </div>
+</div>
+
 <!-- ───── COMPETIR (online) ───── -->
 <section id="screen-online" class="screen panel-screen">
   <header class="screen-head">
@@ -363,6 +383,7 @@
       <button data-tab="daily" role="tab">Diario</button>
       <button data-tab="endless" role="tab">Supervivencia</button>
       <button data-tab="community" role="tab">Comunidad</button>
+      <button data-tab="friends" role="tab">Amigos</button>
       <button data-tab="duels" role="tab">Duelos</button>
     </div>
     <button class="chip on-me" id="onMe" aria-label="Cambiar tu nombre"><span>👤</span><b id="onMeName">—</b></button>
@@ -407,9 +428,11 @@
     <div></div>
   </header>
   <div class="settings-list">
+    <div class="setting lang-row"><span translate="no">🌐 Idioma · Language</span><div class="langs" id="langs" role="radiogroup" aria-label="Idioma" translate="no"></div></div>
     <label class="setting"><span>Efectos de sonido</span><input type="checkbox" id="setSound"><i class="switch"></i></label>
     <label class="setting"><span>Música</span><input type="checkbox" id="setMusic"><i class="switch"></i></label>
     <label class="setting"><span>Guía de apuntado</span><input type="checkbox" id="setAim"><i class="switch"></i></label>
+    <div class="setting aimcol-row"><span>Color del indicador</span><div class="aimcols" id="aimCols" role="radiogroup" aria-label="Color del indicador de tiro"></div></div>
     <label class="setting"><span>Vibración</span><input type="checkbox" id="setVibrate"><i class="switch"></i></label>
     <div class="settings-actions">
       <button class="btn" data-action="tutorial">Ver tutorial</button>
@@ -425,7 +448,7 @@
   <div class="card">
     <h2>Pausa</h2>
     <button class="btn primary" data-action="resume">Continuar</button>
-    <button class="btn" data-action="restart">Reiniciar</button>
+    <button class="btn no-surv" data-action="restart">Reiniciar</button>
     <button class="btn only-custom" data-action="editBack">Volver al editor</button>
     <button class="btn ghost" data-action="menu">Menú</button>
   </div>
@@ -445,14 +468,13 @@
     <p class="result-sub" id="winSub"></p>
     <p class="reward" id="winReward"></p>
     <button class="btn primary" data-action="next" id="btnNext" data-only="levels">Siguiente nivel</button>
-    <button class="btn primary" data-action="nextPuzzle" id="btnNextPz" data-only="puzzle">Siguiente puzle</button>
     <button class="btn challenge" data-action="challenge" data-only="levels challenge">Retar a un amigo</button>
     <button class="btn primary" data-action="share" data-only="daily">Compartir resultado</button>
     <button class="btn" data-action="dailyRank" data-only="daily">🏆 Ver el ranking de hoy</button>
     <button class="btn primary" data-action="shareLevel" data-only="custom">Compartir nivel</button>
     <button class="btn" data-action="editBack" data-only="custom">Volver al editor</button>
     <button class="btn" data-action="remix" data-only="challenge">Crear mi propio nivel</button>
-    <button class="btn primary" id="btnLike" data-action="like" data-only="community">👍 Me gusta</button>
+    <div class="rate-row" id="rateRow" data-only="community"><span id="rateTxt">¿Qué te ha parecido?</span><div class="rate-stars" id="rateStars"><button data-s="1" aria-label="1 estrella">★</button><button data-s="2" aria-label="2 estrellas">★</button><button data-s="3" aria-label="3 estrellas">★</button><button data-s="4" aria-label="4 estrellas">★</button><button data-s="5" aria-label="5 estrellas">★</button></div></div>
     <button class="btn" data-action="communityMore" data-only="community">Más niveles de la comunidad</button>
     <div class="win-row">
       <button class="btn small" data-action="watchReplay"><svg><use href="#i-play"/></svg>Ver repetición</button>
@@ -460,8 +482,6 @@
     </div>
     <button class="btn" data-action="replay" data-only="levels">Repetir</button>
     <button class="btn ghost" data-action="levels" data-only="levels">Niveles</button>
-    <button class="btn" data-action="replayPuzzle" data-only="puzzle">Repetir</button>
-    <button class="btn ghost" data-action="puzzles" data-only="puzzle">Puzles</button>
     <button class="btn ghost" data-action="menu" data-only="daily challenge custom community">Menú</button>
   </div>
 </div>
@@ -541,6 +561,7 @@
     <h2>Publicar en la comunidad</h2>
     <p class="result-sub">Tu nivel aparecerá en Competir → Comunidad para que lo juegue cualquiera.</p>
     <input id="pubTitle" maxlength="24" autocomplete="off" placeholder="Nombre del nivel">
+    <div class="pub-cats" id="pubCats" role="radiogroup" aria-label="Categoría"></div>
     <button class="btn primary" id="pubOk">Publicar</button>
     <button class="btn ghost" data-action="closeOverlay">Cancelar</button>
   </div>
@@ -605,6 +626,8 @@
   <button class="btn primary" id="btnFullscreen">Pantalla completa en horizontal</button>
 </div>
 
+<script src="js/lang-en.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/collisions.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/art.js"></script>
@@ -614,7 +637,6 @@
 <script src="js/levels.js"></script>
 <script src="js/pack.js"></script>
 <script src="js/solutions.js"></script>
-<script src="js/puzzles.js"></script>
 <script src="js/generator.js"></script>
 <script src="js/endless-pool.js"></script>
 <script src="js/skins.js"></script>
@@ -624,14 +646,16 @@
 <script src="js/season.js"></script>
 <script src="js/online.js"></script>
 <script src="js/characters.js"></script>
+<script src="js/league.js"></script>
+<script src="js/house.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/editor.js"></script>
-<script src="js/puzzle.js"></script>
 <script src="js/online-ui.js"></script>
+<script src="js/social.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/arena-net.js"></script>
 <script src="js/arena-ui.js"></script>

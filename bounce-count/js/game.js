@@ -48,9 +48,10 @@
   }
 
   function prettyDate(d) {
-    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const en = BC.i18n && BC.i18n.lang === 'en';
+    const meses = en ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const [, m, dd] = d.split('-').map(Number);
-    return dd + ' ' + meses[m - 1];
+    return en ? meses[m - 1] + ' ' + dd : dd + ' ' + meses[m - 1];
   }
 
   function refreshMenu() {
@@ -96,8 +97,6 @@
       maxGems: LEVELS.length * 3,
     });
     UI.updateSeasonChip();
-    const pzSub = document.getElementById('pzSub');
-    if (pzSub && BC.Puzzle) pzSub.textContent = Storage.puzzlesDone() + ' / ' + BC.Puzzle.list().length + ' resueltos';
   }
 
   function applyCosmetics() {
@@ -204,7 +203,7 @@
   function setScreen(name) {
     G.screen = name;
     document.body.classList.toggle('mode-custom', name === 'play' && G.mode === 'custom' && !!(G.custom && G.custom.fromEditor));
-    document.body.classList.toggle('mode-puzzle', name === 'play' && G.mode === 'puzzle');
+    document.body.classList.toggle('mode-surv', name === 'play' && G.mode === 'endless');
     G.paused = false;
     G.pending = null;
     Input.cancel();
@@ -270,7 +269,7 @@
 
   function goSettings() {
     setScreen('settings');
-
+    if (UI.paintAimCols) UI.paintAimCols();
   }
 
   // ───────────── Competir (online) ─────────────
@@ -336,6 +335,16 @@
       if (pub[code]) return UI.toast('Este nivel ya está publicado', 2200);
       const inp = document.getElementById('pubTitle');
       inp.value = '';
+      let cat = 'classic';
+      const cats = document.getElementById('pubCats');
+      cats.innerHTML = BC.OnlineUI.CATS.map(([k, t, ic]) => '<button data-k="' + k + '"' + (k === cat ? ' class="on"' : '') + '>' + ic + ' ' + t + '</button>').join('');
+      cats.onclick = (e) => {
+        const b = e.target.closest('[data-k]');
+        if (!b) return;
+        Audio.click();
+        cat = b.dataset.k;
+        cats.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      };
       UI.showOverlay('publish');
       setTimeout(() => inp.focus(), 80);
       const ok = document.getElementById('pubOk');
@@ -343,7 +352,7 @@
         const t = inp.value.trim();
         if (t.length < 2) return UI.toast('Ponle un nombre al nivel');
         ok.disabled = true;
-        BC.Online.publishLevel(code, t, E.state.bounces, E.state.world)
+        BC.Online.publishLevel(code, t, E.state.bounces, E.state.world, cat)
           .then((id) => {
             const d = Storage.data();
             d.published = Object.assign(d.published || {}, { [code]: id });
@@ -362,24 +371,46 @@
     });
   }
 
-  function likeLevel() {
-    const c = G.custom && G.custom.community;
-    if (!c) return;
-    const btn = document.getElementById('btnLike');
-    btn.disabled = true;
-    BC.Online.like(c.id)
-      .then(() => {
-        btn.textContent = '👍 ¡Te gusta!';
-        Audio.cash();
-      })
-      .catch((e) => {
-        btn.textContent = e && e.status === 403 ? '👍 Ya te gustaba' : '👍 Me gusta';
-        if (!e || e.status !== 403) {
-          btn.disabled = false;
-          UI.toast('Sin conexión', 1600);
-        }
+  /** Valorar con estrellas un nivel de la comunidad (una vez por jugador) */
+  function setupRating(c) {
+    const box = document.getElementById('rateStars');
+    const txt = document.getElementById('rateTxt');
+    const paint = (n, locked) => {
+      box.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('on', +b.dataset.s <= n);
+        b.disabled = !!locked;
       });
+    };
+    txt.textContent = '¿Qué te ha parecido?';
+    paint(0, false);
+    BC.Online.myRating(c.id)
+      .then((n) => {
+        if (n) {
+          paint(n, true);
+          txt.textContent = 'Tu valoración';
+        }
+      })
+      .catch(() => {});
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-s]');
+      if (!b || b.disabled) return;
+      const n = +b.dataset.s;
+      paint(n, true);
+      BC.Online.rate(c.id, n)
+        .then(() => {
+          Audio.cash();
+          txt.textContent = '¡Gracias por valorar!';
+        })
+        .catch((err) => {
+          if (err && (err.status === 403 || err.status === 409 || err.status === 400)) txt.textContent = 'Ya lo habías valorado';
+          else {
+            paint(0, false);
+            UI.toast('Sin conexión', 1600);
+          }
+        });
+    };
   }
+
 
   // ── Duelos ──
   function pickDuelLevels() {
@@ -535,140 +566,6 @@
       });
   }
 
-  // ───────────── modo puzle («pon tú la pieza») ─────────────
-  function goPuzzles() {
-    dropReplay();
-    setScreen('puzzles');
-    UI.renderPuzzles((n) => loadPuzzle(n));
-  }
-
-  /** Apuntado fijo del puzle (el tiro lo decide el nivel) */
-  function puzzleAim(def) {
-    const s = def.shot;
-    const v = BC.shotVelocity(s.angle, s.power);
-    const a = (s.angle * Math.PI) / 180;
-    const len = s.power * PHYS.MAX_DRAG;
-    return { active: true, fixed: true, dx: Math.cos(a) * len, dy: Math.sin(a) * len, power: s.power, vx: v.vx, vy: v.vy, valid: true };
-  }
-
-  function loadPuzzle(n) {
-    const def = BC.Puzzle.get(n);
-    if (!def) return goPuzzles();
-    G.mode = 'puzzle';
-    G.pz = { n: n, def: def, placed: def.pieces.map(() => null), sel: -1, drag: null, aim: puzzleAim(def), hint: 0 };
-    const two = def.pieces.length > 1;
-    startLevel(BC.Puzzle.build(def, G.pz.placed, n), {
-      world: 'PUZLE ' + n,
-      label: two ? '2 PIEZAS' : '1 PIEZA',
-      hint: two ? 'El tiro es fijo: coloca las 2 piezas y pulsa LANZAR' : 'El tiro es fijo: coloca la pieza y pulsa LANZAR',
-    });
-    refreshPuzzle();
-  }
-
-  /** Reconstruye la simulación con las piezas donde están ahora */
-  function rebuildPuzzle() {
-    const P = G.pz;
-    const lv = BC.Puzzle.build(P.def, P.placed, P.n);
-    G.level = lv;
-    G.sim = new Simulation(lv);
-    refreshPuzzle();
-  }
-
-  function refreshPuzzle() {
-    const P = G.pz;
-    if (G.mode !== 'puzzle' || !P || !G.sim) return UI.puzzleBar(null);
-    UI.puzzleBar(
-      {
-        show: G.sim.state === 'aim' && !G.replay,
-        pieces: P.def.pieces,
-        placed: P.placed,
-        sel: P.sel,
-        ok: P.placed.map((p, i) => !!p && BC.Puzzle.okOne(P.def, P.placed, i)),
-        canGo: BC.Puzzle.allOk(P.def, P.placed),
-      },
-      { slot: puzzleSlot, rotate: puzzleRotate, go: puzzleGo }
-    );
-  }
-
-  const puzzleCanEdit = () => G.screen === 'play' && G.mode === 'puzzle' && G.pz && G.sim && G.sim.state === 'aim' && !G.paused && !G.pending && !G.replay && !UI.overlayOpen();
-
-  function puzzleSlot(i) {
-    if (!puzzleCanEdit()) return;
-    Audio.click();
-    UI.hideIntro();
-    const P = G.pz;
-    if (!P.placed[i]) P.placed[i] = BC.Puzzle.freeSpot(P.def, P.placed, i, 640, 330);
-    P.sel = i;
-    rebuildPuzzle();
-  }
-
-  function puzzleRotate(dir) {
-    const P = G.pz;
-    const p = P && P.placed[P.sel];
-    if (!p || p.kind === 'bumper' || !puzzleCanEdit()) return;
-    Audio.click();
-    P.placed[P.sel] = BC.Puzzle.snap(Object.assign({}, p, { angle: p.angle + dir * BC.Puzzle.STEP }));
-    rebuildPuzzle();
-  }
-
-  function puzzleGo() {
-    const P = G.pz;
-    if (!puzzleCanEdit() || !BC.Puzzle.allOk(P.def, P.placed)) return;
-    P.sel = -1;
-    P.drag = null;
-    const a = P.aim;
-    onRelease(a.vx, a.vy, a.power);
-    refreshPuzzle();
-  }
-
-  /** Arrastrar piezas por el escenario (ratón y táctil) */
-  function initPuzzleInput(canvas) {
-    canvas.addEventListener('pointerdown', (e) => {
-      if (!puzzleCanEdit()) return;
-      const P = G.pz;
-      const w = R.toWorld(e.clientX, e.clientY);
-      let i = BC.Puzzle.hit(P.placed, w.x, w.y);
-      const direct = i >= 0;
-      if (i < 0) i = P.sel >= 0 ? P.sel : P.placed.findIndex((p) => !p);
-      if (i < 0) i = 0;
-      e.preventDefault();
-      UI.hideIntro();
-      const p = P.placed[i];
-      P.sel = i;
-      P.drag = { id: e.pointerId, i: i, ox: direct ? p.x - w.x : 0, oy: direct ? p.y - w.y : 0 };
-      if (!direct) P.placed[i] = BC.Puzzle.snap(BC.Puzzle.piece(P.def, i, { x: w.x, y: w.y, angle: p ? p.angle : 0 }));
-      try {
-        canvas.setPointerCapture(e.pointerId);
-      } catch (err) {
-        /* sin captura */
-      }
-      Audio.click();
-      rebuildPuzzle();
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      const P = G.pz;
-      if (!P || !P.drag || P.drag.id !== e.pointerId || !puzzleCanEdit()) return;
-      e.preventDefault();
-      const w = R.toWorld(e.clientX, e.clientY);
-      const p = P.placed[P.drag.i];
-      const q = BC.Puzzle.snap(Object.assign({}, p, { x: w.x + P.drag.ox, y: w.y + P.drag.oy }));
-      q.x = Math.max(20, Math.min(1260, q.x));
-      q.y = Math.max(60, Math.min(670, q.y));
-      if (q.x !== p.x || q.y !== p.y) {
-        P.placed[P.drag.i] = q;
-        rebuildPuzzle();
-      }
-    });
-    const end = (e) => {
-      const P = G.pz;
-      if (P && P.drag && P.drag.id === e.pointerId) {
-        P.drag = null;
-        refreshPuzzle();
-      }
-    };
-    canvas.addEventListener('pointerup', end);
-    canvas.addEventListener('pointercancel', end);
-  }
 
   // ───────────── pase de temporada ─────────────
   function goSeason() {
@@ -809,7 +706,6 @@
   function startLevel(level, intro) {
     dropReplay();
     if (BC.Season) BC.Season.takeRecent();
-    if (G.mode !== 'puzzle') UI.puzzleBar(null);
     G.level = level;
     if (G.mode === 'endless' && G.endless) UI.setHearts(G.endless.lives, ENDLESS_LIVES, G.endless.stage > 1 ? 'refill' : null);
     else UI.setHearts(0, 0);
@@ -819,6 +715,7 @@
     G.fails = 0;
     G.hintOn = false;
     G.hint = null;
+    G.hintPaid = false; // la pista de este nivel ya se ha gastado
     G.timeScale = 1;
     G.demo = null;
     R.setLevel(level);
@@ -852,6 +749,7 @@
       label: 'NIVEL ' + lv.id,
       hint: lv.hint,
     });
+    if (BC.Social) BC.Social.levelStart(G.sim.level);
   }
 
   function restartAttempt() {
@@ -863,11 +761,20 @@
     Input.cancel();
     UI.hideOverlays();
     G.sim.reset();
+    if (BC.Social) BC.Social.reset();
     R.resetAttempt();
     if (G.best) R.fx.ghost = G.best.path;
     refreshHud(false);
     refreshGems();
-    if (G.mode === 'puzzle') refreshPuzzle();
+  }
+
+  /** Reinicio pedido por el jugador (botón, pausa o tecla R): en supervivencia no se puede */
+  function manualRestart() {
+    if (G.mode === 'endless') {
+      UI.toast('En supervivencia no se puede reiniciar', 1600);
+      return;
+    }
+    restartAttempt();
   }
 
   /** Guarda el mejor intento fallido para enseñarlo como fantasma */
@@ -894,7 +801,6 @@
     if (G.mode === 'duel') return 'DUELO ' + (G.duel.idx + 1) + '/' + G.duel.levels.length + ' · MÁX ' + DUEL_MAX;
     if (G.mode === 'challenge') return 'RETO · NIVEL ' + G.level.id;
     if (G.mode === 'secret') return '★ SECRETO';
-    if (G.mode === 'puzzle') return 'PUZLE ' + G.pz.n;
     if (G.mode === 'pack') return 'EXPEDICIÓN ' + ['I', 'II', 'III', 'IV'][G.level.pack] + ' · ' + (G.level.id - BC.PACKS[G.level.pack].from + 1);
     return 'NIVEL ' + G.level.id;
   }
@@ -903,7 +809,7 @@
     const s = G.sim;
     UI.setHud(hudLabel(), 'Intento ' + (s.state === 'aim' ? G.attempts + 1 : G.attempts));
     UI.setCounter(s.bounces, s.required, pop);
-    UI.setHintButton(G.fails >= (G.mode === 'puzzle' ? 2 : HINT_AFTER) && s.state === 'aim' && hasHint(), G.hintOn);
+    UI.setHintButton(G.fails >= HINT_AFTER && s.state === 'aim' && hasHint(), G.hintOn, G.hintPaid ? null : Storage.hintsLeft());
   }
 
   function pause() {
@@ -956,18 +862,25 @@
 
   function hasHint() {
     if (G.mode === 'duel') return false;
-    return G.mode === 'puzzle' ? !!G.pz : !!solutionFor(G.level);
+    return !!solutionFor(G.level);
   }
 
   function toggleHint(force) {
-    if (G.mode === 'puzzle' && G.pz) {
-      G.hintOn = force != null ? force : !G.hintOn;
-      G.pz.hint = G.hintOn ? (G.fails >= 5 ? 2 : 1) : 0;
-      refreshHud(false);
-      return;
-    }
     if (!solutionFor(G.level)) return;
-    G.hintOn = force != null ? force : !G.hintOn;
+    const on = force != null ? force : !G.hintOn;
+    // Máximo 5 pistas al día: cada nivel gasta una (encenderla otra vez en el mismo nivel es gratis)
+    if (on && !G.hintPaid) {
+      if (!Storage.useHint()) {
+        UI.toast('Ya has usado las ' + Storage.HINTS_PER_DAY + ' pistas de hoy. Mañana tendrás más', 2600);
+        G.hintOn = false;
+        refreshHud(false);
+        return;
+      }
+      G.hintPaid = true;
+      const left = Storage.hintsLeft();
+      UI.toast(left ? '💡 Te quedan ' + left + (left === 1 ? ' pista hoy' : ' pistas hoy') : '💡 Era tu última pista de hoy', 1800);
+    }
+    G.hintOn = on;
     const full = G.fails >= FULL_HINT_AFTER;
     if (G.hintOn && (!G.hint || G.hint.full !== full)) G.hint = buildHint(full);
     refreshHud(false);
@@ -977,6 +890,7 @@
   function onRelease(vx, vy, power) {
     if (!G.sim.launch(vx, vy)) return;
     G.lastShot = { vx: vx, vy: vy };
+    if (G.mode === 'levels' && BC.Social) BC.Social.launch();
     G.attempts++;
     G.acc = 0;
     if (G.tutorial) {
@@ -1211,7 +1125,7 @@
     } catch (e) {
       /* navegador antiguo */
     }
-    const text = '¡Mira mi tiro en BOUNCE COUNT! ' + URL_GAME;
+    const text = (BC.i18n ? BC.i18n.t('¡Mira mi tiro en BOUNCE COUNT!') : '¡Mira mi tiro en BOUNCE COUNT!') + ' ' + URL_GAME;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
       UI.toast('¡GIF listo!', 1500);
       navigator.share({ files: [file], text: text }).catch(() => {});
@@ -1245,6 +1159,7 @@
     else if (attempts === 1) R.banner('¡PERFECTO!', '#ffd23f');
     else if (clean) R.banner('¡LIMPIO!', '#7ff3ff');
     Economy.track('win');
+    if (G.mode === 'levels' && BC.Social) BC.Social.saveGhost(G.level.id, G.lastShot, attempts);
     if (attempts === 1) Economy.track('first');
     if (clean) Economy.track('clean');
     const gemMask = sim.coins.reduce((a, c, i) => a | (c.taken ? 1 << i : 0), 0);
@@ -1253,33 +1168,6 @@
 
     G.lastAttempts = attempts;
     const Season = BC.Season;
-    if (G.mode === 'puzzle') {
-      const P = G.pz;
-      const stars = attempts <= 1 ? 3 : attempts <= 3 ? 2 : 1;
-      const first = !Storage.puzzleStars(P.n);
-      Storage.setPuzzleStars(P.n, stars);
-      Economy.track('puzzle');
-      reward.coins += first ? 30 : 3;
-      Economy.add(reward.coins, 'win');
-      if (Season) Season.gain(first ? 50 : 5);
-      checkNewSkins();
-      const total = BC.Puzzle.list().length;
-      const hasNext = !!BC.Puzzle.get(P.n + 1);
-      G.pending = {
-        t: 1.2,
-        fn: () =>
-          UI.showWin({
-            mode: 'puzzle',
-            stars: stars,
-            title: Storage.puzzlesDone() === total && first ? '¡TODOS LOS PUZLES!' : '¡PUZLE RESUELTO!',
-            info: attempts === 1 ? '¡Al primer lanzamiento!' : 'Resuelto en ' + attempts + ' lanzamientos',
-            sub: stars < 3 ? 'Resuélvelo al primer lanzamiento para conseguir 3 estrellas' : '',
-            nextLabel: hasNext ? 'SIGUIENTE PUZLE' : 'VER LOS PUZLES',
-            reward: reward,
-          }),
-      };
-      return;
-    }
     if (Season) Season.gain(G.mode === 'custom' || G.mode === 'challenge' ? 10 : 0);
     if (G.mode === 'duel') {
       R.banner(attempts === 1 ? '¡A LA PRIMERA!' : 'RONDA SUPERADA', '#3ddc84');
@@ -1289,17 +1177,7 @@
     if (G.mode === 'custom' && G.custom.community) {
       const c = G.custom.community;
       BC.Online.countWin(c.id).catch(() => {});
-      const btn = document.getElementById('btnLike');
-      btn.disabled = false;
-      btn.textContent = '👍 Me gusta';
-      BC.Online.liked(c.id)
-        .then((y) => {
-          if (y) {
-            btn.disabled = true;
-            btn.textContent = '👍 Ya te gusta';
-          }
-        })
-        .catch(() => {});
+      setupRating(c);
       G.pending = {
         t: 1.2,
         fn: () =>
@@ -1483,8 +1361,8 @@
     const reason = BC.LOSE_REASONS[ev.reason] || 'Has fallado';
     const delay = ev.reason === 'too_many' ? 0.75 : 0.95;
     const info = 'Rebotes: ' + sim.bounces + ' de ' + sim.required;
-    const hintAvail = G.fails >= (G.mode === 'puzzle' ? 2 : HINT_AFTER) && hasHint();
-    const hintFull = G.mode === 'puzzle' ? G.fails >= 5 && G.pz.def.pieces.length > 1 : G.fails >= FULL_HINT_AFTER;
+    const hintAvail = G.fails >= HINT_AFTER && hasHint() && (G.hintPaid || Storage.hintsLeft() > 0);
+    const hintFull = G.fails >= FULL_HINT_AFTER;
     const skip = G.mode === 'levels' && G.fails >= SKIP_AFTER && G.levelIdx < LEVELS.length - 1;
     const title = ev.near ? '¡CASI!' : 'INTÉNTALO DE NUEVO';
 
@@ -1518,7 +1396,7 @@
       return;
     }
     const extra = G.fails === FULL_HINT_AFTER && hintAvail ? ' · Ya puedes ver la solución completa' : G.fails === SKIP_AFTER && skip ? ' · Si quieres, puedes saltar este nivel' : '';
-    G.pending = { t: delay, fn: () => UI.showLose({ title: title, reason: reason, info: info + extra, hint: hintAvail, hintFull: hintFull, skip: skip }) };
+    G.pending = { t: delay, fn: () => UI.showLose({ title: title, reason: reason, info: info + extra, hint: hintAvail, hintFull: hintFull, hintsLeft: G.hintPaid ? null : Storage.hintsLeft(), skip: skip }) };
   }
 
   // ───────────── desafío diario ─────────────
@@ -1560,6 +1438,7 @@
   }
 
   function share(text) {
+    if (BC.i18n) text = BC.i18n.t(text);
     if (navigator.share) {
       navigator.share({ text: text }).catch(() => {});
     } else if (navigator.clipboard) {
@@ -1674,6 +1553,7 @@
       while (G.acc >= PHYS.DT && guard++ < 60) {
         G.events.length = 0;
         sim.step(G.events);
+        if (BC.Social) BC.Social.step();
         if (G.events.length) handleEvents(G.events);
         G.acc -= PHYS.DT;
       }
@@ -1738,10 +1618,9 @@
     if (G.screen === 'play' && G.sim) {
       if (!G.paused) stepGame(dt);
       const aimingNow = G.sim.state === 'aim';
-      const pz = G.mode === 'puzzle' && G.pz && !G.replay;
       R.render(G.paused ? 0 : dt, G.sim, {
-        aim: pz ? G.pz.aim : Input.aim,
-        overlay: pz ? (ctx) => BC.Puzzle.drawOverlay(ctx, G.pz.def, G.pz.placed, G.pz.sel, R.time, G.hintOn ? G.pz.hint : 0) : null,
+        aim: Input.aim,
+        overlay: G.mode === 'levels' && BC.Social ? (ctx) => BC.Social.draw(ctx, G.paused ? 0 : dt) : null,
         guide: Storage.setting('aim'),
         hint: aimingNow && G.hintOn ? G.hint : null,
         tutorial: aimingNow ? G.tutorial : null,
@@ -1750,6 +1629,8 @@
       if (G.replay && G.replay.record && !G.paused) captureFrame(dt);
     } else if (G.screen === 'editor') {
       BC.Editor.render(dt);
+    } else if (G.screen === 'house') {
+      BC.House.frame(dt);
     } else if (G.screen === 'arena' && BC.Arena.state) {
       BC.Arena.update(dt);
       BC.Arena.render(dt);
@@ -1828,10 +1709,9 @@
       canAim: () =>
         G.screen === 'arena'
           ? BC.Arena.canAim() && !UI.overlayOpen()
-          : G.screen === 'play' && G.mode !== 'puzzle' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
+          : G.screen === 'play' && !G.paused && !G.pending && G.sim && G.sim.state === 'aim' && !UI.overlayOpen(),
       onRelease: (vx, vy, power) => (G.screen === 'arena' ? BC.Arena.release(vx, vy, power) : onRelease(vx, vy, power)),
     });
-    initPuzzleInput(R.canvas);
     BC.OnlineUI.init({
       askName: askName,
       playDaily: daily,
@@ -1842,6 +1722,7 @@
       showDuel: showDuel,
     });
     BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
+    BC.House.init({ refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
       publishLevel();
@@ -1853,7 +1734,7 @@
       collection: goCollection,
       menu: goMenu,
       resume: resume,
-      restart: restartAttempt,
+      restart: manualRestart,
       retry: restartAttempt,
       hint: () => {
         restartAttempt();
@@ -1897,9 +1778,6 @@
       next: () => G.mode === 'pack' ? (packOpen(G.packId + 1) && BC.packLevel(G.packId + 1) && BC.packLevel(G.packId + 1).pack === G.level.pack ? loadPack(G.packId + 1) : goLevels('exp')) : (G.mode !== 'secret' && G.levelIdx < LEVELS.length - 1 ? goLevelWithScene(G.levelIdx + 1) : goLevels()),
       daily: daily,
       endless: endless,
-      puzzles: goPuzzles,
-      nextPuzzle: () => (G.pz && BC.Puzzle.get(G.pz.n + 1) ? loadPuzzle(G.pz.n + 1) : goPuzzles()),
-      replayPuzzle: () => loadPuzzle(G.pz ? G.pz.n : 1),
       season: goSeason,
       online: goOnline,
       duel: () => {
@@ -1907,8 +1785,13 @@
         BC.ArenaUI.goDuel();
       },
       chars: () => BC.ArenaUI.goChars(),
+      house: () => {
+        dropReplay();
+        setScreen('house');
+        refreshEco();
+        BC.House.open();
+      },
       charsBack: () => BC.ArenaUI.charsBack(),
-      like: likeLevel,
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
       endlessRank: () => goOnline('endless'),
@@ -1975,7 +1858,7 @@
     });
     document.getElementById('btnRestart').addEventListener('click', () => {
       Audio.click();
-      restartAttempt();
+      manualRestart();
     });
     document.getElementById('btnHint').addEventListener('click', () => {
       Audio.click();
@@ -2001,7 +1884,7 @@
         if (G.paused) resume();
         else pause();
       } else if (e.key === 'r' || e.key === 'R') {
-        restartAttempt();
+        manualRestart();
       }
     });
     // ── Horizontal: pantalla completa y bloqueo de orientación donde se pueda ──
@@ -2055,9 +1938,7 @@
   G.goMenu = goMenu;
   G.playCustom = playCustom;
   G.loadSecret = loadSecret;
-  G.loadPuzzle = loadPuzzle;
   G.goSeason = goSeason;
-  G.goPuzzles = goPuzzles;
   G.goOnline = goOnline;
   G.startDuel = startDuel;
   G.showDuel = showDuel;

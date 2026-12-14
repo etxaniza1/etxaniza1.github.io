@@ -94,7 +94,6 @@
     { key: 'balloon', text: 'Explota {n} globos', ns: [2, 4], coins: [50, 70], min: 86 },
     { key: 'switch', text: 'Pulsa {n} interruptores', ns: [2, 4], coins: [50, 70], min: 91 },
     { key: 'flip', text: 'Cruza {n} zonas al revés', ns: [2, 4], coins: [50, 70], min: 96 },
-    { key: 'puzzle', text: 'Resuelve {n} puzles', ns: [1, 2], coins: [50, 80] },
   ];
 
   function hash(str) {
@@ -229,6 +228,8 @@
     missions() {
       const d = BC.Storage.data();
       const date = BC.Storage.today();
+      // Misiones de modos que ya no existen: se rehacen las del día
+      if (d.missions && d.missions.list && d.missions.list.some((m) => !MISSIONS.find((x) => x.key === m.key))) d.missions = null;
       if (!d.missions || d.missions.date !== date) {
         const unlocked = BC.Storage.unlocked;
         const pool = MISSIONS.filter((m) => !m.min || unlocked >= m.min);
@@ -250,7 +251,7 @@
     },
     missionText(m) {
       const def = MISSIONS.find((x) => x.key === m.key);
-      return def ? def.text.replace('{n}', m.n) : m.key;
+      return def ? (BC.i18n ? BC.i18n.t(def.text) : def.text).replace('{n}', m.n) : m.key;
     },
     /** Avanza las misiones de un contador */
     track(key, amount) {

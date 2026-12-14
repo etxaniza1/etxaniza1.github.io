@@ -7,7 +7,7 @@
   const defaults = () => ({
     unlocked: 1, // nivel más alto desbloqueado
     stars: {}, // { "3": 2, ... } mejores estrellas por nivel
-    settings: { sound: true, music: true, aim: true, vibrate: true },
+    settings: { sound: true, music: true, aim: true, vibrate: true, aimColor: 'white' },
     skin: 'classic',
     seenSkins: ['classic'], // para avisar de bolas nuevas
     tutorialDone: false,
@@ -105,16 +105,6 @@
       save();
     },
     /** Niveles de Expedición superados (todas o una expedición) */
-    // ── Puzles ──
-    puzzleStars: (n) => (data.puzzles && data.puzzles[n]) || 0,
-    setPuzzleStars(n, s) {
-      data.puzzles = data.puzzles || {};
-      const first = !data.puzzles[n];
-      data.puzzles[n] = Math.max(data.puzzles[n] || 0, s);
-      save();
-      return first;
-    },
-    puzzlesDone: () => Object.keys(data.puzzles || {}).length,
     packDone(pack) {
       let n = 0;
       for (const l of BC.PACK_LEVELS || []) if ((pack == null || l.pack === pack) && (data.stars[l.id] || 0) > 0) n++;
@@ -142,6 +132,19 @@
         data.worldsSeen.push(w);
         save();
       }
+    },
+    // ── Pistas: 5 al día ──
+    HINTS_PER_DAY: 5,
+    hintsLeft() {
+      const t = today();
+      if (!data.hints || data.hints.date !== t) data.hints = { date: t, used: 0 };
+      return Math.max(0, 5 - data.hints.used);
+    },
+    useHint() {
+      if (Storage.hintsLeft() <= 0) return false;
+      data.hints.used++;
+      save();
+      return true;
     },
     setting: (k) => data.settings[k],
     setSetting(k, v) {

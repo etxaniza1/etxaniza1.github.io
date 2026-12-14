@@ -35,7 +35,33 @@
   }
 
   let tab = 'daily';
-  let sub = { endless: 'week', community: 'new' };
+  let sub = { endless: 'week', community: 'new', daily: 'all', cat: 'all', diff: 'all' };
+  // Categorías de los niveles de la comunidad
+  const CATS = [
+    ['classic', 'Clásico', '🎯'],
+    ['challenge', 'Reto', '🔥'],
+    ['crazy', 'Locura', '🤪'],
+    ['mechanics', 'Mecánicas', '⚙️'],
+    ['art', 'Arte', '🎨'],
+  ];
+  const catOf = (k) => CATS.find((c) => c[0] === k) || CATS[0];
+  /** Dificultad según cuántos lo superan (y los rebotes si aún se ha jugado poco) */
+  function diffOf(d) {
+    const plays = Math.max(d.plays || 0, d.wins || 0);
+    if (plays >= 5) {
+      const r = (d.wins || 0) / plays;
+      return r >= 0.6 ? 'easy' : r >= 0.25 ? 'mid' : 'hard';
+    }
+    return d.bounces <= 1 ? 'easy' : d.bounces <= 3 ? 'mid' : 'hard';
+  }
+  const DIFFS = { easy: ['Fácil', '#3ddc84'], mid: ['Media', '#ffd23f'], hard: ['Difícil', '#ff6b7d'] };
+  function starsHtml(d) {
+    const n = d.rN || 0;
+    if (!n) return '<span class="on-stars none">☆ sin votos</span>';
+    const avg = (d.rSum || 0) / n;
+    return '<span class="on-stars">★ ' + (BC.i18n && BC.i18n.lang === 'en' ? avg.toFixed(1) : avg.toFixed(1).replace('.', ',')) + ' <small>(' + n + ')</small></span>';
+  }
+
   let H = {};
   let token = 0; // evita pintar respuestas de una pestaña que ya no se ve
 
@@ -50,10 +76,17 @@
       '<br><br><button class="btn" id="onRetry" style="width:auto;padding:9px 18px">Reintentar</button></div>';
     $('onRetry').onclick = () => OnlineUI.render(tab);
   }
+  // nombres de jugadores y niveles: no se traducen
+  function who(s) {
+    s = String(s == null ? '' : s);
+    const you = / \(tú\)$/.test(s);
+    if (you) s = s.slice(0, -5);
+    return '<bdi translate="no">' + esc(s) + '</bdi>' + (you ? ' (tú)' : '');
+  }
   function row(pos, name, sub, score, scoreSub, me) {
     return (
       '<div class="on-row' + (me ? ' me' : '') + '"><span class="pos' + (pos <= 3 ? ' p' + pos : '') + '">' + pos + '</span>' +
-      '<span class="nm">' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+      '<span class="nm">' + who(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
       '<span class="sc">' + esc(score) + (scoreSub ? '<small>' + esc(scoreSub) + '</small>' : '') + '</span></div>'
     );
   }
@@ -68,7 +101,31 @@
       '<div class="on-title"><b>Desafío de hoy</b><small>El mismo nivel para todos. Gana quien lo supere en menos intentos (y antes, si hay empate).</small></div>' +
       '<button class="btn primary" id="onPlayDaily">' + (today && today.won ? 'Volver a jugar' : 'Jugar el desafío') + '</button>';
     $('onPlayDaily').onclick = () => H.playDaily();
+    $('onTop').insertAdjacentHTML('beforeend', segHtml('onSegD', [['all', 'Todos'], ['friends', 'Amigos']], sub.daily));
+    $('onSegD').onclick = (e) => {
+      const b = e.target.closest('[data-k]');
+      if (b) {
+        sub.daily = b.dataset.k;
+        OnlineUI.render('daily');
+      }
+    };
     loading();
+    if (sub.daily === 'friends') {
+      try {
+        const uids = BC.Social.uids();
+        if (BC.Online.uid) uids.push(BC.Online.uid);
+        const list = uids.length ? await BC.Online.friendsDaily(date, uids) : [];
+        if (my !== token) return;
+        let html = '';
+        if (!BC.Social.uids().length) html = '<div class="on-empty">Aún no tienes amigos.<br>Añádelos con su código en la pestaña Amigos.</div>';
+        else if (!list.length) html = '<div class="on-empty">Ninguno de tus amigos lo ha superado hoy.</div>';
+        list.forEach((s, i) => (html += row(i + 1, s.name, '', s.attempts + (s.attempts === 1 ? ' intento' : ' intentos'), hhmm(s.score % 100000), s._id === BC.Online.uid)));
+        $('onList').innerHTML = html;
+      } catch (e) {
+        if (my === token) offline(e);
+      }
+      return;
+    }
     try {
       const r = await BC.Online.dailyBoard(date);
       if (my !== token) return;
@@ -120,23 +177,44 @@
   async function renderCommunity(my) {
     $('onTop').innerHTML =
       '<div class="on-title"><b>Niveles de la comunidad</b><small>Creados con el editor por otros jugadores. Publica los tuyos desde Crear.</small></div>' +
-      segHtml('onSegC', [['new', 'Nuevos'], ['top', 'Más gustados'], ['mine', 'Míos']], sub.community) +
-      '<button class="btn" id="onCreate">Crear nivel</button>';
-    $('onSegC').onclick = (e) => {
-      const b = e.target.closest('[data-k]');
-      if (b) {
-        sub.community = b.dataset.k;
-        OnlineUI.render('community');
-      }
-    };
+      segHtml('onSegC', [['new', 'Nuevos'], ['top', 'Mejor valorados'], ['played', 'Más jugados'], ['friends', 'De amigos'], ['mine', 'Míos']], sub.community) +
+      '<button class="btn" id="onCreate">Crear nivel</button>' +
+      '<div class="on-filters"><div class="on-chips" id="onCats">' +
+      [['all', 'Todas', '✨']].concat(CATS).map(([k, t, ic]) => '<button data-k="' + k + '"' + (sub.cat === k ? ' class="on"' : '') + '>' + ic + ' ' + t + '</button>').join('') +
+      '</div><div class="on-chips" id="onDiffs">' +
+      [['all', 'Cualquier dificultad']].concat(Object.keys(DIFFS).map((k) => [k, DIFFS[k][0]])).map(([k, t]) => '<button data-k="' + k + '"' + (sub.diff === k ? ' class="on"' : '') + '>' + t + '</button>').join('') +
+      '</div></div>';
+    const pick = (id, key) =>
+      ($(id).onclick = (e) => {
+        const b = e.target.closest('[data-k]');
+        if (b) {
+          BC.Audio.click();
+          sub[key] = b.dataset.k;
+          OnlineUI.render('community');
+        }
+      });
+    pick('onSegC', 'community');
+    pick('onCats', 'cat');
+    pick('onDiffs', 'diff');
     $('onCreate').onclick = () => H.editor();
     loading();
     try {
-      const list = sub.community === 'mine' ? await BC.Online.myLevels() : await BC.Online.levels(sub.community);
+      const mode = sub.community;
+      let list = mode === 'mine' ? await BC.Online.myLevels() : mode === 'friends' ? await BC.Online.friendLevels(BC.Social.uids()) : await BC.Online.levels(mode);
       if (my !== token) return;
-      if (sub.community === 'mine') list.sort((a, b) => (b.created || 0) - (a.created || 0));
+      if (mode === 'mine' || mode === 'friends') list.sort((a, b) => (b.created || 0) - (a.created || 0));
+      if (mode === 'top') list.sort((a, b) => (b.rN ? b.rSum / b.rN : 0) - (a.rN ? a.rSum / a.rN : 0) || (b.rN || 0) - (a.rN || 0));
+      const all = list.length;
+      list = list.filter((d) => (sub.cat === 'all' || (d.cat || 'classic') === sub.cat) && (sub.diff === 'all' || diffOf(d) === sub.diff));
       const box = $('onList');
-      box.innerHTML = list.length ? '' : '<div class="on-empty">' + (sub.community === 'mine' ? 'Aún no has publicado ningún nivel.<br>Crea uno, supéralo y pulsa «Publicar».' : 'Todavía no hay niveles publicados.<br>¡Publica el primero desde Crear!') + '</div>';
+      let empty = '';
+      if (!list.length) {
+        if (all) empty = 'Ningún nivel con esos filtros.<br>Prueba con otra categoría o dificultad.';
+        else if (mode === 'mine') empty = 'Aún no has publicado ningún nivel.<br>Crea uno, supéralo y pulsa «Publicar».';
+        else if (mode === 'friends') empty = BC.Social.uids().length ? 'Tus amigos aún no han publicado niveles.' : 'Aún no tienes amigos.<br>Añádelos con su código en la pestaña Amigos.';
+        else empty = 'Todavía no hay niveles publicados.<br>¡Publica el primero desde Crear!';
+      }
+      box.innerHTML = empty ? '<div class="on-empty">' + empty + '</div>' : '';
       const dpr = Math.min(root.devicePixelRatio || 1, 2);
       for (const d of list) {
         const lv = BC.Editor.levelFromCode(d.code);
@@ -144,9 +222,14 @@
         const el = document.createElement('div');
         el.className = 'on-row lv click';
         const rate = d.plays ? Math.round((d.wins / Math.max(d.plays, d.wins)) * 100) : null;
+        const c = catOf(d.cat);
+        const df = DIFFS[diffOf(d)];
+        const fr = BC.Social.isFriend(d.uid) ? ' · 👥' : '';
         el.innerHTML =
-          '<span class="lvthumb"><canvas></canvas></span><span class="nm">' + esc(d.title) + '<small>de ' + esc(d.author) + ' · ' + d.bounces + (d.bounces === 1 ? ' rebote' : ' rebotes') + ' · ' + esc(BC.WORLDS[d.world] ? BC.WORLDS[d.world].name : '') + '</small></span>' +
-          '<span class="sc">👍 ' + (d.likes || 0) + '<small>' + (d.plays || 0) + ' partidas' + (rate != null ? ' · ' + rate + '% lo superan' : '') + '</small></span>';
+          '<span class="lvthumb"><canvas></canvas></span><span class="nm">' + who(d.title) +
+          '<small>de ' + who(d.author) + fr + ' · ' + d.bounces + (d.bounces === 1 ? ' rebote' : ' rebotes') + ' · ' + esc(BC.WORLDS[d.world] ? BC.WORLDS[d.world].name : '') + '</small>' +
+          '<small class="on-tags"><i>' + c[2] + ' ' + c[1] + '</i><i style="color:' + df[1] + '">' + df[0] + '</i></small></span>' +
+          '<span class="sc">' + starsHtml(d) + '<small>' + (d.plays || 0) + ' partidas' + (rate != null ? ' · ' + rate + '% lo superan' : '') + '</small></span>';
         const cv = el.querySelector('canvas');
         cv.width = 64 * dpr;
         cv.height = 36 * dpr;
@@ -155,6 +238,85 @@
           BC.Audio.click();
           H.playCommunity(d, lv);
         });
+        box.appendChild(el);
+      }
+    } catch (e) {
+      if (my === token) offline(e);
+    }
+  }
+
+  // ───────────── amigos ─────────────
+  async function renderFriends(my) {
+    const code = BC.Online.friendCode;
+    $('onTop').innerHTML =
+      '<div class="on-title"><b>Amigos</b><small>Comparte tu código. Con amigos ves sus fantasmas en los niveles del mapa, su ranking del desafío y sus niveles.</small></div>' +
+      '<div class="fr-code"><small>TU CÓDIGO</small><b id="frMine">' + (code || '······') + '</b><button class="btn" id="frCopy">Copiar</button></div>' +
+      '<div class="fr-add"><input id="frInput" maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="Su código"><button class="btn primary" id="frAdd">Añadir</button></div>';
+    $('frCopy').onclick = () => {
+      BC.Audio.click();
+      const txt = '¡Juega conmigo a BOUNCE COUNT! Mi código de amigo es ' + code + ' → ' + location.origin + location.pathname;
+      if (navigator.share) navigator.share({ text: txt }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => BC.UI.toast('Código copiado: ' + code, 1600));
+    };
+    const add = () => {
+      const v = $('frInput').value;
+      if (!BC.Online.hasName()) return H.askName(() => OnlineUI.render('friends'));
+      $('frAdd').disabled = true;
+      BC.Social.addByCode(v)
+        .then((f) => {
+          BC.Audio.cash();
+          BC.UI.toast('👥 ' + f.name + ' es tu amigo', 1800);
+          OnlineUI.render('friends');
+        })
+        .catch((e) => BC.UI.toast(e && e.message && !e.status ? e.message : 'Sin conexión', 2200))
+        .finally(() => ($('frAdd') ? ($('frAdd').disabled = false) : 0));
+    };
+    $('frAdd').onclick = add;
+    $('frInput').onkeydown = (e) => {
+      if (e.key === 'Enter') add();
+    };
+    loading();
+    try {
+      if (BC.Online.hasName()) BC.Online.saveProfile().catch(() => {});
+      const list = await BC.Social.refresh();
+      const daily = list.length ? await BC.Online.friendsDaily(BC.Storage.today(), list.map((f) => f.uid)) : [];
+      if (my !== token) return;
+      const box = $('onList');
+      if (!list.length) {
+        box.innerHTML = '<div class="on-empty">Aún no tienes amigos.<br>Pásales tu código <b>' + esc(code) + '</b> y pídeles el suyo.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      const sorted = list.slice().sort((a, b) => (b.trophies || 0) - (a.trophies || 0));
+      for (const f of sorted) {
+        const dd = daily.find((x) => x._id === f.uid);
+        const div = BC.League ? BC.League.division(f.trophies || 0) : null;
+        const c = BC.Chars.get(f.char);
+        const el = document.createElement('div');
+        el.className = 'on-row fr-row';
+        el.innerHTML =
+          '<span class="fr-face"><canvas></canvas></span><span class="nm">' + who(f.name) +
+          '<small>' + (div ? div.ico + ' ' + div.name + ' · ' : '') + (f.trophies || 0) + ' trofeos · juega con ' + esc(c.name) + '</small>' +
+          '<small>' + (dd ? '✅ Desafío de hoy en ' + dd.attempts + (dd.attempts === 1 ? ' intento' : ' intentos') : '⏳ Aún no ha hecho el desafío de hoy') + '</small></span>' +
+          '<button class="icon-btn fr-del" aria-label="Quitar amigo">✕</button>';
+        const cv = el.querySelector('canvas');
+        requestAnimationFrame(() => {
+          const k = Math.min(2, root.devicePixelRatio || 1);
+          cv.width = 44 * k;
+          cv.height = 44 * k;
+          const x = cv.getContext('2d');
+          x.scale(k, k);
+          BC.Chars.drawPortrait(x, f.char || 'bunny', 22, 44 * 2.03, 44 * 1.6, 0.5, 'idle');
+        });
+        el.querySelector('.fr-del').onclick = () => {
+          if (el.dataset.arm && Date.now() - el.dataset.arm < 2500) {
+            BC.Social.remove(f.uid);
+            OnlineUI.render('friends');
+          } else {
+            el.dataset.arm = Date.now();
+            BC.UI.toast('Toca otra vez para quitar a ' + f.name, 2000);
+          }
+        };
         box.appendChild(el);
       }
     } catch (e) {
@@ -187,7 +349,7 @@
         const el = document.createElement('div');
         el.className = 'on-row click';
         el.innerHTML =
-          '<span class="pos">⚔️</span><span class="nm">' + (rival ? 'contra ' + esc(rival) : 'Sin rival todavía') + '<small>Tú: ' + mine + (theirs != null ? ' · ' + esc(rival) + ': ' + theirs : '') + ' intentos · ' + new Date(d.created).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + '</small></span>' + badge;
+          '<span class="pos">⚔️</span><span class="nm">' + (rival ? 'contra ' + who(rival) : 'Sin rival todavía') + '<small>Tú: ' + mine + (theirs != null ? ' · ' + esc(rival) + ': ' + theirs : '') + ' intentos · ' + new Date(d.created).toLocaleDateString(BC.i18n ? BC.i18n.locale : 'es-ES', { day: 'numeric', month: 'short' }) + '</small></span>' + badge;
         el.addEventListener('click', () => {
           BC.Audio.click();
           H.showDuel(d);
@@ -201,6 +363,7 @@
 
   const OnlineUI = {
     drawLevelThumb: drawLevelThumb,
+    CATS: CATS,
     init(h) {
       H = h;
       $('onTabs').addEventListener('click', (e) => {
@@ -220,6 +383,7 @@
       if (tab === 'daily') renderDaily(my);
       else if (tab === 'endless') renderEndless(my);
       else if (tab === 'community') renderCommunity(my);
+      else if (tab === 'friends') renderFriends(my);
       else renderDuels(my);
     },
     get tab() {

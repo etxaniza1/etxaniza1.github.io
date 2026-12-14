@@ -9,23 +9,27 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 - **Niveles:** 100 niveles en 20 mundos de 5. El último nivel de cada mundo es un jefe (copa que se mueve o cuyo número cambia con el tiempo).
 - **Mundos 15-17 (nuevos):** Volcán con **géiseres** que entran en erupción cada pocos segundos (un reloj indica cuándo), Tormenta con **imanes** que atraen (azules) o repelen (rojos) la pelota, y Castillo con **cañones** que atrapan la pelota y la disparan hacia donde apuntan (algunos oscilan). Cada mundo tiene su escenario, su copa y su habitante: un dragoncito, una nubecita y un caballerito.
 - **Mundos 18-20 (Temporada 1):** Dulcelandia con **globos** que explotan al tocarlos y lanzan la pelota hacia arriba (no cuentan como rebote), Cueva de cristal con **interruptores de color** que encienden y apagan los bloques de su mismo color, y Mundo al revés con **zonas de gravedad invertida** donde la pelota cae hacia arriba. Habitantes nuevos: un osito de gominola, un golem de amatista y un murciélago.
-- **Puzles «pon tú la pieza»:** 30 puzles con el tiro ya decidido (se ve la flecha y la potencia). Hay que colocar 1 o 2 piezas (tablas o bumpers) arrastrándolas por el escenario y girarlas con ↺ ↻ para que la pelota haga los rebotes exactos; después, LANZAR. Las piezas se ajustan a una rejilla de 10 px y 15°. Cada puzle sale de un nivel del mapa al que se le han quitado piezas clave, y `tools/build-puzzles.js` comprueba que sin ellas el tiro falla y con ellas gana. Estrellas según los lanzamientos (3 al primero, 2 hasta el tercero) y pista tras 2 fallos. Siempre hay 3 puzles abiertos por delante.
-- **Pase de temporada (Temporada 1 · Dulce gravedad):** 30 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, puzles, fases de supervivencia, misiones y mecánicas). Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 5 bolas (Chicle, Aurora, Ovni, Koi y Corona), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
+- **Pase de temporada (Temporada 1 · Dulce gravedad):** 50 niveles; se sube con XP de jugar (niveles nuevos, desafío diario, fases de supervivencia, duelos de copas, misiones, mecánicas y **retos de la semana**: 4 retos que cambian cada lunes y dan XP extra). Al completarlo, cada 100 XP más abre un cofre extra de 60 monedas. Cada nivel tiene un premio gratis y otro del **pase dorado**, que se desbloquea con 1200 monedas del juego. Premios exclusivos: 10 bolas (Chicle, Aurora, Ovni, Koi, Corona, Nebulosa, Atardecer, Escarcha, Cereza y Real), 7 colores del indicador de tiro (Fuego, Hielo, Galaxia, Neón, Fantasma, Ocaso y Oro), 4 estelas (Caramelos, Cristales, Lunas y Aurora), 2 efectos de victoria (Fideos de colores y Al revés) y 2 copas (Amatista y Campeón), además de monedas. Se abre desde el ticket del menú.
 - **Competir (online, Firebase):** botón COMPETIR del menú. Sin registro: cada aparato tiene una cuenta anónima y solo se pide un nombre.
   - **Ranking del desafío diario:** gana quien lo supera en menos intentos y, si hay empate, quien lo hizo antes.
   - **Supervivencia:** liga semanal (se reinicia cada lunes) e histórico.
-  - **Comunidad:** los niveles del editor se publican con «Publicar» tras superarlos; hay listas de nuevos, más gustados y míos, con partidas, % de victorias y «me gusta».
+  - **Comunidad:** los niveles del editor se publican con «Publicar» tras superarlos, eligiendo categoría (Clásico, Reto, Locura, Mecánicas o Arte). Hay listas de nuevos, mejor valorados, más jugados, de amigos y míos, con filtros por categoría y dificultad (calculada con el % de victorias). Al superar un nivel se valora con 1 a 5 estrellas, una vez por jugador.
+  - **Amigos:** cada jugador tiene un código de 6 letras (Competir → Amigos). Con amigos se ve su división y trofeos, si han hecho el desafío de hoy, un ranking del diario solo de amigos, sus niveles publicados y sus **fantasmas**: en los niveles del mapa, al lanzar sale a la vez la bola transparente de su tiro ganador (`ghosts/{nivel}/by/{jugador}`).
   - **Duelos 1 contra 1:** 3 niveles al azar, máximo 5 intentos por nivel. El anfitrión juega y comparte el enlace `#d=…`; el rival juega los mismos y gana quien use menos intentos. El resultado se ve en Competir → Duelos.
   - Funciona por la API REST de Firebase (sin SDK). Las reglas de seguridad están en `firebase/firestore.rules`. Sin conexión no se rompe nada: los resultados se envían más tarde.
 - **Duelo de copas (1 contra 1):** botón DUELO 1V1 del menú. Campo más ancho que el normal con una copa en cada banda: cada uno lanza desde encima de su copa a la del rival **a la vez, sin turnos** (solo hay que esperar a recargar). Entrar en la copa rival le quita vida, y cuantos más rebotes, más daño (6 directo, +8 por rebote). Gana quien deje al otro sin vida o quien tenga más al acabar 1:30. Seis campos simétricos (La muralla, Los muelles, El puente, La escalera, El vendaval y La cinta) en el escenario de un mundo desbloqueado.
   - **Contra la máquina:** Fácil, Normal o Difícil. La máquina aprende el campo probando tiros sin dibujarlos y falla más o menos según la dificultad. Da monedas y XP del pase.
   - **Online:** empareja con otra persona en tiempo real por Firebase (`arena/{sala}` y `arena/{sala}/p/{jugador}`). Cada aparato manda los tiros con su resultado ya calculado y es dueño de su propia vida; quien llega a 0 cierra la sala con la victoria del rival. Si el rival deja de dar señales 15 s, ganas tú.
+  - **Liga:** los duelos online dan trofeos (+30 al ganar, algo más si el rival tiene más trofeos; −20 al perder) y seis divisiones: Bronce, Plata (300), Oro (700), Platino (1200), Diamante (1800) y Leyenda (2600). Cada mes se cobra el premio de la mejor división alcanzada (de 100 a 1500 monedas) y los trofeos bajan un poco para empezar la temporada. Ranking de los 50 mejores en el botón de la liga.
+  - **Emotes:** 6 caras (😂 😭 😡 👏 😎 😱) para mandar al rival durante el duelo, con una pausa de 2,5 s entre una y otra. La máquina también responde.
+  - **Trajes:** accesorios solo estéticos para los personajes (gorro de fiesta, gorra, gafas de sol, parche pirata, sombrero de mago, lazo, cuernos, corona de flores, cascos, chistera, corona, aureola y diadema de corazones). Unos se compran con monedas, otros salen en el pase, en la liga (Platino, Diamante y Leyenda) o en la casa. El rival ve tu traje.
 - **Personajes:** cada mundo que desbloqueas trae a su habitante (20 en total) y cada uno tiene su habilidad en el duelo: recarga rápida (Coni), veneno (Sisi), más vida (Tortu), robar vida (Rapi), cada tercer tiro con daño doble (Robi), congelar la recarga del rival (Nevi), bolas que se curvan hacia la copa (Zorg), tiros directos ×3 (Rita), bolas que flotan (Pío), combos (Bit), escudo (Topo), críticos con 4+ rebotes (Pinzas), regeneración (Kiko y Axo), más daño (Draco), rayos (Nubi), armadura (Sir Lanzo), daño por rebote (Gomi), coloso (Roco) y trayectoria completa (Vampi). Se eligen en la pantalla Personajes.
+- **La casa de los habitantes:** botón Casa del menú. Una habitación con hasta 6 habitantes (los eliges tú) que miran a tu dedo, se duermen de noche, tienen hambre si pasan 8 horas sin comer y tienen un nivel de cariño (hasta 5 corazones, con monedas al subir). Se les dan mimos (5 al día), comida (galleta, fruta, helado, pastel y pizza) y hay un regalo diario. La ventana enseña la hora real (día, atardecer, noche) y la habitación se decora con papel pintado, suelo, alfombra, sofá, planta, lámpara, estantería, cuadro, reloj (con la hora real) y luces.
 - **Mapa:** los niveles se eligen en un mapa con un camino que recorre los 20 mundos. Tu bola avanza por el camino al progresar y, al llegar a un mundo nuevo, se muestra una escena de presentación.
 - **Secretos:** 5 niveles (3, 12, 27, 43 y 63) esconden una copa secreta pequeña fuera de la ruta normal. Si metes la pelota en ella se abre un nivel oculto, que aparece en el mapa como desvío del camino. Cada mundo presenta una mecánica nueva y tiene su propio escenario. Las estrellas dependen de los intentos: 3 a la primera, 2 en el segundo intento y 1 en el resto.
 - **Expedición:** 60 niveles extra en 3 expediciones de 20 (Valle de los rebotes, Cumbres y El abismo), dentro del mapa en la pestaña «Expedición». Están generados por ordenador, mezclan mecánicas (bumpers, bloques ±, puertas, copas móviles) y se han verificado uno a uno. La primera se abre al superar 10 niveles de la campaña y cada una de las siguientes al superar 12 de la anterior; dentro de cada expedición siempre hay 3 niveles abiertos por delante.
 - **Desafío diario:** un nivel nuevo cada día, el mismo para todos los jugadores. Se genera y se verifica automáticamente, y la dificultad sube del lunes al domingo. Lleva la cuenta de la racha y permite compartir el resultado con emojis (🟥🟥🟩), al estilo Wordle.
-- **Supervivencia:** fases generadas sin fin con 3 vidas por fase. Empieza fácil (1–2 rebotes y muchos tiros que entran) y se endurece poco a poco hasta 4–5 rebotes con tiros muy precisos. Guarda el récord.
+- **Supervivencia:** fases generadas sin fin con 3 vidas por fase. No se puede reiniciar el tiro: cada lanzamiento cuenta. Empieza fácil (1–2 rebotes y muchos tiros que entran) y se endurece poco a poco hasta 4–5 rebotes con tiros muy precisos. Guarda el récord.
 - **Editor (Crear):** las piezas se ven con sentido en cualquier orientación (la hierba siempre arriba, la tierra colgando hacia abajo, muelles e interruptores de pared mirando al centro) y el botón vertical/horizontal las deja rectas y apoyadas donde estaban. Coloca plataformas, muelles, cristal, lava, bumpers, viento, portales, cintas, puertas, bloques ±, géiseres, imanes, cañones, globos, interruptores, bloques de color y zonas al revés; elige el número de rebotes y el mundo. Hay que superarlo antes de compartirlo. La lava pegada al suelo se mete a ras como un charco. Tiene deshacer/rehacer (↶ ↷, Ctrl+Z / Ctrl+Y), atajos de teclado (flechas para mover, Supr para borrar, R para girar, Ctrl+D para duplicar, Esc para deseleccionar) y contador de piezas. El nivel viaja dentro del enlace (`#n=…`), sin servidor.
 - **Retos:** tras ganar un nivel, «Retar a un amigo» comparte un enlace (`#r=nivel.intentos`) que abre ese mismo nivel y compara los intentos.
 
@@ -46,7 +50,11 @@ Juego 2D en horizontal: lanza la pelota y haz que rebote **exactamente** el núm
 
 ## Pasar el progreso a otro móvil
 
-En Ajustes → «Pasar mi progreso a otro móvil» se copia un código de texto con toda la partida y se pega en el otro aparato. No hay cuentas ni servidor: las clasificaciones online necesitarían un servidor, por eso el juego no las tiene.
+En Ajustes se elige el color del indicador de tiro (9 colores, y 7 más del pase de temporada). En Ajustes → «Pasar mi progreso a otro móvil» se copia un código de texto con toda la partida y se pega en el otro aparato. No hay cuentas ni servidor: las clasificaciones online necesitarían un servidor, por eso el juego no las tiene.
+
+## Idiomas
+
+Español e inglés (Ajustes → Idioma · Language). Por defecto se usa el idioma del navegador. El juego está escrito en español y `js/i18n.js` traduce al vuelo lo que se pinta, tanto en la página (con un `MutationObserver`) como en el canvas, con el diccionario de `js/lang-en.js` (frases exactas, patrones con números y nombres, y trozos sueltos). Los nombres de jugadores y niveles van con `translate="no"` y no se tocan.
 
 ## Cómo se juega
 
@@ -76,7 +84,7 @@ En Ajustes → «Pasar mi progreso a otro móvil» se copia un código de texto 
 
 **Ayudas:**
 - En la primera visita se entra directamente al nivel 1, con un dedo animado que enseña el gesto.
-- Ayuda progresiva: tras 3 fallos aparece la bombilla de pista (dónde soltar y el primer tramo de la trayectoria); tras 7, la solución completa; tras 10, se puede saltar el nivel (se desbloquea el siguiente sin estrellas).
+- Ayuda progresiva (máximo **5 pistas al día**; volver a encender la pista en el mismo nivel no gasta otra): tras 3 fallos aparece la bombilla de pista (dónde soltar y el primer tramo de la trayectoria); tras 7, la solución completa; tras 10, se puede saltar el nivel (se desbloquea el siguiente sin estrellas).
 - El fantasma de tu mejor intento fallido acompaña a la pelota en el siguiente tiro.
 
 **Detalles de presentación:**
@@ -120,12 +128,15 @@ bounce-count/
 │   ├── cups.js           Copas de cada mundo y sus habitantes animados
 │   ├── scenery.js        Escenarios por capas (cielo, lejana, media, cercana) con paralaje y profundidad
 │   ├── levels.js         Los 100 niveles, los 5 secretos y los 20 mundos, como datos
-│   ├── puzzles.js        Los 30 puzles (GENERADO por tools/build-puzzles.js)
-│   ├── puzzle.js         Modo puzle: piezas, rejilla, solapes y bandeja
 │   ├── season.js         Pase de temporada: XP, niveles y premios
 │   ├── online.js         Firebase por REST: cuenta anónima, rankings, comunidad y duelos
 │   ├── online-ui.js      Pantalla Competir
-│   ├── characters.js     Personajes (habitantes de cada mundo) y sus habilidades
+│   ├── lang-en.js        Textos en inglés
+│   ├── i18n.js           Idiomas: traduce el DOM y el canvas al vuelo
+│   ├── characters.js     Personajes (habitantes de cada mundo), sus habilidades y trajes
+│   ├── league.js         Liga del duelo: trofeos, divisiones y premio mensual
+│   ├── house.js          La casa de los habitantes
+│   ├── social.js         Amigos y fantasmas
 │   ├── arena.js          Duelo de copas 1v1: campo ancho, tiros en tiempo real, daño e IA
 │   ├── arena-net.js      Duelo online: salas, tiros y vida por Firestore
 │   ├── arena-ui.js       Pantallas del duelo y de personajes
@@ -146,7 +157,6 @@ bounce-count/
 │   └── game.js           Bucle principal y modos de juego
 └── tools/
     ├── verify-levels.js  Comprueba que todos los niveles son resolubles y genera las pistas
-    ├── build-puzzles.js  Genera y verifica los puzles a partir de niveles del mapa
     └── build-pack.js     Genera y selecciona los niveles de Expedición
 ```
 

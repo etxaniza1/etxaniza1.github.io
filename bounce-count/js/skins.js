@@ -67,6 +67,11 @@
     S('ufo', 'Ovni', 'epic', '#e8f7ff', '#8fd3ff', '#2a3d7a', '150,230,255', 'ufo', { season: 15, gold: true }),
     S('koi', 'Koi', 'legend', '#e6f7ff', '#7fd0ff', '#1f6fb8', '255,150,90', 'koi', { season: 25, gold: true }),
     S('crown', 'Corona', 'legend', '#fff6cc', '#ffcf3a', '#9a5d00', '255,215,90', 'crown', { season: 30, gold: true }),
+    S('nebula', 'Nebulosa', 'epic', '#ffd9f6', '#d946ef', '#0e3a5a', '240,140,255', 'stars', { season: 33 }),
+    S('sunset', 'Atardecer', 'rare', '#fff1c9', '#ff8a5c', '#c2185b', '255,160,110', 'waves', { season: 36, gold: true }),
+    S('frost', 'Escarcha', 'epic', '#ffffff', '#b8ecff', '#3a7bd5', '190,235,255', 'facets', { season: 40 }),
+    S('cherry', 'Cereza', 'rare', '#ffffff', '#ff4d6d', '#8a0b2e', '255,110,130', 'swirl', { season: 43, gold: true }),
+    S('royal', 'Real', 'legend', '#f6e8ff', '#8b5cf6', '#3b0764', '255,215,90', 'shine', { season: 50, gold: true }),
     S('dragonegg', 'Huevo de dragón', 'legend', '#3fd6b0', '#127a6a', '#06302c', '255,150,60', 'dragonegg', { pack: 60 }),
   ];
 

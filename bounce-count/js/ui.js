@@ -60,6 +60,47 @@
       bind('setMusic', 'music', (v) => BC.Audio.setMusic(v));
       bind('setAim', 'aim');
       bind('setVibrate', 'vibrate');
+      // Idioma
+      const langs = $('langs');
+      for (const l of BC.i18n.LANGS) {
+        const b = document.createElement('button');
+        b.className = 'lang' + (l.id === BC.i18n.lang ? ' on' : '');
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', l.id === BC.i18n.lang ? 'true' : 'false');
+        b.textContent = l.flag + ' ' + l.name;
+        b.addEventListener('click', () => BC.i18n.set(l.id));
+        langs.appendChild(b);
+      }
+      // Color del indicador de tiro
+      const cols = $('aimCols');
+      const paintCols = () => {
+        const cur = BC.Storage.setting('aimColor') || 'white';
+        cols.innerHTML = '';
+        for (const c of BC.Renderer.AIM_COLORS) {
+          const owned = BC.Renderer.aimOwned(c.id);
+          const b = document.createElement('button');
+          b.className = 'aimcol' + (c.id === cur ? ' on' : '') + (c.id === 'rainbow' ? ' rainbow' : '') + (c.pass ? ' pass' : '') + (owned ? '' : ' locked');
+          if (c.css) b.style.background = c.css;
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', c.id === cur ? 'true' : 'false');
+          b.setAttribute('aria-label', c.name);
+          b.title = c.name;
+          if (c.hex) b.style.background = c.hex;
+          b.addEventListener('click', () => {
+            BC.Audio.click();
+            if (!owned) {
+              const at = BC.Season && BC.Season.tierOf('aim:' + c.id);
+              UI.toast('🎟️ ' + c.name + ': premio del nivel ' + (at ? at.tier : '?') + ' del pase' + (at && at.gold ? ' dorado' : ''), 2200);
+              return;
+            }
+            BC.Storage.setSetting('aimColor', c.id);
+            paintCols();
+          });
+          cols.appendChild(b);
+        }
+      };
+      paintCols();
+      UI.paintAimCols = paintCols;
       const reset = $('btnReset');
       let armed = 0;
       reset.addEventListener('click', () => {
@@ -447,10 +488,20 @@
       $('hudAttempt').textContent = attemptText;
     },
 
-    setHintButton(show, active) {
+    setHintButton(show, active, left) {
       const b = $('btnHint');
       b.classList.toggle('show', !!show);
       b.classList.toggle('active', !!active);
+      b.classList.toggle('empty', left === 0);
+      let n = b.querySelector('.hint-n');
+      if (!n) {
+        n = document.createElement('i');
+        n.className = 'hint-n';
+        b.appendChild(n);
+      }
+      n.textContent = left == null ? '' : left;
+      n.style.display = left == null ? 'none' : '';
+      b.setAttribute('aria-label', left == null ? 'Ver pista' : 'Ver pista (quedan ' + left + ' hoy)');
     },
 
     setCounter(now, req, pop) {
@@ -517,7 +568,7 @@
       }
       const els = $('winStars').querySelectorAll('.star');
       els.forEach((s) => s.classList.remove('on', 'off'));
-      if (d.mode === 'levels' || d.mode === 'puzzle') {
+      if (d.mode === 'levels') {
         [0, 1, 2].forEach((i, k) => {
           setTimeout(() => {
             if (k < d.stars) {
@@ -526,8 +577,7 @@
             } else els[i].classList.add('off');
           }, 250 + k * 260);
         });
-        if (d.mode === 'levels') $('btnNext').textContent = d.nextLabel || (d.isLast ? 'VER EL MAPA' : 'SIGUIENTE NIVEL');
-        else $('btnNextPz').textContent = d.nextLabel || 'SIGUIENTE PUZLE';
+        $('btnNext').textContent = d.nextLabel || (d.isLast ? 'VER EL MAPA' : 'SIGUIENTE NIVEL');
       }
       UI.showOverlay('win');
     },
@@ -539,7 +589,7 @@
       $('loseInfo').textContent = d.info || '';
       $('btnRetry').textContent = d.retryLabel || 'REINTENTAR';
       $('btnLoseHint').classList.toggle('show', !!d.hint);
-      $('btnLoseHint').textContent = d.hintFull ? 'Ver solución' : 'Ver pista';
+      $('btnLoseHint').textContent = (d.hintFull ? 'Ver solución' : 'Ver pista') + (d.hintsLeft != null ? ' (' + d.hintsLeft + ' hoy)' : '');
       $('btnSkip').classList.toggle('show', !!d.skip);
       UI.showOverlay('lose');
     },
@@ -1173,108 +1223,6 @@
       UI._pv = requestAnimationFrame(loop);
     },
 
-    // ───────────── Puzles ─────────────
-    /** Rejilla de puzles: n desbloqueados = resueltos + 3 */
-    renderPuzzles(onPick) {
-      const S = BC.Storage;
-      const list = BC.Puzzle.list();
-      const grid = $('pzGrid');
-      grid.innerHTML = '';
-      const done = S.puzzlesDone();
-      let stars = 0;
-      const open = (n) => n <= done + 3 || S.puzzleStars(n) > 0 || S.puzzleStars(n - 1) > 0;
-      const next = list.findIndex((_, i) => !S.puzzleStars(i + 1)) + 1;
-      const dpr = Math.min(root.devicePixelRatio || 1, 2);
-      UI._pzThumbs = UI._pzThumbs || {};
-      list.forEach((def, i) => {
-        const n = i + 1;
-        const st = S.puzzleStars(n);
-        stars += st;
-        const b = document.createElement('button');
-        const locked = !open(n);
-        b.className = 'pz-tile' + (locked ? ' locked' : '') + (n === next ? ' next' : '');
-        const cv = document.createElement('canvas');
-        cv.width = 160 * dpr;
-        cv.height = 100 * dpr;
-        const c = cv.getContext('2d');
-        const w = def.world || 0;
-        if (!UI._pzThumbs[w]) UI._pzThumbs[w] = BC.Scenery.thumbnail(w, 160, 100, dpr);
-        c.drawImage(UI._pzThumbs[w], 0, 0, cv.width, cv.height);
-        // Esquema del nivel: plataformas en blanco y la copa
-        c.save();
-        c.scale((160 * dpr) / 1280, (100 * dpr) / 720);
-        c.fillStyle = 'rgba(255,255,255,0.55)';
-        for (const p of def.platforms || []) {
-          c.save();
-          c.translate(p.x, p.y);
-          c.rotate(((p.angle || 0) * Math.PI) / 180);
-          c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          c.restore();
-        }
-        c.fillStyle = 'rgba(255,90,110,0.7)';
-        for (const h of def.hazards || []) c.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
-        c.fillStyle = '#ffd23f';
-        c.fillRect(def.target.x - 60, def.target.y, 120, 70);
-        c.beginPath();
-        c.arc(def.ball.x, def.ball.y, 26, 0, Math.PI * 2);
-        c.fillStyle = '#ffffff';
-        c.fill();
-        c.restore();
-        b.appendChild(cv);
-        b.insertAdjacentHTML(
-          'beforeend',
-          '<span class="pz-n">' + n + '</span><span class="pz-p' + (def.pieces.length > 1 ? ' two' : '') + '">' + (def.pieces.length > 1 ? '2 piezas' : '1 pieza') + ' · ' + def.bounces + '↺</span>' +
-            '<span class="pz-s">' + [0, 1, 2].map((k) => '<svg class="' + (k < st ? 'on' : '') + '"><use href="#i-star"/></svg>').join('') + '</span>'
-        );
-        b.addEventListener('click', () => {
-          BC.Audio.click();
-          if (locked) return UI.toast('Resuelve los puzles anteriores para abrir este');
-          onPick(n);
-        });
-        grid.appendChild(b);
-      });
-      $('pzStars').textContent = stars + ' / ' + list.length * 3;
-      const nx = grid.querySelector('.pz-tile.next');
-      if (nx) setTimeout(() => nx.scrollIntoView({ block: 'nearest' }), 50);
-    },
-
-    /** Bandeja del puzle: d = {pieces, placed, sel, ok:[bool], canGo, show} */
-    puzzleBar(d, h) {
-      const bar = $('pzBar');
-      bar.classList.toggle('show', !!(d && d.show));
-      if (!d) return;
-      const slots = $('pzSlots');
-      if (slots.childElementCount !== d.pieces.length) {
-        slots.innerHTML = '';
-        const dpr = Math.min(root.devicePixelRatio || 1, 2);
-        d.pieces.forEach((p, i) => {
-          const b = document.createElement('button');
-          b.className = 'pz-slot';
-          b.setAttribute('aria-label', p.kind === 'bumper' ? 'Bumper' : 'Tabla');
-          const cv = document.createElement('canvas');
-          cv.width = 74 * dpr;
-          cv.height = 46 * dpr;
-          const c = cv.getContext('2d');
-          c.scale(dpr, dpr);
-          BC.Puzzle.drawThumb(c, p, 74, 46);
-          b.appendChild(cv);
-          b.addEventListener('click', () => h.slot(i));
-          slots.appendChild(b);
-        });
-        $('pzRotL').onclick = () => h.rotate(-1);
-        $('pzRotR').onclick = () => h.rotate(1);
-        $('pzGo').onclick = () => h.go();
-      }
-      [...slots.children].forEach((b, i) => {
-        b.classList.toggle('used', !!d.placed[i]);
-        b.classList.toggle('sel', d.sel === i);
-        b.classList.toggle('bad', !!d.placed[i] && !d.ok[i]);
-      });
-      const sp = d.sel >= 0 ? d.placed[d.sel] : null;
-      $('pzRotL').disabled = $('pzRotR').disabled = !sp || sp.kind === 'bumper';
-      $('pzGo').disabled = !d.canGo;
-    },
-
     // ───────────── Pase de temporada ─────────────
     updateSeasonChip() {
       const Se = BC.Season;
@@ -1349,6 +1297,14 @@
             const sk = BC.Skins.get(r.skin);
             BC.Renderer.drawBallSkin(c, 32, 32, 24, sk, 0, null, true);
             label = 'Bola ' + sk.name;
+          } else if (r.acc) {
+            const a = BC.Chars.acc(r.acc);
+            BC.Chars.drawPortrait(c, BC.Chars.selected, 32, 64 * 1.55, 64 * 1.15, 0.5, 'happy', null, r.acc);
+            label = '🧸 ' + (a ? a.name : r.acc);
+          } else if (r.aim) {
+            UI.drawAimThumb(c, r.aim);
+            const ac = BC.Renderer.AIM_COLORS.find((x) => x.id === r.aim);
+            label = '🎯 ' + (ac ? ac.name : r.aim);
           } else {
             const [cat, id] = r.item.split(':');
             UI.drawItemThumb(c, cat, id);
@@ -1379,11 +1335,72 @@
         col.appendChild(cell('g', t));
         track.appendChild(col);
       }
+      // Pase completo: cofres extra cada 100 XP
+      {
+        const col = document.createElement('div');
+        const ready = Se.extraReady();
+        col.className = 'ss-col ss-extra' + (tier >= S.tiers ? ' reached' : '');
+        col.innerHTML = '<span class="ss-n">+</span>';
+        const el = document.createElement('div');
+        el.className = 'ss-cell f ' + (ready ? 'ready' : 'future');
+        el.innerHTML = '<span class="ss-chest">🎁' + (ready ? '<b>×' + ready + '</b>' : '') + '</span><small>Cofre extra · ' + Se.EXTRA_COINS + ' monedas cada 100 XP</small>';
+        el.addEventListener('click', () => {
+          const got = Se.claimExtra();
+          if (got) {
+            BC.Audio.cash();
+            UI.toast('🎁 +' + got + ' monedas', 1800);
+            onChange && onChange();
+            UI.renderSeason(onChange);
+          } else UI.toast(tier >= S.tiers ? 'Sigue ganando XP: cada 100 XP, un cofre' : 'Completa los ' + S.tiers + ' niveles del pase para abrir cofres extra', 2200);
+        });
+        col.appendChild(el);
+        track.appendChild(col);
+      }
+      UI.renderWeekly();
       if (keep) track.scrollLeft = keep;
       else setTimeout(() => {
         const cur = track.children[Math.max(0, tier - 1)];
         if (cur) track.scrollLeft = Math.max(0, cur.offsetLeft - track.clientWidth / 3);
       }, 30);
+    },
+
+    /** Puntos de muestra con un color del indicador */
+    drawAimThumb(c, id) {
+      const prev = BC.Storage.setting('aimColor');
+      const R = BC.Renderer;
+      // Se dibuja con ese color aunque aún no se tenga (solo la muestra)
+      const own = R.aimOwned;
+      R.aimOwned = () => true;
+      BC.Storage.data().settings.aimColor = id;
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const x = 10 + t * 44;
+        const y = 50 - Math.sin(t * Math.PI * 0.9) * 34;
+        c.fillStyle = R.aimRGBA(i * 2, 1);
+        c.strokeStyle = 'rgba(20,10,50,0.5)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(x, y, 6.5 - i * 0.6, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      BC.Storage.data().settings.aimColor = prev;
+      R.aimOwned = own;
+    },
+
+    /** Retos de la semana (pantalla del pase) */
+    renderWeekly() {
+      const box = $('ssWeek');
+      if (!box || !BC.Season) return;
+      const list = BC.Season.weekly();
+      const d = BC.Season.weekDaysLeft();
+      $('ssWeekDays').textContent = 'Cambian en ' + d + (d === 1 ? ' día' : ' días');
+      box.innerHTML = list
+        .map(
+          (w) =>
+            '<div class="ss-wk' + (w.done ? ' done' : '') + '"><span>' + w.text + '</span><i><i style="width:' + Math.round((w.prog / w.n) * 100) + '%"></i></i><small>' + (w.done ? '✓ Hecho' : w.prog + ' / ' + w.n) + ' · +' + w.xp + ' XP</small></div>'
+        )
+        .join('');
     },
 
     hudHeight() {
