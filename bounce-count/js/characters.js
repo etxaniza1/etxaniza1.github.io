@@ -71,7 +71,7 @@
     { id: 'tophat', slot: 'head', name: 'Chistera', ico: '🎩', from: { league: 'plat' } },
     { id: 'crown', slot: 'head', name: 'Corona', ico: '👑', from: { league: 'diamond' } },
     { id: 'halo', slot: 'head', name: 'Aureola', ico: '😇', from: { league: 'legend' } },
-    { id: 'hearts', slot: 'head', name: 'Diadema de corazones', ico: '💞', from: { house: 5 } },
+    { id: 'hearts', slot: 'head', name: 'Diadema de corazones', ico: '💞', from: { coins: 300 } },
   ];
   /** Colores para los trajes que se pueden pintar (0 = el suyo) */
   const TINTS = [null, '#e8384f', '#ff8a3d', '#ffd23f', '#3ddc84', '#2ec4b6', '#38a8ff', '#5b5bf0', '#9b5cff', '#ff5d9e', '#8a5a3c', '#2b2f45', '#f4f1ea'];

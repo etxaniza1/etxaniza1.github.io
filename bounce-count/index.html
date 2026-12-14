@@ -148,7 +148,6 @@
           <span class="hide" id="dailyDiff"></span><span class="hide" id="dailySub"></span>
         </button>
         <button class="dock-btn" data-action="levels"><span class="new-tag">NUEVO</span><span class="dock-ico ico-levels"><svg><use href="#i-grid"/></svg></span><b>Niveles</b><small id="levelsSub">10 mundos</small></button>
-        <button class="dock-btn" data-action="house"><span class="dock-ico ico-house">🏠<i class="dot" id="houseDot"></i></span><b>Casa</b><small id="houseSub">Habitantes</small></button>
         <button class="dock-btn" data-action="chars"><span class="dock-ico ico-chars">🐰<i class="dot" id="charsDot"></i></span><b>Personajes</b><small id="charsSub">1 / 20</small></button>
         <button class="dock-btn" data-action="collection"><span class="dock-ico ico-coll"><svg><use href="#i-bag"/></svg><i class="dot" id="collDot"></i></span><b>Tienda</b><small id="collSub">1 / 30</small></button>
         <button class="dock-btn" data-action="editor"><span class="dock-ico ico-edit"><svg><use href="#i-edit"/></svg></span><b>Crear</b><small>Tu nivel</small></button>
@@ -348,41 +347,6 @@
 </section>
 
 <!-- ───── LA CASA DE LOS HABITANTES ───── -->
-<section id="screen-house" class="screen house-screen">
-  <div class="hs-stage"><canvas id="hsCanvas" aria-label="Casa de los habitantes"></canvas></div>
-  <div class="hs-top">
-    <button class="hs-round" data-action="menu" aria-label="Volver"><svg><use href="#i-back"/></svg></button>
-    <div class="hs-rooms" id="hsRooms"></div>
-    <div class="chip chip-coins"><svg class="coin-ico"><use href="#i-coin"/></svg><span class="coin-num">0</span></div>
-  </div>
-  <div class="hs-zoom" id="hsZoom"><button data-z="in" aria-label="Acercar">＋</button><button data-z="out" aria-label="Alejar">－</button><button data-z="all" aria-label="Toda la casa">🏡</button></div>
-  <div class="hs-card" id="hsCard">
-    <div class="hs-card-top">
-      <canvas id="hsCardCv"></canvas>
-      <div class="hs-card-b"><b id="hsCardName"></b><span class="hs-hearts" id="hsCardHearts"></span></div>
-    </div>
-    <small id="hsCardDo"></small>
-    <div class="hs-bars" id="hsCardBars"></div>
-    <div class="hs-card-acts">
-      <button data-ca="pet"><span>🤗</span>Mimos</button>
-      <button data-ca="food"><span>🍪</span>Comida</button>
-      <button data-ca="dress"><span>👕</span>Vestir</button>
-      <button data-ca="follow"><span>🎥</span>Seguir</button>
-    </div>
-    <button class="hs-x hs-card-x" data-ca="close" aria-label="Cerrar">✕</button>
-  </div>
-  <div class="hs-sheet" id="hsSheet">
-    <div class="hs-sheet-h"><b id="hsSheetTitle"></b><button class="hs-x" aria-label="Cerrar">✕</button></div>
-    <div class="hs-info" id="hsInfo"></div>
-    <div class="hs-panel" id="hsPanel"></div>
-  </div>
-  <div class="hs-dock" id="hsTabs">
-    <button data-t="chars"><span>🏠</span><b>Habitantes</b></button>
-    <button data-t="food"><span>🍪</span><b>Comida</b></button>
-    <button data-t="deco"><span>🛋️</span><b>Decorar</b></button>
-  </div>
-</section>
-
 <!-- ───── VESTIDOR ───── -->
 <section id="screen-wardrobe" class="screen panel-screen wardrobe-screen">
   <header class="screen-head">
@@ -671,7 +635,6 @@
 <script src="js/mechanics.js"></script>
 <script src="js/cups.js"></script>
 <script src="js/creatures-hd.js"></script>
-    <script src="js/rig.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/pack.js"></script>
@@ -686,7 +649,6 @@
 <script src="js/online.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/league.js"></script>
-<script src="js/house.js"></script>
 <script src="js/wardrobe.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>

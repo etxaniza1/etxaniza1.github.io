@@ -1634,8 +1634,6 @@
       if (G.replay && G.replay.record && !G.paused) captureFrame(dt);
     } else if (G.screen === 'editor') {
       BC.Editor.render(dt);
-    } else if (G.screen === 'house') {
-      BC.House.frame(dt);
     } else if (G.screen === 'wardrobe') {
       BC.Wardrobe.frame(dt);
     } else if (G.screen === 'arena' && BC.Arena.state) {
@@ -1729,7 +1727,6 @@
       showDuel: showDuel,
     });
     BC.ArenaUI.init({ setScreen: setScreen, menu: goMenu, askName: askName, refreshEco: refreshEco });
-    BC.House.init({ refreshEco: refreshEco, setScreen: setScreen });
     BC.Wardrobe.init({ setScreen: setScreen, refreshEco: refreshEco });
     document.getElementById('edPublish').addEventListener('click', () => {
       Audio.click();
@@ -1793,14 +1790,8 @@
         BC.ArenaUI.goDuel();
       },
       chars: () => BC.ArenaUI.goChars(),
-      house: () => {
-        dropReplay();
-        setScreen('house');
-        refreshEco();
-        BC.House.open();
-      },
       charsBack: () => BC.ArenaUI.charsBack(),
-      wardrobeBack: () => (BC.House._back ? BC.House.reopen() : BC.ArenaUI.backFromWardrobe()),
+      wardrobeBack: () => BC.ArenaUI.backFromWardrobe(),
       communityMore: () => goOnline('community'),
       dailyRank: () => goOnline('daily'),
       endlessRank: () => goOnline('endless'),
