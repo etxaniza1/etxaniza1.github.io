@@ -2298,16 +2298,6 @@
     drawFree(ctx, creature, x, groundY, s, t, face) {
       const C = CREATURES[creature];
       if (!C) return;
-      // Con el esqueleto (rig.js): brazos y piernas articulados, manos, pies y vistas
-      if (C.hd && BC.Rig && BC.Rig.has(creature) && !face.noRig) {
-        const pose = Object.assign({}, face, {
-          walk: face.step != null ? face.step : face.walk,
-          wave: face.arms === 'wave' ? face.waveSide || 1 : face.wave,
-          arms: face.arms === 'up' ? 'up' : null,
-        });
-        BC.Rig.draw(ctx, creature, x, groundY, s, t, pose);
-        return;
-      }
       const hop = face.hop || 0;
       // Al andar, el cuerpo se estira y se aplasta un poco con cada paso
       const sq = face.step != null ? Math.sin(face.step * Math.PI * 2) * 0.04 : 0;

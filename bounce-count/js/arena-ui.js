@@ -392,8 +392,6 @@
     const dot = $('charsDot');
     if (dot) dot.classList.toggle('on', BC.Chars.fresh().length > 0);
     const r = BC.Chars.record();
-    const hd = $('houseDot');
-    if (hd && BC.House) hd.classList.toggle('on', BC.House.needsVisit());
     const du = $('duSub');
     if (du) du.textContent = r.wins || r.losses ? r.wins + ' victorias' : 'Copa contra copa';
   }
