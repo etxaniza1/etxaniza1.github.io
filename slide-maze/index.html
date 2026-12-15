@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b0820">
+<meta name="theme-color" content="#0a1224">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Slide Maze</title>
 <link rel="icon" href="data:,">
@@ -12,62 +12,48 @@
 <body>
 <div id="app">
   <canvas id="cv"></canvas>
-
   <div id="hud" class="hidden">
     <button class="icon" id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
-    <div class="hmid">
-      <div id="hLevel">Nivel 1</div>
-      <div class="bar"><div id="hBar"></div><span id="hFlag">🏁</span></div>
-      <div class="hrow"><span id="hGems" class="pill gem">◆ 0/0</span><span id="hPct" class="pill">0%</span></div>
-    </div>
+    <div class="hmid"><div id="hLevel">Nivel 1</div><div id="hGems">✦ 0/3</div></div>
     <button class="icon" id="bMute" aria-label="Sonido"></button>
   </div>
-
-  <div id="abilBar" class="hidden">
-    <button id="bAbil"><span id="abilIcon"></span><span id="abilName">Habilidad</span><span id="abilUses">1</span></button>
-    <div id="abilHint"></div>
-  </div>
-
+  <button id="bAbil" class="hidden"><span id="abilIcon"></span><span id="abilUses">2</span></button>
   <div id="banner" class="hidden">
     <div class="bnum" id="bnNum">NIVEL 1</div>
     <div class="bname" id="bnName"></div>
     <div class="bmech" id="bnMech"></div>
     <div class="bdesc" id="bnDesc"></div>
-    <div class="bgo" id="bnGo">Desliza para empezar</div>
+    <div class="bctl" id="bnCtl"></div>
+    <div class="bgo" id="bnGo">Toca para empezar</div>
   </div>
   <div id="toast" class="hidden"></div>
 
   <section class="screen" id="sMenu">
     <div class="logo"><span class="l1">SLIDE</span><span class="l2">MAZE</span></div>
-    <p class="tag">El camino aparece mientras avanzas. ¡No toques las paredes!</p>
+    <p class="tag">Deja tu rastro de neón por el laberinto. Tocar una pared es perder.</p>
     <button class="btn big" id="mPlay">JUGAR</button>
     <button class="btn" id="mChars">Personajes</button>
     <button class="btn ghost" id="mMute">Sonido: sí</button>
     <p class="foot" id="mStars">★ 0 / 15</p>
   </section>
-
   <section class="screen hidden" id="sChars">
     <h2>Elige tu cubo</h2>
     <div class="cards" id="cards"></div>
     <button class="btn big" id="cGo">¡Vamos!</button>
     <button class="btn ghost" id="cBack">Volver</button>
   </section>
-
   <section class="screen hidden" id="sLevels">
     <h2>Niveles</h2>
     <div class="levels" id="levels"></div>
     <button class="btn ghost" id="lBack">Cambiar personaje</button>
   </section>
-
   <section class="screen hidden dim" id="sPause">
     <h2>Pausa</h2>
     <button class="btn big" id="pResume">Continuar</button>
     <button class="btn" id="pRetry">Reintentar</button>
     <button class="btn ghost" id="pExit">Salir a niveles</button>
   </section>
-
   <section class="screen hidden dim" id="sLose">
-    <div class="bigIcon">💥</div>
     <h2 id="loseTitle">¡Chocaste!</h2>
     <p id="loseText"></p>
     <div class="lbar"><div id="loseBar"></div></div>
@@ -75,7 +61,6 @@
     <button class="btn big" id="lsRetry">Reintentar</button>
     <button class="btn ghost" id="lsExit">Niveles</button>
   </section>
-
   <section class="screen hidden dim" id="sWin">
     <h2>¡Meta alcanzada!</h2>
     <div class="stars" id="wStars"><span>★</span><span>★</span><span>★</span></div>
@@ -89,11 +74,10 @@
     <button class="btn" id="wRetry">Repetir</button>
     <button class="btn ghost" id="wExit">Niveles</button>
   </section>
-
   <section class="screen hidden dim" id="sEnd">
     <div class="bigIcon">🏆</div>
     <h2>¡Has dominado Slide Maze!</h2>
-    <p>Has recorrido los 5 caminos invisibles sin rozar una sola pared.</p>
+    <p>Has cruzado los 5 laberintos dejando tu rastro de neón sin rozar una pared.</p>
     <div class="stars" id="eStars"></div>
     <p class="small" id="eText"></p>
     <button class="btn big" id="eMenu">Menú principal</button>
