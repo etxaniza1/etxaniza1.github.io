@@ -8,7 +8,7 @@
   var THEMES = [
     { a: '#22355a', b: '#121d36' }, { a: '#2a2f5e', b: '#141633' }, { a: '#1f3a52', b: '#0f1f30' }, { a: '#33285a', b: '#181232' }, { a: '#1a2440', b: '#0a0f20' }
   ];
-  var SAVE_KEY = 'slidemaze_v3';
+  var SAVE_KEY = 'slidemaze_v4';
   var save = { unlocked: 1, stars: [0, 0, 0, 0, 0], best: [0, 0, 0, 0, 0], char: 'bloop', muted: false };
   try { var raw = JSON.parse(localStorage.getItem(SAVE_KEY)); if (raw) for (var k in save) if (raw[k] !== undefined) save[k] = raw[k]; } catch (e) {}
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -177,17 +177,15 @@
     });
   }
   function drawGoal(c, s) {
-    var x = wx(s.goal.x), y = wy(s.goal.y), r = U * 0.5;
-    c.save(); c.translate(x, y);
-    var g = c.createRadialGradient(0, 0, 0, 0, 0, r * 1.6); g.addColorStop(0, 'rgba(255,243,106,.5)'); g.addColorStop(1, 'rgba(255,243,106,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 1.6, 0, 7); c.fill();
-    var n = 6, q = r * 1.2 / n; c.save(); c.rotate(Math.PI / 4 * 0); 
-    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) { c.fillStyle = (i + j) % 2 ? '#0b0b12' : '#ffffff'; c.fillRect(-r * 0.6 + i * q, -r * 0.6 + j * q, q + 0.5, q + 0.5); }
+    var pd = s.goal.pad, x = wx(pd.x), y = wy(pd.y), w = pd.w * U, h = pd.h * U, n = Math.max(2, Math.round(Math.max(w, h) / (U * 0.22))), q = Math.max(w, h) / n;
+    c.save();
+    var g = c.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h) * 1.1); g.addColorStop(0, 'rgba(255,243,106,.45)'); g.addColorStop(1, 'rgba(255,243,106,0)'); c.fillStyle = g; c.fillRect(x - w, y - h, w * 3, h * 3);
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    for (var i = 0; i * q < w + 1; i++) for (var j = 0; j * q < h + 1; j++) { c.fillStyle = (i + j) % 2 ? '#0b0b12' : '#ffffff'; c.fillRect(x + i * q, y + j * q, q + 0.5, q + 0.5); }
     c.restore();
-    c.shadowColor = '#fff36a'; c.shadowBlur = 18; c.strokeStyle = '#fff36a'; c.lineWidth = 3; c.strokeRect(-r * 0.6, -r * 0.6, r * 1.2, r * 1.2);
-    c.rotate(timeNow * 0.002); c.strokeStyle = 'rgba(255,106,213,.9)'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, r * 1.05, 0, Math.PI * 1.3); c.stroke();
-    c.rotate(-timeNow * 0.004); c.strokeStyle = 'rgba(106,240,255,.9)'; c.beginPath(); c.arc(0, 0, r * 1.25, 0, Math.PI * 1.1); c.stroke();
+    c.shadowColor = '#fff36a'; c.shadowBlur = 18; c.strokeStyle = '#fff36a'; c.lineWidth = 3; c.strokeRect(x, y, w, h); c.shadowBlur = 0;
+    c.font = '900 ' + Math.round(U * 0.22) + 'px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff36a'; c.shadowColor = '#fff36a'; c.shadowBlur = 10; c.fillText('META', x + w / 2, y - U * 0.18);
     c.restore();
-    c.save(); c.font = '900 ' + Math.round(U * 0.2) + 'px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff36a'; c.shadowColor = '#fff36a'; c.shadowBlur = 10; c.fillText('META', x, y - r * 1.45); c.restore();
   }
   // estela: cinta gruesa con degradado y chevrones
   function drawTrail(c, s, ch, headX, headY) {
@@ -295,12 +293,10 @@
       var g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, w, h);
       g.fillStyle = '#03040b'; g.fillRect(0, 0, w, h);
       // mini cinta en zigzag
-      var size = 22, t = (timeNow * 0.0006 + k * 0.3) % 1, pts = [], x0 = 6, seg = (w - 12) / 4;
-      for (var i = 0; i <= 4; i++) pts.push({ x: x0 + i * seg, y: i % 2 ? h * 0.3 : h * 0.72 });
-      var cols = o.ch.trail;
-      g.lineWidth = size; g.lineCap = 'butt'; g.lineJoin = 'miter';
-      for (i = 0; i < 4; i++) { var gr = g.createLinearGradient(pts[i].x, 0, pts[i + 1].x, 0); gr.addColorStop(0, cols[i % 3]); gr.addColorStop(1, cols[(i + 1) % 3]); g.strokeStyle = gr; g.beginPath(); g.moveTo(pts[i].x, pts[i].y); g.lineTo(pts[i + 1].x, pts[i + 1].y); g.stroke(); }
-      var e = pts[4]; drawCube(g, e.x - 10, e.y, 26, o.ch, 1, (Math.sin(timeNow * 0.003 + k) > 0 ? 1 : -1), {});
+      var size = 22, x0 = 8, fw = w - 16 - 26, pts = [{ x: x0, y: h * 0.74 }, { x: x0 + fw * 0.3, y: h * 0.74 }, { x: x0 + fw * 0.3, y: h * 0.28 }, { x: x0 + fw * 0.65, y: h * 0.28 }, { x: x0 + fw * 0.65, y: h * 0.74 }];
+      var cols = o.ch.trail; g.lineWidth = size; g.lineCap = 'butt'; g.lineJoin = 'miter';
+      for (var i = 0; i < 4; i++) { var gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, cols[0]); gr.addColorStop(0.5, cols[1]); gr.addColorStop(1, cols[2]); g.strokeStyle = gr; g.beginPath(); var a = pts[i], b2 = pts[i + 1]; var ux = Math.sign(b2.x - a.x), uy = Math.sign(b2.y - a.y); g.moveTo(a.x - ux * size / 2, a.y - uy * size / 2); g.lineTo(b2.x + ux * size / 2, b2.y + uy * size / 2); g.stroke(); }
+      var e = pts[4]; drawCube(g, e.x + 12, e.y, 26, o.ch, 1, 0, {});
     });
   }
   function buildLevels() {
@@ -319,13 +315,13 @@
   // ---------- Partida ----------
   function startLevel(i) {
     li = i; st = SM.newState(i, selChar); playT = 0; paused = false; parts = []; shake = 0; flash = 0; slowT = 0; squash = 0; flashBars = {}; winAnim = 0; deadT = 0;
-    cam.x = st.x; cam.y = st.y - 0.5;
+    cam.x = st.x + st.dx * 0.8; cam.y = st.y + st.dy * 1.6;
     scene = 'play'; show(null); $('hud').classList.remove('hidden');
     var L = LEVELS[i], ch = SM.charById(selChar);
     $('hLevel').textContent = 'NIVEL ' + L.id + ' · ' + L.name.toUpperCase();
     $('bnNum').textContent = 'NIVEL ' + L.id + ' DE 5'; $('bnName').textContent = L.name; $('bnMech').textContent = L.twist; $('bnDesc').textContent = L.desc;
-    $('bnCtl').textContent = isTouch ? 'Toca o mantén el dedo hacia donde quieres ir: arriba/abajo e izquierda/derecha del cubo.' : 'Flechas o WASD: cambian la diagonal. También puedes hacer clic hacia donde quieres ir. Espacio: habilidad.';
-    $('bnGo').textContent = isTouch ? 'Toca para empezar' : 'Pulsa una tecla para empezar';
+    $('bnCtl').textContent = isTouch ? 'Desliza el dedo (arriba, abajo, izquierda, derecha) para girar el cubo. También vale tocar a un lado del cubo.' : 'Flechas o WASD para girar el cubo. Espacio: habilidad. También puedes hacer clic a un lado del cubo.';
+    $('bnGo').textContent = isTouch ? 'Desliza para empezar' : 'Pulsa una flecha para empezar';
     $('banner').classList.remove('hidden');
     $('bAbil').classList.toggle('hidden', ch.ability === 'shield'); $('abilIcon').textContent = abilIcon(ch);
     updateHud(); AU.startMusic(i);
@@ -336,18 +332,17 @@
     $('abilUses').textContent = st.usesLeft; $('bAbil').classList.toggle('off', st.usesLeft <= 0);
   }
   function begin() { $('banner').classList.add('hidden'); AU.sfx('start'); }
-  function steer(ax, v) {
+  function steer(d) {
     if (scene !== 'play' || !st || paused || !st.alive || st.won) return;
     AU.init(); var was = st.started;
-    if (SM.setDir(st, ax, v)) { AU.sfx('turn'); squash = 0.12; }
+    if (SM.setDir(st, d)) { AU.sfx('turn'); squash = 0.12; }
     if (!was && st.started) begin();
   }
-  function pointTo(px, py) { // toca hacia donde quieres ir respecto al cubo
+  function pointTo(px, py) { // respaldo: toca a un lado del cubo
     if (!st) return;
-    if (!st.started) { st.started = true; begin(); }
-    var vx = px - wx(st.x), vy = py - wy(st.y), dead = U * 0.12;
-    if (Math.abs(vx) > dead) steer('x', vx > 0 ? 1 : -1);
-    if (Math.abs(vy) > dead) steer('y', vy > 0 ? 1 : -1);
+    var vx = px - wx(st.x), vy = py - wy(st.y);
+    if (Math.abs(vx) < U * 0.1 && Math.abs(vy) < U * 0.1) return;
+    steer(Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'));
   }
   function doAbility() {
     if (scene !== 'play' || !st || paused) return; AU.init();
@@ -364,7 +359,7 @@
   function handle(evs) {
     var ch = SM.charById(st.charId);
     evs.forEach(function (e) {
-      if (e.t === 'bounce') { var bi = st.bars.indexOf(e.bar); flashBars[bi] = timeNow; AU.sfx('bounce', bi % 7); burst(e.x, e.y, e.bar.c, 12, 2.2, 0.05); squash = 0.18; shake = Math.max(shake, 2); }
+      if (e.t === 'bounce') { var bi = e.bar ? st.bars.indexOf(e.bar) : -1; if (bi >= 0) flashBars[bi] = timeNow; AU.sfx('bounce', Math.max(0, bi) % 7); burst(e.x, e.y, e.bar ? e.bar.c : '#6af0ff', 12, 2.2, 0.05); squash = 0.18; shake = Math.max(shake, 2); }
       else if (e.t === 'gem') { AU.sfx('gem'); burst(e.x, e.y, '#fff36a', 18, 2.5, 0.06); flash = 0.12; flashCol = '#fff36a'; updateHud(); }
       else if (e.t === 'shield') { AU.sfx('shield'); burst(st.x, st.y, '#6af0ff', 26, 3, 0.07); flash = 0.35; flashCol = '#6af0ff'; shake = 6; toast('🛡️ ¡Escudo! Rebote salvado', 1300); }
       else if (e.t === 'death') onDeath(e);
@@ -415,7 +410,7 @@
       var R = window.SMReplay;
       if (R) { // reproducción determinista para pruebas automáticas
         R.acc += sdt;
-        while (R.acc >= R.DT && st.alive && !st.won) { R.acc -= R.DT; var a = R.acts[R.i++]; if (a) { if (st.dx !== a[0]) SM.setDir(st, 'x', a[0]); if (st.dy !== a[1]) SM.setDir(st, 'y', a[1]); } handle(SM.step(st, R.DT)); }
+        while (R.acc >= R.DT && st.alive && !st.won) { R.acc -= R.DT; var a = R.acts[R.i++]; if (a) SM.setDir(st, a); handle(SM.step(st, R.DT)); }
       } else handle(SM.step(st, sdt));
     }
     if (squash > 0) squash = Math.max(0, squash - dt * 0.001);
@@ -424,7 +419,7 @@
     var c = ctx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (!st || scene !== 'play') { renderMenu(c, dt); return; }
     // cámara
-    var tx = st.x + st.dx * 0.35, ty = st.y + st.dy * 0.35, k = 1 - Math.pow(0.02, dt / 1000);
+    var tx = st.x + st.dx * 0.9, ty = st.y + st.dy * 1.5, k = 1 - Math.pow(0.02, dt / 1000);
     cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
     var shx = 0, shy = 0; if (shake > 0) { shx = (Math.random() - 0.5) * shake * 2; shy = (Math.random() - 0.5) * shake * 2; shake = Math.max(0, shake - dt * 0.04); }
     c.save(); c.translate(shx, shy);
@@ -452,41 +447,48 @@
   }
   // menú: demo automática con la cinta en zigzag
   function renderMenu(c, dt) {
-    var th = 0;
-    if (!demo) demo = { x: 0, y: 0, dx: 1, dy: -1, trail: [{ x: 0, y: 0 }], t: 0, next: 0.8 };
-    demo.t += dt / 1000; var v = 1.6 * Math.SQRT1_2 * dt / 1000;
+    if (!demo) demo = { x: 0, y: 0, dx: 0, dy: -1, trail: [{ x: 0, y: 0 }], t: 0, next: 0.9 };
+    demo.t += dt / 1000; var v = 1.7 * dt / 1000;
     demo.x += demo.dx * v; demo.y += demo.dy * v;
-    if (demo.t > demo.next) { demo.trail.push({ x: demo.x, y: demo.y }); demo.dx = -demo.dx; demo.next = demo.t + 0.6 + Math.random() * 0.9; if (demo.trail.length > 40) demo.trail.shift(); }
+    if (demo.t > demo.next) {
+      demo.trail.push({ x: demo.x, y: demo.y });
+      if (demo.dy) { demo.dy = 0; demo.dx = demo.x > 1.3 ? -1 : demo.x < -1.3 ? 1 : (Math.random() < 0.5 ? -1 : 1); demo.next = demo.t + 0.5 + Math.random() * 0.5; }
+      else { demo.dx = 0; demo.dy = -1; demo.next = demo.t + 0.6 + Math.random() * 0.8; }
+      if (demo.trail.length > 40) demo.trail.shift();
+    }
     cam.x += (demo.x - cam.x) * 0.08; cam.y += (demo.y + 1.2 - cam.y) * 0.08;
-    drawBackground(c, th, cam.x * U * 0.5, cam.y * U * 0.5); drawDrift(c, dt);
+    drawBackground(c, 0, cam.x * U * 0.5, cam.y * U * 0.5); drawDrift(c, dt);
     c.save(); c.translate(W / 2 - cam.x * U, H * 0.5 - cam.y * U); c.scale(U, U);
     c.fillStyle = 'rgba(3,4,11,.85)'; c.strokeStyle = 'rgba(235,245,255,.8)'; c.lineWidth = 3 / U; c.shadowColor = 'rgba(170,215,255,.9)'; c.shadowBlur = 12;
-    c.strokeRect(demo.x - 1.7, demo.y - 40, 3.4, 80); c.shadowBlur = 0; c.fillRect(demo.x - 1.7, demo.y - 40, 3.4, 80);
+    c.strokeRect(-2.4, demo.y - 40, 4.8, 80); c.shadowBlur = 0; c.fillRect(-2.4, demo.y - 40, 4.8, 80);
     c.restore();
-    var fake = { trail: demo.trail };
-    drawTrail(c, fake, SM.charById(selChar), demo.x, demo.y);
+    drawTrail(c, { trail: demo.trail }, SM.charById(selChar), demo.x, demo.y);
     drawCube(c, wx(demo.x), wy(demo.y), SM.PLAYER * U, SM.charById(selChar), demo.dx, demo.dy, {});
     drawParts(c, dt);
   }
 
   // ---------- Controles ----------
-  var holding = false;
-  function onDown(x, y, target) {
-    if (target && target.closest && target.closest('button,.card,.lv,.screen')) return false;
-    if (scene !== 'play' || !st || paused) return false;
-    AU.init(); holding = true; pointTo(x, y); return true;
+  var tch = null, SW = 16;
+  function playTarget(target) { return !(target && target.closest && target.closest('button,.card,.lv,.screen')) && scene === 'play' && st && !paused; }
+  function dragTo(x, y) {
+    if (!tch) return;
+    var dx = x - tch.x, dy = y - tch.y;
+    if (Math.abs(dx) < SW && Math.abs(dy) < SW) return;
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    tch.x = x; tch.y = y; tch.swiped = true;
   }
+  function tapEnd() { if (tch && !tch.swiped && performance.now() - tch.t < 350) pointTo(tch.x0, tch.y0); tch = null; }
   var app = $('app');
-  app.addEventListener('touchstart', function (e) { var t = e.changedTouches[0]; if (onDown(t.clientX, t.clientY, e.target)) e.preventDefault(); }, { passive: false });
-  app.addEventListener('touchmove', function (e) { if (!holding) return; var t = e.changedTouches[0]; pointTo(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
-  app.addEventListener('touchend', function () { holding = false; });
-  app.addEventListener('mousedown', function (e) { onDown(e.clientX, e.clientY, e.target); });
-  window.addEventListener('mousemove', function (e) { if (holding && e.buttons) pointTo(e.clientX, e.clientY); });
-  window.addEventListener('mouseup', function () { holding = false; });
+  app.addEventListener('touchstart', function (e) { var t = e.changedTouches[0]; if (playTarget(e.target)) { AU.init(); tch = { x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t: performance.now(), swiped: false }; e.preventDefault(); } }, { passive: false });
+  app.addEventListener('touchmove', function (e) { if (!tch) return; var t = e.changedTouches[0]; dragTo(t.clientX, t.clientY); e.preventDefault(); }, { passive: false });
+  app.addEventListener('touchend', function (e) { if (tch) { e.preventDefault(); tapEnd(); } }, { passive: false });
+  app.addEventListener('mousedown', function (e) { if (playTarget(e.target)) { AU.init(); tch = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), swiped: false }; } });
+  window.addEventListener('mousemove', function (e) { if (tch && e.buttons) dragTo(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', tapEnd);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
-  var KEYS = { ArrowUp: ['y', -1], ArrowDown: ['y', 1], ArrowLeft: ['x', -1], ArrowRight: ['x', 1], w: ['y', -1], s: ['y', 1], a: ['x', -1], d: ['x', 1], W: ['y', -1], S: ['y', 1], A: ['x', -1], D: ['x', 1] };
+  var KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
   window.addEventListener('keydown', function (e) {
-    if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) steer(KEYS[e.key][0], KEYS[e.key][1]); return; }
+    if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) steer(KEYS[e.key]); return; }
     if (e.key === ' ' || e.key === 'Shift' || e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; if (st && !st.started && scene === 'play') { st.started = true; begin(); } else doAbility(); return; }
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && scene === 'play' && st && st.alive && !st.won) togglePause();
   });
