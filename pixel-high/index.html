@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#ff8fb1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pixel High · Sakura Days</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div id="hud" class="hidden">
+    <div class="hrow"><span id="hDay"></span><span id="hClock" class="clock"></span><span id="hPeriod"></span><span id="hMoney" class="money"></span><button id="btnMenu" aria-label="Menú">☰</button></div>
+    <div class="hrow2"><div id="hEnergy" title="Energía"><div></div></div><span id="hLoc"></span></div>
+    <div id="hGoal"></div>
+  </div>
+  <canvas id="minimap" class="hidden" title="Mapa"></canvas>
+  <div id="prompt" class="hidden"></div>
+  <div id="toast"></div>
+  <div id="dialog" class="hidden">
+    <canvas id="portrait" width="64" height="64"></canvas>
+    <div class="dbody"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div></div>
+    <div id="dNext">▼</div>
+  </div>
+  <div id="touch" class="hidden">
+    <div class="dpad">
+      <button class="dp up" data-d="1">▲</button><button class="dp left" data-d="2">◀</button><button class="dp right" data-d="3">▶</button><button class="dp down" data-d="0">▼</button>
+    </div>
+    <div class="ab"><button id="btnB">B</button><button id="btnA">A</button></div>
+  </div>
+  <div id="screen" class="hidden"></div>
+  <div id="fade"></div>
+</div>
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
