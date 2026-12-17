@@ -26,10 +26,10 @@ def closest(c,p):
 def segment(c,y,x,d):
  r,g,b=c
  if y<19:
-  if y<13:return 'hair'
+  if y<10:return 'hair'
   if r>g+27 and g>b+13 and r>135 and r-g>(g-b)*.72:return 'skin'
-  if y>=14 and y<=20 and (r+g+b)>580:return 'eye'
-  if d in [0,1,3] and 15<=y<=20 and (abs(x-20)<6) and r<105 and abs(r-g)<45 and b<100:return 'eye'
+  if 11<=y<=15 and (r+g+b)>625 and d!=2:return 'eye'
+  if d in [0,1,3] and 11<=y<=15 and (abs(x-20)<7) and r<105 and abs(r-g)<45 and b<100:return 'eye'
   return 'hair'
  if 19<=y<=24 and r>g+30 and g>b+13 and r>135 and r-g>(g-b)*.72:return 'skin'
  if y>=57:return 'shoe'
