@@ -128,10 +128,10 @@ interior('station','Estación Sakuragaoka',[
   rect(9,24,1,7,'path');rect(2,28,14,1,'path');rect(4,25,4,2,'water');
   rect(0,31,40,1,'sand');rect(0,32,40,2,'water');rect(0,34,40,2,'sand');rect(18,32,4,2,'bridge');rect(19,31,2,1,'road');
   const buildings=[
-    {id:'home',type:'house',x:3,y:6,w:6,h:5,name:'Tu casa',roof:'#d0504a',wall:'#f6ead2'},
-    {id:'n1',type:'house',x:10,y:6,w:5,h:4,name:'Casa de los Sato',roof:'#4a7bd0',wall:'#efe3cc'},
-    {id:'n2',type:'house',x:10,y:1,w:5,h:4,name:'Casa de los Mori',roof:'#5a9a4a',wall:'#f2e8d8'},
-    {id:'n3',type:'house',x:3,y:1,w:5,h:4,name:'Casa de la abuela Fumi',roof:'#8a5ac0',wall:'#f0e0c8'},
+    {id:'home',type:'house',x:3,y:6,w:6,h:5,name:'Tu casa',roof:'#8c4a4a',wall:'#d8cbb4',cur:'#c8a070',cur2:'#5a7ab0'},
+    {id:'n1',type:'house',x:10,y:6,w:5,h:4,name:'Casa de los Sato',roof:'#4a5e7a',wall:'#cfc4b0',cur:'#a8b0c0'},
+    {id:'n2',type:'house',x:10,y:1,w:5,h:4,name:'Casa de los Mori',roof:'#4f6a4a',wall:'#d4c8b8',cur:'#d8b868'},
+    {id:'n3',type:'house',x:3,y:1,w:5,h:4,name:'Casa de la abuela Fumi',roof:'#6a4a6e',wall:'#d8cab8',cur:'#b8505a'},
     {id:'school',type:'school',x:24,y:2,w:13,h:8,name:'Instituto Sakuragaoka'},
     {id:'shrine',type:'shrine',x:13,y:10,w:4,h:3,name:'Santuario Inari',nodoor:true},
     {id:'konbini',type:'konbini',x:2,y:19,w:6,h:4,name:'Konbini 7-Sakura'},
@@ -246,3 +246,15 @@ const FORTUNES=[
  ['中吉 Suerte media','Estudia un poco y el examen será tuyo.',1],['末吉 Suerte futura','Tu suerte llegará... más tarde. Paciencia.',0],
  ['凶 Mala suerte','Cuidado con las cáscaras de plátano. Y con Tanaka.',0]
 ];
+
+// ---- Decorado extra v2: postes eléctricos, bicis, papeleras... ----
+const POLE_CHAINS=[[[2,2],[2,7],[4,14],[11,14],[25,14],[35,14]],[[8,24],[16,24],[22,24],[28,25]]];
+(function(){const m=MAPS.town;const add=(t,x,y,o)=>{const p=Object.assign({t,x,y,v:m.props.length},o||{});m.props.push(p);if(!p.noSolid)m.solidArr[y*m.w+x]=1;};
+  POLE_CHAINS.forEach(ch=>ch.forEach(([x,y])=>add('pole',x,y)));
+  [[8,22],[24,12],[25,12],[36,24],[37,24]].forEach(([x,y])=>add('bike',x,y,{say:'Una bici de paseo con cesta. Alguien le ha puesto una pegatina de un gato.'}));
+  add('trash',1,22,{say:'Papeleras: "Combustible" y "Reciclable". En Japón se separa todo. Todo.'});
+  add('planter',4,11);add('planter',8,11);
+  add('mirror',17,13,{say:'Un espejo de tráfico. Te ves deformado. Sigues siendo guapo.'});
+  add('lantern',13,13,{say:'Un farol de piedra cubierto de musgo. Huele a lluvia antigua.'});add('lantern',16,13,{say:'Un farol de piedra cubierto de musgo. Huele a lluvia antigua.'});
+  add('capsule',29,21,{say:'Máquinas de cápsulas gashapon. Hoy toca... un llavero de onigiri con cara triste.'});add('capsule',30,21,{say:'Gashapon de "Gatos en cajas". Están todos agotados menos el gato sin caja.'});
+})();

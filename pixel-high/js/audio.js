@@ -34,6 +34,7 @@ const Sfx=(()=>{
   function stopMusic(){clearInterval(timer);timer=null;}
   return {
     blip(){tone(900,0.025,'square',0.05);},
+    voice(f){tone(f*(0.94+Math.random()*0.12),0.035,'square',0.035);},
     select(){tone(660,0.05,'square',0.18);tone(990,0.07,'square',0.18,0.05);},
     coin(){tone(988,0.07,'square',0.2);tone(1319,0.14,'square',0.2,0.07);},
     door(){tone(260,0.14,'triangle',0.35,0,-120);},

@@ -5,6 +5,11 @@ const UI=(()=>{
   const U={dialogOpen:false,screenOpen:false,onAct:null,onDir:null,onBack:null};
   Object.defineProperty(U,'busy',{get(){return U.dialogOpen||U.screenOpen;}});
   let typing=null;
+  function emoFor(t){const s=t.toLowerCase();
+    if(/b-b|n-no|♡|sonroj|tonto|no es que|e-es|¿una cita|guap|me gustas|^\.\.\./.test(s))return 'blush';
+    if(/grr|castigo|¡oye|llegas tarde|ni hablar|¡no corras|cállate|molest|enfad|maldit|¡fuera|imperdonable/.test(s))return 'angry';
+    if(/jaja|jeje|¡genial|¡gracias|♪|¡bien|¡hola|¡buen|¡qué bien|¡sí|¡yay|¡increíble|¡perfecto|¡bienvenid|nya|miau|☆|★|¡ánimo|irasshai/.test(s))return 'happy';
+    return 'neutral';}
   const fmt=t=>String(t).replace(/\{name\}/g,(window.G&&G.s)?G.s.name:'');
   function speaker(who){
     if(!who)return null;
@@ -17,10 +22,13 @@ const UI=(()=>{
       const sp=speaker(l.who);
       $('dName').textContent=sp?sp.name:'';$('dName').style.display=sp?'':'none';
       $('portrait').style.display=(sp&&(sp.look||sp.cat))?'':'none';
-      if(sp)drawPortrait($('portrait'),sp.look,sp.cat);
       const full=fmt(l.text);let shown=0;
+      const emo=l.emo||emoFor(full);
+      if(sp)drawPortrait($('portrait'),sp.look,sp.cat,emo);
+      $('dialog').classList.toggle('noPortrait',!(sp&&(sp.look||sp.cat)));
+      const pitch=!l.who?0:l.who==='player'?620:(sp&&sp.cat)?1300:420+Math.floor(hash(String(l.who).length,String(l.who).charCodeAt(0),String(l.who).charCodeAt(1)||3)*9)*70;
       $('dText').textContent='';$('dChoices').innerHTML='';$('dNext').style.visibility='hidden';
-      clearInterval(typing);
+      clearTimeout(typing);
       const done=()=>{
         if(choices){
           let idx=0;const box=$('dChoices');box.innerHTML='';
@@ -32,9 +40,12 @@ const UI=(()=>{
           U.onAct=()=>sel(idx);
         }else{$('dNext').style.visibility='visible';U.onAct=()=>{U.onAct=null;res();};}
       };
-      typing=setInterval(()=>{shown+=1;$('dText').textContent=full.slice(0,shown);if(shown%3===0)Sfx.blip();
-        if(shown>=full.length){clearInterval(typing);typing=null;done();}},20);
-      U.onAct=()=>{if(typing){clearInterval(typing);typing=null;$('dText').textContent=full;done();}};
+      const tick=()=>{shown+=1;$('dText').textContent=full.slice(0,shown);const ch=full[shown-1]||'';
+        if(shown%2===0&&/[^\s.,!?¡¿…]/.test(ch)){if(pitch)Sfx.voice(pitch);else Sfx.blip();}
+        if(shown>=full.length){typing=null;done();return;}
+        const nx=full[shown];const wait=/[.!?…]/.test(ch)&&nx===' '?260:ch===','&&nx===' '?130:ch==='.'?90:28;typing=setTimeout(tick,wait);};
+      typing=setTimeout(tick,60);
+      U.onAct=()=>{if(typing){clearTimeout(typing);typing=null;$('dText').textContent=full;done();}};
     });
   }
   function hideDialog(){$('dialog').classList.add('hidden');U.dialogOpen=false;U.onAct=null;U.onDir=null;}
@@ -55,7 +66,7 @@ function openCreator(onDone){
   let name=(G.s&&G.s.name)||'Haruto';
   const s=UI.openScreen(
    '<div class="panel creator"><h2>✦ Crea a tu protagonista ✦</h2><div class="sub">Estudiante de 2º del Instituto Sakuragaoka</div>'+
-   '<div class="crow"><canvas id="prev" width="96" height="156"></canvas><div class="opts">'+
+   '<div class="crow"><div class="pvcol"><canvas id="prev" width="96" height="156"></canvas><canvas id="prevP" width="48" height="48"></canvas></div><div class="opts">'+
    '<label class="lbl">Nombre<input id="cName" maxlength="12" value="'+name.replace(/"/g,'')+'"></label>'+
    '<div class="cyc" data-k="hair"></div><div class="cyc" data-k="outfit"></div><div class="cyc" data-k="acc"></div></div></div>'+
    '<div class="sw" data-k="hairColor"><span>Pelo</span></div><div class="sw" data-k="eyes"><span>Ojos</span></div><div class="sw" data-k="skin"><span>Piel</span></div><div class="sw" data-k="outfitColor"><span>Uniforme</span></div>'+
@@ -71,7 +82,7 @@ function openCreator(onDone){
   }
   let t=0,raf;const pv=s.querySelector('#prev'),px=pv.getContext('2d');px.imageSmoothingEnabled=false;
   (function anim(){t++;px.clearRect(0,0,96,156);const dir=[0,2,1,3][Math.floor(t/90)%4];const fr=Math.floor(t/10)%4;
-    px.fillStyle='rgba(0,0,0,0.25)';px.fillRect(18,140,60,8);px.drawImage(charSprite(look,dir,fr),0,0,16,26,0,0,96,156);
+    px.fillStyle='rgba(27,22,34,0.3)';px.fillRect(22,140,52,8);px.fillRect(18,142,60,4);px.drawImage(charSprite(look,dir,Math.floor(t/150)%2&&Math.floor(t/360)%3===2?4+Math.floor(t/40)%2:fr),0,0,24,39,0,0,96,156);if(t%12===1)drawPortrait(s.querySelector('#prevP'),look,0,['neutral','happy','blush','angry'][Math.floor(t/120)%4]);
     if(!UI.screenOpen)return;raf=requestAnimationFrame(anim);})();
   render();
   s.querySelector('#cRand').onclick=()=>{look.hair=pick(HAIR_STYLES)[0];look.outfit=pick(OUTFITS)[0];look.acc=pick(ACCS)[0];look.hairColor=pick(HAIR_COLORS);look.eyes=pick(EYE_COLORS);look.skin=pick(SKIN_TONES);look.outfitColor=pick(OUTFIT_COLORS);Sfx.select();render();};
@@ -138,7 +149,7 @@ function miniCatch(){
       items.forEach(it=>{if(it.k==='star'){x.fillStyle='#ffd84a';x.fillRect(it.x-1,it.y-4,3,9);x.fillRect(it.x-4,it.y-1,9,3);x.fillStyle='#fff';x.fillRect(it.x,it.y-1,1,1);}
         else if(it.k==='oni'){x.fillStyle='#fff';x.fillRect(it.x-4,it.y-3,8,7);x.fillRect(it.x-2,it.y-5,4,2);x.fillStyle='#1a3a1a';x.fillRect(it.x-4,it.y+1,8,3);}
         else{x.fillStyle='#222';x.fillRect(it.x-4,it.y-3,8,8);x.fillStyle='#ff4a2a';x.fillRect(it.x,it.y-6,1,3);x.fillStyle='#fff';x.fillRect(it.x-2,it.y-1,1,1);}});
-      const spr=charSprite(G.s.look,1,Math.floor(t*8)%4);x.drawImage(spr,px-8,170);
+      const spr=charSprite(G.s.look,1,Math.floor(t*8)%4);x.drawImage(spr,px-12,161);
       x.fillStyle='#c89a6a';x.fillRect(px-10,168,20,4);
       if(flash>0){x.fillStyle='rgba(255,60,60,0.35)';x.fillRect(0,0,160,200);}
       x.fillStyle='#fff';x.font='bold 9px monospace';x.fillText('PUNTOS '+score,6,12);x.fillText('⏱ '+Math.max(0,Math.ceil(T-t)),124,12);
