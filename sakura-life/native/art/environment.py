@@ -195,3 +195,32 @@ for name in ['home','bakery','school']:
   im.alpha_composite(Image.open(OUT/'door.png'),(w//2-9,h-33))
   for x in (7,w-12):d.rectangle((x,30,x+3,h-6),fill='#d1a287')
  save(im,name)
+def fridge(d,w,h):
+ d.rectangle((0,0,w-1,h-1),fill=ink);d.rectangle((2,2,w-3,h-3),fill='#b5b4aa');d.rectangle((3,3,w-4,9),fill='#ddd8bd');d.rectangle((3,12,w-4,h-4),fill='#d3c9b2');d.line((2,10,w-3,10),fill='#786e73');d.rectangle((w-6,5,w-5,8),fill='#73646c');d.rectangle((w-6,15,w-5,21),fill='#73646c');d.rectangle((5,15,9,20),fill='#c18d6a');d.point((6,16),fill='#e8cc96')
+obj('fridge',21,36,fridge)
+def stove(d,w,h):
+ d.rectangle((0,0,w-1,h-1),fill=ink);d.rectangle((2,2,w-3,10),fill='#aaa99e');d.rectangle((2,12,w-3,h-3),fill='#918b87');d.rectangle((4,14,w-5,h-5),fill='#514a59')
+ for x in (4,13):d.ellipse((x,3,x+4,7),fill='#4c4a55');d.point((x+1,4),fill='#957e79')
+ d.line((4,12,w-5,12),fill='#dbceb1');d.rectangle((6,17,w-7,h-8),fill='#6b7176')
+obj('stove',22,28,stove)
+def sink(d,w,h):
+ d.rectangle((0,0,w-1,h-1),fill=ink);d.rectangle((2,2,w-3,11),fill='#cbb68d');d.rectangle((2,12,w-3,h-3),fill='#9d785b');d.ellipse((4,3,w-5,9),fill='#747e7d');d.ellipse((6,4,w-7,8),fill='#aeb8a9');d.line((w//2,2,w//2,5),fill='#56646b');d.rectangle((4,14,w-5,h-5),outline='#6c5350')
+obj('sink',26,24,sink)
+def tv(d,w,h):
+ d.rectangle((1,12,w-2,h-1),fill=ink);d.rectangle((3,14,w-4,h-3),fill='#ad8058');d.rectangle((3,1,w-4,14),fill=ink);d.rectangle((5,3,w-6,11),fill='#526570');d.line((6,4,w-7,4),fill='#77938e');d.point((w-6,12),fill='#cc9975')
+obj('tv',32,25,tv)
+def boxes(d,w,h):
+ d.rectangle((0,1,w-1,h-1),fill=ink);d.rectangle((2,3,w-3,h-3),fill='#b38d65');d.rectangle((4,0,w-5,3),fill='#cfa879');d.line((w//2,4,w//2,h-3),fill='#87654f');d.rectangle((4,7,9,11),fill='#e4c799')
+obj('boxes',18,17,boxes)
+def slippers(d,w,h):
+ d.rectangle((0,2,6,9),fill='#51414d');d.rectangle((1,3,5,8),fill='#bf8e78');d.rectangle((9,1,15,8),fill='#51414d');d.rectangle((10,2,14,7),fill='#bf8e78');d.line((2,3,4,3),fill='#e8c1a0');d.line((11,2,13,2),fill='#e8c1a0')
+obj('slippers',16,10,slippers)
+def calendar(d,w,h):
+ d.rectangle((0,0,w-1,h-1),fill=ink);d.rectangle((1,2,w-2,4),fill='#b36367');d.rectangle((1,5,w-2,h-2),fill='#e4cca4')
+ for y in range(7,h-2,3):
+  for x in range(2,w-2,3):d.point((x,y),fill='#88736c')
+ d.point((5,10),fill='#b36367')
+obj('calendar',13,17,calendar)
+def cushion(d,w,h):
+ d.rounded_rectangle((0,0,w-1,h-1),radius=2,fill=ink);d.rounded_rectangle((1,1,w-2,h-2),radius=2,fill='#d0a469');d.line((2,2,w-3,2),fill='#efcb92')
+obj('cushion',13,11,cushion)

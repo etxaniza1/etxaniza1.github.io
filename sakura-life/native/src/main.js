@@ -1,4 +1,4 @@
-import{Avatar,initial,colors,normalize,compose,layers,W,H}from './avatar.js?v=1';import{World,mapNames,decor}from './world.js?v=1';
+import{Avatar,initial,colors,normalize,compose,layers,W,H}from './avatar.js?v=1';import{World,mapNames,decor}from './world.js?v=2';
 const $=id=>document.getElementById(id);let cfg={...initial},current,active=false,dialog=false,minute=450,cash=25,quest=false,dir=0,preview=null,joy={x:0,y:0,id:null},lastPortal=0,previous;
 try{cfg=normalize(JSON.parse(localStorage.getItem('sakura-native-avatar')||'{}'))}catch{}
 const locations={home:'Tu casa',street:'Barrio de los Olmos',cafe:'Panadería',school:'Instituto'};
@@ -21,7 +21,7 @@ const looks=[{}, {hairStyle:'1',hair:'#302d43',skin:'#a87252',jacket:'#ae514d',p
 class Room extends Phaser.Scene{
  constructor(){super('Room')}
  init(data){this.zone=data.zone||'home';this.entry=data.entry||'entry'}
- preload(){this.load.on('loaderror',()=>{$('error').hidden=false});for(let k of [...layers,'hair1','hair2'])if(!this.textures.exists(k))this.load.image(k,'assets/characters/'+k+'.png?v=1');for(let k of [...decor,'tiles'])if(!this.textures.exists(k))this.load.image(k,'assets/environment/'+k+'.png?v=1');for(let m of mapNames)if(!this.cache.tilemap.exists(m))this.load.tilemapTiledJSON(m,'maps/'+m+'.json?v=1')}
+ preload(){this.load.on('loaderror',()=>{$('error').hidden=false});for(let k of [...layers,'hair1','hair2'])if(!this.textures.exists(k))this.load.image(k,'assets/characters/'+k+'.png?v=1');for(let k of [...decor,'tiles'])if(!this.textures.exists(k))this.load.image(k,'assets/environment/'+k+'.png?v=1');for(let m of mapNames)if(!this.cache.tilemap.exists(m))this.load.tilemapTiledJSON(m,'maps/'+m+'.json?v=2')}
  create(){current=this;this.world=new World(this,this.zone);let sp=this.world.spawn(this.entry);this.avatar=new Avatar(this,sp.x,sp.y,cfg);this.npcs=this.world.people.map(n=>{let sp=this.world.safe(...n.points[0]);return{...n,a:new Avatar(this,sp.x,sp.y,{...initial,...looks[n.look%looks.length]}),next:1,sign:1}});
  this.cursors=this.input.keyboard.createCursorKeys();this.keys=this.input.keyboard.addKeys('W,A,S,D');this.input.keyboard.on('keydown-E',()=>this.interact());this.input.keyboard.on('keydown-ENTER',()=>{if(dialog)dismiss()});this.resize=()=>this.layout();this.scale.on('resize',this.resize);this.layout();this.cameras.main.startFollow(this.avatar.sprite,true,.15,.15,0,-12);this.cameras.main.centerOn(sp.x,sp.y-12);
  this.events.once('shutdown',()=>{this.scale.off('resize',this.resize);this.input.keyboard.removeAllListeners();this.avatar.destroy();this.npcs.forEach(n=>n.a.destroy())});lastPortal=performance.now();resetJoy();$('where').textContent=locations[this.zone];$('objective').textContent=quest?'Explora el barrio.':this.zone==='home'?'Sal de casa por la puerta.':this.zone==='school'?'Habla con la profesora.':'Ve al instituto.';

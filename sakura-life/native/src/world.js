@@ -1,6 +1,6 @@
 const props=o=>Object.fromEntries((o.properties||[]).map(p=>[p.name,p.value]));
 export const mapNames=['home','street','cafe','school'];
-export const decor=['bed','bookcase','desk','chair','wardrobe','rug','window','plant','tree','bench','lamp','flowers','door','counter','sofa','table','poster','home','bakery','school','porch','hedge','fence','car','bicycle','umbrella','vending','stone','display'];
+export const decor=['bed','bookcase','desk','chair','wardrobe','rug','window','plant','tree','bench','lamp','flowers','door','counter','sofa','table','poster','home','bakery','school','porch','hedge','fence','car','bicycle','umbrella','vending','stone','display','fridge','stove','sink','tv','boxes','slippers','calendar','cushion'];
 export class World{
  constructor(scene,name){let m=scene.make.tilemap({key:name});this.width=m.widthInPixels;this.height=m.heightInPixels;const layer=m.createLayer('Floor',m.addTilesetImage('tiles','tiles'),0,0);layer.setDepth(-10000);
  for(const o of m.getObjectLayer('Decor').objects){let p=props(o);scene.add.image(o.x,o.y,o.name).setOrigin(0).setDepth(p.depth)}

@@ -30,8 +30,11 @@ class Map:
   (root/'maps'/f'{self.name}.json').write_text(json.dumps(obj,separators=(',',':')))
 m=Map('home',28,18,['wood0','wood1','wood2']);m.borders()
 m.fill(14,3,1,6,'wall');m.block(224,48,16,96)
-for a,x,y,c in [('window',89,17,None),('window',320,17,None),('poster',151,22,None),('bed',40,65,(0,0,28,43)),('wardrobe',180,55,(0,0,29,41)),('bookcase',32,131,(0,0,25,41)),('desk',124,63,(0,0,34,26)),('chair',133,93,(3,0,11,16)),('plant',184,111,(4,13,12,10)),('rug',94,135,None),('sofa',277,61,(0,0,44,28)),('counter',341,56,(0,0,71,24)),('table',319,137,(3,4,22,17)),('chair',323,164,(3,0,11,16)),('rug',269,104,None),('plant',405,102,(4,13,12,10)),('door',214,241,None)]:
+for a,x,y,c in [('window',89,17,None),('window',320,17,None),('poster',151,22,None),('bed',40,65,(0,0,28,43)),('wardrobe',180,55,(0,0,29,41)),('bookcase',32,131,(0,0,25,41)),('desk',124,63,(0,0,34,26)),('chair',133,93,(3,0,11,16)),('plant',184,111,(4,13,12,10)),('rug',94,135,None),('sofa',277,61,(0,0,44,28)),('table',319,137,(3,4,22,17)),('chair',323,164,(3,0,11,16)),('rug',269,104,None),('plant',405,102,(4,13,12,10)),('door',214,241,None)]:
  m.prop(a,x,y,c,depth=-2 if a in ('rug','window','poster','door') else None)
+# More lived-in zones: kitchen flooring, appliances, wall notes, television and belongings.
+m.fill(21,3,6,5,'floorcream')
+for a,x,y,c in [('calendar',207,18,None),('boxes',43,190,(1,1,16,15)),('slippers',70,115,None),('fridge',411,51,(0,0,21,36)),('sink',360,56,(0,0,26,24)),('stove',385,56,(0,0,22,28)),('tv',278,176,(1,0,30,24)),('cushion',283,67,None),('plant',246,181,(4,13,12,10)),('rug',53,216,None),('poster',54,23,None)]:m.prop(a,x,y,c,depth=-2 if a in ('rug','calendar','slippers','poster') else None)
 m.action(65,118,'Cama','text',speech='Tu cama. Hoy empieza el primer día de clase.');m.action(195,106,'Armario','creator');m.action(141,109,'Escritorio','text',speech='Has preparado los libros y el horario de clase.');m.action(370,93,'Cocina','text',speech='Desayunas y preparas la mochila.');m.action(224,258,'Salir de casa','portal','street','home');m.start(145,185);m.start(224,222,'return');m.save()
 m=Map('street',48,28,['grass0','grass1','grass2'])
 m.fill(0,10,48,3,'pave0');m.fill(0,13,48,5,'road');m.fill(0,13,48,1,'curb');m.fill(0,15,48,1,'roadline');m.fill(0,18,48,2,'pave1');m.fill(23,13,2,5,'crosswalk')
