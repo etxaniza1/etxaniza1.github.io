@@ -1,0 +1,416 @@
+{
+  "identities": [
+    {
+      "name": "Vega",
+      "index": 0,
+      "female": true,
+      "school": true,
+      "skin": [
+        225,
+        164,
+        137
+      ],
+      "anchors": [
+        57,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Jade",
+      "index": 1,
+      "female": true,
+      "school": true,
+      "skin": [
+        166,
+        106,
+        77
+      ],
+      "anchors": [
+        60,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Coral",
+      "index": 2,
+      "female": true,
+      "school": true,
+      "skin": [
+        232,
+        168,
+        139
+      ],
+      "anchors": [
+        61,
+        56,
+        60
+      ]
+    },
+    {
+      "name": "Sora",
+      "index": 3,
+      "female": true,
+      "school": true,
+      "skin": [
+        226,
+        168,
+        142
+      ],
+      "anchors": [
+        59,
+        58,
+        58
+      ]
+    },
+    {
+      "name": "Ren",
+      "index": 4,
+      "female": false,
+      "school": true,
+      "skin": [
+        222,
+        167,
+        139
+      ],
+      "anchors": [
+        58,
+        56,
+        56
+      ]
+    },
+    {
+      "name": "Kaito",
+      "index": 5,
+      "female": false,
+      "school": true,
+      "skin": [
+        235,
+        184,
+        147
+      ],
+      "anchors": [
+        59,
+        57,
+        58
+      ]
+    },
+    {
+      "name": "Bruno",
+      "index": 6,
+      "female": false,
+      "school": true,
+      "skin": [
+        174,
+        115,
+        86
+      ],
+      "anchors": [
+        59,
+        57,
+        57
+      ]
+    },
+    {
+      "name": "Iker",
+      "index": 7,
+      "female": false,
+      "school": true,
+      "skin": [
+        232,
+        178,
+        151
+      ],
+      "anchors": [
+        54,
+        53,
+        54
+      ]
+    },
+    {
+      "name": "Ada",
+      "index": 8,
+      "female": true,
+      "school": true,
+      "skin": [
+        241,
+        193,
+        166
+      ],
+      "anchors": [
+        58,
+        58,
+        57
+      ]
+    },
+    {
+      "name": "Leire",
+      "index": 9,
+      "female": true,
+      "school": true,
+      "skin": [
+        177,
+        115,
+        91
+      ],
+      "anchors": [
+        59,
+        57,
+        56
+      ]
+    },
+    {
+      "name": "Hana",
+      "index": 10,
+      "female": true,
+      "school": true,
+      "skin": [
+        226,
+        169,
+        143
+      ],
+      "anchors": [
+        59,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Nami",
+      "index": 11,
+      "female": true,
+      "school": true,
+      "skin": [
+        233,
+        178,
+        153
+      ],
+      "anchors": [
+        59,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Darío",
+      "index": 12,
+      "female": false,
+      "school": true,
+      "skin": [
+        236,
+        173,
+        136
+      ],
+      "anchors": [
+        58,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Elian",
+      "index": 13,
+      "female": false,
+      "school": true,
+      "skin": [
+        143,
+        94,
+        69
+      ],
+      "anchors": [
+        55,
+        54,
+        55
+      ]
+    },
+    {
+      "name": "Tao",
+      "index": 14,
+      "female": false,
+      "school": true,
+      "skin": [
+        229,
+        175,
+        145
+      ],
+      "anchors": [
+        58,
+        56,
+        57
+      ]
+    },
+    {
+      "name": "Luan",
+      "index": 15,
+      "female": false,
+      "school": true,
+      "skin": [
+        212,
+        149,
+        123
+      ],
+      "anchors": [
+        58,
+        57,
+        58
+      ]
+    },
+    {
+      "name": "Celia",
+      "index": 16,
+      "female": true,
+      "school": true,
+      "skin": [
+        233,
+        179,
+        143
+      ],
+      "anchors": [
+        58,
+        56,
+        58
+      ]
+    },
+    {
+      "name": "Yuna",
+      "index": 17,
+      "female": true,
+      "school": true,
+      "skin": [
+        230,
+        173,
+        147
+      ],
+      "anchors": [
+        54,
+        54,
+        54
+      ]
+    },
+    {
+      "name": "Asha",
+      "index": 18,
+      "female": true,
+      "school": true,
+      "skin": [
+        158,
+        104,
+        75
+      ],
+      "anchors": [
+        58,
+        56,
+        58
+      ]
+    },
+    {
+      "name": "Mina",
+      "index": 19,
+      "female": true,
+      "school": true,
+      "skin": [
+        232,
+        177,
+        150
+      ],
+      "anchors": [
+        58,
+        56,
+        55
+      ]
+    },
+    {
+      "name": "Alba",
+      "index": 20,
+      "female": true,
+      "school": true,
+      "skin": [
+        240,
+        177,
+        148
+      ],
+      "anchors": [
+        61,
+        62,
+        64
+      ]
+    },
+    {
+      "name": "Iris",
+      "index": 21,
+      "female": true,
+      "school": true,
+      "skin": [
+        236,
+        170,
+        147
+      ],
+      "anchors": [
+        60,
+        59,
+        61
+      ]
+    },
+    {
+      "name": "Noa",
+      "index": 22,
+      "female": true,
+      "school": true,
+      "skin": [
+        241,
+        174,
+        149
+      ],
+      "anchors": [
+        60,
+        59,
+        59
+      ]
+    },
+    {
+      "name": "Nara",
+      "index": 23,
+      "female": true,
+      "school": true,
+      "skin": [
+        202,
+        145,
+        112
+      ],
+      "anchors": [
+        54,
+        60,
+        54
+      ]
+    },
+    {
+      "name": "Mara",
+      "index": 24,
+      "female": true,
+      "school": false,
+      "skin": [
+        193,
+        140,
+        110
+      ],
+      "anchors": [
+        56,
+        63,
+        56
+      ]
+    }
+  ],
+  "neck": [
+    [
+      54,
+      59,
+      54
+    ],
+    [
+      52,
+      61,
+      52
+    ]
+  ]
+}

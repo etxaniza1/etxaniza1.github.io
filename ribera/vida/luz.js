@@ -38,7 +38,7 @@ let start=[86,56];
 const RENDER_SCALE=2;
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){for(const key of ['nuevos','chicos','chicas','chicos2','chicas2'])this.load.image(key,'assets/detalle/'+key+'.png?v=125');this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes0','uniformes1','uniformes2','uniformes3','uniformes4','uniformes5','uniformes6','familia','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138')}
+ preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this)}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -347,16 +347,9 @@ class Noche extends Phaser.Scene{
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
-  for(const name in elenco)this.cast[name]=persona(name,this.textures.get(elenco[name].sheet).getSourceImage());
-  for(const [i,name] of ['Alba','Iris','Noa'].entries()){
-   const sprite=document.createElement('canvas');sprite.width=1728;sprite.height=480;
-   sprite.getContext('2d').drawImage(this.people,0,480*i,1728,480,0,0,1728,480);this.cast[name]=sprite
-  }
-  this.schoolCast={};
+  const wardrobes=ModularNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.schoolCast;
   const crop=(key,i)=>{const a=document.createElement('canvas');a.width=1728;a.height=480;a.getContext('2d').drawImage(this.textures.get(key).getSourceImage(),0,i*480,1728,480,0,0,1728,480);return a};
-  const students=[...Object.keys(elenco),'Alba','Iris','Noa','Zen','Nara'];
-  students.forEach((name,i)=>this.schoolCast[name]=crop('uniformes'+Math.floor(i/4),i%4));
-  this.cast.Mara=crop('familia',0);this.cast.Nara=crop('familia',1);this.civilZen=crop('zen-civil',0);
+  this.schoolCast.Zen=crop('uniformes5',3);this.civilZen=crop('zen-civil',0);
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
