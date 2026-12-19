@@ -202,4 +202,7 @@ def main():
   fam.alpha_composite(pose_atlas([align_height(template(k,v),112 if k==2 else 134) for v in range(3)]),(0,i*480))
  fam.save(ROOT/'familia.png',optimize=True)
  pose_atlas([zen_civil(v) for v in range(3)]).save(ROOT/'zen-civil.png',optimize=True)
-if __name__=='__main__':main()
+if __name__=='__main__':
+ main()
+ from perfiles import main as rebuild_profiles
+ rebuild_profiles()
