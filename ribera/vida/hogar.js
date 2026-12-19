@@ -170,6 +170,9 @@ function amueblar(s,add,who){
 function interact(s,a){
  if(objetivos[record.stage]?.[0]===s.zone&&objetivos[record.stage][1]===a.k)return false;
  const z=s.zone,k=a.k;
+ if(k==='closet'&&z==='zen'){
+  s.talk('Armario de Zen','Tu uniforme está preparado. La ropa de calle vuelve al terminar las clases.',[['Preparar uniforme',()=>{record.preparedDay=record.day;if(record.intro===2)record.intro=3;save();s.say(objetivoInicio()?.[2]||'Uniforme preparado')}],['Cerrar',()=>{}]]);return true
+ }
  if(a.to){s.via(a.to);return true}
  const dest={mika:'mika',biblioteca:'biblioteca',club:'club',cafe:a.house?.sign==='HORNO'?'horno':a.house?.sign==='LUMEN'?'arcade':'cafe',faro:'farol'}[k];
  if(dest){
@@ -177,7 +180,7 @@ function interact(s,a){
   record.returnTo={zone:z,x:a.x,y:a.y+12,dest};s.via(dest);return true
  }
  if(k==='bedzen'){
-  s.talk('Descansar','¿Dormir hasta mañana? Recuperarás toda la energía.',[['Ahora no',()=>{}],['Dormir',()=>{nuevoDia();s.cameras.main.fadeIn(800,18,24,46);s.say('Buenos días, Zen · Día '+record.day)}]]);return true
+  s.talk('Descansar','¿Dormir hasta mañana? Recuperarás toda la energía.',[['Ahora no',()=>{}],['Dormir',()=>{nuevoDia();s.syncRoutines(true);s.cameras.main.fadeIn(800,18,24,46);s.say('Buenos días, Zen · Día '+record.day)}]]);return true
  }
  if(['fridge','bath','bakery','table'].includes(k)||a.label==='Lavarse'){
   record.energy=Math.min(100,record.energy+15);record.time=Math.min(1439,record.time+15);save();s.say((k==='bath'||a.label==='Lavarse'?'Te has refrescado':'Has comido algo')+' · Energía '+record.energy);return true

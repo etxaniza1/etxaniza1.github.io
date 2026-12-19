@@ -19,9 +19,9 @@ function decor(c,r,rand){
  for(let y=-218;y<20;y+=13){r(1420,y,150,13,'#311f37');r(1421,y,148,11,rand(2)?'#945451':'#ab6551');r(1421,y,148,1,'#e28e66');for(let x of [1427,1560])r(x,y+5,3,2,'#352844')}
  for(let y=-195;y<=30;y+=24)for(let x=645;x<1295;x+=22)if(Math.abs(y+26)<23||Math.abs(x-795)<24||Math.abs(y+130)<22)r(x,y,21,23,'#615068')
 }
-const record={arcade:0,day:1,time:432,energy:85,links:{},chat:{},seen:{},stage:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa'};
+const record={arcade:0,day:1,time:420,energy:85,links:{},chat:{},seen:{},stage:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'zen',intro:0,preparedDay:0,attendanceDay:0};
 const cacheKey='riberaVida1';
-try{Object.assign(record,JSON.parse(localStorage.getItem(cacheKey)||localStorage.getItem('riberaOrigen1')))}catch{}
+try{const old=JSON.parse(localStorage.getItem(cacheKey)||localStorage.getItem('riberaOrigen1'));if(old){Object.assign(record,old);if(old.intro==null&&old.started)record.intro=4}}catch{}
 // Restaurar nombres y conservar conversaciones de revisiones anteriores.
 if(!record.roster92){
  for(let map of ['links','chat'])for(let [old,n] of [['Nora','Alba'],['Lía','Iris'],['Mika','Noa'],['Iris','Sora']].reverse()){
@@ -50,7 +50,7 @@ const relatos=[
  ['Mensaje de mamá','Zen, he salido temprano. Nara ha dejado una cinta en el bolsillo de su peluche. Escúchala antes de ir a clase.'],
  ['Nota de Nara','A las 7:12 alguien ha dicho nuestros nombres. He grabado el final. Busca el horario de la radio en tu pupitre.'],
  ['Horario de 2º B','La emisión empieza a las ocho. A las siete la cabina estaba cerrada. ¿De dónde venía la señal?'],
- ['Radio escolar','La fecha de esta grabación es de hace quince años. Vega guarda las fotos del puerto de aquel año. Está junto al cine.'],
+ ['Radio escolar','La fecha de esta grabación es de hace quince años. Vega guarda las fotos del puerto de aquel año. Búscala en Contactos para saber dónde está.'],
  ['Vega','En el reverso de esta foto pone «tercer escalón, cara al mar». Es el viejo faro de la playa. Toma mi linterna.'],
  ['Zen · Bajo el escalón','Una caja de lata. Dentro hay una foto de mamá con una antena y otra cinta con la letra de Nara. ¿Cómo puede ser?'],
  ['Zen','Es la misma letra. ¿Le cuento a mamá que Nara también ha oído la señal?'],

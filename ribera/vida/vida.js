@@ -29,9 +29,11 @@ const contacts={
  Celia:['Teatro','instituto','Me toca diseñar la escenografía de la obra de fin de curso.','Ya tenemos el guion. Esta tarde vamos a dibujar los decorados.'],
  Yuna:['Repostería','horno','Estoy apuntando ideas para los dulces de la feria escolar. ¿Cuál llevarías tú?','Los bollos de canela han quedado genial. Tengo la receta en mi cuaderno.'],
  Asha:['Medio ambiente','playa','Estoy preparando una exposición de conchas y fotos del litoral. Las conchas se quedan aquí, en la playa.','El sábado el grupo de ciencias organizará una limpieza del paseo marítimo.'],
+ Mara:['Madre de Zen','cocina','Ven a desayunar, Zen.','Nos vemos en casa esta tarde.'],
+ Nara:['Hermana de Zen','casa','¿Has visto mi libreta de dibujos?','Te enseño lo que he hecho cuando vuelvas.'],
  Mina:['Animación','cine','Me encantan los cortometrajes animados. Estoy haciendo mi propio storyboard.','Cuando termine los dibujos, los montaré con música para mostrarlos en el club.']
 };
-const fresh=()=>({stage:0,arcade:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa',day:1,energy:85,links:{},chat:{},seen:{},time:432});
+const fresh=()=>({stage:0,arcade:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'zen',day:1,energy:85,links:{},chat:{},seen:{},time:420,intro:0,preparedDay:0,attendanceDay:0});
 function bond(n,how){
  const id=n+how;if(record.seen[id]===record.day)return false;
  record.seen[id]=record.day;record.links[n]=Math.min(10,(record.links[n]||0)+1);save();return true
@@ -58,7 +60,7 @@ function titleArt(g){
   for(let i=0;i<480;i+=2)r(i,224+Math.sin(i*.023)*7,2,56,'#131d35')
  })
 }
-function nuevoDia(){record.day++;record.time=432;record.energy=100;save()}
+function nuevoDia(){record.day++;record.time=420;record.energy=100;record.preparedDay=0;save()}
 class Interface{
  constructor(g){
   this.g=g;this.o=el('overlay');this.cover=titleArt(g);
@@ -77,7 +79,7 @@ class Interface{
  }
  menu(first=false){
   this.show('<div class="cover"></div><div class="hero"><div><h1>RIBERA</h1><div class="eyebrow">Entre mareas</div></div><p>Día '+record.day+'　·　'+zonasTitulo[this.g.zone]+'</p><div class="row"><button id="play" class="primary">'+icon('go')+(first&&!record.started?'Empezar':'Continuar')+'</button><button id="options">Opciones</button></div><small class="tapHint">Doble toque para pantalla completa</small></div><button id="expand" class="corner" aria-label="Pantalla completa">'+icon('full')+'</button>');
-  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();ambiente(this.g);if(first)this.g.say(record.stage?'Diario · Sigue tu historia':'Escucha el receptor · Toca para moverte')};
+  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();ambiente(this.g);if(first)this.g.say(objetivoInicio()?.[2]||objetivos[record.stage]?.[2]||'Explora Ribera')};
   el('expand').onclick=()=>el('full').click();
   el('options').onclick=()=>this.options()
  }
@@ -99,19 +101,26 @@ class Interface{
   for(let [label,z,x,y] of saltos[id]){let b=document.createElement('button');b.textContent=label;b.setAttribute('aria-label',label);b.onclick=()=>{this.close();g.via(z,x,y)};local.append(b)}
  }
  journal(){
-  let target=objetivos[record.stage];this.panel('La señal de las 7:12','<div class="stack"><p class="bubble">'+(target?target[2]:'Capítulo terminado · La luz del muelle')+'</p><p>Día '+record.day+'　·　Energía '+record.energy+' / 100　·　Mochila   '+(record.lunch||'Vacía')+'</p><p class="muted">Conchas '+record.shells.length+'/3　·　Canastas '+record.baskets+'　·　Goles '+record.goles+'　·　Saques '+record.voley+'　·　Carpas '+record.carp+'　·　Arcade '+record.arcade+'</p><div class="row">'+(target?'<button id="route" class="primary">Ir al objetivo</button>':'')+'<button id="travel">Mapa</button></div></div>','DIARIO　 /　 CAPÍTULO 01');
-  if(target)el('route').onclick=()=>{this.close();let [z,id]=target,g=this.g;g.via(z);let a=g.actions.find(a=>a.label===id||a.k===id||id==='receptor'&&a.k==='radio');if(a)g.walk(a.x,a.y,a)};
-  el('travel').onclick=()=>this.world()
+  let target=objetivoInicio()||objetivos[record.stage];this.panel('Diario de Zen','<div class="stack"><p class="bubble">'+(target?target[2]:'Capítulo terminado · La luz del muelle')+'</p><p>Día '+record.day+'　·　Energía '+record.energy+' / 100　·　Mochila   '+(record.lunch||'Vacía')+'</p><p class="muted">Conchas '+record.shells.length+'/3　·　Canastas '+record.baskets+'　·　Goles '+record.goles+'　·　Saques '+record.voley+'　·　Carpas '+record.carp+'　·　Arcade '+record.arcade+'</p><div class="row">'+(target?'<button id="route" class="primary">Ir al objetivo</button>':'')+'<button id="travel">Mapa</button><button id="wait">Esperar</button></div></div>','DIARIO　 /　 CAPÍTULO 01');
+  if(target)el('route').onclick=()=>{this.close();let [z,id]=target,g=this.g;if(contacts[id]){z=g.routines[id]?.zone;if(!z){g.say(id+' está en casa. Espera al siguiente horario.');return}}g.via(z);let a=g.actions.find(a=>a.label===id||a.k===id||id==='receptor'&&a.k==='radio');if(a)g.walk(a.x,a.y,a)};
+  el('travel').onclick=()=>this.world();el('wait').onclick=()=>this.waitMenu()
+ }
+ waitMenu(){
+  const next=siguienteHorario(),opts=[[Math.min(1439,record.time+15),'15 minutos'],[Math.min(1439,record.time+60),'Una hora']];
+  if(next)opts.push([next,'Hasta '+hora(next)]);
+  this.panel('Esperar','<p>Hora actual · '+hora()+'</p><div class="grid">'+opts.map(([t,l],i)=>'<button data-wait="'+i+'">'+l+'</button>').join('')+'</div>','RUTINA DIARIA',()=>this.journal());
+  this.o.querySelectorAll('[data-wait]').forEach(b=>b.onclick=()=>{this.close();this.g.advanceTo(opts[Number(b.dataset.wait)][0]);});
  }
  face(n,big=false){
   let a=document.createElement('canvas');a.width=64;a.height=66;a.className='face'+(big?' big':'');
-  a.getContext('2d').drawImage(this.g.cast[n],16,10,64,66,0,0,64,66);return a
+  a.getContext('2d').drawImage((this.g.routines[n]?.uniform?this.g.schoolCast[n]:this.g.cast[n])||this.g.cast[n],16,10,64,66,0,0,64,66);return a
  }
  hearts(n){let a=record.links[n]||0;return '<span class="hearts">'+'♥'.repeat(Math.floor(a/2))+'♡'.repeat(5-Math.floor(a/2))+'</span> <small>'+a+'/10</small>'}
  mobile(n=this.last||'Alba',page='profile',notice=''){
-  this.last=n;let [role,zone,talk,reply]=contacts[n],log=record.chat[n]||[],scroll=el('list')?.scrollTop||0;
+  this.last=n;let [role,zone,talk,reply]=contacts[n],state=this.g.routines[n],log=record.chat[n]||[],scroll=el('list')?.scrollTop||0;
+  zone=state?.zone;const location=zone?zonasTitulo[zone]:'En casa';talk=textoRutina(n,state||{});
   let html='<div class="book"><div class="list" id="list"></div><div class="stack" style="align-content:start"><div class="row" id="bio"><div><h3>'+n+' · '+role+'</h3>'+this.hearts(n)+'</div></div>';
-  if(page==='profile')html+='<p class="muted">'+zonasTitulo[zone]+'　·　Cada dos puntos ganas un corazón.</p><div class="grid"><button id="ring" class="mint">'+icon('call')+'Llamar</button><button id="chat">'+icon('chat')+'Mensajes</button><button id="visit">'+icon('zoom')+'Visitar</button></div><small>Gana un punto al día por llamar, escribir y hablar en persona.</small>';
+  if(page==='profile')html+='<p class="muted">'+location+'　·　'+(state?.activity||'Tiempo libre')+'<br>Cada dos puntos ganas un corazón.</p><div class="grid"><button id="ring" class="mint">'+icon('call')+'Llamar</button><button id="chat">'+icon('chat')+'Mensajes</button><button id="visit">'+icon('zoom')+'Visitar</button></div><small>Gana un punto al día por llamar, escribir y hablar en persona.</small>';
   if(page==='call')html+='<p class="eyebrow">Llamada · Conversación por texto</p><p class="bubble">'+talk+'</p><small>'+notice+'</small><div class="row"><button id="reply">¿Qué planes tienes?</button><button id="hang">Colgar</button></div>';
   if(page==='chat')html+='<div class="feed" id="feed">'+(log.length?log.map(([a,b])=>'<p class="bubble mine">'+a+'</p><p class="bubble">'+b+'</p>').join(''):'Elige un mensaje para empezar.')+'</div><small>'+notice+'</small><div class="row"><button id="hi">¿Qué tal?</button><button id="where">¿Dónde estás?</button><button id="hang">Volver</button></div>';
   this.panel('Contactos',''+html+'</div></div>','MÓVIL　 /　 '+Object.keys(contacts).length+' PERSONAS');
@@ -123,13 +132,13 @@ class Interface{
   const gain=k=>bond(n,k)?'+1 de afinidad':'Ya habéis conectado hoy.';
   if(page==='profile'){
    el('ring').onclick=()=>this.mobile(n,'call',gain('call'));el('chat').onclick=()=>this.mobile(n,'chat');
-   el('visit').onclick=()=>{this.close();let g=this.g;g.via(zone);let a=g.actions.find(a=>a.label===n);if(a)g.walk(a.x,a.y,a)}
+   el('visit').disabled=!zone;el('visit').onclick=()=>{if(!zone)return;this.close();let g=this.g;g.via(zone);let a=g.actions.find(a=>a.label===n);if(a)g.walk(a.x,a.y,a)}
   }else{
    el('hang').onclick=()=>this.mobile(n);
    if(page==='call')el('reply').onclick=()=>{this.o.querySelector('.bubble').textContent=reply;el('reply').hidden=true};
    else{
     el('feed').scrollTop=el('feed').scrollHeight;
-    for(let id of ['hi','where'])el(id).onclick=()=>{log.push([el(id).textContent,id==='hi'?reply:'Estoy en '+zonasTitulo[zone]+'.']);record.chat[n]=log.slice(-12);let note=gain('chat');save();this.mobile(n,'chat',note)}
+    for(let id of ['hi','where'])el(id).onclick=()=>{log.push([el(id).textContent,id==='hi'?reply:'Estoy en '+location+'.']);record.chat[n]=log.slice(-12);let note=gain('chat');save();this.mobile(n,'chat',note)}
    }
   }
  }
