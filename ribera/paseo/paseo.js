@@ -217,4 +217,4 @@ class Barrio extends Phaser.Scene{
   this.mark.visible=!!a&&!this.seat;if(a)this.mark.setPosition(a.u,a.pin+Math.sin(t*.004)*3)
  }
 }
-new Phaser.Game({type:Phaser.CANVAS,parent:'scene',width:768,height:432,pixelArt:true,roundPixels:true,backgroundColor:'#221b2a',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:Barrio})
+if(!document.querySelector("base"))new Phaser.Game({type:Phaser.CANVAS,parent:'scene',width:768,height:432,pixelArt:true,roundPixels:true,backgroundColor:'#221b2a',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:Barrio})

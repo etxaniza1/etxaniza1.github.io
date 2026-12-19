@@ -1,5 +1,5 @@
 'use strict';
-const volver=location.search==='?desde=paseo'?'../paseo/#instituto':'../';if(volver!=='../')document.querySelector('header a').href=volver;
+const volver=location.search==='?desde=luz'?'../luz/#instituto':location.search==='?desde=paseo'?'../paseo/#instituto':'../';if(volver!=='../')document.querySelector('header a').href=volver;
 const el=id=>document.getElementById(id);
 let stick=[0,0],finger=null;
 function release(){stick=[0,0];finger=null;el('dot').style.transform=''}
