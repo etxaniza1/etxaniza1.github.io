@@ -71,10 +71,7 @@ function solar(z){
  let seed=217;const rnd=n=>Math.floor((seed=seed*16807%2147483647)/2147483647*n);
  const r=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)};
  if(z==='playa'){
-  r(-2560,-544,5120,832,'#e79c72');
-  for(let i=0;i<4700;i++)r(rnd(3900)-1950,rnd(800)-540,3+rnd(13),2,rnd(2)?'#ffd38f88':'#ba636050');
-  for(let i=-1700;i<1700;i+=16){let y=-383+Math.round(20*Math.sin(i/110));r(i,-544,16,y+544,'#327387');r(i,y,16,17,'#62b6ae');r(i,y+17,16,4,'#ffe9b9')}
-  for(let x=-1440;x<=1440;x+=16){r(x,96,15,91,'#90534c');r(x,98,2,86,'#fac285');r(x,103,2,2,'#432b42')}
+  sand(r,rnd);
  }else{
   r(-2560,-544,5120,832,z==='afueras'?'#635860':'#48856c');
   for(let i=0;i<9500;i++)r(rnd(4420)-2210,rnd(832)-544,rnd(13)+2,2,rnd(2)?'#e5dc7533':'#24375a30');

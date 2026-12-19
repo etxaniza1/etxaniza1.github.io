@@ -196,7 +196,7 @@ function school(wall){
  }
  if(!wall){
   box(323,38,190,92,'#934634');box(327,42,182,84,'#194249');rect(331,46,174,76,'#28605d');
-  text(419,63,'CLUB DE RADIO',white,15);text(420,88,'7 : 12   FM  71.2',cyan,11);
+  text(419,63,'AULA  2º B',white,15);text(420,88,'ÁLGEBRA   x + 3 = 7',cyan,11);
   for(let i=0;i<3;i++){dot(361+i*57,107,6,'#ffd887');dot(361+i*57,107,4,'#205051')}
   rect(321,129,196,5,'#fba865');rect(470,126,17,3,white);
   dot(416,19,17,ink);dot(416,19,14,white);rect(415,9,2,11,ink);rect(406,18,10,2,ink)

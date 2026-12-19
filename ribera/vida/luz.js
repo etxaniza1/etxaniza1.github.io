@@ -83,6 +83,10 @@ class Noche extends Phaser.Scene{
     if(this.seat||this.challenge){this.use();return}
     const q=this.hits.slice().reverse().find(a=>p.x>=a.x&&p.x<=a.r&&p.y>=a.y&&p.y<=a.b);
     if(q)return this.walk(q.to.x,q.to.y,q.to);
+    if(this.inside){
+     const y=sat((p.y-184)/.55-194,-180,185);
+     return this.walk(this.eye()+(p.x-384)/this.span(y),y)
+    }
     const k=(p.y-152)/164;
     if(k>.25)this.walk(this.player.x+(p.x-384)/k,this.cam+460*(1-1/k))
   });
@@ -195,7 +199,10 @@ class Noche extends Phaser.Scene{
   if(this.placeName!==place){this.placeName=place;el('task').textContent=place}
   this.draw()
  }
+ eye(){return sat(this.player.x*.73,-258,258)}
+ span(y){return .84+(y+194)*.00094}
  project(x,y){
+  if(this.inside)return [Math.round(384+(x-this.eye())*this.span(y)),Math.round(184+.55*(y+194)),1.24+(y+194)*.00065];
   let k=460/Math.max(54,460+this.cam-y);
   return [Math.round(384+(x-this.player.x)*k),Math.round(152+164*k),k]
  }
@@ -238,6 +245,7 @@ class Noche extends Phaser.Scene{
   }
  }
  person(a,x,y,k){
+  if(a.skin)k*=elenco[a.label][2]/72;
   const c=this.c,hero=a===this.player,id=hero?3:a.skin?0:Number(a.k[3]),dir=hero?this.turn:a.walk?1:0;
   let frame=a.walk?6+Math.floor(a.distance/11)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   c.save();c.translate(x,y);if(hero&&this.flip||a.walk&&a.sign<0)c.scale(-1,1);
@@ -255,9 +263,18 @@ class Noche extends Phaser.Scene{
   if(x< -120||x>888||y>660)return;
   if(a===this.player||a.k.startsWith('npc'))this.person(a,x,y,k);
   else{
-   let w=Math.round(96*k),h=Math.round(118*k);
+   const scale=this.inside?({locker:.69,desk:.75,chair:.71,table:.76,plant:.85,fridge:.76,closet:.78,books:.78,shelf:.76,game:.77,stand:.76,pc:.83}[a.k]||.87):1;
+   let w=Math.round(96*k*scale),h=Math.round(118*k*scale);
    c.fillStyle='#090c2077';c.fillRect(x-13*k,y-2,33*k,4);
    let art=a.k==='stand'&&a.x!==-1330?(a.x===-1460?'tea':'soup'):a.k==='light'&&a.bright?'lit':a.k==='locker'&&a.open?'lockerOpen':a.k;
+   if(this.zone==='playa'){
+    if(art==='bench')art='tumbona';
+    let im=this.props[art];
+    w=Math.round(im.width*k);h=Math.round(im.height*k);
+    if(art.startsWith('sol')||art.startsWith('palma')){
+     c.fillStyle='#8c40575c';c.beginPath();c.ellipse(x-19*k,y,52*k,9*k,0,0,7);c.fill()
+    }
+   }
    c.drawImage(this.props[art],x-(w>>1),y-h,w,h);
    if(a.k==='fuente'&&!a.dry){
     this.halo(x,y-27*k,52*k,'#24caff',.36);
@@ -275,18 +292,20 @@ class Noche extends Phaser.Scene{
   if(!record.hideNames&&a.skin&&Math.abs(a.x-this.player.x)<160&&Math.abs(a.y-this.player.y)<120){
    c.font='bold 12px monospace';c.textAlign='center';c.fillStyle='#0a1234ce';c.fillRect(x-23,y-Math.round(70*k)-12,46,16);c.fillStyle='#fff4c4';c.fillText(a.label,x,y-Math.round(70*k))
   }
-  if(a.label){const w=a.skin?19:42;this.hits.push({x:x-w*k,r:x+w*k,y:y-k*(a.k==='bench'?48:102),b:y+4,to:a})}
+  if(a.label){const w=a.skin?19:42;this.hits.push({x:x-w*k,r:x+w*k,y:y-k*(a.skin?64:['chair','desk','table','bench','couch'].includes(a.k)?38:75),b:y+4,to:a})}
  }
  draw(){
   const c=this.c,h=this.player,t=this.t;this.hits=[];
   if(this.views[this.zone])c.drawImage(this.views[this.zone],Math.round(-320-h.x*.09),0);else{c.drawImage(this.sky,Math.round(-320-h.x*.09),0);
   c.drawImage(this.far,Math.round(-615-h.x*.21),-3)}
+  if(!this.inside){
   const y0=this.project(0,-540)[1];
   for(let y=y0;y<432;y++){
    let k=(y-152)/164,z=Math.floor(this.cam+460*(1-1/k));
    const width=this.surface.width,from=Math.round(h.x+width/2-384/k),span=Math.ceil(768/k);
    if(from<0||from+span>width){c.fillStyle=this.inside?'#623d45':'#343752';c.fillRect(0,y,768,1)}
    c.drawImage(this.surface,from,sat(z+544,0,831),span,1,0,y,768,1)
+  }
   }
   for(const a of this.things)if(a.k==='lamp'&&!a.off){
    let [x,y,k]=this.project(a.x,a.y);
@@ -300,7 +319,7 @@ class Noche extends Phaser.Scene{
   this.backdrop();if(this.zone==='centro')this.atmosphere();if(this.zone==="playa")this.tide();
   const queue=this.things.concat(blocks.map(house=>({y:house.y,house})),h);
   queue.sort((a,b)=>a.y-b.y||(a.house&&b.house?Math.abs(b.house.x+b.house.w/2-h.x)-Math.abs(a.house.x+a.house.w/2-h.x):Number(!!b.house)-Number(!!a.house)));
-  for(let a of queue){c.save();if(['tree','sakura','lamp','stand','hoop','light','locker','desk'].includes(a.k)&&a.y>h.y&&Math.abs(a.x-h.x)<35)c.globalAlpha=.3;this.item(a);c.restore()}
+  for(let a of queue){c.save();if(['palma0','palma1','sol0','sol1','tree','sakura','lamp','stand','hoop','light','locker','desk'].includes(a.k)&&a.y>h.y&&Math.abs(a.x-h.x)<35)c.globalAlpha=.3;this.item(a);c.restore()}
   if(this.zone==='centro'&&!record.dry)for(let i=0;i<88;i++){let x=Math.floor((i*401-t*.027+7680000)%768),y=Math.floor((t*.24+i*127)%432);c.fillStyle='#b9daff3c';c.fillRect(x,y,1,4+i%4)}
   this.shot();if(this.challenge)this.meter();
 
@@ -315,16 +334,17 @@ class Noche extends Phaser.Scene{
   const things=[],actions=[];
   const put=(x,y,k,label)=>{let a={x,y,k,label};things.push(a);if(label)actions.push(a)};
   for(let x of [-340,340])put(x,-154,'locker','Taquilla');
-  for(let x of [-187,0,187])for(let y of [-44,94]){put(x,y,'desk','Estudiar');put(x,y+47,'chair','Sentarse')}
-  put(-88,-171,'pot');put(88,-171,'pot');
+  for(let x of [-168,0,168])for(let y of [-66,86]){put(x,y,'desk','Estudiar');put(x,y+49,'chair','Sentarse')}
+  put(-120,-171,'pot');put(120,-171,'pot');
   actions.push({x:-258,y:-162,k:'legacy',label:'Radio'},{x:258,y:-162,k:'exit',label:'Salir'});
   this.wall=Tinta.school(false);this.panel=Tinta.school(true);
   return {surface,things,actions}
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
-  for(const name in elenco)this.cast[name]=persona(name);
+  for(const name in elenco)this.cast[name]=persona(name,this.people);
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
+  coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
   const aula=this.buildSchool();aula.blocks=[];aula.wall=this.wall;aula.panel=this.panel;this.worlds.aula=aula;
   for(let z of ['radio','cine','vestibulo','comedor','gym']){
@@ -362,8 +382,8 @@ class Noche extends Phaser.Scene{
   for(let x of [-1430,-602,-372,391,623,1381])add('instituto',x,48,'bench','Sentarse');
   for(let x of [-1170,1140])add('instituto',x,-309,x<0?'hoop':'goal',x<0?'Lanzar':'Penalti');
   add('instituto',-487,-93,'fuente','Fuente');add('instituto',485,-100,'stand','Merienda');
-  for(let x of [-1180,-927,-801,-324,-220,294,463,749,1165])add('playa',x,-185,'palm');
-  for(let x of [-871,-158,410,696]){add('playa',x,-39,'parasol');add('playa',x+34,8,'bench','Sentarse')}
+  for(let [x,y,j] of [[-957,-103,1],[-853,-165,0],[-350,-80,1],[336,-130,0],[780,-103,1],[1142,-126,0]])add('playa',x,y,'palma'+j);
+  for(let x of [-790,-198,676]){add('playa',x,-48,x===-198?'sol0':'sol1');add('playa',x+21,-6,'bench','Sentarse')}
   add('playa',-620,-103,'net','Sacar');add('playa',552,-262,'rod','Pescar');
   for(let x of [-395,74,845])add('playa',x,-214,'shell','Recoger',{found:record.shells.includes(x)});
   for(let x of [-725,-612,-515,-398,-294,-157,136,260,404,584,723])add('parque',x,-400+x%29,'tree');
@@ -430,23 +450,33 @@ class Noche extends Phaser.Scene{
  backdrop(){
   const c=this.c;
   if(this.inside){
-   const [x,y,k]=this.project(-417,-194),end=this.project(417,-194)[0],h=Math.ceil(k*255);
-   c.fillStyle='#422337';c.fillRect(0,0,768,y);
-   for(let j=0;j<y-h+59*k;j+=15){c.fillStyle='#572b37';c.fillRect(0,j,768,13)}
+   const [x,y,k]=this.project(-417,-194),end=this.project(417,-194)[0],h=153;
+   c.fillStyle='#191626';c.fillRect(0,0,768,432);
    c.drawImage(this.wall,x,y-h,end-x,h);
+   for(let j=y;j<432;j++){
+    const z=(j-y)/.55-194,v=this.span(z),l=Math.round(384+(-417-this.eye())*v),right=Math.round(384+(417-this.eye())*v);
+    c.drawImage(this.surface,this.surface.width/2-417,544+Math.floor(z),834,1,l,j,right-l,1);
+    if(j<y+24){c.fillStyle='rgba(36,15,37,'+(y+24-j)/62+')';c.fillRect(l,j,right-l,1)}
+   }
    for(let edge of [-417,417]){
     const left=edge<0,u=left?x:end;
     for(let i=left?0:u;i<(left?u:768);i++){
-     let s=(i-384)/(edge-this.player.x),b=Math.round(152+s*164),v=Math.ceil(s*255);
-     const z=sat(Math.floor(194+this.cam+460*(1-1/s)),0,397);
-     c.drawImage(this.panel,z,0,1,255,i,b-v,1,v)
+     let depth=((i-384)/(edge-this.eye())-.84)/.00094;
+     let bottom=Math.round(184+depth*.55),v=Math.ceil(h+depth*.085);
+     c.drawImage(this.panel,sat(Math.floor(depth),0,397),0,1,255,i,bottom-v,1,v)
     }
+   }
+   c.fillStyle='#37253c';c.fillRect(x,50,end-x,6);
+   c.fillStyle='#ffcb85';c.fillRect(x,55,end-x,1);
+   for(let j=0;j<20;j++){
+    let a=(this.t*.006+71*j)%750,b=80+(Math.sin(this.t*.0009+j)*17+j*31+20)%125;
+    c.fillStyle='#fff4c35c';c.fillRect(Math.floor(a),Math.floor(b),2,2)
    }
    if(interiores[this.zone]&&!interiores[this.zone][4].length){
     const [ex,ey]=this.project(0,172);c.fillStyle='#552438';c.fillRect(ex-63,ey-18,126,29);c.fillStyle='#ffd49a';c.font='bold 14px monospace';c.textAlign='center';c.fillText('SALIR',ex,ey+1)
    }
    for(let to of this.actions.filter(a=>a.k==='legacy'||a.k==='clase'||a.k==='exit'||a.k==='door')){
-    let [u,b]=this.project(to.x,to.y===172?172:-194);this.hits.push({x:u-36*k,r:u+36*k,y:b-(to.y===172?25:190*k),b:b+9,to})
+    let [u,b]=this.project(to.x,to.y===172?172:-194);this.hits.push({x:u-36*k,r:u+36*k,y:b-(to.y===172?25:113),b:b+9,to})
    }
   }else{
    if(this.zone==='centro'&&this.player.x>900)for(let j=0;j<110;j++){
@@ -531,13 +561,17 @@ class Noche extends Phaser.Scene{
  }
  tide(){
   const c=this.c;
-  for(let i=0;i<65;i++){const [x,y,k]=this.project(i*50-1600,-368+Math.sin(i*.65+this.t*.002)*10);c.fillStyle='#ffedcdad';c.fillRect(x,y,Math.ceil(k*37),2)}
+  for(let j=0;j<3;j++)for(let u=-920;u<=920;u+=6){
+   let a=this.player.x+u,phase=this.t*.0014+a*.02+j*.8;
+   let [x,y,k]=this.project(a,shore(a)+18*Math.sin(phase)-41*j);
+   c.fillStyle=j?'#dafff799':'#fff3ce';c.fillRect(x,y,Math.ceil(k*6),j?1:2)
+  }
   for(let i=0;i<7;i++){let x=Math.round((i*99+this.t*.029)%840)-34,y=Math.round(78+19*Math.sin(i+this.t*.0013));c.fillStyle='#442957';for(let j=-7;j<=7;j++)c.fillRect(x+j,y-Math.round(Math.abs(j)*(.25+.35*Math.cos(this.t*.007+i))),1,2)}
  }
 
 }
 el('full').onclick=async()=>{
- try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen();try{await screen.orientation.lock('landscape')}catch{}}}
+ try{if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else{let root=document.documentElement;await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);try{await screen.orientation.lock('landscape')}catch{}}}
  catch{el('msg').textContent='Pantalla completa no disponible en este navegador';setTimeout(()=>el('msg').textContent='',3550)}
 };
 new Phaser.Game({type:Phaser.CANVAS,parent:'scene',width:768,height:432,pixelArt:true,roundPixels:true,backgroundColor:'#101331',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[Noche]})

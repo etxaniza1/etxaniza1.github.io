@@ -76,15 +76,15 @@ class Interface{
   this.show('<div class="panel"><div class="bar"><div><div class="eyebrow">'+tag+'</div><h2>'+title+'</h2></div><button id="close" aria-label="Cerrar">'+icon('x')+'</button></div>'+html+'</div>');el('close').onclick=quit
  }
  menu(first=false){
-  this.show('<div class="cover"></div><div class="hero"><div><h1>RIBERA</h1><div class="eyebrow">Entre mareas</div></div><p>Día '+record.day+'　·　'+zonasTitulo[this.g.zone]+'</p><div class="row"><button id="play" class="primary">'+icon('go')+(first&&!record.started?'Empezar':'Continuar')+'</button><button id="options">Opciones</button></div></div><button id="expand" class="corner" aria-label="Pantalla completa">'+icon('full')+'</button>');
-  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();if(first)this.g.say(record.stage?'Diario · Sigue tu historia':'Habla con Mara · Toca para moverte')};
+  this.show('<div class="cover"></div><div class="hero"><div><h1>RIBERA</h1><div class="eyebrow">Entre mareas</div></div><p>Día '+record.day+'　·　'+zonasTitulo[this.g.zone]+'</p><div class="row"><button id="play" class="primary">'+icon('go')+(first&&!record.started?'Empezar':'Continuar')+'</button><button id="options">Opciones</button></div><small class="tapHint">Doble toque para pantalla completa</small></div><button id="expand" class="corner" aria-label="Pantalla completa">'+icon('full')+'</button>');
+  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();ambiente(this.g);if(first)this.g.say(record.stage?'Diario · Sigue tu historia':'Habla con Mara · Toca para moverte')};
   el('expand').onclick=()=>el('full').click();
   el('options').onclick=()=>this.options()
  }
  options(){
-  this.panel('Opciones','<div class="stack"><p class="muted">Toca para caminar o usar un objeto. En teclado, WASD o flechas para moverte, E para interactuar, M para el mapa y P para el móvil.</p><div class="grid"><button id="names">Nombres · '+(record.hideNames?'Ocultos':'Visibles')+'</button><button id="rain">Lluvia · '+(record.dry?'No':'Sí')+'</button><button id="guardar">Guardar partida</button><button id="reset">Nueva partida</button></div></div>','MENÚ',()=>this.menu());
+  this.panel('Opciones','<div class="stack"><p class="muted">Toca para caminar o usar un objeto. En teclado, WASD o flechas para moverte, E para interactuar, M para el mapa y P para el móvil.</p><div class="grid"><button id="names">Nombres · '+(record.hideNames?'Ocultos':'Visibles')+'</button><button id="rain">Lluvia · '+(record.dry?'No':'Sí')+'</button><button id="audio">Ambiente · '+(record.silent?'No':'Sí')+'</button><button id="guardar">Guardar partida</button><button id="reset">Nueva partida</button></div></div>','MENÚ',()=>this.menu());
   for(let [k,v] of [['names','hideNames'],['rain','dry']])el(k).onclick=()=>{record[v]=!record[v];save();this.options()};
-  el('guardar').onclick=()=>{el('guardar').textContent=save()?'Guardada en este navegador':'Sin espacio local'};
+  el('audio').onclick=()=>{record.silent=!record.silent;save();ambiente(this.g);this.options()};el('guardar').onclick=()=>{el('guardar').textContent=save()?'Guardada en este navegador':'Sin espacio local'};
   el('reset').onclick=()=>{this.panel('¿Empezar de nuevo?','<p>Se borrará el progreso de Entre mareas en este navegador.</p><br><button id="yes">Borrar y empezar</button>','NUEVA PARTIDA',()=>this.options());el('yes').onclick=()=>{localStorage.setItem(cacheKey,JSON.stringify(fresh()));location.reload()}}
  }
  world(id){
@@ -93,10 +93,10 @@ class Interface{
   let box=this.o.querySelector('.atlas');box.append(g.atlas);
   const local=this.o.querySelector('.local');
   for(let [z,x,y] of pins){
-   let b=document.createElement('button');b.textContent=zonasTitulo[z];b.className='pin'+(z===id?' selected':'');b.style.left=x/7.68+'%';b.style.top=y/4.32+'%';b.onclick=()=>{this.close();g.via(z)};box.append(b)
+   let b=document.createElement('button');b.textContent=zonasTitulo[z];b.className='pin'+(z===id?' selected':'');b.style.left=x/3.84+'%';b.style.top=y/2.16+'%';b.onclick=()=>{this.close();g.via(z)};box.append(b)
   }
   local.innerHTML='<small class="eyebrow">'+zonasTitulo[id]+'</small>';
-  for(let [label,z,x,y] of saltos[id]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{this.close();g.via(z,x,y)};local.append(b)}
+  for(let [label,z,x,y] of saltos[id]){let b=document.createElement('button');b.textContent=label;b.setAttribute('aria-label',label);b.onclick=()=>{this.close();g.via(z,x,y)};local.append(b)}
  }
  journal(){
   let target=objetivos[record.stage];this.panel('La señal de las 7:12','<div class="stack"><p class="bubble">'+(target?target[2]:'Capítulo terminado · La luz del muelle')+'</p><p>Día '+record.day+'　·　Energía '+record.energy+' / 100　·　Mochila   '+(record.lunch||'Vacía')+'</p><p class="muted">Conchas '+record.shells.length+'/3　·　Canastas '+record.baskets+'　·　Goles '+record.goles+'　·　Saques '+record.voley+'　·　Carpas '+record.carp+'　·　Arcade '+record.arcade+'</p><div class="row">'+(target?'<button id="route" class="primary">Ir al objetivo</button>':'')+'<button id="travel">Mapa</button></div></div>','DIARIO　 /　 CAPÍTULO 01');
@@ -106,7 +106,7 @@ class Interface{
  face(n,big=false){
   let a=document.createElement('canvas');a.width=32;a.height=33;a.className='face'+(big?' big':'');
   let i=['Nora','Lía','Mika'].indexOf(n),h=i<0?elenco[n][2]:68;
-  a.getContext('2d').drawImage(i<0?this.g.cast[n]:this.g.people,8,(i<0?0:i*240)+Math.max(0,74-h),32,33,0,0,32,33);return a
+  a.getContext('2d').drawImage(i<0?this.g.cast[n]:this.g.people,8,(i<0?0:i*240)+i<0?5:6,32,33,0,0,32,33);return a
  }
  hearts(n){let a=record.links[n]||0;return '<span class="hearts">'+'♥'.repeat(Math.floor(a/2))+'♡'.repeat(5-Math.floor(a/2))+'</span> <small>'+a+'/10</small>'}
  mobile(n=this.last||'Mara',page='profile',notice=''){
