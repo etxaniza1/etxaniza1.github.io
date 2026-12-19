@@ -283,7 +283,7 @@ class Noche extends Phaser.Scene{
    }
   }
   const queue=this.things.concat(blocks.map(house=>({y:house.y,house})),h);
-  queue.sort((a,b)=>a.y-b.y||(b.house?Math.abs(b.house.x+b.house.w/2-h.x)-Math.abs(a.house.x+a.house.w/2-h.x):0));
+  queue.sort((a,b)=>a.y-b.y||(a.house&&b.house?Math.abs(b.house.x+b.house.w/2-h.x)-Math.abs(a.house.x+a.house.w/2-h.x):Number(!!b.house)-Number(!!a.house)));
   for(let a of queue){c.save();if(a.k==='lamp'&&a.y>h.y&&Math.abs(a.x-h.x)<26)c.globalAlpha=.3;this.item(a);c.restore()}
   for(let i=0;i<88;i++){let x=Math.floor((i*401-t*.027+7680000)%768),y=Math.floor((t*.24+i*127)%432);c.fillStyle='#b9daff3c';c.fillRect(x,y,1,4+i%4)}
   if(this.plan)this.drawMap()
