@@ -1,4 +1,5 @@
 'use strict';
+const volver=location.search==='?desde=paseo'?'../paseo/#instituto':'../';if(volver!=='../')document.querySelector('header a').href=volver;
 const el=id=>document.getElementById(id);
 let stick=[0,0],finger=null;
 function release(){stick=[0,0];finger=null;el('dot').style.transform=''}
@@ -123,7 +124,7 @@ class Aula extends Phaser.Scene{
   if(this.seat){this.sit(null);return}
   const a=this.nearest();if(!a)return this.say('Toca un mueble para ir hasta él y usarlo. También puedes usar el joystick.');
   const {k,u,v,img}=a;
-  if(k==='door'){location.href='../';return}
+  if(k==='door'){location.href=volver;return}
   if(k==='desk'||k==='chair')return this.sit(k==='chair'?a:this.items.find(b=>b.k==='chair'&&b.u===u&&b.v===v-25));
   if(k==='board'){
    if(!this.stage)return this.say('Falta tiza. Mira en la taquilla de la derecha.');
