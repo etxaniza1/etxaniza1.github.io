@@ -36,7 +36,7 @@ const sat=(x,a,b)=>Math.max(a,Math.min(x,b));
 let start=[86,56];
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('nuevos','assets/nuevos.png?v=92');this.load.spritesheet('people','../motion.png',{frameWidth:48,frameHeight:80})}
+ preload(){this.load.image('nuevos','assets/nuevos.png?v=92');this.load.image('chicos','assets/chicos.png?v=103');this.load.image('chicas','assets/chicas.png?v=103');this.load.spritesheet('people','../motion.png',{frameWidth:48,frameHeight:80})}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -342,7 +342,7 @@ class Noche extends Phaser.Scene{
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
-  for(const name in elenco)this.cast[name]=persona(name,this.textures.get('nuevos').getSourceImage());
+  for(const name in elenco)this.cast[name]=persona(name,this.textures.get(elenco[name].sheet).getSourceImage());
   for(const [i,name] of ['Alba','Iris','Noa'].entries()){
    const sprite=document.createElement('canvas');sprite.width=864;sprite.height=240;
    sprite.getContext('2d').drawImage(this.people,0,240*i,864,240,0,0,864,240);this.cast[name]=sprite
@@ -364,7 +364,7 @@ class Noche extends Phaser.Scene{
   const mat=document.createElement('canvas');mat.width=7168;mat.height=832;
   const g=mat.getContext('2d');g.drawImage(aula.surface,0,0);g.translate(3584,544);g.strokeStyle='#ffdea2';g.lineWidth=4;g.strokeRect(-358,-168,716,335);g.strokeRect(-100,-167,200,112);g.beginPath();g.arc(0,-55,74,0,Math.PI*2);g.stroke();this.worlds.gym.surface=mat;
   const add=(z,x,y,k,label,more={})=>{const a=this.worlds[z],p={x,y,k,label,...more};a.things.push(p);if(label)a.actions.push(p)};
-  const who=(z,name,x,y,stride=0)=>add(z,x,y,'npc',name,{skin:this.cast[name],home:x,stride,distance:0,sign:1,pause:500});
+  const who=(z,name,x,y,stride=0)=>add(z,x,y,'npc',name,{skin:this.cast[name],home:x,stride,distance:0,sign:1,pause:400+name.charCodeAt(0)%5*180});
   this.worlds.vestibulo.actions=[{x:-258,y:-162,k:'clase',label:'Aula 2º B'},{x:258,y:-162,k:'exit',label:'Salir'}];
   for(let x of [-340,340,-133,133])add('vestibulo',x,-147,'locker','Taquilla');
   for(let x of [-265,265])add('vestibulo',x,60,'bench','Sentarse');
@@ -382,6 +382,15 @@ class Noche extends Phaser.Scene{
   who('instituto','Alba',-195,54,64);
   who('instituto','Iris',196,54,64);
   who('instituto','Noa',365,147,50);
+  // Nuevos habitantes; recorren rutas cortas en zonas distintas del barrio.
+  who('instituto','Ren',-570,111,42);
+  who('biblioteca','Kaito',0,108,62);
+  who('gym','Bruno',180,-21,56);
+  who('arcade','Iker',174,115,55);
+  who('cafe','Ada',-23,80,54);
+  who('playa','Leire',-286,85,54);
+  who('vestibulo','Hana',-75,72,48);
+  who('afueras','Nami',-210,77,58);
   for(let z of ['cine','radio']){for(let x of [-239,-101,101,239])add(z,x,102,'couch','Sentarse');add(z,143,-64,z==='cine'?'camera':'radio',z==='cine'?'Proyectar':'Emitir')}
   for(let x of [-777,-567,-316,-187,193,282,560,740])add('afueras',x,x%2?-60:-244,'sakura');
   for(let x of [-290,289])add('afueras',x,11,'bench','Sentarse');

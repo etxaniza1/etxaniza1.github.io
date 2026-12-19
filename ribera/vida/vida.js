@@ -13,7 +13,15 @@ const contacts={
  Sora:['Ilustración','parque','Estoy dibujando los reflejos en la fuente.','Se me ha manchado el cuaderno de polen. Ha quedado bonito.'],
  Alba:['Compañera de clase','instituto','¿Hacemos una foto del grupo en el patio?','He guardado el anuario, queda un hueco para la foto.'],
  Iris:['Compañera de clase','instituto','El club de fotografía se reúne los viernes.','¿Has visto la cámara instantánea?'],
- Noa:['Compañera de clase','instituto','Estoy preparando el trípode. Nos vemos junto a la entrada.','Quiero imprimir una foto de este curso.']
+ Noa:['Compañera de clase','instituto','Estoy preparando el trípode. Nos vemos junto a la entrada.','Quiero imprimir una foto de este curso.'],
+ Ren:['Fútbol','instituto','Hoy entrenamos en las pistas del instituto. Quiero mejorar mis pases.','Han pintado las líneas del campo. Por fin podemos volver a jugar.'],
+ Kaito:['Club de lectura','biblioteca','Estoy buscando el último volumen de un manga. ¿Has leído algún misterio bueno?','He reservado dos novelas. La de la portada azul parece interesante.'],
+ Bruno:['Baloncesto','gym','Estoy practicando tiros libres. Podemos echar una partida en la cancha.','Me quedan cinco minutos de entrenamiento. Luego voy a descansar.'],
+ Iker:['Videojuegos','arcade','Estoy intentando superar mi récord en el arcade de reflejos.','Ese juego de ritmo es buenísimo. Tengo que aprender la canción del nivel tres.'],
+ Ada:['Diseño y lectura','cafe','Estoy diseñando las ilustraciones de un fanzine para el club.','Hoy he terminado la portada. Me faltan los títulos de las páginas.'],
+ Leire:['Vóley','playa','Hemos traído un balón para jugar en la arena. Siempre hay sitio para una persona más.','La marea está tranquila. Después del partido recogeremos las botellas de la playa.'],
+ Hana:['Consejo estudiantil','vestibulo','Estoy preparando el tablón de actividades de esta semana.','El festival del instituto necesita ideas para los puestos de los clubes.'],
+ Nami:['Exploradora del barrio','afueras','Conozco un sendero precioso junto a las casas. ¿Ya has dado una vuelta por aquí?','He dibujado un mapa de los árboles en flor para el cuaderno.']
 };
 const fresh=()=>({stage:0,arcade:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa',day:1,energy:85,links:{},chat:{},seen:{},time:432});
 function bond(n,how){
