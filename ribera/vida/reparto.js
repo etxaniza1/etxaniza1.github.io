@@ -1,5 +1,5 @@
 'use strict';
-// Cada NPC cuenta con un diseño propio, su atlas y 54 fotogramas de 48×80.
+// Cada NPC cuenta con un diseño propio, su atlas y 54 fotogramas de 96×160.
 // Los atlas previos permanecen independientes, sin volver a generar los sprites.
 const elenco={
  Vega:{size:1,sheet:'nuevos',index:0},Jade:{size:1,sheet:'nuevos',index:1},
@@ -17,8 +17,8 @@ function persona(name,source){
  const data=elenco[name];
  if(!data)throw new Error('NPC no encontrado: '+name);
  const canvas=document.createElement('canvas');
- canvas.width=864;canvas.height=240;
+ canvas.width=1728;canvas.height=480;
  const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
- ctx.drawImage(source,0,data.index*240,864,240,0,0,864,240);
+ ctx.drawImage(source,0,data.index*480,1728,480,0,0,1728,480);
  return canvas;
 }

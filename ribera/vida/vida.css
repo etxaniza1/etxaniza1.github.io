@@ -52,3 +52,6 @@ h1,h2,h3,p{margin:0}h2{font-size:1.35em}h3{font-size:1.1em}small,.muted{color:va
 .local{gap:6px}.local button{background:#263c54;justify-content:space-between}
 .local button:after{content:'›';color:var(--t)}
 @media(max-height:360px){.pin{min-height:28px;padding:3px 6px}.local{gap:3px}}
+
+/* Preserve the native 2× raster on high-DPI displays and scale down cleanly. */
+#scene canvas,.face{image-rendering:auto}

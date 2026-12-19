@@ -34,9 +34,11 @@ let blocks=city;
 const entries={gym:'Gimnasio',comedor:'Comedor',cine:'Cine',hogar:'Entrar',faro:'Faro',emisora:'Radio',hall:'Vestíbulo',mika:'Tienda',biblioteca:'Biblioteca',club:'Club',cafe:'Entrar',casa:'Portal'};
 const sat=(x,a,b)=>Math.max(a,Math.min(x,b));
 let start=[86,56];
+// World coordinates remain logical 768×432; the render surface is twice as dense.
+const RENDER_SCALE=2;
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('nuevos','assets/nuevos.png?v=92');this.load.image('chicos','assets/chicos.png?v=103');this.load.image('chicas','assets/chicas.png?v=103');this.load.image('chicos2','assets/chicos2.png?v=114');this.load.image('chicas2','assets/chicas2.png?v=114');this.load.spritesheet('people','../motion.png',{frameWidth:48,frameHeight:80})}
+ preload(){for(const key of ['nuevos','chicos','chicas','chicos2','chicas2'])this.load.image(key,'assets/detalle/'+key+'.png?v=125');this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160})}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -70,8 +72,8 @@ class Noche extends Phaser.Scene{
   if(!this.cast)this.setup();
   this.via(this.worlds[record.area]?record.area:'casa',...(this.started?start:[]));this.started=true;
 
-  if(!this.textures.exists('pantalla'))this.textures.createCanvas('pantalla',768,432);
-  this.c=this.textures.get('pantalla').context;this.c.imageSmoothingEnabled=false;
+  if(!this.textures.exists('pantalla'))this.textures.createCanvas('pantalla',768*RENDER_SCALE,432*RENDER_SCALE);
+  this.c=this.textures.get('pantalla').context;this.c.imageSmoothingEnabled=false;this.c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
   this.add.image(0,0,'pantalla').setOrigin(0);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
   this.input.keyboard.on('keydown',e=>{if(!e.repeat&&['KeyE','Space'].includes(e.code)){e.preventDefault();this.use()}});
@@ -81,14 +83,15 @@ class Noche extends Phaser.Scene{
   this.input.on('pointerdown',p=>{
     if(this.blocked||this.dialog)return;
     if(this.seat||this.challenge){this.use();return}
-    const q=this.hits.slice().reverse().find(a=>p.x>=a.x&&p.x<=a.r&&p.y>=a.y&&p.y<=a.b);
+    const px=p.x/RENDER_SCALE,py=p.y/RENDER_SCALE;
+    const q=this.hits.slice().reverse().find(a=>px>=a.x&&px<=a.r&&py>=a.y&&py<=a.b);
     if(q)return this.walk(q.to.x,q.to.y,q.to);
     if(this.inside){
-     const y=sat((p.y-184)/.55-194,-180,185);
-     return this.walk(this.eye()+(p.x-384)/this.span(y),y)
+     const y=sat((py-184)/.55-194,-180,185);
+     return this.walk(this.eye()+(px-384)/this.span(y),y)
     }
-    const k=(p.y-152)/164;
-    if(k>.25)this.walk(this.player.x+(p.x-384)/k,this.cam+460*(1-1/k))
+    const k=(py-152)/164;
+    if(k>.25)this.walk(this.player.x+(px-384)/k,this.cam+460*(1-1/k))
   });
   this.cameras.main.fadeIn(200,9,13,39);
   this.challenge=null;
@@ -250,11 +253,11 @@ class Noche extends Phaser.Scene{
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   c.save();c.translate(x,y);if(hero&&this.flip||a.walk&&a.sign<0)c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
-  const top=(id*3+dir)*80,w=Math.round(k*42),h=Math.round(k*69);
+  const top=(id*3+dir)*160,w=Math.round(k*42),h=Math.round(k*69);
   if(hero&&this.seat){
-   c.drawImage(this.people,48*frame,top,48,53,-(w>>1),-h, w,Math.round(h*.68));
+   c.drawImage(this.people,96*frame,top,96,106,-(w>>1),-h, w,Math.round(h*.68));
    for(let s of [-1,1]){c.fillStyle='#191932';c.fillRect(s*5*k-4*k,-h*.34,8*k,h*.34);c.fillStyle='#422b39';c.fillRect(s*5*k-4*k,-4*k,9*k,4*k)}
-  }else c.drawImage(a.skin||this.people,48*frame,top,48,80,-(w>>1),-h,w,h+2);
+  }else c.drawImage(a.skin||this.people,96*frame,top,96,160,-(w>>1),-h,w,h+2);
   c.restore()
  }
  item(a){
@@ -344,8 +347,8 @@ class Noche extends Phaser.Scene{
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
   for(const name in elenco)this.cast[name]=persona(name,this.textures.get(elenco[name].sheet).getSourceImage());
   for(const [i,name] of ['Alba','Iris','Noa'].entries()){
-   const sprite=document.createElement('canvas');sprite.width=864;sprite.height=240;
-   sprite.getContext('2d').drawImage(this.people,0,240*i,864,240,0,0,864,240);this.cast[name]=sprite
+   const sprite=document.createElement('canvas');sprite.width=1728;sprite.height=480;
+   sprite.getContext('2d').drawImage(this.people,0,480*i,1728,480,0,0,1728,480);this.cast[name]=sprite
   }
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
@@ -599,4 +602,4 @@ el('full').onclick=async()=>{
  try{if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else{let root=document.documentElement;await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);try{await screen.orientation.lock('landscape')}catch{}}}
  catch{el('msg').textContent='Pantalla completa no disponible en este navegador';setTimeout(()=>el('msg').textContent='',3550)}
 };
-new Phaser.Game({type:Phaser.CANVAS,parent:'scene',width:768,height:432,pixelArt:true,roundPixels:true,backgroundColor:'#101331',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[Noche]})
+new Phaser.Game({type:Phaser.CANVAS,parent:'scene',width:768*RENDER_SCALE,height:432*RENDER_SCALE,pixelArt:true,roundPixels:true,backgroundColor:'#101331',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[Noche]})

@@ -104,8 +104,8 @@ class Interface{
   el('travel').onclick=()=>this.world()
  }
  face(n,big=false){
-  let a=document.createElement('canvas');a.width=32;a.height=33;a.className='face'+(big?' big':'');
-  a.getContext('2d').drawImage(this.g.cast[n],8,5,32,33,0,0,32,33);return a
+  let a=document.createElement('canvas');a.width=64;a.height=66;a.className='face'+(big?' big':'');
+  a.getContext('2d').drawImage(this.g.cast[n],16,10,64,66,0,0,64,66);return a
  }
  hearts(n){let a=record.links[n]||0;return '<span class="hearts">'+'♥'.repeat(Math.floor(a/2))+'♡'.repeat(5-Math.floor(a/2))+'</span> <small>'+a+'/10</small>'}
  mobile(n=this.last||'Alba',page='profile',notice=''){
