@@ -69,10 +69,13 @@ pad.onlostpointercapture=reset;pad.onpointerup=reset;pad.onpointercancel=reset;
 action.onclick=()=>maps&&interact();dialog.onclick=closeBox;
 $('#help').onclick=()=>say('Club del lago','Muévete con el joystick o las flechas. Junto al rombo dorado pulsa Acción o E. Busca el mapa en el instituto y entrégaselo a Mika en la caseta del parque.');
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)return await document.exitFullscreen();await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape').catch(()=>{})}catch{say('Pantalla completa','Gira el móvil y oculta la barra del navegador.')}};
+elAula();
+function elAula(){document.getElementById("aula").onclick=()=>{try{sessionStorage.setItem("ribera-v1",JSON.stringify({area,x,y,dir,quest,snack}))}catch{}location.href="aula/"}}
 async function start(){
  const files=['ribera','sala0','sala1','sala2','sala3'];
  images=await Promise.all([...files.map(s=>s+'.webp'),'motion.png'].map(async s=>{const i=new Image();i.src=s;await i.decode();return i}));
  maps=await Promise.all(files.map(s=>fetch(s+'.tmj').then(r=>r.json())));
+ try{const saved=JSON.parse(sessionStorage.getItem("ribera-v1"));if(saved){({area,x,y,dir,quest,snack}=saved);sessionStorage.removeItem("ribera-v1")}}catch{}
  hud();requestAnimationFrame(frame)
 }
 start().catch(()=>$('#goal').textContent='Error al cargar el barrio. Recarga la página.');
