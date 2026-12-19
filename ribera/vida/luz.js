@@ -36,7 +36,7 @@ const sat=(x,a,b)=>Math.max(a,Math.min(x,b));
 let start=[86,56];
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('nuevos','assets/nuevos.png?v=92');this.load.image('chicos','assets/chicos.png?v=103');this.load.image('chicas','assets/chicas.png?v=103');this.load.spritesheet('people','../motion.png',{frameWidth:48,frameHeight:80})}
+ preload(){this.load.image('nuevos','assets/nuevos.png?v=92');this.load.image('chicos','assets/chicos.png?v=103');this.load.image('chicas','assets/chicas.png?v=103');this.load.image('chicos2','assets/chicos2.png?v=114');this.load.image('chicas2','assets/chicas2.png?v=114');this.load.spritesheet('people','../motion.png',{frameWidth:48,frameHeight:80})}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -391,6 +391,15 @@ class Noche extends Phaser.Scene{
   who('playa','Leire',-286,85,54);
   who('vestibulo','Hana',-75,72,48);
   who('afueras','Nami',-210,77,58);
+  // Segundo grupo: nuevos rostros, conversaciones y rutas de paseo.
+  who('centro','Darío',270,45,58);
+  who('parque','Elian',-168,70,50);
+  who('mika','Tao',-20,75,60);
+  who('club','Luan',0,104,62);
+  who('instituto','Celia',570,109,48);
+  who('horno','Yuna',-35,55,50);
+  who('playa','Asha',500,60,62);
+  who('cine','Mina',0,40,58);
   for(let z of ['cine','radio']){for(let x of [-239,-101,101,239])add(z,x,102,'couch','Sentarse');add(z,143,-64,z==='cine'?'camera':'radio',z==='cine'?'Proyectar':'Emitir')}
   for(let x of [-777,-567,-316,-187,193,282,560,740])add('afueras',x,x%2?-60:-244,'sakura');
   for(let x of [-290,289])add('afueras',x,11,'bench','Sentarse');

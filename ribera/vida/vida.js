@@ -21,7 +21,15 @@ const contacts={
  Ada:['Diseño y lectura','cafe','Estoy diseñando las ilustraciones de un fanzine para el club.','Hoy he terminado la portada. Me faltan los títulos de las páginas.'],
  Leire:['Vóley','playa','Hemos traído un balón para jugar en la arena. Siempre hay sitio para una persona más.','La marea está tranquila. Después del partido recogeremos las botellas de la playa.'],
  Hana:['Consejo estudiantil','vestibulo','Estoy preparando el tablón de actividades de esta semana.','El festival del instituto necesita ideas para los puestos de los clubes.'],
- Nami:['Exploradora del barrio','afueras','Conozco un sendero precioso junto a las casas. ¿Ya has dado una vuelta por aquí?','He dibujado un mapa de los árboles en flor para el cuaderno.']
+ Nami:['Exploradora del barrio','afueras','Conozco un sendero precioso junto a las casas. ¿Ya has dado una vuelta por aquí?','He dibujado un mapa de los árboles en flor para el cuaderno.'],
+ Darío:['Arte urbano','centro','Estoy buscando colores para un mural que vamos a pintar con permiso del ayuntamiento.','El boceto ya está listo. Voy a enseñárselo a los demás antes de pintar.'],
+ Elian:['Naturaleza','parque','¿Has visto los pájaros junto al estanque? Estoy haciendo un cuaderno de las especies del parque.','Hoy he dibujado un petirrojo. A veces aparecen cuando todo está tranquilo.'],
+ Tao:['Club de ciencias','mika','He venido a buscar materiales para la maqueta de una ciudad sostenible.','El próximo día podemos enseñar la maqueta en clase. Tiene luces y un puente móvil.'],
+ Luan:['Club de música','club','Estoy probando una melodía nueva para el festival del instituto.','Queremos grabar una canción con todos los instrumentos del club.'],
+ Celia:['Teatro','instituto','Me toca diseñar la escenografía de la obra de fin de curso.','Ya tenemos el guion. Esta tarde vamos a dibujar los decorados.'],
+ Yuna:['Repostería','horno','Estoy apuntando ideas para los dulces de la feria escolar. ¿Cuál llevarías tú?','Los bollos de canela han quedado genial. Tengo la receta en mi cuaderno.'],
+ Asha:['Medio ambiente','playa','Estoy preparando una exposición de conchas y fotos del litoral. Las conchas se quedan aquí, en la playa.','El sábado el grupo de ciencias organizará una limpieza del paseo marítimo.'],
+ Mina:['Animación','cine','Me encantan los cortometrajes animados. Estoy haciendo mi propio storyboard.','Cuando termine los dibujos, los montaré con música para mostrarlos en el club.']
 };
 const fresh=()=>({stage:0,arcade:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa',day:1,energy:85,links:{},chat:{},seen:{},time:432});
 function bond(n,how){
