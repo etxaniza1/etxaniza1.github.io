@@ -251,9 +251,9 @@ class Noche extends Phaser.Scene{
  }
  person(a,x,y,k){
   if(a.skin)k*=elenco[a.label]?.size||({Mara:1.10,Nara:.88}[a.label]||1);
-  const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):(a.skin||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:a.walk?1:a.facing||0;
+  const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):(a.skin||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
-  c.save();c.translate(x,y);if(hero&&this.flip||a.walk&&a.sign<0)c.scale(-1,1);
+  c.save();c.translate(x,y);if(hero&&this.flip||a.walk&&dir===1&&a.sign<0)c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   const top=(id*3+dir)*160,w=Math.round(k*42),h=Math.round(k*69);
   if(hero&&this.seat){
@@ -455,7 +455,7 @@ class Noche extends Phaser.Scene{
   for(const [n,r,state] of changes){
    if(!state.zone)continue;
    const spot=this.findRoutineSpot(state.zone,n,r);if(!spot){this.routines[n].zone=null;this.routines[n].activity='En tránsito';continue}
-   const [x,y,stride]=spot,a=r.actor;Object.assign(a,{x,y,home:x,stride,walk:false,facing:0,sign:1,pause:300+Object.keys(this.roster).indexOf(n)*63,distance:0});const w=this.worlds[state.zone];w.things.push(a);w.actions.push(a)
+   const [x,y,stride]=spot,a=r.actor;Object.assign(a,{x,y,home:x,homeY:y,axis:((Object.keys(this.roster).indexOf(n)%3===1)&&stride>0&&Array.from({length:7},(_,k)=>y-stride+2*stride*k/6).every(yy=>this.freeAt(state.zone,x,yy)))?"y":"x",stride,walk:false,facing:0,sign:1,pause:300+Object.keys(this.roster).indexOf(n)*63,distance:0});const w=this.worlds[state.zone];w.things.push(a);w.actions.push(a)
   }
   if(changes.length)this.refreshPeople();
  }
@@ -571,10 +571,11 @@ class Noche extends Phaser.Scene{
    if(this.goal===a||Math.hypot(a.x-this.player.x,a.y-this.player.y)<47){a.facing=0;continue};
    if(a.pause>0){a.pause-=dt;continue}
    let step=Math.min(50,dt)*.054*a.sign;
-   if(Math.abs(a.x+step-a.home)>a.stride||!this.free(a.x+step,a.y)){
+   const vertical=a.axis==='y',nx=a.x+(vertical?0:step),ny=a.y+(vertical?step:0);
+   if(Math.abs(vertical?ny-a.homeY:nx-a.home)>a.stride||!this.free(nx,ny)||(vertical&&this.things.some(b=>b!==a&&b.skin&&Math.abs(b.x-nx)<26&&Math.abs(b.y-ny)<24))){
     a.sign*=-1;a.facing=a.sign===1?2:0;a.pause=1400;continue
    }
-   a.walk=true;a.facing=0;a.x+=step;a.distance+=Math.abs(step)
+   a.walk=true;a.facing=vertical?(step>0?0:2):1;a.x=nx;a.y=ny;a.distance+=Math.abs(step)
   }
  }
  special(a){

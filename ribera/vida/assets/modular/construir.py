@@ -32,6 +32,25 @@ def cropfull(im,box):
 
 # Cut each visible hairstyle at its actual contour. The mask underneath the
 # jaw ends at the neck, so ties/scarves/hoods do not get carried into outfits.
+# Exact profile seam measured on the original art. The six-point contour
+# retains the dark lip and jaw, not just pixels matching a skin colour.
+# (neck centre, collar start, jaw base, rear hair cutoff).
+PROFILE={
+0:(49,58,55,54),1:(52,59,56,54),2:(51,60,57,55),3:(52,62,60,57),
+4:(49,58,56,54),5:(49,59,58,53),6:(50,57,56,53),7:(49,54,55,51),
+8:(49,58,55,56),9:(52,59,56,53),10:(49,56,55,54),11:(50,58,56,55),
+12:(49,58,58,52),13:(50,55,55,52),14:(49,58,57,53),15:(51,59,57,55),
+16:(50,61,58,56),17:(51,56,56,55),18:(51,57,55,56),19:(49,58,55,54),
+20:(49,63,61,63),21:(49,60,59,59),22:(49,57,57,53),24:(49,64,63,57),25:(49,62,60,59)}
+# Front/back neck anchor starts from the actual original neck/collar seam,
+# rather than the old head crop (which was sometimes inside the face).
+FRONT=[59,60,62,60,60,59,60,55,58,60,60,60,59,55,60,60,62,55,60,60,63,61,60,58,56,58]
+BACK=[58,59,61,58,59,59,58,55,59,58,58,59,58,55,58,59,60,55,59,57,64,61,60,58,57,57]
+def fit(i,v):
+ if v==1:
+  x,y,_,_=PROFILE[i];return [x,y]
+ return [48,(FRONT if v==0 else BACK)[i]]
+
 def identity(i,v):
  o=orig(i,v);a=np.array(o);r,g,b=rgb(a)
  if i==25:
@@ -87,6 +106,31 @@ def identity(i,v):
    m&=~((Y>=51)&((X<38)|(X>61)))
   # no old blue jacket below Celia's hair
   if i==16:m&=~((Y>=cut-5)&(b>r+6)&(g>r+3))
+ if v==1:
+  cx,collar,jaw,rear=PROFILE[i]
+  # Author a continuous silhouette to the chin and through the real neck.
+  # Keep original long locks from the separate hairstyle mask to the left.
+  seam=mask_polygon([(0,0),(95,0),(95,jaw-4),(cx+13,jaw),
+      (cx+5,jaw),(cx+4,collar-1),(cx-5,collar-1),(cx-7,rear),(0,rear)])
+  # In the face region the authored polygon is authoritative, so no
+  # inherited shirt/hood pixels may occlude the mouth.
+  m[:,cx-7:]=seam[:,cx-7:]
+  m|=seam&(Y<rear)&(X<cx-7)
+  # Long braids on the FRONT side of the shirt must survive the neck cut.
+  if i in (0,3,10,15,16,18,24):
+   for pl in locks.get(i,[[],[],[]])[v]:
+    reg=mask_polygon(pl)
+    hair=(np.maximum.reduce([r,g,b])<110)
+    if i==0:hair|=(r>=g+9)&(b>=g+1)&(r>b+8)
+    if i==16:hair|=(r>g+14)&(g>b+10)
+    if i==18:hair|=(r>120)&(g>75)&(r>g+12)&(g>b+14)
+    m|=reg&hair&(Y>=rear)
+ else:
+  # Recover the centre neck as a continuous piece (including darker edge).
+  cx,collar=fit(i,v)
+  ny=collar-1
+  if i not in (7,17):
+   m|=(X>=cx-5)&(X<=cx+5)&(Y<=ny)&(Y>=cut-5)&(r>g+9)&(g>b+4)
  m&=a[:,:,3]>0
  a[~m]=0
  # Holes only inside the silhouette, never gaps between loose locks.
@@ -208,7 +252,7 @@ def civil_body(i,v,f,head):
  origim=orig(i,v);a=np.array(origim);hm=np.array(head)[:,:,3]>0
  # remove all head/neck visual pixels and long locks, reconstruct occluded cloth.
  a[hm]=0
- a[Y<cut-4]=0
+ a[Y<min(cut-4,fit(i,v)[1]-7)]=0
  # body silhouette hidden by hair: fill only internal holes with nearby fabric.
  solid=a[:,:,3]>0
  target=binary_fill_holes(solid)&~solid&(Y>=cut-1)
@@ -236,10 +280,18 @@ def civil_body(i,v,f,head):
   return move(side_walk(base,i,mask_polygon(poly),sh,el,wr,f-6,hm),0,bob(f))
  return move(front_back_walk(base,i,v,f-6),0,bob(f))
 
+def remove_dead_pixels(body,head=None):
+ a=np.array(body);m=a[:,:,3]>0
+ hm=np.zeros_like(m) if head is None else np.array(head)[:,:,3]>0
+ labs,n=label(m|hm,structure=np.ones((3,3)));counts=np.bincount(labs.ravel())
+ # Never edit true identity pixels; only remove tiny detached body islands.
+ debris=(labs>0)&(counts[labs]<=9)&(Y>=65)&~hm
+ a[debris]=0
+ return Image.fromarray(a)
 def main():
  heads=Image.new('RGBA',(W*len(IDS),H*3));manifest=[]
  for j,i in enumerate(IDS):
-  entry={'name':names[i],'index':j,'female':i in girls or i==25,'school':i!=25,'skin':list(tones[i] if i<25 else (193,140,110)),'anchors':list(cuts[i] if i<25 else (56,63,56))}
+  entry={'name':names[i],'index':j,'female':i in girls or i==25,'school':i!=25,'skin':list(tones[i] if i<25 else (193,140,110)),'anchors':list(cuts[i] if i<25 else (56,63,56)),'fit':[fit(i,v) for v in range(3)]}
   manifest.append(entry)
   for v in range(3):heads.alpha_composite(identity(i,v),(j*W,v*H))
  heads.save(ROOT/'identidades.png',optimize=True)
@@ -247,14 +299,14 @@ def main():
  for female in (0,1):
   for v in range(3):
    for f in range(18):
-    b,m=decode_skin(school_body(female,v,f));pos=(f*W,(female*3+v)*H);school.alpha_composite(b,pos);masks.alpha_composite(m,pos)
+    b,m=decode_skin(remove_dead_pixels(school_body(female,v,f)));pos=(f*W,(female*3+v)*H);school.alpha_composite(b,pos);masks.alpha_composite(m,pos)
  school.save(ROOT/'colegio.png',optimize=True);masks.save(ROOT/'piel.png',optimize=True)
  for j in range((len(IDS)+3)//4):
   atlas=Image.new('RGBA',(W*18,H*12))
   for k,i in enumerate(IDS[j*4:j*4+4]):
    for v in range(3):
     hd=identity(i,v)
-    for f in range(18):atlas.alpha_composite(civil_body(i,v,f,hd),(f*W,(k*3+v)*H))
+    for f in range(18):atlas.alpha_composite(remove_dead_pixels(civil_body(i,v,f,hd),move(hd,dy=bob(f))),(f*W,(k*3+v)*H))
   atlas.save(ROOT/f'civil{j}.png',optimize=True)
  (ROOT/'identidades.json').write_text(json.dumps({'identities':manifest,'neck':NECK},ensure_ascii=False,indent=2))
 if __name__=='__main__':main()

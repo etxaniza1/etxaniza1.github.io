@@ -8,9 +8,9 @@ const ModularNPC=(()=>{
  const image=(s,k)=>s.textures.get(k).getSourceImage();
  function preload(s){
   const dir='assets/modular/';
-  s.load.json('npc-config',dir+'identidades.json?v=140');
+  s.load.json('npc-config',dir+'identidades.json?v=141');
   for(const key of ['identidades','colegio','piel',...Array.from({length:7},(_,i)=>'civil'+i)])
-   s.load.image('mod-'+key,dir+key+'.png?v=140');
+   s.load.image('mod-'+key,dir+key+'.png?v=141');
  }
  function assemble(s){
   const config=s.cache.json.get('npc-config'),head=image(s,'mod-identidades'),school=image(s,'mod-colegio'),mask=image(s,'mod-piel');
@@ -34,8 +34,16 @@ const ModularNPC=(()=>{
     for(let v=0;v<3;v++)for(let f=0;f<F;f++){
      fc.clearRect(0,0,W,H);
      if(uniform){
-      const row=variant*3+v,top=config.neck[variant][v]-5,dest=id.anchors[v]-8;
-      fc.drawImage(body,f*W,row*H+top,W,H-top,0,dest,W,H-dest);
+      const row=variant*3+v,top=config.neck[variant][v]-1;
+      const [neckX,collar]=id.fit[v],dest=collar-3;
+      // Original head is the master. Fit the collar under its neck,
+      // with horizontal correction confined to the upper body.
+      const sourceX=v===1?(variant?50:48):48,dx=neckX-sourceX;
+      for(let y=dest;y<H;y++){
+       const sy=Math.min(H-1,top+Math.floor((y-dest)*(H-top)/(H-dest)));
+       const shift=Math.round(dx*Math.max(0,1-(y-dest)/48));
+       fc.drawImage(body,f*W,row*H+sy,W,1,shift,y,W,1);
+      }
      }else fc.drawImage(civil,f*W,(id.index%4*3+v)*H,W,H,0,0,W,H);
      fc.drawImage(head,id.index*W,v*H,W,H,0,bob(f),W,H);
      ac.drawImage(frame,f*W,v*H);

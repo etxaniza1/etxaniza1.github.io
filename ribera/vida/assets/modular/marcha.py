@@ -158,8 +158,26 @@ def textile_core(im, arm_mask, waist, hem, shoulder, identity_mask=None):
 
 def _arm(im,mask,shoulder,elbow,wrist,phase,far=False):
  # Fix the elbow and wrist seams: a short overlap joins the transform pieces.
- a=isolate(im,mask);angle=13.0*math.cos(phase*math.pi/6)
- flex=3+6*max(0,math.cos(phase*math.pi/6))
+ # Trim the cuff/hand mask against the original outline. In the lower
+ # arm, a narrow tapered contour cannot grab the skirt/trouser beside it.
+ src=np.array(im);x0,y0=elbow; x1,y1=wrist
+ mask=mask.copy()
+ for y in range(int(y1)-5,min(H,int(y1)+8)):
+  xs=np.flatnonzero(mask[y]&(src[y,:,3]>0))
+  if not len(xs):continue
+  # The hand's own skin (including tagged uniform skin) locates the
+  # fingers; keep the adjacent one-pixel outline and no garment tail.
+  pix=src[y,xs,:3].astype(int)
+  ss=(pix[:,0]>pix[:,1]+12)&(pix[:,1]>pix[:,2]+5)&(pix[:,0]>85)
+  ss|=(pix[:,0]==250)&(pix[:,1]==0)
+  hs=xs[ss]
+  if len(hs):
+   mask[y,:max(0,int(hs.min())-1)]=False
+   mask[y,min(W,int(hs.max())+2):]=False
+  elif y>y1+2:
+   mask[y]=False
+ a=isolate(im,mask);angle=9.0*math.cos(phase*math.pi/6)
+ flex=1+4*max(0,math.cos(phase*math.pi/6))
  e=rotpoint(shoulder,math.dist(shoulder,elbow),angle)
  w=rotpoint(e,math.dist(elbow,wrist),angle+flex)
  out=blank();out.alpha_composite(warp(crop(a,0,int(elbow[1])+3),shoulder,elbow,shoulder,e))
@@ -224,46 +242,95 @@ def side_walk(im,index,mask,shoulder,elbow,wrist,phase,identity_mask=None):
  o.alpha_composite(torso);o.alpha_composite(_arm(im,mask,shoulder,elbow,wrist,phase))
  return o
 
+# Hand endpoints in the original frontal view, measured against the
+# resting cuffs. Back uses the same outfit; its shoulder is independently
+# located from its visible garment rows.
+HANDS={0:108,1:110,2:110,3:109,4:110,5:109,6:110,7:109,8:108,9:109,
+10:108,11:108,12:110,13:108,14:110,15:110,16:109,17:110,18:109,19:110,
+20:106,21:108,22:107,24:111,25:111,26:114,27:113}
 def front_back_walk(im,index,v,phase):
- """Keep complete original front/back garments, with depth-based leg and
- arm motion. Never resize or shear the entire bottom of a skirt."""
- waist,hem=SEAMS[index]
- # Original garment lengths vary slightly between directions; locate exact
- # hem by the width contraction at the lower fold.
- a=np.array(im)
+ """Projected walk on fully separated arms, core and independently
+ rooted legs. Retain the original sleeve/hand texels; never drag trousers
+ or the skirt from the original occluded pose."""
+ waist,hem=SEAMS[index];a=np.array(im);solid=a[:,:,3]>0
+ cnt=solid.sum(axis=1)
  if hem:
   candidates=range(max(95,hem-6),min(139,hem+6))
-  # strongest width change near the authored hem.
-  def width(y):
-   l,r=_row_span(a,y);return r-l
-  # Width has legs already separated, so use count of solid texels.
-  cnt=(a[:,:,3]>0).sum(axis=1)
   hem=max(candidates,key=lambda y:int(cnt[y])-int(cnt[y+2]))+1
- start=hem-2 if hem else max(waist+3,114 if index!=25 else 119)
- o=blank()
- # Keep upper garment exact, incl. sleeves and hands, instead of tearing
- # them out of original silhouette on these projected views.
+ end=HANDS[index];sy=max(62,min(72,waist-30))
+ # Rest silhouette has hands at each side beyond the hip. The clean row
+ # below fingers provides the actual width of the concealed garment.
+ ref=min(hem-2 if hem else 124,max(end+4,waist+6))
+ L,R=_row_span(a,ref)
+ core=a.copy();arms=[]
  for side in (-1,1):
-  mask=((X<48) if side==-1 else (X>=48))&(Y>=start)&(Y<156)
-  b=np.array(im);b[~mask]=0
+  mask=np.zeros_like(solid)
+  for y in range(sy,end+1):
+   l,r=_row_span(a,y);edge=l if side<0 else r
+   # amount of sleeve: thicker at biceps, narrower at cuff and palm.
+   width=round(np.interp(y,[sy,sy+8,waist-6,waist+3,end],[8,11,10,8,7]))
+   seam=(edge+width if side<0 else edge-width)
+   if y>=waist+2:
+    # Preserve the lower garment and exclude any pants pixels alongside
+    # a hand. When skin is visible, tighten the contour to the real fingers.
+    rr=a[y,:,:3].astype(int)
+    skin=((rr[:,0]>rr[:,1]+13)&(rr[:,1]>rr[:,2]+5)&(rr[:,0]>95))|((rr[:,0]==250)&(rr[:,1]==0))
+    zone=(X[y]<48 if side<0 else X[y]>=48)&(abs(X[y]-edge)<13)
+    hs=np.flatnonzero(skin&zone&solid[y])
+    if len(hs):
+     seam=int(hs.max()+1 if side<0 else hs.min()-1)
+    else:
+     seam=min(seam,L) if side<0 else max(seam,R)
+   mask[y]=solid[y]&((X[y]<=seam) if side<0 else (X[y]>=seam))
+  arm=isolate(im,mask)
+  # Reconstruct the garment behind the sleeve only up to the true torso
+  # edge. Use same-row original texture, never skin or a cuff.
+  for y in range(sy,end+1):
+   l,r=_row_span(a,y)
+   if y<waist:
+    gl=max(l,L-1);gr=min(r,R+1)
+    # upper taper: at shoulder the sleeve is naturally joined to body.
+    if y<sy+7:gl=l;gr=r
+   else:gl=L;gr=R
+   row=mask[y];core[y,row]=0
+   fill=row&(X[y]>=gl)&(X[y]<=gr)
+   valid=solid[y]&~row&(X[y]>=gl+1)&(X[y]<=gr-1)
+   cs=np.flatnonzero(valid)
+   if not len(cs):continue
+   for x in np.flatnonzero(fill):
+    xx=cs[np.argmin(abs(cs-x))]
+    px=a[y,xx].copy()
+    if x==gl or x==gr:px[:3]=(px[:3].astype(float)*.72).astype(np.uint8)
+    core[y,x]=px
+  # Pin the shoulder while the elbow and hand alternately project
+  # forward/back. Small lateral displacement keeps a relaxed pose.
+  shoulder=(int(np.where(mask[sy:sy+5])[1].mean()) if mask[sy:sy+5].any() else 48+side*15,sy)
+  wrist=(shoulder[0]+side*3,end-3)
+  t=2*math.pi*(phase+(6 if side<0 else 0))/12
+  lift=round(6*math.sin(t));drift=side*round(2.2*math.cos(t))
+  moved=warp(arm,shoulder,wrist,shoulder,(wrist[0]+drift,wrist[1]-lift))
+  arms.append((lift,moved))
+ # Legs retain the complete original shoe at a stable ankle. The knee
+ # moves upward with the forward step; the other foot stays planted.
+ core=Image.fromarray(core);b=np.array(core);start=hem-3 if hem else max(waist+4,end+1)
+ o=blank()
+ for side in (-1,1):
+  mask=((X<48) if side<0 else (X>=48))&(Y>=start)&(Y<156)
+  leg=isolate(core,mask);z=np.array(leg)
   if hem:
-   sample=b[hem+2].copy()
-   for y in range(start,hem+2):b[y]=sample
-  else:
-   # Never duplicate resting hands into the upper moving trouser leg.
-   # The projected pelvis above the knee remains unmoved.
-   ref=min(125,max(start+13,115))
-   xs=np.flatnonzero(b[ref,:,3])
-   if len(xs):
-    L,R=int(xs[0]),int(xs[-1])
-    for y in range(start,ref):
-     b[y,:L]=0;b[y,R+1:]=0
-  leg=Image.fromarray(b)
+   sample=z[min(hem+3,139)].copy()
+   for y in range(start,hem+2):z[y]=sample
+  leg=Image.fromarray(z)
+  xs=np.flatnonzero(z[min(start+7,138),:,3])
+  hx=int(xs.mean()) if len(xs) else 48+side*6
+  ax=145; h=(hx,start+1);k=(hx,round((start+ax)/2));ank=(hx,ax)
   t=(phase+(6 if side==1 else 0))%12
-  lift=round(4*max(0,math.sin((t-6)*math.pi/6)))
-  # Project the stride in depth; only the leg, not the skirt, moves.
-  piece=leg.crop((0,start,W,156)).resize((W,156-start-lift),Image.Resampling.NEAREST)
-  o.alpha_composite(piece,(0,start))
- # pants have a few-pixel overlap at pelvis; skirt remains unmodified.
- o.alpha_composite(crop(im,0,hem+1 if hem else start+3))
+  lift=round(8*max(0,math.sin((t-6)*math.pi/6)))
+  dx=side*round(1.5*math.sin(t*math.pi/6))
+  K=(hx+dx*.5,k[1]-lift*.45);A=(hx+dx,ax-lift)
+  o.alpha_composite(warp(crop(leg,start,k[1]+3),h,k,h,K))
+  o.alpha_composite(warp(crop(leg,k[1]-3,ax+2),k,ank,K,A))
+  o.alpha_composite(offset(crop(leg,ax-2,156),dx,-lift))
+ o.alpha_composite(crop(core,0,hem+1 if hem else start+3))
+ for _,arm in sorted(arms,key=lambda x:x[0]):o.alpha_composite(arm)
  return o
