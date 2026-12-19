@@ -38,7 +38,7 @@ let start=[86,56];
 const RENDER_SCALE=2;
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){for(const key of ['nuevos','chicos','chicas','chicos2','chicas2'])this.load.image(key,'assets/detalle/'+key+'.png?v=125');this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes0','uniformes1','uniformes2','uniformes3','uniformes4','uniformes5','uniformes6','familia','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=136')}
+ preload(){for(const key of ['nuevos','chicos','chicas','chicos2','chicas2'])this.load.image(key,'assets/detalle/'+key+'.png?v=125');this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes0','uniformes1','uniformes2','uniformes3','uniformes4','uniformes5','uniformes6','familia','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=137')}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
