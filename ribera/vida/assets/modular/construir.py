@@ -10,6 +10,7 @@ ROOT=Path(__file__).parent
 sys.path.insert(0,str(ROOT.parent/'rutinas'))
 from crear import W,H,names,girls,cuts,locks,tones,original,template,head_layer,clean,sources
 from perfiles import source_frame
+from marcha import side_walk,front_back_walk,EXTRA
 names=list(names)+['Mara']
 # Zen is deliberately excluded. All other identities are exact existing artwork.
 IDS=[i for i in range(26) if i!=23]
@@ -187,56 +188,10 @@ def school_body(female,v,f):
  if f<6:return move(im,0,bob(f))
  k=f-6
  if v==1:
-  poly,shoulder,elbow,wrist,bpoly=ARM[female]
-  # jacket/skirt above hip, arm cut entirely independent.
-  legtop=123 if female else 106
-  torso=cropfull(im,(0,0,W,legtop+1))
-  torso,arm=arm_core(torso,poly,shoulder,elbow,wrist,bpoly)
-  if female:
-   # The resting hand overlaps the skirt. Restore the hidden textile before
-   # the arm swings; never leave its old silhouette punched into the fabric.
-   ta=np.array(torso);src=np.array(im)
-   for yy in range(106,122):
-    for xx in range(42,56):
-     if src[yy,xx,3] and not ta[yy,xx,3]:
-      sx=40 if xx<49 else 57
-      if src[yy,sx,3]:ta[yy,xx]=src[yy,sx]
-   torso=Image.fromarray(ta)
-
-  # for male the hand extends past the jacket hem; recover complete piece.
-  arm=isolate(im,mask_polygon(poly))
-  # Draw far leg, far arm, torso, near leg (hidden under skirt/jacket), near arm.
-  angle=15*math.cos(k*math.pi/6)
-  front=two_joint_arm(arm,shoulder,elbow,wrist,angle,5+7*max(0,math.cos(k*math.pi/6)))
-  far=two_joint_arm(arm,shoulder,elbow,wrist,-angle,4+4*max(0,-math.cos(k*math.pi/6)),True)
-  o=blank();o.alpha_composite(shade(side_leg(im,female,(k+6)%12),.76));o.alpha_composite(side_leg(im,female,k));o.alpha_composite(move(far,-2,-1));o.alpha_composite(torso);o.alpha_composite(front)
-  return move(o,0,bob(f))
- # front/back: shorter projected leg on swing phase, distinct arm foreshortening.
- # sleeve is split at inner seam, not through torso line.
- legtop=122 if female else 105
- torso=cropfull(im,(0,0,W,legtop))
- o=blank()
- for side in (-1,1):
-  t=(k+(6 if side==1 else 0))%12;lift=round(4*max(0,math.sin((t-6)*math.pi/6)))
-  limb=cropfull(im,(0 if side==-1 else 48,legtop-2,48 if side==-1 else W,156))
-  height=156-(legtop-2)-lift
-  p=limb.crop((0,legtop-2,W,156)).resize((W,height),Image.Resampling.NEAREST)
-  o.alpha_composite(p,(0,legtop-2))
- o.alpha_composite(torso)
- # Mild opposed arm shortening/swing in depth, no shoulder disconnect.
- # use the actual outer sleeves, mask at their visible seams.
- for side in (-1,1):
-  anchor=(34 if side==-1 else 62,65)
-  points=([(31,62),(37,66),(36,89),(36,101),(35,111),(26,112),(23,98),(26,78)] if side==-1 else [(65,62),(59,66),(60,89),(60,101),(61,111),(70,112),(73,98),(70,78)])
-  m=mask_polygon(points);arm=isolate(im,m)
-  # clear only exterior arm pixels, preserve central jacket and skirt.
-  aa=np.array(o);remove=m&((X<34) if side==-1 else (X>62))&(Y>=74)&(Y<=112)
-  aa[remove]=0;o=Image.fromarray(aa)
-  t=k+(6 if side==1 else 0);swing=math.cos(t*math.pi/6)
-  angle=side*(1.5+2.2*max(0,swing));end=rotpoint(anchor,43-4*max(0,swing),angle)
-  # source lower hand lives at ~107, same anchor for front and back.
-  o.alpha_composite(bone(arm,anchor,(anchor[0],108),anchor,end))
- return move(o,0,bob(f))
+  idx=26+int(female);poly=EXTRA[idx]
+  _,sh,el,wr,_=ARM[female]
+  return move(side_walk(im,idx,mask_polygon(poly),sh,el,wr,k),0,bob(f))
+ return move(front_back_walk(im,26+int(female),v,k),0,bob(f))
 
 def decode_skin(im):
  a=np.array(im);m=(a[:,:,0]==250)&(a[:,:,1]==0)&(a[:,:,3]>0)
@@ -262,43 +217,24 @@ def civil_body(i,v,f,head):
   a[target]=a[ix[0][target],ix[1][target]]
  base=Image.fromarray(a)
  if f<6:return move(base,0,bob(f))
- # Reuse the approved civilian motion cels from the original sprite set,
- # attaching only below waist, with same head/body root. Family was not
- # in original detail atlas: use its existing separate family cels.
- if i in (24,25):
-  fam=Image.open(ROOT.parent/'rutinas'/'familia.png').convert('RGBA')
-  src=fam.crop((f*W,((0 if i==25 else 1)*3+v)*H,(f+1)*W,((0 if i==25 else 1)*3+v+1)*H))
- else:src=source_frame(i,v,f)
- # waist/hem anchors from original outfit, preserve all original garments.
- waist=[108,110,122,122,110,110,112,110,122,110,120,110,110,110,110,110,128,110,122,110,118,118,118,112,134,112][i]
- if v==1:waist-=2
- out=blank();out.alpha_composite(cropfull(src,(0,waist,W,H)));out.alpha_composite(move(cropfull(base,(0,0,W,waist+1)),0,bob(f)))
- # Profile sleeve with authentic texture: derive contour from original
- # authored anchor table and transform the arm with two joints.
- if v==1 and i<=19:
-  # stored per-character profile contour (from original sprite source)
-  from importlib.machinery import SourceFileLoader
-  # local module's anchor tables, not procedural generic recolours
-  group=['nuevos','chicos','chicas','chicos2','chicas2'][i//4]
-  sys.path.insert(0,str(ROOT.parent/'detalle'))
-  from animar import configs
-  _,polys=configs(group)
-  raw=polys[i%4]
-  # offsets based on static original shoe anchor (original animar.py)
-  lo=Image.open(ROOT.parent/f'{group}-base.png').convert('RGBA').crop((48*(i%4),80,48*(i%4+1),160))
-  bb=lo.crop((0,72,48,78)).getbbox();offset=(26-round((bb[0]+bb[2]-1)/2))*2
-  poly=[(2*x+offset,2*y) for x,y in raw]
-  sh=(round((poly[0][0]+poly[1][0])/2),poly[0][1]+5);el=(sh[0],sh[1]+19);wr=(sh[0]+1,sh[1]+39)
-  # Limit torso reconstruction to natural profile contour around central core.
-  bp=[(sh[0]-8,sh[1]-6),(sh[0]+10,sh[1]-6),(sh[0]+14,sh[1]+20),(sh[0]+14,waist+2),(sh[0]-9,waist+2),(sh[0]-9,sh[1]+15)]
-  core,arm=arm_core(base,poly,sh,el,wr,bp)
-  # A small swing for heavy garments; exact hand texture travels with sleeve.
-  angle=12*math.cos((f-6)*math.pi/6)
-  o=blank();o.alpha_composite(cropfull(src,(0,waist,W,H)))
-  o.alpha_composite(move(cropfull(core,(0,0,W,waist+1)),0,bob(f)))
-  o.alpha_composite(move(two_joint_arm(arm,sh,el,wr,angle,3+5*max(0,math.cos((f-6)*math.pi/6))),0,bob(f)))
-  out=o
- return out
+ # All clothing now uses its own original source, not a crop from a
+ # previously animated frame (which had already baked in the old hand).
+ if v==1:
+  if i<=19:
+   group=['nuevos','chicos','chicas','chicos2','chicas2'][i//4]
+   sys.path.insert(0,str(ROOT.parent/'detalle'))
+   from animar import configs
+   _,polys=configs(group)
+   lo=Image.open(ROOT.parent/f'{group}-base.png').convert('RGBA').crop((48*(i%4),80,48*(i%4+1),160))
+   bb=lo.crop((0,72,48,78)).getbbox();offset=(26-round((bb[0]+bb[2]-1)/2))*2
+   poly=EXTRA.get(i,[(2*x+offset,2*y) for x,y in polys[i%4]])
+  else:poly=EXTRA[i]
+  # Endpoints measured from the actual contour, including fingers.
+  x0=min(x for x,y in poly);x1=max(x for x,y in poly)
+  y0=min(y for x,y in poly);y1=max(y for x,y in poly)
+  sh=(round((x0+x1)/2),y0+5);el=(sh[0],round((y0+y1)/2));wr=(sh[0]+1,y1-4)
+  return move(side_walk(base,i,mask_polygon(poly),sh,el,wr,f-6,hm),0,bob(f))
+ return move(front_back_walk(base,i,v,f-6),0,bob(f))
 
 def main():
  heads=Image.new('RGBA',(W*len(IDS),H*3));manifest=[]

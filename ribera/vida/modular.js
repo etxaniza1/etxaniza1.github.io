@@ -8,9 +8,9 @@ const ModularNPC=(()=>{
  const image=(s,k)=>s.textures.get(k).getSourceImage();
  function preload(s){
   const dir='assets/modular/';
-  s.load.json('npc-config',dir+'identidades.json?v=139');
+  s.load.json('npc-config',dir+'identidades.json?v=140');
   for(const key of ['identidades','colegio','piel',...Array.from({length:7},(_,i)=>'civil'+i)])
-   s.load.image('mod-'+key,dir+key+'.png?v=139');
+   s.load.image('mod-'+key,dir+key+'.png?v=140');
  }
  function assemble(s){
   const config=s.cache.json.get('npc-config'),head=image(s,'mod-identidades'),school=image(s,'mod-colegio'),mask=image(s,'mod-piel');
