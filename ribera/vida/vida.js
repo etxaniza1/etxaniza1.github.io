@@ -10,10 +10,10 @@ const contacts={
  Vega:['Fotógrafa','centro','Estoy buscando el mejor encuadre del cine. ¿Te apuntas?','Queda una foto en el carrete. La guardo para el atardecer.'],
  Jade:['Atletismo','gym','Estoy practicando la salida de los cien metros.','Hoy he bajado mi marca dos décimas.'],
  Coral:['Surf','playa','¿Ves la espuma junto a las rocas? Ahí empieza la corriente.','Mañana al amanecer habrá olas.'],
- Iris:['Ilustración','parque','Estoy dibujando los reflejos en la fuente.','Se me ha manchado el cuaderno de polen. Ha quedado bonito.'],
- Nora:['Estudiante','centro','He salido a pasear por el parque.','¿Has probado el té de la plaza?'],
- Lía:['Librera','centro','Hay una guía nueva de la costa.','Quiero subir al faro.'],
- Mika:['Club del lago','centro','Me encanta el pan de la tienda.','El lago está precioso.']
+ Sora:['Ilustración','parque','Estoy dibujando los reflejos en la fuente.','Se me ha manchado el cuaderno de polen. Ha quedado bonito.'],
+ Alba:['Compañera de clase','instituto','¿Hacemos una foto del grupo en el patio?','He guardado el anuario, queda un hueco para la foto.'],
+ Iris:['Compañera de clase','instituto','El club de fotografía se reúne los viernes.','¿Has visto la cámara instantánea?'],
+ Noa:['Compañera de clase','instituto','Estoy preparando el trípode. Nos vemos junto a la entrada.','Quiero imprimir una foto de este curso.']
 };
 const fresh=()=>({stage:0,arcade:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa',day:1,energy:85,links:{},chat:{},seen:{},time:432});
 function bond(n,how){
@@ -89,11 +89,10 @@ class Interface{
  }
  face(n,big=false){
   let a=document.createElement('canvas');a.width=32;a.height=33;a.className='face'+(big?' big':'');
-  let i=['Nora','Lía','Mika'].indexOf(n);
-  a.getContext('2d').drawImage(i<0?this.g.cast[n]:this.g.people,8,(i<0?0:i*240)+i<0?5:6,32,33,0,0,32,33);return a
+  a.getContext('2d').drawImage(this.g.cast[n],8,5,32,33,0,0,32,33);return a
  }
  hearts(n){let a=record.links[n]||0;return '<span class="hearts">'+'♥'.repeat(Math.floor(a/2))+'♡'.repeat(5-Math.floor(a/2))+'</span> <small>'+a+'/10</small>'}
- mobile(n=this.last||'Vega',page='profile',notice=''){
+ mobile(n=this.last||'Alba',page='profile',notice=''){
   this.last=n;let [role,zone,talk,reply]=contacts[n],log=record.chat[n]||[],scroll=el('list')?.scrollTop||0;
   let html='<div class="book"><div class="list" id="list"></div><div class="stack" style="align-content:start"><div class="row" id="bio"><div><h3>'+n+' · '+role+'</h3>'+this.hearts(n)+'</div></div>';
   if(page==='profile')html+='<p class="muted">'+zonasTitulo[zone]+'　·　Cada dos puntos ganas un corazón.</p><div class="grid"><button id="ring" class="mint">'+icon('call')+'Llamar</button><button id="chat">'+icon('chat')+'Mensajes</button><button id="visit">'+icon('zoom')+'Visitar</button></div><small>Gana un punto al día por llamar, escribir y hablar en persona.</small>';

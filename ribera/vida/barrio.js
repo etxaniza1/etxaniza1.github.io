@@ -22,6 +22,17 @@ function decor(c,r,rand){
 const record={arcade:0,day:1,time:432,energy:85,links:{},chat:{},seen:{},stage:0,carp:0,baskets:0,voley:0,goles:0,choice:'',shells:[],area:'casa'};
 const cacheKey='riberaVida1';
 try{Object.assign(record,JSON.parse(localStorage.getItem(cacheKey)||localStorage.getItem('riberaOrigen1')))}catch{}
+// Restaurar nombres y conservar conversaciones de revisiones anteriores.
+if(!record.roster92){
+ for(let map of ['links','chat'])for(let [old,n] of [['Nora','Alba'],['Lía','Iris'],['Mika','Noa'],['Iris','Sora']].reverse()){
+  if(record[map][old]!=null){if(record[map][n]==null)record[map][n]=record[map][old];delete record[map][old]}
+ }
+ const names={Nora:'Alba',Lía:'Iris',Mika:'Noa',Iris:'Sora'};
+ const seen={...record.seen};
+ for(let [old,n] of Object.entries(names))for(let suffix of ['visit','chat','call'])delete record.seen[old+suffix];
+ for(let [old,n] of Object.entries(names))for(let suffix of ['visit','chat','call'])if(seen[old+suffix]!=null)record.seen[n+suffix]=seen[old+suffix];
+ record.roster92=true
+}
 function save(){try{localStorage.setItem(cacheKey,JSON.stringify(record));return true}catch{return false}}
 const objetivos=[
  ['casa','receptor','Escucha el mensaje en la radio del salón'],
