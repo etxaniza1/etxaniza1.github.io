@@ -7,26 +7,10 @@ const paths={
 };
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
 const contacts={
- Mara:['Mamá','casa','Tengo el desayuno en la mesa.','Hoy voy al horno. ¿Te guardo pan de leche?'],
- Nara:['Hermana','casa','¿Me ayudas a arreglar la antena?','He vuelto a oír los tres pitidos.'],
- Emi:['Delegada','aula','Te he guardado el asiento de la ventana.','¿Vienes al ensayo de radio?'],
- Ivo:['Técnico de sonido','radio','¿Te acuerdas de la frecuencia? 71.2.','Estoy grabando los sonidos del barrio.'],
- Nil:['Proyeccionista','centro','Estoy junto al cine de Gran Vía.','Encontré un rollo del faro de hace veinte años.'],
- Abril:['Club de música','instituto','El patio tiene una acústica increíble.','Voy a ensayar una canción nueva.'],
- Gael:['Baloncesto','instituto','¿Unos tiros después de clase?','He cambiado la red de la pista oeste.'],
- Dani:['Fútbol','instituto','Estoy practicando penaltis.','El partido es en la pista este.'],
- Yuna:['Exploradora','playa','Hay conchas junto al faro.','La marea acaba de bajar.'],
- Sol:['Vóley','playa','El viento sopla hacia la red.','Me apetece jugar un rato.'],
- Rui:['Cocinero','centro','Hoy hay sopa de miso en el mercado.','Acabo de recibir melocotones.'],
- Inés:['Vecina','afueras','Vi las luces de tu casa encendidas.','He plantado flores junto al paseo.'],
- Lúa:['Fotógrafa','parque','Tengo una foto de las luces del puerto.','¿Te vienes a ver las luciérnagas?'],
- Bruno:['Skater','centro','Las baldosas del cine son perfectas para patinar.','Hoy aprendí un truco nuevo.'],
- Hana:['Ilustradora','biblioteca','Estoy dibujando las casas de tu calle.','¿Has visto mis acuarelas?'],
- Eren:['Socorrista','playa','Hay bandera verde.','Desde mi puesto veo barcos junto al faro.'],
- Alma:['Panadera','horno','El horno está calentito.','Te he apartado un bollo de canela.'],
- Izan:['Batería','club','Ya tenemos nombre para la banda.','Voy a probar un ritmo. ¿Lo escuchas?'],
- Vera:['Mecánica','afueras','La bici de Nara vuelve a rodar.','¿Quedamos para dar una vuelta?'],
- Teo:['Dependiente','mika','Ya funciona la nevera de la tienda.','Tengo un encargo para el club.'],
+ Vega:['Fotógrafa','centro','Estoy buscando el mejor encuadre del cine. ¿Te apuntas?','Queda una foto en el carrete. La guardo para el atardecer.'],
+ Jade:['Atletismo','gym','Estoy practicando la salida de los cien metros.','Hoy he bajado mi marca dos décimas.'],
+ Coral:['Surf','playa','¿Ves la espuma junto a las rocas? Ahí empieza la corriente.','Mañana al amanecer habrá olas.'],
+ Iris:['Ilustración','parque','Estoy dibujando los reflejos en la fuente.','Se me ha manchado el cuaderno de polen. Ha quedado bonito.'],
  Nora:['Estudiante','centro','He salido a pasear por el parque.','¿Has probado el té de la plaza?'],
  Lía:['Librera','centro','Hay una guía nueva de la costa.','Quiero subir al faro.'],
  Mika:['Club del lago','centro','Me encanta el pan de la tienda.','El lago está precioso.']
@@ -77,7 +61,7 @@ class Interface{
  }
  menu(first=false){
   this.show('<div class="cover"></div><div class="hero"><div><h1>RIBERA</h1><div class="eyebrow">Entre mareas</div></div><p>Día '+record.day+'　·　'+zonasTitulo[this.g.zone]+'</p><div class="row"><button id="play" class="primary">'+icon('go')+(first&&!record.started?'Empezar':'Continuar')+'</button><button id="options">Opciones</button></div><small class="tapHint">Doble toque para pantalla completa</small></div><button id="expand" class="corner" aria-label="Pantalla completa">'+icon('full')+'</button>');
-  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();ambiente(this.g);if(first)this.g.say(record.stage?'Diario · Sigue tu historia':'Habla con Mara · Toca para moverte')};
+  this.o.querySelector('.cover').append(this.cover);el('play').onclick=()=>{record.started=true;save();this.close();ambiente(this.g);if(first)this.g.say(record.stage?'Diario · Sigue tu historia':'Escucha el receptor · Toca para moverte')};
   el('expand').onclick=()=>el('full').click();
   el('options').onclick=()=>this.options()
  }
@@ -105,11 +89,11 @@ class Interface{
  }
  face(n,big=false){
   let a=document.createElement('canvas');a.width=32;a.height=33;a.className='face'+(big?' big':'');
-  let i=['Nora','Lía','Mika'].indexOf(n),h=i<0?elenco[n][2]:68;
+  let i=['Nora','Lía','Mika'].indexOf(n);
   a.getContext('2d').drawImage(i<0?this.g.cast[n]:this.g.people,8,(i<0?0:i*240)+i<0?5:6,32,33,0,0,32,33);return a
  }
  hearts(n){let a=record.links[n]||0;return '<span class="hearts">'+'♥'.repeat(Math.floor(a/2))+'♡'.repeat(5-Math.floor(a/2))+'</span> <small>'+a+'/10</small>'}
- mobile(n=this.last||'Mara',page='profile',notice=''){
+ mobile(n=this.last||'Vega',page='profile',notice=''){
   this.last=n;let [role,zone,talk,reply]=contacts[n],log=record.chat[n]||[],scroll=el('list')?.scrollTop||0;
   let html='<div class="book"><div class="list" id="list"></div><div class="stack" style="align-content:start"><div class="row" id="bio"><div><h3>'+n+' · '+role+'</h3>'+this.hearts(n)+'</div></div>';
   if(page==='profile')html+='<p class="muted">'+zonasTitulo[zone]+'　·　Cada dos puntos ganas un corazón.</p><div class="grid"><button id="ring" class="mint">'+icon('call')+'Llamar</button><button id="chat">'+icon('chat')+'Mensajes</button><button id="visit">'+icon('zoom')+'Visitar</button></div><small>Gana un punto al día por llamar, escribir y hablar en persona.</small>';

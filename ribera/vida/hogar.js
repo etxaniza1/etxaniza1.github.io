@@ -150,7 +150,6 @@ function amueblar(s,add,who){
  for(let k of ['fence','mail','bear','guitar'])s.props[k]=detalle(k);
  for(let x of [-677,-580,-375,-183,-86,86,283,379,571,667])add('afueras',x,5,'fence');
  add('afueras',143,6,'mail','Buzón');add('zen',124,-64,'guitar','Guitarra');add('nara',-127,-66,'bear','Peluche');
- who('casa','Mara',-76,-21);who('casa','Nara',98,19);
  for(let [z,items] of Object.entries({
   casa:[[-202,-67,'couch','Sentarse'],[-190,21,'table','Merendar'],[181,-97,'radio','Receptor'],[311,51,'plant'],[-375,-76,'plant']],
   piso:[[0,-39,'couch','Sentarse'],[241,25,'plant'],[-247,25,'plant']],
@@ -167,9 +166,9 @@ function amueblar(s,add,who){
  for(let z of ['zen','nara','mara']){
   add(z,z==='nara'?-197:z==='mara'?0:217,-96,'bed'+z,z==='zen'?'Dormir':'Cama');add(z,z==='mara'?-190:308,-86,'closet','Armario');add(z,z==='zen'?-91:178,-96,z==='zen'?'pc':z==='nara'?'radio':'desk',z==='zen'?'Ordenador':z==='nara'?'Radio':'Escribir');add(z,z==='zen'?-97:180,-26,'chair','Sentarse');add(z,-343,14,'plant')
  }
- for(let [n,z,x,y,d] of [['Lúa','parque',142,33,70],['Bruno','centro',268,55,59],['Hana','biblioteca',0,35,48],['Eren','playa',-249,47,83],['Alma','horno',-34,-78,0],['Izan','club',65,-34,24],['Vera','afueras',213,69,69],['Teo','mika',277,-16,0]])who(z,n,x,y,d);
 }
 function interact(s,a){
+ if(objetivos[record.stage]?.[0]===s.zone&&objetivos[record.stage][1]===a.k)return false;
  const z=s.zone,k=a.k;
  if(a.to){s.via(a.to);return true}
  const dest={mika:'mika',biblioteca:'biblioteca',club:'club',cafe:a.house?.sign==='HORNO'?'horno':a.house?.sign==='LUMEN'?'arcade':'cafe',faro:'farol'}[k];
@@ -186,7 +185,7 @@ function interact(s,a){
  if(k==='game'){s.source=a;s.challenge='game';s.since=s.t;s.say('Detén la barra en el centro');return true}
  if(k==='shelf'){record.lunch='Pan de leche';save();s.say('Pan de leche en la mochila');return true}
  if(k==='pc'&&z==='zen'){s.ui.journal();return true}
- const msg={mail:'Una carta de la emisora para Mara.',guitar:'Zen practica los tres acordes de la sintonía.',bear:'Nara le ha cosido un bolsillo secreto.',bedmara:'La cama de mamá está recién hecha.',bednara:'Nara ha escondido una libreta bajo la almohada.',closet:'La ropa de la semana está preparada.',wc:'El depósito vuelve a llenarse.',books:z==='farol'?'Bitácora · El Estrella del Norte partió a las 7:12.':'En el margen alguien ha dibujado un faro.',till:'Gracias por pasarte, Zen.',speaker:'Suena la maqueta de Izan.',pc:'Grabación lista · Pista 01'};
+ const msg={mail:'Una carta de la emisora para Mara.',guitar:'Zen practica los tres acordes de la sintonía.',bear:'Nara le ha cosido un bolsillo secreto.',bedmara:'La cama de mamá está recién hecha.',bednara:'Nara ha escondido una libreta bajo la almohada.',closet:'La ropa de la semana está preparada.',wc:'El depósito vuelve a llenarse.',books:z==='farol'?'Bitácora · El Estrella del Norte partió a las 7:12.':'En el margen alguien ha dibujado un faro.',till:'Gracias por pasarte, Zen.',speaker:'Suena la maqueta del club.',pc:'Grabación lista · Pista 01'};
  if(msg[k]){s.say(msg[k]);return true}
  return false
 }

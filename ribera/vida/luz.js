@@ -59,7 +59,7 @@ class Noche extends Phaser.Scene{
    for(let x of [-945,-625,-382,-197,37,240,557,807,970])put(x,212,'post');
    for(let [x,y] of [[698,-206],[792,-271],[991,-232],[683,-86],[922,-42],[1025,-20],[787,8],[981,64]])put(x,y,'tree');
    for(let [x,y] of [[745,-71],[885,29],[-513,48],[408,-310]])put(x,y,'bench','Sentarse');
-   put(710,-148,'fuente','Fuente');put(630,48,'npc0','Nora');put(-390,-365,'npc1','Lía');put(-284,54,'npc2','Mika');
+   put(710,-148,'fuente','Fuente');put(630,48,'npc0','Nora');put(-390,-365,'npc1','Lía');put(-368,54,'npc2','Mika');
    zonas(put);
    for(let x of [1082,1190,1270,1675,1750])put(x,-112,'sakura');
    for(let x of [1421,1569])for(let y of [-207,-110,-25])put(x,y,'pier');
@@ -245,9 +245,9 @@ class Noche extends Phaser.Scene{
   }
  }
  person(a,x,y,k){
-  if(a.skin)k*=elenco[a.label][2]/72;
-  const c=this.c,hero=a===this.player,id=hero?3:a.skin?0:Number(a.k[3]),dir=hero?this.turn:a.walk?1:0;
-  let frame=a.walk?6+Math.floor(a.distance/11)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
+  if(a.skin)k*=elenco[a.label].size;
+  const c=this.c,hero=a===this.player,id=hero?3:a.skin?0:Number(a.k[3]),dir=hero?this.turn:a.walk?1:a.facing||0;
+  let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   c.save();c.translate(x,y);if(hero&&this.flip||a.walk&&a.sign<0)c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   const top=(id*3+dir)*80,w=Math.round(k*42),h=Math.round(k*69);
@@ -342,7 +342,7 @@ class Noche extends Phaser.Scene{
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
-  for(const name in elenco)this.cast[name]=persona(name,this.people);
+  for(const name in elenco)this.cast[name]=persona(name);
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
@@ -371,10 +371,10 @@ class Noche extends Phaser.Scene{
   }
   add('comedor',0,-127,'stand','Comer');add('gym',0,-148,'hoop','Entrenar');
   amueblar(this,add,who);
-  who('afueras','Inés',-267,44,106);who('instituto','Gael',-1020,66,103);who('instituto','Dani',1060,36,111);who('instituto','Abril',233,-56,133);
-  who('radio','Ivo',-58,3);who('aula','Emi',-96,14,55);
-  who('centro','Nil',-133,42);who('centro','Rui',-1340,-46,142);
-  who('playa','Sol',-521,32,62);who('playa','Yuna',155,20,78);
+  who('centro','Vega',-212,40,54);
+  who('gym','Jade',-8,4,69);
+  who('playa','Coral',111,32,74);
+  who('parque','Iris',112,58,64);
   for(let z of ['cine','radio']){for(let x of [-239,-101,101,239])add(z,x,102,'couch','Sentarse');add(z,143,-64,z==='cine'?'camera':'radio',z==='cine'?'Proyectar':'Emitir')}
   for(let x of [-777,-567,-316,-187,193,282,560,740])add('afueras',x,x%2?-60:-244,'sakura');
   for(let x of [-290,289])add('afueras',x,11,'bench','Sentarse');
@@ -421,15 +421,15 @@ class Noche extends Phaser.Scene{
   }
  }
  story(a){
-  const id=a.skin?a.label:a.k==='radio'&&this.zone==='casa'?'receptor':a.k;
+  const id=contacts[a.label]?a.label:a.k==='radio'&&this.zone==='casa'?'receptor':a.k;
   const stage=record.stage,target=objetivos[stage];
   if(target&&target[0]===this.zone&&target[1]===id){
    let [title,line]=relatos[stage];
-   if(stage===7&&record.choice==='juntos')line='Nara, ven. Os lo contaré a los dos. '+line;
+   if(stage===7&&record.choice==='juntos')line='Os lo contaré a los dos. '+line;
    const next=choice=>{record.stage++;if(choice)record.choice=choice;save();this.say(objetivos[record.stage]?.[2]||'Fin del capítulo 1 · El Estrella del Norte')};
-   this.talk(title,line,stage===6?[['Vamos juntos',()=>next('juntos')],['Se lo digo yo',()=>next('solo')]]:[['Continuar',()=>next()]]);return true
+   this.talk(title,line,stage===6?[['Contárselo',()=>next('juntos')],['Guardar el secreto',()=>next('solo')]]:[['Continuar',()=>next()]]);return true
   }
-  if(a.skin){this.talk(id,saludos[id]||contacts[id][2],[['Móvil',()=>this.ui.mobile(id)],['Cerrar',()=>{}]]);return true}
+  if(a.skin||contacts[a.label]){this.talk(id,saludos[id]||contacts[id][2],[['Móvil',()=>this.ui.mobile(id)],['Cerrar',()=>{}]]);return true}
   const dest={hogar:'casa',hall:'vestibulo',clase:'aula',comedor:'comedor',gym:'gym',emisora:'radio',cine:'cine',legacy:'radio'}[a.k];
   if(dest){this.via(dest);return true}
   if(a.k==='couch'){this.seat=this.player;this.player={x:a.x,y:a.y+6};this.turn=0;this.flip=false;return true}
@@ -494,13 +494,13 @@ class Noche extends Phaser.Scene{
  patrol(dt){
   for(let a of this.things)if(a.skin){
    a.walk=false;if(!a.stride)continue;
-   if(this.goal===a||Math.hypot(a.x-this.player.x,a.y-this.player.y)<47)continue;
+   if(this.goal===a||Math.hypot(a.x-this.player.x,a.y-this.player.y)<47){a.facing=0;continue};
    if(a.pause>0){a.pause-=dt;continue}
    let step=Math.min(50,dt)*.054*a.sign;
    if(Math.abs(a.x+step-a.home)>a.stride||!this.free(a.x+step,a.y)){
-    a.sign*=-1;a.pause=1400;continue
+    a.sign*=-1;a.facing=a.sign===1?2:0;a.pause=1400;continue
    }
-   a.walk=true;a.x+=step;a.distance+=Math.abs(step)
+   a.walk=true;a.facing=0;a.x+=step;a.distance+=Math.abs(step)
   }
  }
  special(a){

@@ -24,29 +24,29 @@ const cacheKey='riberaVida1';
 try{Object.assign(record,JSON.parse(localStorage.getItem(cacheKey)||localStorage.getItem('riberaOrigen1')))}catch{}
 function save(){try{localStorage.setItem(cacheKey,JSON.stringify(record));return true}catch{return false}}
 const objetivos=[
- ['casa','Mara','Habla con mamá en casa'],
- ['casa','Nara','Pregúntale a tu hermana'],
- ['aula','Emi','Busca a Emi en 2º B'],
- ['radio','Ivo','Visita la radio del instituto'],
- ['centro','Nil','Encuentra a Nil en Gran Vía'],
+ ['casa','receptor','Escucha el mensaje en la radio del salón'],
+ ['nara','bear','Busca la cinta en el peluche de Nara'],
+ ['aula','desk','Lee la nota en el pupitre de 2º B'],
+ ['radio','radio','Reproduce la cinta en la radio escolar'],
+ ['centro','Vega','Encuentra a Vega en Gran Vía'],
  ['playa','faro','Inspecciona el faro'],
- ['casa','Nara','Cuéntaselo a Nara'],
- ['casa','Mara','Vuelve a hablar con mamá'],
- ['casa','receptor','Escucha la cinta en casa']
+ ['nara','bear','Compara la letra con la nota del peluche'],
+ ['casa','receptor','Escucha el mensaje de mamá'],
+ ['casa','receptor','Pon la cinta del faro en el receptor']
 ];
 const zonasTitulo={gym:'Gimnasio',comedor:'Comedor',vestibulo:'Vestíbulo',casa:'Casa de Zen',afueras:'Las afueras',centro:'Ciudad',instituto:'Instituto',aula:'Aula 2º B',radio:'Radio escolar',playa:'Playa',parque:'Parque',cine:'Cine Vela'};
 const relatos=[
- ['Mara · Mamá','Zen, el autobús pasa en diez minutos. Tu hermana ha desmontado mi radio otra vez. ¿Puedes recuperar las pilas antes de irte?'],
- ['Nara · Hermana','¡Esta vez no he roto nada! A las 7:12 alguien ha dicho nuestros nombres. He grabado el final. Llévale la cinta a Emi, la de tu clase.'],
- ['Emi','Ese silbido es la sintonía de nuestra radio. Pero a las siete el instituto estaba cerrado. Ivo tiene las llaves de la cabina.'],
- ['Ivo','Mira la fecha de la etiqueta. Esta cinta es de hace quince años. Nil digitaliza películas en el cine de Gran Vía. Enséñasela.'],
- ['Nil','Aquí se oye una segunda voz. Dice «tercer escalón, cara al mar». Es el viejo faro de la playa. Toma mi linterna.'],
+ ['Mensaje de mamá','Zen, he salido temprano. Nara ha dejado una cinta en el bolsillo de su peluche. Escúchala antes de ir a clase.'],
+ ['Nota de Nara','A las 7:12 alguien ha dicho nuestros nombres. He grabado el final. Busca el horario de la radio en tu pupitre.'],
+ ['Horario de 2º B','La emisión empieza a las ocho. A las siete la cabina estaba cerrada. ¿De dónde venía la señal?'],
+ ['Radio escolar','La fecha de esta grabación es de hace quince años. Vega guarda las fotos del puerto de aquel año. Está junto al cine.'],
+ ['Vega','En el reverso de esta foto pone «tercer escalón, cara al mar». Es el viejo faro de la playa. Toma mi linterna.'],
  ['Zen · Bajo el escalón','Una caja de lata. Dentro hay una foto de mamá con una antena y otra cinta con la letra de Nara. ¿Cómo puede ser?'],
- ['Nara','¡Es mi letra! Pero yo nunca he ido a ese faro. ¿Se lo enseñamos a mamá?'],
- ['Mara','Esa era mi emisora. La cerraron la noche en que desapareció el barco de tu abuelo. Pon la cinta, Zen.'],
+ ['Zen','Es la misma letra. ¿Le cuento a mamá que Nara también ha oído la señal?'],
+ ['Mensaje de mamá','Esa era mi emisora. La cerraron la noche en que desapareció el barco de tu abuelo. Pon la cinta, Zen.'],
  ['La cinta · 07:12','«Aquí el Estrella del Norte. Si podéis oírnos, mañana a las siete y doce, dejad encendida la luz del muelle».']
 ];
-const saludos={Mara:'Te guardé el desayuno. Nara se ha comido las dos tostadas con miel.',Nara:'Me pido el asiento de la ventana cuando vayamos al faro.',Emi:'En las taquillas guardamos las partituras del coro.',Ivo:'El micrófono rojo sigue funcionando. Prueba a encenderlo.',Nil:'La sesión de medianoche tiene subtítulos.',Gael:'Si te apetece tirar, toca el aro y apunta al centro.',Dani:'Si marcas desde aquí te dejo mi dorsal.',Yuna:'A la derecha del paseo está el faro. Las caracolas brillan en la arena.',Sol:'¿Un saque? Toca la red para empezar.',Rui:'El mercado abre cuando se encienden las farolas.',Inés:'Te vi de pequeño en esta plaza. Sigues andando a todas partes.',Abril:'En el jardín se oye el ensayo del club de música.'};
+const saludos={};
 function casas(items){return items.map(([x,y,w,d,h,p,kind,sign])=>({x,y,w,d,h,p,kind,sign}))}
 const fincas={
  afueras:casas([[-870,-200,180,156,207,2,'casa',''],[-540,-117,201,193,166,5,'cafe','HORNO'],[-124,-52,248,214,221,0,'hogar','CASA ZEN'],[361,-162,176,208,207,3,'casa',''],[650,-116,176,211,149,4,'casa','']]),
