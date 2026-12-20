@@ -9,7 +9,7 @@ const ModularNPC=(()=>{
  function preload(s){
   const dir='assets/modular/';
   s.load.json('npc-config',dir+'identidades.json?v=141');
-  for(const outfit of ['civil','school'])s.load.image('jade-rd-'+outfit,'assets/jade/'+outfit+'.png?v=142');
+  for(const outfit of ['civil','school'])s.load.image('jade-rd-'+outfit,'assets/jade/'+outfit+'.png?v=144');
   for(const key of ['identidades','colegio','piel',...Array.from({length:7},(_,i)=>'civil'+i)])
    s.load.image('mod-'+key,dir+key+'.png?v=141');
  }

@@ -254,8 +254,8 @@ class Noche extends Phaser.Scene{
   if(a.skin)k*=elenco[a.label]?.size||({Mara:1.10,Nara:.88}[a.label]||1);
   const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):((a.skin===true?(this.routines?.[a.label]?.uniform?this.schoolCast[a.label]:this.cast[a.label])||this.cast[a.label]:a.skin)||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
-  // Jade conserva los 8 cels de Retro Diffusion a lo largo de la misma distancia de marcha.
-  if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/8.25)%8:0;
+  // Jade recorre los 12 cels del ciclo corregido sin cortar la segunda zancada.
+  if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/5.5)%12:0;
   c.save();c.translate(x,y);if(hero&&this.flip||dir===1&&a.sign<0&&(a.walk||a.label==='Jade'))c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   const top=(id*3+dir)*160,w=Math.round(k*42),h=Math.round(k*69);
