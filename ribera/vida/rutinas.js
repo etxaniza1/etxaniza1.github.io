@@ -71,7 +71,7 @@ function textoRutina(n,state){
 function objetivoInicio(){
  if(record.intro===0)return ['cocina','Mara','Baja a desayunar y habla con mamá.'];
  if(record.intro===1)return ['casa','Nara','Saluda a Nara antes de salir.'];
- if(record.intro===2)return ['zen','closet','Prepara el uniforme en el armario de tu habitación.'];
+ if(record.intro===2)return ['zen','closet','Prepara la mochila en el armario de tu habitación.'];
  if(record.intro===3)return ['aula','desk','Ve a 2º B y asiste a tu primera clase.'];
  return null;
 }
