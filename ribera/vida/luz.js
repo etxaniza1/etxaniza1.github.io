@@ -39,7 +39,7 @@ const RENDER_SCALE=2;
 function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1'){const jade=new URLSearchParams(location.search).get('sprite')==='jade';for(const k of ['civil','uniforme'])this.load.image('zen-preview-'+k,'assets/zen-preview/'+(jade?(k==='civil'?'jade-civil':'jade-school'):k+'-v3')+'.png?v=147')}}
+ preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});ModularNPC.preload(this);}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -252,30 +252,32 @@ class Noche extends Phaser.Scene{
  }
  person(a,x,y,k){
   if(a.skin)k*=elenco[a.label]?.size||({Mara:1.10,Nara:.88}[a.label]||1);
-  const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):((a.skin===true?(this.routines?.[a.label]?.uniform?this.schoolCast[a.label]:this.cast[a.label])||this.cast[a.label]:a.skin)||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
-  // Zen casual V5: cuatro direcciones aprobadas, misma escala y cadencia del prototipo.
-  // El uniforme, los asientos, NPC y el modo de prueba anterior conservan su lógica.
-  if(hero&&!heroUniform&&!this.seat&&!this.zenPreview&&this.textures.exists('zen-casual-v5')){
+  const c=this.c,hero=a===this.player,dir=hero?this.turn:(a.facing??0);
+  // Zen usa exclusivamente el atlas casual V5, sin cambios de vestuario por horario.
+  if(hero){
    const facing=dir===1?(this.flip?3:1):dir===2?2:0;
-   const row=this.walking?facing:facing===0?4:facing;
-   const frame=this.walking?Math.floor(this.travel/23.2)%8:facing===0?Math.floor(this.t/170)%8:facing===2?2:3;
+   const row=this.seat?4:this.walking?facing:facing===0?4:facing;
+   const frame=this.seat?Math.floor(this.t/170)%8:this.walking?Math.floor(this.travel/23.2)%8:facing===0?Math.floor(this.t/170)%8:facing===2?2:3;
    const sprite=this.textures.get('zen-casual-v5').getSourceImage(),w=Math.round(k*43),h=Math.round(k*69);
+   const left=-Math.round(w/2);
    c.save();c.translate(x,y);
    c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
-   c.drawImage(sprite,frame*160,row*256,160,256,-Math.round(w/2),-Math.round(h*242/256),w,h);
+   if(this.seat){
+    // Reutilizar la ropa y el rostro del reposo frontal al sentarse.
+    const top=-Math.round(h*.78),torso=Math.round(h*168/256),legs=-top-torso;
+    c.drawImage(sprite,frame*160,4*256,160,168,left,top,w,torso);
+    c.drawImage(sprite,frame*160,4*256+168,160,74,left,top+torso,w,legs);
+   }else c.drawImage(sprite,frame*160,row*256,160,256,left,-Math.round(h*242/256),w,h);
    c.restore();return;
   }
-  let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
-  // Jade recorre los 12 cels del ciclo corregido sin cortar la segunda zancada.
-  if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/5.5)%12:0;
-  const preview=hero&&!this.seat&&this.zenPreview&&(this.zenOutfit==='school'||(this.zenOutfit!=='civil'&&heroUniform)?this.zenPreview.school:this.zenPreview.civil);
-  c.save();c.translate(x,y);if(hero&&this.flip||dir===1&&a.sign<0&&(a.walk||a.label==='Jade'))c.scale(-1,1);
+  const source=(a.skin===true?(this.routines?.[a.label]?.uniform?this.schoolCast[a.label]:this.cast[a.label])||this.cast[a.label]:a.skin)||this.people,id=a.skin?0:Number(a.k[3]);
+  let frame=a.walk?6+Math.floor(a.distance/5.5)%12:Math.floor(this.t/370)%6;
+  // Jade conserva su ciclo original y los demás NPC su vestuario.
+  if(a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/5.5)%12:0;
+  c.save();c.translate(x,y);if(dir===1&&a.sign<0&&(a.walk||a.label==='Jade'))c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   const top=(id*3+dir)*160,w=Math.round(k*42),h=Math.round(k*69);
-  if(hero&&this.seat){
-   c.drawImage(source,96*frame,top,96,106,-(w>>1),-h, w,Math.round(h*.68));
-   for(let s of [-1,1]){c.fillStyle='#191932';c.fillRect(s*5*k-4*k,-h*.34,8*k,h*.34);c.fillStyle='#422b39';c.fillRect(s*5*k-4*k,-4*k,9*k,4*k)}
-  }else c.drawImage(preview||source,preview?0:96*frame,top,96,160,-(w>>1),-h,w,h+2);
+  c.drawImage(source,96*frame,top,96,160,-(w>>1),-h,w,h+2);
   c.restore()
  }
  item(a){
@@ -365,8 +367,6 @@ class Noche extends Phaser.Scene{
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
   const wardrobes=ModularNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.schoolCast;
-  const crop=(key,i)=>{const a=document.createElement('canvas');a.width=1728;a.height=480;a.getContext('2d').drawImage(this.textures.get(key).getSourceImage(),0,i*480,1728,480,0,0,1728,480);return a};
-  this.schoolCast.Zen=crop('uniformes5',3);this.civilZen=crop('zen-civil',0);if(new URLSearchParams(location.search).get('zenpreview')==='1'){this.zenPreview={school:this.textures.get('zen-preview-uniforme').getSourceImage(),civil:this.textures.get('zen-preview-civil').getSourceImage()};this.zenOutfit=new URLSearchParams(location.search).get('zenoutfit');}
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
@@ -508,7 +508,7 @@ class Noche extends Phaser.Scene{
  }
  story(a){
   const id=contacts[a.label]?a.label:a.k==='radio'&&this.zone==='casa'?'receptor':a.k;
-  if(record.intro===0&&id==='Mara'){this.talk('Mara','¡Buenos días, Zen! Hay tostadas para desayunar. Saluda a Nara y ponte el uniforme antes de ir al instituto.',[['Desayunar',()=>{record.intro=1;record.energy=100;record.time=Math.max(record.time,427);this.syncRoutines();save();this.say(objetivoInicio()[2])}]]);return true}
+  if(record.intro===0&&id==='Mara'){this.talk('Mara','¡Buenos días, Zen! Hay tostadas para desayunar. Saluda a Nara y prepara la mochila antes de ir al instituto.',[['Desayunar',()=>{record.intro=1;record.energy=100;record.time=Math.max(record.time,427);this.syncRoutines();save();this.say(objetivoInicio()[2])}]]);return true}
   if(record.intro===1&&id==='Nara'){this.talk('Nara','¡Buenos días! Hoy me toca clase de dibujo. Cuando volvamos, te enseño mi cuaderno.',[['Nos vemos luego',()=>{record.intro=2;save();this.say(objetivoInicio()[2])}]]);return true}
   if(this.zone==='aula'&&a.k==='desk'&&record.intro===3){
    if(!escolar()||record.time>=900){this.talk('Aula 2º B','Las clases de hoy han terminado. Vuelve el próximo día lectivo.');return true}
