@@ -9,6 +9,7 @@ const ModularNPC=(()=>{
  function preload(s){
   const dir='assets/modular/';
   s.load.json('npc-config',dir+'identidades.json?v=141');
+  for(const outfit of ['civil','school'])s.load.image('jade-rd-'+outfit,'assets/jade/'+outfit+'.png?v=142');
   for(const key of ['identidades','colegio','piel',...Array.from({length:7},(_,i)=>'civil'+i)])
    s.load.image('mod-'+key,dir+key+'.png?v=141');
  }
@@ -19,6 +20,14 @@ const ModularNPC=(()=>{
   const frame=canvas(W,H),fc=ctx(frame),cast={},schoolCast={};
   const bob=f=>f===2||f===3||f>=6&&[2,3].includes((f-6)%6)?-1:0;
   for(const id of config.identities){
+   // Jade usa cels completos, sin recomponer extremidades ni cabeza.
+   if(id.name==='Jade'){
+    for(const outfit of ['civil','school']){
+     const atlas=canvas(F*W,3*H);ctx(atlas).drawImage(image(s,'jade-rd-'+outfit),0,0);
+     (outfit==='school'?schoolCast:cast).Jade=atlas;
+    }
+    continue;
+   }
    const variant=Number(id.female),civil=image(s,'mod-civil'+Math.floor(id.index/4));
    if(id.school){
     bc.clearRect(0,0,body.width,body.height);bc.drawImage(school,0,0);
