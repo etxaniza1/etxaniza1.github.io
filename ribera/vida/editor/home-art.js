@@ -11,7 +11,7 @@ const HomeArt=(()=>{
  const colors={
  salon:['#967a59','#a78b66','#b29971','#544735','#d0ccb5'],hall:['#917456','#a38865','#af946f','#544735','#d6cbb0'],stairs:['#917456','#a38865','#af946f','#544735','#d6cbb0'],
  zen:['#867b71','#988b7e','#a59785','#514741','#a7bcca'],nara:['#b3927a','#bfa18a','#c9ad93','#685248','#e1bfc1'],mara:['#9f886c','#ad987a','#b9a082','#574b39','#c1ccad'],
- aseo:['#789b9b','#a1b9b0','#bccfc3','#536f73','#d4e4dc'],cocina:['#87999b','#b7c5bd','#c9d1c6','#5d7577','#dde2cc']};
+ studio:['#756c80','#91859b','#a89cb1','#4d4657','#c5c3d6'],laundry:['#879b99','#b3c5bf','#cfdbd3','#566565','#d8e2de'],modern:['#85878b','#a2a4a5','#bec2c2','#51575c','#dce1df'],warm:['#a47b58','#bc946b','#d1ad81','#624c3a','#e4cbb1'],library:['#776047','#937559','#a88b65','#4f3c31','#c1b399'],aseo:['#789b9b','#a1b9b0','#bccfc3','#536f73','#d4e4dc'],cocina:['#87999b','#b7c5bd','#c9d1c6','#5d7577','#dde2cc']};
 
  function canvas(w,h){let v=document.createElement('canvas');v.width=w;v.height=h;return v}
  function floor(scene,r){
@@ -20,7 +20,7 @@ const HomeArt=(()=>{
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
   rect(0,0,r.w,r.h,pal[3]);
   // Tiles are drawn with controlled pixel clusters, dark joints and one light edge.
-  if(r.style==='aseo'||r.style==='cocina'){
+  if(['aseo','cocina','laundry','modern'].includes(r.style)){
    const ts=r.style==='aseo'?18:28;
    for(let y=0;y<r.h;y+=ts)for(let x=0;x<r.w;x+=ts){let col=tone((x/ts+y/ts)%2?pal[1]:pal[0],rand(13)-6);rect(x+1,y+1,ts-1,ts-1,col);rect(x+2,y+2,ts-3,1,tone(col,25));rect(x+2,y+2,1,ts-3,tone(col,15));rect(x+ts-1,y+2,1,ts-3,tone(col,-24));if(rand(4)===0){rect(x+5,y+5,4,1,tone(col,-12));rect(x+6,y+6,3,1,tone(col,-8))}}
   }else{
@@ -31,7 +31,7 @@ const HomeArt=(()=>{
     if(rand(5)===0){rect(x+6,y+14,3,6,tone(col,-16));rect(x+7,y+15,1,4,tone(col,-8))}
    }
   }
-  tileCache.set(k,cv);return cv
+  if(tileCache.size>100)tileCache.clear();tileCache.set(k,cv);return cv
  }
  function rr(c,x,y,w,h,color){if(w<=0||h<=0)return;c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))}
  function windowSprite(c,x,y,k,w=58,frost=false){
@@ -166,11 +166,12 @@ const HomeArt=(()=>{
   }
   variantCache.set(key,cv);return cv;
  }
+ function dimensions(a){const d=ExtraArt.defs[a.k],q=coords[a.k]||[0,0,60,60];let w=d?.w||q[2],h=d?.h||q[3];if(a.k==='shoeRack'){w=55;h=47}if(a.low){w=72;h=49}if(a.k==='artdesk'){w=88;h=66}if(a.k==='vanity'){w=88;h=92}if(['stairs','stairsDown'].includes(a.k)){w=54;h=a.k==='stairs'?72:54}return [a.width||w,a.height||h,a.depth||d?.depth||defs[a.k]?.[1]||24]}
  function drawItem(scene,a,project){
   const c=scene.c,[x,y,k]=project(scene,a.x,a.y),data=size(a.k);
-  if(a.k.startsWith('custom:')){
-   const im=scene.textures.get(a.k)?.getSourceImage();if(!im)return false;
-   const ww=a.width||60,hh=a.height||60;c.save();
+  if(a.k.startsWith('custom:')||ExtraArt.defs[a.k]||['stairs','stairsDown'].includes(a.k)){
+   const im=ExtraArt.defs[a.k]?ExtraArt.image(a.k):['stairs','stairsDown'].includes(a.k)?ExtraArt.stair(a.k==='stairsDown',a.style):scene.textures.get(a.k)?.getSourceImage();if(!im)return false;
+   const [ww,hh]=dimensions(a);c.save();
    if(a.flip){c.translate(x,0);c.scale(-1,1);c.translate(-x,0)}
    c.drawImage(im,Math.round(x-ww*k/2),Math.round(y-hh*k),Math.round(ww*k),Math.round(hh*k));c.restore();return true;
   }
@@ -188,7 +189,7 @@ const HomeArt=(()=>{
   return true
  }
  function finish(scene){const c=scene.c;const g=c.createRadialGradient(384,220,110,384,220,455);g.addColorStop(0,'#1b142000');g.addColorStop(.62,'#1b142014');g.addColorStop(1,'#0c091b28');c.fillStyle=g;c.fillRect(0,0,768,432)}
- function footprint(a){if(a.solid===false)return null;if(a.k.startsWith('custom:'))return [a.width||60,a.depth||24];const d=defs[a.k];return d?[a.width||d[0],a.depth||d[1]]:null}
+ function footprint(a){if(a.solid===false)return null;if(a.k.startsWith('custom:'))return [a.width||60,a.depth||24];const extra=ExtraArt.defs[a.k];if(extra||['stairs','stairsDown'].includes(a.k)){const d=dimensions(a);return [d[0],d[2]]}const d=defs[a.k];return d?[a.width||d[0],a.depth||d[1]]:null}
  function blocks(a,x,y){const d=footprint(a);if(!d||['stairs','stairsDown','towels'].includes(a.k))return false;return x>a.x-d[0]/2-5&&x<a.x+d[0]/2+5&&y>a.y-d[1]-4&&y<a.y+7}
- return {key,isHouse,base,drawWall,drawDoor,drawItem,finish,footprint,blocks,coords};
+ return {key,isHouse,base,drawWall,drawDoor,drawItem,finish,footprint,blocks,coords,dimensions};
 })();

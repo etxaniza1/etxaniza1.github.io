@@ -10,3 +10,10 @@ Editor independiente de la casa de Zen. Abre `ribera/vida/editor/`. Utiliza las 
 - El juego publicado normal continúa en v156. Para aplicar un borrador como versión pública hay que entregar el JSON exportado y publicar el cambio de forma explícita.
 
 Test sin navegador: `node check.cjs`. 
+
+## Studio v3
+- Arrastra desde la biblioteca filtrada por categorías; selección inmediata al colocar, o activa colocación múltiple.
+- Tiradores en las cuatro esquinas de muebles y habitaciones; escala proporcional por defecto, Mayús cambia dimensiones por separado. Deslizador, botones +/- y teclado +/- para tamaño.
+- Escaleras rediseñadas por planta: selección directa, desplazamiento, ancho, alto y tres materiales.
+- 15 sprites nuevos y 12 plantillas de mobiliario; el acabado puede cambiarse sin tocar los muebles. Amueblar sustituye solo los objetos de la habitación seleccionada y es reversible. Comprueba los accesos después de amueblar.
+- Las puertas pueden seleccionarse y deslizarse directamente en la misma pared.

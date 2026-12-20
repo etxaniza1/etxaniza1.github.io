@@ -2,7 +2,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),vm=require('node:vm'
 const src=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
 const sandbox={console,localStorage:{getItem:()=>null,setItem(){}},document:{},Math};
 vm.createContext(sandbox);
-vm.runInContext(src('project.js')+'\n'+src('home-art.js')+'\n'+src('floorplan.js'),sandbox);
+vm.runInContext(src('extra-art.js')+'\n'+src('project.js')+'\n'+src('home-art.js')+'\n'+src('floorplan.js'),sandbox);
 const init=vm.runInContext('({version:1,plans:JSON.parse(JSON.stringify(FloorPlan.rawHouse)),assets:[]})',sandbox);
 sandbox.doc=init;
 assert(vm.runInContext('Draft.valid(doc)',sandbox));

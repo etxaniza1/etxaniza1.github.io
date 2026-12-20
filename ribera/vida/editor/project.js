@@ -1,11 +1,11 @@
 /* Private draft, isolated from the published game. */
 const Draft=(()=>{
  const key='ribera.editor.house.v1';
- const ids=[['aseo','casa','cocina'],['zen','nara','mara','piso']], styles=['aseo','hall','salon','cocina','zen','nara','mara','stairs'];
+ const ids=[['aseo','casa','cocina'],['zen','nara','mara','piso']], styles=['aseo','hall','salon','cocina','zen','nara','mara','stairs','studio','laundry','modern','warm','library'];
  const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
  const point=a=>Array.isArray(a)&&a.length===2&&a.every(n=>num(n,0,1800));
  const text=(x,len)=>typeof x==='string'&&x.length<=len;
- const builtins=['couch','armchair','coffee','tv','books','radio','bedzen','bednara','bedmara','closet','pc','chair','counterSink','counterStove','fridge','counter','table','bath','wc','sink','plant','nightstand','shoeRack','guitar','bear','artdesk','vanity'];
+ const builtins=['couch','armchair','coffee','tv','books','radio','bedzen','bednara','bedmara','closet','pc','chair','counterSink','counterStove','fridge','counter','table','bath','wc','sink','plant','nightstand','shoeRack','guitar','bear','artdesk','vanity',...Object.keys(ExtraArt.defs)];
  function valid(d){
   if(!d||d.version!==1||!Array.isArray(d.plans)||d.plans.length!==2||!Array.isArray(d.assets)||d.assets.length>40)return false;
   if(!d.assets.every(a=>a&&/^custom:[a-z0-9-]{1,60}$/.test(a.id)&&text(a.name,100)&&text(a.data,1500000)&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(a.data)))return false;
@@ -18,6 +18,7 @@ const Draft=(()=>{
    if(!p.items.every(a=>allowed.includes(a.room)&&(builtins.includes(a.k)||assetIds.has(a.k))&&num(a.x,0,1800)&&num(a.y,0,1800)&&(a.label==null||text(a.label,100))&&['width','height','depth'].every(k=>a[k]==null||num(a[k],4,500))))return false;
    if(!p.rugs.every(r=>Array.isArray(r)&&r.length===6&&allowed.includes(r[0])&&r.slice(1,5).every(n=>num(n,0,1600))&&/^#[a-fA-F0-9]{6}$/.test(r[5])))return false;
    if(!p.spawn||!allowed.every(id=>point(p.spawn[id]))||!point(p.stairLanding)||!Array.isArray(p.stairs)||p.stairs.length!==4||!point(p.stairs.slice(0,2))||p.stairs[2]!== (i?'casa':'piso')||!text(p.stairs[3],30))return false;
+   if(p.stairConfig&&(!['wood','stone','modern'].includes(p.stairConfig.style)||!num(p.stairConfig.width,24,150)||!num(p.stairConfig.height,24,160)))return false;
    return i?p.exit==null:point(p.exit);
   });
  }

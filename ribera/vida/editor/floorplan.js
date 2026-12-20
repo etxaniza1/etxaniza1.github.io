@@ -65,7 +65,7 @@ const FloorPlan=(()=>{
  }
  const rawHouse=JSON.parse(JSON.stringify(plans.slice(0,2)));
  function configure(house){
-  for(const [i,p] of house.entries()){const copy=JSON.parse(JSON.stringify(p));Object.assign(plans[i],copy);setupPlan(plans[i]);plans[i].solids=plans[i].items.slice();}
+  for(const [i,p] of house.entries()){const copy=JSON.parse(JSON.stringify(p));delete plans[i].stairConfig;Object.assign(plans[i],copy);setupPlan(plans[i]);plans[i].solids=plans[i].items.slice();}
  }
  plans.forEach(setupPlan);
  if(typeof Draft!=='undefined'&&Draft.active)configure(Draft.active.plans);
@@ -81,7 +81,7 @@ const FloorPlan=(()=>{
    for(const a of p.items){let w=scene.worlds[a.room];w.things.push(a);if(a.label)w.actions.push(a)}
    if(p.exit){let [x,y]=p.exit;scene.worlds[p.root].actions.push({x,y,k:'exit',label:'Salir',room:p.root})}
    p.solids=p.items.slice();
-   if(p.stairs){let [x,y,to,label]=p.stairs,a={x,y,k:to==='piso'?'stairs':'stairsDown',room:p.root};scene.worlds[p.root].things.push(a);p.solids.push(a);scene.worlds[p.root].actions.push({x,y:y+8,k:'door',to,label,room:p.root})}
+   if(p.stairs){let [x,y,to,label]=p.stairs,a={x,y,k:to==='piso'?'stairs':'stairsDown',room:p.root,...p.stairConfig};scene.worlds[p.root].things.push(a);p.solids.push(a);scene.worlds[p.root].actions.push({x,y:y+8,k:'door',to,label,room:p.root})}
   }
  }
  function objects(scene,p,field){return p.zones.flatMap(z=>scene.worlds[z][field]).filter(a=>!a.found)}
