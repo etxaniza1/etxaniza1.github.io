@@ -39,7 +39,7 @@ const RENDER_SCALE=2;
 function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1'){const jade=new URLSearchParams(location.search).get('sprite')==='jade';for(const k of ['civil','uniforme'])this.load.image('zen-preview-'+k,'assets/zen-preview/'+(jade?(k==='civil'?'jade-civil':'jade-school'):k+'-v3')+'.png?v=147')}}
+ preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1'){const jade=new URLSearchParams(location.search).get('sprite')==='jade';for(const k of ['civil','uniforme'])this.load.image('zen-preview-'+k,'assets/zen-preview/'+(jade?(k==='civil'?'jade-civil':'jade-school'):k+'-v3')+'.png?v=147')}}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -253,6 +253,18 @@ class Noche extends Phaser.Scene{
  person(a,x,y,k){
   if(a.skin)k*=elenco[a.label]?.size||({Mara:1.10,Nara:.88}[a.label]||1);
   const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):((a.skin===true?(this.routines?.[a.label]?.uniform?this.schoolCast[a.label]:this.cast[a.label])||this.cast[a.label]:a.skin)||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
+  // Zen casual V5: cuatro direcciones aprobadas, misma escala y cadencia del prototipo.
+  // El uniforme, los asientos, NPC y el modo de prueba anterior conservan su lógica.
+  if(hero&&!heroUniform&&!this.seat&&!this.zenPreview&&this.textures.exists('zen-casual-v5')){
+   const facing=dir===1?(this.flip?3:1):dir===2?2:0;
+   const row=this.walking?facing:facing===0?4:facing;
+   const frame=this.walking?Math.floor(this.travel/23.2)%8:facing===0?Math.floor(this.t/170)%8:facing===2?2:3;
+   const sprite=this.textures.get('zen-casual-v5').getSourceImage(),w=Math.round(k*43),h=Math.round(k*69);
+   c.save();c.translate(x,y);
+   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
+   c.drawImage(sprite,frame*160,row*256,160,256,-Math.round(w/2),-Math.round(h*242/256),w,h);
+   c.restore();return;
+  }
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   // Jade recorre los 12 cels del ciclo corregido sin cortar la segunda zancada.
   if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/5.5)%12:0;
