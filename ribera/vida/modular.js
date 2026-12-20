@@ -19,17 +19,15 @@ const ModularNPC=(()=>{
   mc.drawImage(mask,0,0);const skin=mc.getImageData(0,0,mask.width,mask.height).data;
   const frame=canvas(W,H),fc=ctx(frame),cast={},schoolCast={};
   const bob=f=>f===2||f===3||f>=6&&[2,3].includes((f-6)%6)?-1:0;
-  for(const id of config.identities){
+  const cache=new Map(),limit=30;
+  function build(id,uniform){
    // Jade usa cels completos, sin recomponer extremidades ni cabeza.
    if(id.name==='Jade'){
-    for(const outfit of ['civil','school']){
-     const atlas=canvas(F*W,3*H);ctx(atlas).drawImage(image(s,'jade-rd-'+outfit),0,0);
-     (outfit==='school'?schoolCast:cast).Jade=atlas;
-    }
-    continue;
+    const atlas=canvas(F*W,3*H);ctx(atlas).drawImage(image(s,'jade-rd-'+(uniform?'school':'civil')),0,0);
+    return atlas;
    }
    const variant=Number(id.female),civil=image(s,'mod-civil'+Math.floor(id.index/4));
-   if(id.school){
+   if(uniform){
     bc.clearRect(0,0,body.width,body.height);bc.drawImage(school,0,0);
     const p=bc.getImageData(0,0,body.width,body.height),a=p.data;
     for(let i=0;i<a.length;i+=4)if(skin[i+3]){
@@ -38,7 +36,7 @@ const ModularNPC=(()=>{
     }
     bc.putImageData(p,0,0);
    }
-   for(const uniform of id.school?[false,true]:[false]){
+   {
     const atlas=canvas(F*W,3*H),ac=ctx(atlas);
     for(let v=0;v<3;v++)for(let f=0;f<F;f++){
      fc.clearRect(0,0,W,H);
@@ -57,8 +55,19 @@ const ModularNPC=(()=>{
      fc.drawImage(head,id.index*W,v*H,W,H,0,bob(f),W,H);
      ac.drawImage(frame,f*W,v*H);
     }
-    (uniform?schoolCast:cast)[id.name]=atlas;
+    return atlas;
    }
+  }
+  function get(id,uniform){
+   const key=id.name+':'+uniform;
+   if(cache.has(key)){const hit=cache.get(key);cache.delete(key);cache.set(key,hit);return hit}
+   const atlas=build(id,uniform);cache.set(key,atlas);
+   while(cache.size>limit)cache.delete(cache.keys().next().value);
+   return atlas;
+  }
+  for(const id of config.identities){
+   Object.defineProperty(cast,id.name,{enumerable:true,get:()=>get(id,false)});
+   if(id.school)Object.defineProperty(schoolCast,id.name,{enumerable:true,get:()=>get(id,true)});
   }
   return {cast,schoolCast};
  }

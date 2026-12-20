@@ -36,6 +36,7 @@ const sat=(x,a,b)=>Math.max(a,Math.min(x,b));
 let start=[86,56];
 // World coordinates remain logical 768×432; the render surface is twice as dense.
 const RENDER_SCALE=2;
+function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
  preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this)}
@@ -251,7 +252,7 @@ class Noche extends Phaser.Scene{
  }
  person(a,x,y,k){
   if(a.skin)k*=elenco[a.label]?.size||({Mara:1.10,Nara:.88}[a.label]||1);
-  const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):(a.skin||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
+  const c=this.c,hero=a===this.player,heroUniform=uniformado()||(escolar()&&record.preparedDay===record.day&&record.time<900),source=hero?(heroUniform?this.schoolCast.Zen:this.civilZen):((a.skin===true?(this.routines?.[a.label]?.uniform?this.schoolCast[a.label]:this.cast[a.label])||this.cast[a.label]:a.skin)||this.people),id=hero||a.skin?0:Number(a.k[3]),dir=hero?this.turn:(a.facing??0);
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   // Jade conserva los 8 cels de Retro Diffusion a lo largo de la misma distancia de marcha.
   if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/8.25)%8:0;
@@ -332,12 +333,13 @@ class Noche extends Phaser.Scene{
 
  }
  buildSchool(){
-  const surface=document.createElement('canvas');surface.width=7168;surface.height=832;
+  const floor=()=>{const surface=document.createElement('canvas');surface.width=7168;surface.height=832;
   const c=surface.getContext('2d');c.translate(3584,544);c.fillStyle='#622e39';c.fillRect(-1200,-544,2400,832);
   for(let y=-544;y<288;y+=13)for(let x=-1100+(y%2)*37;x<1180;x+=77){
    c.fillStyle=['#a35946','#974842','#ae6048'][Math.abs(x+y)%3];c.fillRect(x,y,76,12);
    c.fillStyle='#ffc77753';c.fillRect(x,y,75,1);c.fillRect(x+17,y+6,32,1)
   }
+  return surface};
   const things=[],actions=[];
   const put=(x,y,k,label)=>{let a={x,y,k,label};things.push(a);if(label)actions.push(a)};
   for(let x of [-340,340])put(x,-154,'locker','Taquilla');
@@ -345,7 +347,7 @@ class Noche extends Phaser.Scene{
   put(-120,-171,'pot');put(120,-171,'pot');
   actions.push({x:-258,y:-162,k:'legacy',label:'Radio'},{x:258,y:-162,k:'exit',label:'Salir'});
   this.wall=Tinta.school(false);this.panel=Tinta.school(true);
-  return {surface,things,actions}
+  const room={things,actions};lazySurface(room,floor);return room
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
@@ -357,19 +359,21 @@ class Noche extends Phaser.Scene{
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
   const aula=this.buildSchool();aula.blocks=[];aula.wall=this.wall;aula.panel=this.panel;this.worlds.aula=aula;
   for(let z of ['radio','cine','vestibulo','comedor','gym']){
-   this.worlds[z]={blocks:[],things:[],surface:aula.surface,wall:Tinta.interior(z,false),panel:Tinta.interior(z,true),actions:[-258,258].map(x=>({x,y:-162,k:'exit',label:'Salir'}))}
+   this.worlds[z]={blocks:[],things:[],wall:Tinta.interior(z,false),panel:Tinta.interior(z,true),actions:[-258,258].map(x=>({x,y:-162,k:'exit',label:'Salir'}))};
+   lazySurface(this.worlds[z],()=>aula.surface)
   }
   for(const [z,list] of Object.entries(fincas)){
-   const a=this.worlds[z]={blocks:list,things:[],actions:[],surface:solar(z)};
+   const a=this.worlds[z]={blocks:list,things:[],actions:[]};
+   lazySurface(a,()=>solar(z));
    for(const u of list){
     u.villa=z==="afueras";const facade=u.villa?chalet:Tinta.arquitectura;u.front=facade(u,false);u.side=facade(u,true);
     a.actions.push({x:u.x+u.w/2,y:u.y+18,k:u.kind,label:entries[u.kind]||u.sign,house:u})
    }
   }
-  const mat=document.createElement('canvas');mat.width=7168;mat.height=832;
-  const g=mat.getContext('2d');g.drawImage(aula.surface,0,0);g.translate(3584,544);g.strokeStyle='#ffdea2';g.lineWidth=4;g.strokeRect(-358,-168,716,335);g.strokeRect(-100,-167,200,112);g.beginPath();g.arc(0,-55,74,0,Math.PI*2);g.stroke();this.worlds.gym.surface=mat;
+  lazySurface(this.worlds.gym,()=>{const mat=document.createElement('canvas');mat.width=7168;mat.height=832;
+  const g=mat.getContext('2d');g.drawImage(aula.surface,0,0);g.translate(3584,544);g.strokeStyle='#ffdea2';g.lineWidth=4;g.strokeRect(-358,-168,716,335);g.strokeRect(-100,-167,200,112);g.beginPath();g.arc(0,-55,74,0,Math.PI*2);g.stroke();return mat});
   const add=(z,x,y,k,label,more={})=>{const a=this.worlds[z],p={x,y,k,label,...more};a.things.push(p);if(label)a.actions.push(p)};
-  const who=(z,name,x,y,stride=0)=>add(z,x,y,'npc',name,{skin:this.cast[name],home:x,stride,distance:0,sign:1,pause:400+name.charCodeAt(0)%5*180});
+  const who=(z,name,x,y,stride=0)=>add(z,x,y,'npc',name,{skin:true,home:x,stride,distance:0,sign:1,pause:400+name.charCodeAt(0)%5*180});
   this.worlds.vestibulo.actions=[{x:-258,y:-162,k:'clase',label:'Aula 2º B'},{x:258,y:-162,k:'exit',label:'Salir'}];
   for(let x of [-340,340,-133,133])add('vestibulo',x,-147,'locker','Taquilla');
   for(let x of [-265,265])add('vestibulo',x,60,'bench','Sentarse');
@@ -450,7 +454,7 @@ class Noche extends Phaser.Scene{
   for(const [n,r] of Object.entries(this.roster)){
    const state=destinoRutina(n,r.base),uniform=n!=='Mara'&&uniformado();
    const old=this.routines[n];this.routines[n]={...state,uniform};
-   r.actor.skin=uniform?this.schoolCast[n]:this.cast[n];
+   // The visible character resolves its outfit lazily in person().
    if(!old||old.zone!==state.zone||force)changes.push([n,r,state]);
   }
   for(const [n,r,state] of changes){for(const w of Object.values(this.worlds)){w.things=w.things.filter(a=>a!==r.actor);w.actions=w.actions.filter(a=>a!==r.actor)}if(this.goal===r.actor){this.goal=null;this.path=[]}}

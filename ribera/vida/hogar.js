@@ -145,7 +145,7 @@ function amueblar(s,add,who){
   zonasTitulo[z]=title;puntos[z]=[0,117];
   let actions=Arte.doors(z).map(([to,label,x])=>({x,y:-157,k:'door',to,label}));
   if(!actions.length)actions.push({x:0,y:172,k:'exit',label:'Salir'});
-  s.worlds[z]={blocks:[],things:[],actions,wall:Arte.wall(z,false),panel:Arte.wall(z,true),surface:Arte.floor(z)}
+  s.worlds[z]={blocks:[],things:[],actions,wall:Arte.wall(z,false),panel:Arte.wall(z,true)};lazySurface(s.worlds[z],()=>Arte.floor(z))
  }
  for(let k of ['fence','mail','bear','guitar'])s.props[k]=detalle(k);
  for(let x of [-677,-580,-375,-183,-86,86,283,379,571,667])add('afueras',x,5,'fence');
