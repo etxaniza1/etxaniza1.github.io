@@ -1,0 +1,15 @@
+const fs=require('fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const src=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+const sandbox={console,localStorage:{getItem:()=>null,setItem(){}},document:{},Math};
+vm.createContext(sandbox);
+vm.runInContext(src('project.js')+'\n'+src('home-art.js')+'\n'+src('floorplan.js'),sandbox);
+const init=vm.runInContext('({version:1,plans:JSON.parse(JSON.stringify(FloorPlan.rawHouse)),assets:[]})',sandbox);
+sandbox.doc=init;
+assert(vm.runInContext('Draft.valid(doc)',sandbox));
+vm.runInContext('FloorPlan.configure(doc.plans)',sandbox);
+const test=src('app.js').split('function validate(){')[1].split('function report(){')[0];
+vm.runInContext("const room=(p,x,y)=>p.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);const roomNames={}; const name=k=>k; function validate(){"+test,sandbox);
+assert.deepEqual(Array.from(vm.runInContext('validate()',sandbox)),[]);
+vm.runInContext("doc.plans[0].open=[]",sandbox);
+assert(vm.runInContext('validate().length',sandbox)>0);
+console.log('PASS: original houses validate, invalid door plan rejected, editor schema valid.');
