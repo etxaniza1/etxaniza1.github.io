@@ -39,7 +39,7 @@ const RENDER_SCALE=2;
 function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this)}
+ preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1')this.load.image('zen-preview','assets/zen-preview/uniforme.png?v=145')}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -256,13 +256,14 @@ class Noche extends Phaser.Scene{
   let frame=a.walk?6+Math.floor(a.distance/5.5)%12:hero&&this.walking?6+Math.floor(this.travel/11)%12:Math.floor(this.t/370)%6;
   // Jade recorre los 12 cels del ciclo corregido sin cortar la segunda zancada.
   if(!hero&&a.label==='Jade')frame=a.walk?6+Math.floor(a.distance/5.5)%12:0;
+  const preview=hero&&!this.seat&&this.zenPreview;
   c.save();c.translate(x,y);if(hero&&this.flip||dir===1&&a.sign<0&&(a.walk||a.label==='Jade'))c.scale(-1,1);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   const top=(id*3+dir)*160,w=Math.round(k*42),h=Math.round(k*69);
   if(hero&&this.seat){
    c.drawImage(source,96*frame,top,96,106,-(w>>1),-h, w,Math.round(h*.68));
    for(let s of [-1,1]){c.fillStyle='#191932';c.fillRect(s*5*k-4*k,-h*.34,8*k,h*.34);c.fillStyle='#422b39';c.fillRect(s*5*k-4*k,-4*k,9*k,4*k)}
-  }else c.drawImage(source,96*frame,top,96,160,-(w>>1),-h,w,h+2);
+  }else c.drawImage(preview||source,preview?0:96*frame,top,96,160,-(w>>1),-h,w,h+2);
   c.restore()
  }
  item(a){
@@ -353,7 +354,7 @@ class Noche extends Phaser.Scene{
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
   const wardrobes=ModularNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.schoolCast;
   const crop=(key,i)=>{const a=document.createElement('canvas');a.width=1728;a.height=480;a.getContext('2d').drawImage(this.textures.get(key).getSourceImage(),0,i*480,1728,480,0,0,1728,480);return a};
-  this.schoolCast.Zen=crop('uniformes5',3);this.civilZen=crop('zen-civil',0);
+  this.schoolCast.Zen=crop('uniformes5',3);this.civilZen=crop('zen-civil',0);if(new URLSearchParams(location.search).get('zenpreview')==='1')this.zenPreview=this.textures.get('zen-preview').getSourceImage();
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
