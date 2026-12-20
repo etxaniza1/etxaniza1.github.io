@@ -171,7 +171,7 @@ function interact(s,a){
  if(objetivos[record.stage]?.[0]===s.zone&&objetivos[record.stage][1]===a.k)return false;
  const z=s.zone,k=a.k;
  if(k==='closet'&&z==='zen'){
-  s.talk('Armario de Zen','Tu uniforme está preparado. La ropa de calle vuelve al terminar las clases.',[['Preparar uniforme',()=>{record.preparedDay=record.day;if(record.intro===2)record.intro=3;save();s.say(objetivoInicio()?.[2]||'Uniforme preparado')}],['Cerrar',()=>{}]]);return true
+  s.talk('Armario de Zen','Prepara la mochila antes de ir a clase.',[['Preparar mochila',()=>{record.preparedDay=record.day;if(record.intro===2)record.intro=3;save();s.say(objetivoInicio()?.[2]||'Mochila preparada')}],['Cerrar',()=>{}]]);return true
  }
  if(a.to){s.via(a.to);return true}
  const dest={mika:'mika',biblioteca:'biblioteca',club:'club',cafe:a.house?.sign==='HORNO'?'horno':a.house?.sign==='LUMEN'?'arcade':'cafe',faro:'farol'}[k];
