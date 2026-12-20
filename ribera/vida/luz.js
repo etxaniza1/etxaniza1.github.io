@@ -39,7 +39,7 @@ const RENDER_SCALE=2;
 function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1'){for(const k of ['civil','uniforme'])this.load.image('zen-preview-'+k,'assets/zen-preview/'+k+'-v2.png?v=146')}}
+ preload(){this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});for(const key of ['uniformes5','zen-civil'])this.load.image(key,'assets/rutinas/'+key+'.png?v=138');ModularNPC.preload(this);if(new URLSearchParams(location.search).get('zenpreview')==='1'){const jade=new URLSearchParams(location.search).get('sprite')==='jade';for(const k of ['civil','uniforme'])this.load.image('zen-preview-'+k,'assets/zen-preview/'+(jade?(k==='civil'?'jade-civil':'jade-school'):k+'-v3')+'.png?v=147')}}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
