@@ -1,0 +1,127 @@
+[
+  {
+    "name": "Vega",
+    "front": "retargeted",
+    "detail": "rejected: jump or silhouette drift"
+  },
+  {
+    "name": "Jade",
+    "front": "original retro-diffusion",
+    "detail": "not generated"
+  },
+  {
+    "name": "Coral",
+    "front": "retargeted",
+    "detail": "rejected: jump or silhouette drift"
+  },
+  {
+    "name": "Sora",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Ren",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Kaito",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Bruno",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Iker",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Ada",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Leire",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Hana",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Nami",
+    "front": "retargeted",
+    "detail": "rejected: jump or silhouette drift"
+  },
+  {
+    "name": "Darío",
+    "front": "retargeted",
+    "detail": "rejected: jump or silhouette drift"
+  },
+  {
+    "name": "Elian",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Tao",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Luan",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Celia",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Yuna",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Asha",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Mina",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Alba",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Iris",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Noa",
+    "front": "retargeted",
+    "detail": "rejected: jump or silhouette drift"
+  },
+  {
+    "name": "Nara",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  },
+  {
+    "name": "Mara",
+    "front": "retro-diffusion",
+    "detail": "front walk validated"
+  }
+]
