@@ -2716,22 +2716,29 @@ const HD2D = (() => {
           }
           if (!hit && pz < o.minZ && pz > o.minZ - 5.5 && px > o.minX - 0.6 && px < o.maxX + 0.6 && o.maxY >= 5.5) hit = true;
           if (hit) anyOcc = true;
-          const targetOp = hit ? 0.26 : 1.0;
+          const targetOp = hit ? 0.09 : 1.0;
           if (Math.abs(o.curOp - targetOp) > 0.005) {
-            o.curOp += (targetOp - o.curOp) * Math.min(1, dt * 8.5);
+            o.curOp += (targetOp - o.curOp) * Math.min(1, dt * 14.0); if (Math.abs(o.curOp - targetOp) < 0.02) o.curOp = targetOp;
             const faded = o.curOp < 0.98;
             for (let mi = 0; mi < o.mats.length; mi++) {
               const mm = o.mats[mi];
               mm.transparent = faded || mm.userData._baseTrans;
               mm.opacity = mm.userData._baseOp * o.curOp;
               mm.depthWrite = !faded;
+              mm.visible = o.curOp > 0.11;
             }
           }
         }
       }
       camOcc += ((anyOcc ? 1 : 0) - camOcc) * Math.min(1, dt * 5.0);
-      const baseOffY = cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : (10.6 - camOcc * 1.8);
-      const baseOffZ = cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : (13.8 - camOcc * 4.2);
+      const baseOffY = cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : (10.6 + camOcc * 7.5);
+      const baseOffZ = cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : (13.8 - camOcc * 5.0);
+      if (playerMesh) {
+        const occ = camOcc > 0.15;
+        playerMesh.renderOrder = occ ? 20 : 0;
+        const pms = Array.isArray(playerMesh.material) ? playerMesh.material : [playerMesh.material];
+        pms.forEach(pm => { if (pm && pm.depthTest !== !occ) { pm.depthTest = !occ; pm.transparent = occ || !!pm.userData._wasTrans; pm.needsUpdate = true; } });
+      }
       const offY = baseOffY * pScale;
       const offZ = baseOffZ * pScale;
       const ddx = [0, 0, -1, 1][S.dir] * (G.mv ? 0.65 : 0.2);
