@@ -3,6 +3,7 @@ const paths={
  pause:'M3 5h18M3 12h18M3 19h18',guide:'M5 3h14v18H5zM8 3v18M11 8h5M11 12h4',
  phone:'M6 2h12v20H6zM10 18h4M10 5h4',zoom:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
  full:'M3 9V3h6M15 3h6v6M3 15v6h6M21 15v6h-6',x:'M5 5l14 14M19 5L5 19',go:'M6 3l14 9-14 9z',back:'M20 12H4M11 5l-7 7 7 7',
+ gallery:'M3 5h18v14H3zM3 17l6-6 4 4 3-3 5 5M15 9h2',
  call:'M4 3l5 1 1 5-3 2 6 6 2-3 5 1 1 5C11 24 0 11 4 3Z',chat:'M3 3h18v14H9l-6 5zM7 8h10M7 12h6'
 };
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
@@ -64,7 +65,7 @@ function nuevoDia(){record.day++;record.time=420;record.energy=100;record.prepar
 class Interface{
  constructor(g){
   this.g=g;this.o=el('overlay');this.cover=titleArt(g);
-  for(let k of ['pause','guide','zoom','phone']){el(k).innerHTML=icon(k);el(k).title=el(k).getAttribute('aria-label')}
+  for(let k of ['pause','guide','zoom','phone','gallery']){el(k).innerHTML=icon(k);el(k).title=el(k).getAttribute('aria-label')}
   el('pause').onclick=()=>this.menu();el('gallery').onclick=()=>this.gallery();el('phone').onclick=()=>this.mobile();el('guide').onclick=()=>this.journal();
   el('zoom').onclick=()=>this.world();el('leave').onclick=()=>g.salir();
   window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'){this.g.blocked?this.close():this.menu()}if(!g.blocked&&!g.dialog&&!g.challenge){if(e.code==='KeyM')this.world();if(e.code==='KeyP')this.mobile();if(e.code==='KeyJ')this.journal();if(e.code==='KeyG')this.gallery()}});

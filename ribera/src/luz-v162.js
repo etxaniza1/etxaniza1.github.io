@@ -38,6 +38,22 @@ let start=[86,56];
 // World coordinates remain logical 768×432; the render surface is twice as dense.
 const RENDER_SCALE=2;
 function lazySurface(world,build){let surface;Object.defineProperty(world,'surface',{configurable:true,enumerable:true,get(){return surface||(surface=build())}})}
+// Los obstáculos fijos de cada zona exterior se agrupan por franjas para no recorrer el mapa entero.
+const BAND=96,solidIndex=new WeakMap();
+const solidReach=k=>['fence','stand','locker','fuente','books','shelf','bakery','bedzen','bedmara','bednara','couch','table','bath','till','pc'].includes(k)?48:k==='desk'?40:k==='chair'?20:['bench','closet','fridge','game'].includes(k)?38:k==='pot'?12:10;
+function solids(w){
+ let a=solidIndex.get(w);if(a)return a;a=new Map();
+ const add=(x0,x1,o)=>{for(let i=Math.floor(x0/BAND);i<=Math.floor(x1/BAND);i++){if(!a.has(i))a.set(i,[]);a.get(i).push(o)}};
+ for(const b of w.blocks)add(b.x-9,b.x+b.w+9,{l:b.x-9,r:b.x+b.w+9,t:b.y-b.d-9,b:b.y+9});
+ for(const o of w.things)if(!o.skin&&!o.house){const h=solidReach(o.k),v=o.k==='fuente'?21:10;add(o.x-h,o.x+h,{l:o.x-h,r:o.x+h,t:o.y-v,b:o.y+v,o})}
+ solidIndex.set(w,a);return a
+}
+// Un resplandor por color, reutilizado y escalado en lugar de crear un degradado por fotograma.
+const haloCache=new Map();
+function haloSprite(color){
+ let s=haloCache.get(color);if(s)return s;s=document.createElement('canvas');s.width=s.height=128;
+ const c=s.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,color);g.addColorStop(1,color+'00');c.fillStyle=g;c.fillRect(0,0,128,128);haloCache.set(color,s);return s
+}
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
  preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});MotionNPC.preload(this);}
@@ -143,6 +159,7 @@ class Noche extends Phaser.Scene{
   if(z==="playa"&&World161.water(x,y))return false;
   if(w.wall){if(Math.abs(x)>403||y< -180||y>185)return false}
   else {const lim=limites[z];if(!lim||x<lim[0]||x>lim[1]||y<lim[2]||y>lim[3]||(z==="centro"&&x>1294&&x<1660&&y<17&&y> -311&&(x<1430||x>1560||y< -207)))return false}
+  if(!w.wall){const near=solids(w).get(Math.floor(x/BAND));if(near)for(const a of near)if(x>a.l&&x<a.r&&y>a.t&&y<a.b&&!a.o?.found)return false;return true}
   return !w.blocks.some(a=>x>a.x-9&&x<a.x+a.w+9&&y>a.y-a.d-9&&y<a.y+9)&&!w.things.some(a=>!a.skin&&!a.house&&!a.found&&(w.wall&&RoomVolume.known(a.k)?RoomVolume.blocks(a,x,y):Math.abs(y-a.y)<(a.k==='fuente'?21:10)&&Math.abs(x-a.x)<(['fence','stand','locker','fuente','books','shelf','bakery','bedzen','bedmara','bednara','couch','table','bath','till','pc'].includes(a.k)?48:a.k==='desk'?40:a.k==='chair'?20:['bench','closet','fridge','game'].includes(a.k)?38:a.k==='pot'?12:10)))
  }
  walk(x,y,target){
@@ -174,6 +191,7 @@ class Noche extends Phaser.Scene{
   if(!a)return el('guide').onclick();
   if(this.roomPlan&&a.room&&a.room!==this.zone)return;
   if(this.roomPlan&&a.k==='exit')return this.salir(true);
+  if(this.roomPlan&&a.lift)return World161.lift(this);
   if(this.roomPlan&&a.k==='door'&&a.to){const pos=FloorPlan.arrival(a.to,this.zone);return this.via(a.to,...(pos||[]))}
   if(this.roomPlan&&a.k==='coffee'){a={...a,k:'table'}}
   if(a.k==="tower"){record.returnTo={zone:this.zone,x:a.x,y:a.y+12,dest:"torre"};record.tower=a.house.sign;this.via("torre");return}
@@ -225,8 +243,8 @@ class Noche extends Phaser.Scene{
   return [Math.round(384+(x-this.player.x)*k),Math.round(152+164*k),k]
  }
  halo(x,y,r,color,strength){
-  const c=this.c,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,color+'00');
-  c.save();c.globalAlpha*=strength;c.globalCompositeOperation='lighter';c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()
+  if(x+r<0||x-r>768||y+r<0||y-r>432)return;const c=this.c;
+  c.save();c.globalAlpha*=strength;c.globalCompositeOperation='lighter';c.imageSmoothingEnabled=true;c.drawImage(haloSprite(color),x-r,y-r,2*r,2*r);c.restore()
  }
  house(a){
   const c=this.c,px=this.player.x;
@@ -511,7 +529,7 @@ class Noche extends Phaser.Scene{
  }
 
  via(z,x,y){
-  this.syncRoutines();this.zone=z;const w=this.worlds[z];blocks=w.blocks;
+  World161.enter(z);this.syncRoutines();this.zone=z;const w=this.worlds[z];blocks=w.blocks;
   this.roomPlan=w.plan||null;this.floorView=null;this.inside=!!w.wall||!!w.plan;this.wall=w.wall;this.panel=w.panel;
   this.refreshPeople();this.surface=w.plan?null:w.surface;
   this.player={x:x??puntos[z][0],y:y??puntos[z][1]};
@@ -530,7 +548,7 @@ class Noche extends Phaser.Scene{
  salir(direct=false){
   const last=record.returnTo,p=this.roomPlan;
   if(p){
-   if(!direct){const parent={casa:'entrada',aseo:'entrada',cocina:'casa',piso:'entrada',zen:'piso',nara:'piso',mara:'piso',pasillo:'vestibulo',alaeste:'pasillo',aula:'pasillo',comedor:'pasillo',gym:'pasillo',biblioteca:'pasillo',radio:'alaeste',club:'alaeste',cine:'cinehall',laboratorio:'alaciencias',arte:'alaciencias',aula2:'alaciencias',salaestudio:'alaciencias',alaciencias:'pasillo',terraza:'torre'}[this.zone];const a=this.actions.find(a=>p.outside?a.k==='exit':a.to===parent);if(a)this.walk(a.x,a.y,a);return}
+   if(!direct){const parent={casa:'entrada',aseo:'entrada',cocina:'casa',piso:'entrada',zen:'piso',nara:'piso',mara:'piso',pasillo:'vestibulo',alaeste:'pasillo',aula:'pasillo',comedor:'pasillo',gym:'pasillo',biblioteca:'pasillo',radio:'alaeste',club:'alaeste',cine:'cinehall',laboratorio:'alaciencias',arte:'alaciencias',aula2:'alaciencias',salaestudio:'alaciencias',alaciencias:'pasillo',terraza:'torre',planta:'torre',vivienda:'planta',vecinos:'planta',estudio:'planta'}[this.zone];const a=this.actions.find(a=>p.outside?a.k==='exit':a.to===parent);if(a)this.walk(a.x,a.y,a);return}
    if(last&&(last.dest===this.zone||p.outside===last.zone))return this.via(last.zone,last.x,last.y)
    if(p.outside)return this.via(p.outside);
    return;
@@ -562,7 +580,8 @@ class Noche extends Phaser.Scene{
    this.talk(title,line,stage===6?[['Contárselo',()=>next('juntos')],['Guardar el secreto',()=>next('solo')]]:[['Continuar',()=>next()]]);return true
   }
   if(a.skin||contacts[a.label])return Social161.conversation(this,id);
-  if(['aula','aula2','laboratorio','arte','salaestudio'].includes(this.zone)&&a.k==='desk'){if(!escolar()||record.time<480){this.say('Fuera del horario de clase');return true}this.talk('Aula 2º B','¿Dedicar 45 minutos a estudiar?', [['Ahora no',()=>{}],['Estudiar',()=>{record.attendanceDay=record.day;this.advanceTo(Math.min(900,record.time+45));save()}]]);return true}
+  if(['aula','aula2','laboratorio','arte','salaestudio'].includes(this.zone)&&a.k==='desk'){if(!escolar()||record.time<480||record.time>=900){this.say('Fuera del horario de clase');return true}this.talk(zonasTitulo[this.zone],'¿Dedicar 45 minutos a estudiar?', [['Ahora no',()=>{}],['Estudiar',()=>{record.attendanceDay=record.day;this.advanceTo(Math.min(900,record.time+45));save()}]]);return true}
+  if(this.zone==='estudio'&&a.k==='desk'){if(record.time>=1395){this.say('Es muy tarde para ponerse a estudiar');return true}this.talk(zonasTitulo.estudio,'¿Dedicar 45 minutos a repasar?',[['Ahora no',()=>{}],['Repasar',()=>this.advanceTo(record.time+45)]]);return true}
   const dest={hogar:'entrada',hall:'vestibulo',clase:'aula',comedor:'comedor',gym:'gym',emisora:'radio',cine:'cinehall',legacy:'radio'}[a.k];
   if(dest){if(!this.inside)record.returnTo={zone:this.zone,x:a.x,y:a.y+12,dest};this.via(dest);return true}
   if(a.k==='couch'||a.k==='armchair'){this.seat=this.player;this.player={x:a.x+(a.style==='cinema'?-23:a.facing==='right'?5:a.facing==='left'?-5:0),y:a.y+6};this.turn=a.style==='cinema'?2:a.facing?1:0;this.flip=a.facing==='left';return true}

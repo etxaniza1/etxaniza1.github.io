@@ -21,11 +21,37 @@ const World161=(()=>{
  function facade(a,side){if(!a.floors)return a.newDistrict?Tinta.face(a,side):Tinta.arquitectura(a,side);const {sheet,rect:r,box:b,text:t}=Tinta,w=side?a.d:a.w,h=a.h;
  return sheet(w,h+40,()=>{let colors=[['#263953','#65909e','#a6c4c6'],['#27334d','#8298a7','#bac9cd'],['#403b54','#857b93','#bfa9a4'],['#4b465a','#9a8293','#d9b7aa']][a.p%4];r(0,20,w,h+20,colors[0]);r(4,23,w-8,h+14,colors[1]);for(let f=0;f<a.floors;f++){let y=26+Math.floor(f*(h-62)/a.floors),height=Math.floor((h-62)/a.floors)-5;r(3,y,w-6,2,colors[2]);for(let x=10;x<w-15;x+=27){r(x,y+5,21,height,colors[0]);r(x+2,y+7,17,Math.max(3,height-4),(x*7+f*19)%9<3?'#ffcd90':'#42627a');r(x+4,y+7,2,Math.max(3,height-4),'#a6c7d988')}}for(let x of [3,w-9])r(x,24,7,h-25,colors[2]);r(0,14,w,10,colors[0]);r(3,14,w-6,3,colors[2]);r(w*.3,1,w*.4,13,colors[0]);r(0,h-18,w,58,colors[0]);if(!side){b(w/2-30,h-12,60,52,'#30445b');r(w/2-24,h-7,48,42,'#789ba8');r(w/2-2,h-7,4,42,'#263b4d');t(w/2,h-26,a.sign,'#f8e1b2',12);t(w/2,h-43,a.floors+' PLANTAS','#e9e9d8',10)}else r(0,20,w,h+20,'#162a4b33')})}
  function cityProps(put){for(let x of [-3090,-2810,-2690,2670,2830,3090]){put(x,72,'lamp','Farola');put(x,-339,'tree');put(x,219,'post')}
- for(let x of [-3100,-2890,2760,3010]){put(x,-126,'bench','Sentarse');put(x-45,-95,'sakura')}
- put(-2740,-124,'fuente','Fuente');put(2855,-128,'fuente','Fuente');put(2930,-225,'table','Merendar');put(2990,-185,'bench','Sentarse');put(2760,-90,'camera','Foto');put(-2960,-260,'hoop','Lanzar');put(3010,-93,'camera','Foto');
+ // Todo queda en los claros entre edificios: nada dentro de una huella construida.
+ for(let [x,y] of [[-3140,-225],[-2890,-126],[-2625,-250],[2650,-255],[3150,-215],[2985,-330]])put(x,y,'bench','Sentarse');
+ for(let [x,y] of [[-3150,-325],[-2935,-95],[-2620,-330],[2690,-335],[2890,-95],[3170,-330]])put(x,y,'sakura');
+ put(-2720,-265,'fuente','Fuente');put(3060,-262,'fuente','Fuente');put(2930,-225,'table','Merendar');put(3125,-345,'camera','Foto');put(-2960,-260,'hoop','Lanzar');put(2790,-335,'camera','Foto');
  put(3120,54,'panel','Paseo a la playa',null,'playa');put(-3110,57,'panel','Camino al parque',null,'parque')}
  function beachProps(add){for(let x of [-1950,-1700,-1420,1260,1780,2030]){add('playa',x,-97,'palma'+(Math.abs(x)%2));add('playa',x+55,43,'bench','Sentarse');add('playa',x,211,'lamp','Farola')}
  for(let x of [-1750,-1510,1830,2040])add('playa',x,-50,'sol1');add('playa',-1580,-106,'net','Sacar');add('playa',1920,41,'camera','Foto');add('playa',1335,153,'post','Puente');add('playa',1570,153,'post','Puente');add('playa',-2010,175,'panel','Paseo a la ciudad',{to:'centro'})}
- function scenery(r,rnd){r(-3090,-298,275,145,'#b5a494');r(-3087,-295,269,139,'#416877');r(-3084,-292,263,3,'#e1d7bc');r(-3084,-160,263,3,'#e1d7bc');r(-3084,-292,3,135,'#e1d7bc');r(-2824,-292,3,135,'#e1d7bc');r(-2955,-292,3,135,'#e1d7bc');for(let x of [-3060,-2740,2760,3070]){r(x-95,-203,190,180,'#627b73');for(let y=-200;y<-25;y+=20)for(let u=x-90;u<x+90;u+=20)r(u,y,19,19,(u+y)%3?'#60746e':'#758079');r(x-95,-204,190,3,'#c7af91');r(x-95,-22,190,3,'#c7af91')}}
- return {towers,water,facade,cityProps,beachProps,scenery}
+ function scenery(r,rnd){r(-3090,-298,275,145,'#b5a494');r(-3087,-295,269,139,'#416877');r(-3084,-292,263,3,'#e1d7bc');r(-3084,-160,263,3,'#e1d7bc');r(-3084,-292,3,135,'#e1d7bc');r(-2824,-292,3,135,'#e1d7bc');r(-2955,-292,3,135,'#e1d7bc');for(let x of [-2715,3060]){r(x-95,-352,190,150,'#627b73');for(let y=-349;y<-209;y+=20)for(let u=x-90;u<x+90;u+=20)r(u,y,19,19,(u+y)%3?'#60746e':'#758079');r(x-95,-353,190,3,'#c7af91');r(x-95,-203,190,3,'#c7af91')}}
+ // Ascensor: cada torre conserva su número real de plantas; todas comparten tres espacios comunes.
+ const common={planta:'Rellano',vivienda:'Vivienda de muestra',vecinos:'Sala de vecinos',estudio:'Estudio compartido'};
+ for(const [z,title] of Object.entries(common))interiores[z]=[title,'centro','#97b4c6','#30607d',[]];
+ const finishes={planta:['hall','salon','cafe'],vivienda:['salon','mara','zen','cafe'],vecinos:['cafe','farol','salon'],estudio:['zen','farol','mara']};
+ const tower=()=>towers.find(a=>a.floors&&a.sign===record.tower)||towers.find(a=>a.floors);
+ const floor=()=>Math.max(1,Math.min(tower().floors-1,Math.floor(record.towerFloor)||1));
+ const tidy=s=>s.charAt(0)+s.slice(1).toLowerCase();
+ function enter(z){
+  if(z==='torre'||z==='terraza'){zonasTitulo[z]=tidy(tower().sign.replace('TORRE ',''));zonasTitulo[z]='Torre '+zonasTitulo[z]+(z==='torre'?' · Vestíbulo':' · Mirador');return}
+  if(!common[z])return;const n=floor(),list=finishes[z];
+  FloorPlan.get(z).rooms[0].style=list[(n+tower().p)%list.length];
+  zonasTitulo[z]=common[z]+' · Planta '+n;
+ }
+ function ride(g,n){
+  const top=tower().floors,z=n<=0?'torre':n>=top?'terraza':'planta';if(z==='planta')record.towerFloor=n;
+  const door=FloorPlan.get(z).links.find(a=>a.lift);g.via(z,door.x,52);g.say(zonasTitulo[z]);
+ }
+ function lift(g){
+  const a=tower(),here=g.zone==='torre'?0:g.zone==='terraza'?a.floors:floor();
+  const cell=(n,label,wide)=>'<button data-floor="'+n+'"'+(wide?' class="wide"':'')+(n===here?' disabled aria-current="true"':'')+'>'+label+'</button>';
+  let html=cell(0,'Vestíbulo',true);for(let n=1;n<a.floors;n++)html+=cell(n,n);html+=cell(a.floors,'Mirador',true);
+  g.ui.panel('Ascensor','<div class="lift">'+html+'</div>','TORRE '+a.sign.replace('TORRE ','')+' · '+a.floors+' PLANTAS');
+  g.ui.o.querySelectorAll('[data-floor]').forEach(b=>b.onclick=()=>{g.ui.close();ride(g,Number(b.dataset.floor))});
+ }
+ return {towers,water,facade,cityProps,beachProps,scenery,enter,lift,ride,tower,floor}
 })();
