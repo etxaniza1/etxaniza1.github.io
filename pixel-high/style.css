@@ -181,3 +181,19 @@ input,select{background:#120e18!important;color:var(--cr)!important;border:2px s
 
 #btnRun{position:absolute;left:4px;top:-4px;width:44px;height:44px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#f4d878,#c89638 65%,#8a621c);color:#1b1622;font-size:18px;box-shadow:0 0 0 2px var(--ol),0 0 0 4px var(--cr),0 0 0 6px var(--ol);touch-action:none}
 #btnRun.on{background:radial-gradient(circle at 35% 30%,#98f0a8,#48b868 65%,#2c7a42);color:#fff}
+
+.title-s,.title{touch-action:manipulation}
+.fshint{font-size:12px;opacity:.85;margin:6px 0 0;animation:fsp 2.2s ease-in-out infinite}
+@keyframes fsp{50%{opacity:.45}}
+@media (pointer:fine){.fshint{display:none}}
+@media (orientation:landscape) and (max-height:500px){
+ #touch{height:100%;bottom:0}
+ #dpad,.dpad{bottom:calc(10px + env(safe-area-inset-bottom))!important;left:calc(12px + env(safe-area-inset-left))!important}
+ #dialog{bottom:calc(8px + env(safe-area-inset-bottom))!important;width:min(58vw,560px)!important;min-height:86px!important}
+ #dText{font-size:13px}
+ .title .logo{zoom:.55;margin:0 0 6px}
+ .title .tsub,.title .tctl{display:none}
+ .btn.big{padding:8px 18px}
+ .panel{max-height:92vh;overflow:auto}
+ body.mg #screen{bottom:0}
+}
