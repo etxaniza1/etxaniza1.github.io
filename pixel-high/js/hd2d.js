@@ -262,32 +262,6 @@ const HD2D = (() => {
     });
   }
 
-  function interiorWallTex(m) {
-    return cachedTex('iwall_' + m.id, 32, 48, (x) => {
-      const w = ramp(m.wall);
-      R(x, w.b, 0, 0, 32, 48);
-      if (m.id === 'bedroom' || m.id === 'kitchen' || m.id === 'cafe') {
-        for (let i = 0; i < 32; i += 4) R(x, w.sh, i, 0, 1, 34);
-      } else if (m.id === 'arcade') {
-        for (let y = 0; y < 48; y += 8) for (let i = 0; i < 32; i += 8) R(x, w.hi, i + (y % 16 ? 4 : 0), y, 2, 2);
-      } else if (m.id === 'konbini' || m.id === 'entrance' || m.id === 'cafeteria') {
-        for (let y = 0; y < 36; y += 8) R(x, w.sh, 0, y, 32, 1);
-        for (let i = 0; i < 32; i += 8) R(x, w.sh, i, 0, 1, 36);
-      }
-      R(x, '#3a2e44', 0, 0, 32, 3);
-      R(x, w.hi, 0, 3, 32, 1);
-      if (m.id === 'arcade' || m.id === 'station') {
-        R(x, w.dk, 0, 36, 32, 12);
-        R(x, '#5a4a78', 0, 36, 32, 1);
-      } else {
-        R(x, '#7c583c', 0, 32, 32, 16);
-        R(x, '#9a704e', 0, 32, 32, 2);
-        for (let i = 0; i < 32; i += 8) R(x, '#5c3e28', i, 34, 1, 14);
-        R(x, '#422c1c', 0, 45, 32, 3);
-      }
-    });
-  }
-
   function signTex(seed, bg, fg, n) {
     return cachedTex('sign_' + seed + '_' + bg + '_' + fg, n * 10 + 6, 14, (x, w, h) => {
       R(x, '#241c2c', 0, 0, w, h);
@@ -1130,49 +1104,495 @@ const HD2D = (() => {
     return { group: grp, lights, isTown: true, sunbeams: [] };
   }
 
-  // ---------- Build All 14 Redesigned, Organized, Beautiful 3D Interiors ----------
+
+  // ---------- V5 ARTISANAL HD-2D INTERIOR ENGINE ----------
+  function interiorWallTex(m) {
+    return cachedTex('iwall_v5_' + m.id, 64, 64, (x) => {
+      const id = m.id;
+      const themes = {
+        bedroom:   { up: '#e6dcc8', up2: '#dfd3bc', wain: '#9a704c', wain2: '#845d3c', trim: '#b68a62', base: '#4a3322', crown: '#5c4230' },
+        kitchen:   { up: '#ebe1cc', up2: '#e2d6be', wain: '#926c4a', wain2: '#7d5a3b', trim: '#b0865e', base: '#4a3322', crown: '#5c4230' },
+        cafe:      { up: '#eae0cf', up2: '#e0d5c2', wain: '#5c7c8e', wain2: '#4c6a7c', trim: '#d8cbb4', base: '#344854', crown: '#4a3a2e' },
+        classroom: { up: '#e2dccb', up2: '#d9d2bf', wain: '#a6825c', wain2: '#926f4c', trim: '#be9a72', base: '#543c26', crown: '#4e3c2e' },
+        hallway:   { up: '#e0dac8', up2: '#d7d0bc', wain: '#a27e58', wain2: '#8e6b48', trim: '#ba966e', base: '#543c26', crown: '#4e3c2e' },
+        entrance:  { up: '#dfe2dc', up2: '#d4d8d0', wain: '#8c6a4a', wain2: '#78583c', trim: '#a6825e', base: '#463424', crown: '#4a4e4a' },
+        cafeteria: { up: '#ebe0cc', up2: '#e2d5be', wain: '#9c724e', wain2: '#88603e', trim: '#b88e66', base: '#4c3422', crown: '#564030' },
+        gym:       { up: '#dcd2be', up2: '#d2c6b0', wain: '#946e48', wain2: '#805c3a', trim: '#b08860', base: '#4e3622', crown: '#4c4238' },
+        konbini:   { up: '#e2e2da', up2: '#d8d8ce', wain: '#cfd2cc', wain2: '#c0c4bc', trim: '#3aa068', base: '#58605c', crown: '#3a4640' },
+        ramen:     { up: '#dfc8a4', up2: '#d4ba92', wain: '#6e4a30', wain2: '#5a3a24', trim: '#8c6242', base: '#382214', crown: '#462c1c' },
+        bookstore: { up: '#e2d4bc', up2: '#d8c8ae', wain: '#7a5438', wain2: '#66442c', trim: '#986e4c', base: '#3c2618', crown: '#4c3422' },
+        arcade:    { up: '#201836', up2: '#271e42', wain: '#171128', wain2: '#120d20', trim: '#48c8e8', base: '#0e0a1a', crown: '#d850a8' },
+        station:   { up: '#d8dce0', up2: '#ced4da', wain: '#48607e', wain2: '#3a506b', trim: '#c8b896', base: '#2c3a4c', crown: '#384658' },
+      };
+      const th = themes[id] || themes.bedroom;
+      R(x, th.up, 0, 0, 64, 42);
+      // Soft subtle wallpaper/plaster texture (low contrast!)
+      if (id === 'konbini' || id === 'entrance' || id === 'station') {
+        for (let y = 6; y < 42; y += 8) R(x, th.up2, 0, y, 64, 1);
+        for (let i = 0; i < 64; i += 16) R(x, th.up2, i, 4, 1, 38);
+      } else if (id === 'arcade') {
+        for (let y = 6; y < 40; y += 8) for (let i = 0; i < 64; i += 8) {
+          if ((i + y) % 16 === 0) R(x, th.up2, i + 2, y + 2, 3, 3);
+        }
+      } else if (id === 'kitchen') {
+        // Cozy upper plaster + tiled backsplash band
+        for (let y = 26; y < 42; y += 4) R(x, th.up2, 0, y, 64, 1);
+        for (let i = 0; i < 64; i += 8) R(x, th.up2, i, 26, 1, 16);
+      } else {
+        for (let i = 0; i < 64; i += 8) R(x, th.up2, i, 4, 1, 38);
+      }
+      // Crown molding
+      R(x, th.crown, 0, 0, 64, 4);
+      R(x, th.trim, 0, 4, 64, 1);
+      // Konbini signature stripe
+      if (id === 'konbini') {
+        R(x, '#3aa068', 0, 38, 64, 2);
+        R(x, '#e07a3c', 0, 40, 64, 2);
+      }
+      // Wainscoting + recessed vertical panels
+      R(x, th.wain, 0, 42, 64, 19);
+      R(x, th.trim, 0, 41, 64, 2);
+      for (let i = 2; i < 64; i += 16) {
+        R(x, th.wain2, i, 45, 12, 12);
+        R(x, th.wain, i + 1, 46, 10, 10);
+      }
+      // Baseboard
+      R(x, th.base, 0, 60, 64, 4);
+    });
+  }
+
+  function sunbeamTex() {
+    return cachedTex('sunbeam_soft_v5', 64, 64, (x) => {
+      x.clearRect(0, 0, 64, 64);
+      const grad = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+      grad.addColorStop(0.0, 'rgba(255,244,205,0.85)');
+      grad.addColorStop(0.45, 'rgba(255,236,184,0.42)');
+      grad.addColorStop(0.8, 'rgba(255,228,168,0.12)');
+      grad.addColorStop(1.0, 'rgba(255,228,168,0.0)');
+      x.fillStyle = grad;
+      x.fillRect(0, 0, 64, 64);
+    });
+  }
+
+  // ---------- Soft Harmonious Interior Floor & Unified Rugs ----------
+  function drawInteriorFloorV5(fx, m) {
+    const W = m.w, H = m.h, id = m.id;
+    // 1. Base floor material
+    if (m.floor === 'wood' || m.floor === 'gym') {
+      const pals = {
+        gym:       ['#d2aa72', '#caa26a', '#c39a62', '#a8824e'],
+        classroom: ['#cbb088', '#c3a77f', '#bc9f76', '#9e825a'],
+        hallway:   ['#c8ac84', '#c0a37b', '#b89a72', '#9a7e58'],
+        ramen:     ['#986e4c', '#8e6544', '#855d3e', '#68462c'],
+        bookstore: ['#b68a5e', '#ad8156', '#a4784e', '#865e3a'],
+        default:   ['#c49a6c', '#bc9163', '#b4895b', '#966e44'],
+      };
+      const pal = pals[id] || pals.default;
+      const plankH = id === 'gym' ? 4 : 6;
+      for (let py = 0; py < H * 16; py += plankH) {
+        const row = Math.floor(py / plankH);
+        const col = pal[row % 3];
+        R(fx, col, 0, py, W * 16, plankH);
+        R(fx, pal[3], 0, py + plankH - 1, W * 16, 1);
+        const off = (row * 19) % 32;
+        for (let px = off; px < W * 16; px += 32) {
+          R(fx, pal[3], px, py, 1, plankH);
+          if (hash(px, row, 7) > 0.55) R(fx, pal[(row + 1) % 3], px + 1, py, 31, plankH - 1);
+        }
+      }
+      if (id === 'gym') {
+        fx.strokeStyle = 'rgba(246,242,232,0.88)';
+        fx.lineWidth = 2;
+        fx.strokeRect(18, 34, W * 16 - 36, H * 16 - 58);
+        fx.beginPath(); fx.arc(W * 8, H * 8 + 4, 24, 0, Math.PI * 2); fx.stroke();
+        fx.beginPath(); fx.moveTo(W * 8, 34); fx.lineTo(W * 8, H * 16 - 24); fx.stroke();
+        fx.strokeRect(18, H * 8 - 22, 38, 48);
+        fx.strokeRect(W * 16 - 56, H * 8 - 22, 38, 48);
+      }
+    } else if (m.floor === 'carpet') {
+      // Refined arcade deep-indigo woven carpet
+      R(fx, '#1d1832', 0, 0, W * 16, H * 16);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const ox = i * 16, oy = j * 16;
+        R(fx, '#231d3c', ox + 7, oy + 2, 2, 12);
+        R(fx, '#231d3c', ox + 2, oy + 7, 12, 2);
+        R(fx, '#2c244a', ox + 7, oy + 7, 2, 2);
+        if ((i + j) % 2 === 0) {
+          R(fx, '#44b8d8', ox + 3, oy + 3, 1, 1);
+          R(fx, '#d85898', ox + 12, oy + 12, 1, 1);
+        } else {
+          R(fx, '#e0b858', ox + 12, oy + 3, 1, 1);
+        }
+      }
+    } else if (m.floor === 'roof') {
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const ox = i * 16, oy = j * 16;
+        R(fx, (i + j) % 2 ? '#b4b6b8' : '#acadac', ox, oy, 16, 16);
+        R(fx, '#96989a', ox, oy + 15, 16, 1);
+        R(fx, '#96989a', ox + 15, oy, 1, 16);
+      }
+    } else {
+      // Warm soft ceramic / stone tiles (konbini, entrance, cafeteria, station)
+      const tp = id === 'konbini' ? ['#dcdcd4', '#d4d4cc', '#b8b8ae']
+        : id === 'station' ? ['#cbd0d6', '#c3c8ce', '#a2a8b0']
+        : ['#d8d0c4', '#d0c8bc', '#b4aca0'];
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const ox = i * 16, oy = j * 16;
+        R(fx, (i + j) % 2 ? tp[0] : tp[1], ox, oy, 16, 16);
+        R(fx, tp[2], ox, oy + 15, 16, 1);
+        R(fx, tp[2], ox + 15, oy, 1, 16);
+      }
+      if (id === 'station') {
+        // Yellow commuter tactile safety strip
+        R(fx, '#d8b448', 16, 20, (W - 2) * 16, 5);
+        for (let px = 18; px < (W - 1) * 16; px += 4) R(fx, '#b4922c', px, 21, 2, 3);
+      }
+    }
+
+    // 2. Scan connected 'c' regions -> draw ONE unified woven rug with border, pattern & tassels!
+    const vis = new Uint8Array(W * H);
+    const rugPals = {
+      bedroom:  { bg: '#c8b89a', b1: '#8c4c52', b2: '#d8c8aa', pat: '#9e6258', fr: '#dfd4be' },
+      kitchen:  { bg: '#cfd6d2', b1: '#48667a', b2: '#e2e6e0', pat: '#668496', fr: '#e2dfd4' },
+      cafe:     { bg: '#d8ccb8', b1: '#4e7284', b2: '#e6dcc8', pat: '#688ea0', fr: '#e6dec8' },
+      default:  { bg: '#c8b498', b1: '#7c4850', b2: '#dcd0b8', pat: '#9a6064', fr: '#e0d6c2' },
+    };
+    const rp = rugPals[id] || rugPals.default;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (m.ch(i, j) !== 'c' || vis[j * W + i]) continue;
+      let minX = i, maxX = i, minY = j, maxY = j;
+      const q = [[i, j]]; vis[j * W + i] = 1;
+      while (q.length) {
+        const [cx, cy] = q.pop();
+        if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx >= 0 && ny >= 0 && nx < W && ny < H && !vis[ny * W + nx]) {
+            const c2 = m.ch(nx, ny);
+            // Include furniture tiles sitting inside the rug footprint
+            if (c2 === 'c' || ((id === 'bedroom' || id === 'kitchen' || id === 'cafe') && (c2 === 'J' || c2 === 'Y' || c2 === 'G'))) {
+              vis[ny * W + nx] = 1; q.push([nx, ny]);
+            }
+          }
+        });
+      }
+      const rx = minX * 16 + 3, ry = minY * 16 + 3;
+      const rw = (maxX - minX + 1) * 16 - 6, rh = (maxY - minY + 1) * 16 - 6;
+      // Subtle drop shadow under rug
+      R(fx, 'rgba(30,18,12,0.22)', rx + 1, ry + 2, rw, rh);
+      // Fringe tassels on left & right
+      for (let ty = ry + 2; ty < ry + rh - 2; ty += 3) {
+        R(fx, rp.fr, rx - 3, ty, 3, 1);
+        R(fx, rp.fr, rx + rw, ty, 3, 1);
+      }
+      // Outer woven border + inner trim + main field
+      R(fx, rp.b1, rx, ry, rw, rh);
+      R(fx, rp.b2, rx + 3, ry + 3, rw - 6, rh - 6);
+      R(fx, rp.b1, rx + 5, ry + 5, rw - 10, rh - 10);
+      R(fx, rp.bg, rx + 7, ry + 7, rw - 14, rh - 14);
+      // Gentle woven inner diamond motif
+      for (let gy = ry + 10; gy < ry + rh - 10; gy += 8) {
+        for (let gx = rx + 10; gx < rx + rw - 10; gx += 8) {
+          R(fx, rp.pat, gx + 2, gy + 2, 2, 2);
+          R(fx, rp.b2, gx, gy, 1, 1);
+        }
+      }
+    }
+
+    // 3. Door mats ('D') and wooden stairs ('U')
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const ch = m.ch(i, j);
+      if (ch === 'D') {
+        R(fx, '#443a44', i * 16 + 1, j * 16 + 2, 14, 12);
+        R(fx, '#746458', i * 16 + 2, j * 16 + 3, 12, 10);
+        for (let q = 4; q < 12; q += 2) R(fx, '#5c4e44', i * 16 + 3, j * 16 + q, 10, 1);
+      } else if (ch === 'U') {
+        for (let q = 0; q < 16; q += 4) {
+          R(fx, '#9c724c', i * 16 + 1, j * 16 + q, 14, 3);
+          R(fx, '#5e4028', i * 16 + 1, j * 16 + q + 3, 14, 1);
+        }
+      }
+    }
+  }
+
+  // ---------- High-Detail Pixel-Art Furniture Textures ----------
+  function v5Tex(key, w, h, fn) { return cachedTex('v5f_' + key, w, h, fn); }
+
+  function woodGrainTex(name, base, hi, sh, dk) {
+    return v5Tex('wd_' + name, 32, 32, (x) => {
+      R(x, base, 0, 0, 32, 32);
+      for (let y = 0; y < 32; y += 4) { R(x, y % 8 ? hi : sh, 0, y, 32, 1); }
+      R(x, dk, 0, 0, 32, 1); R(x, dk, 0, 31, 32, 1);
+      R(x, dk, 0, 0, 1, 32); R(x, dk, 31, 0, 1, 32);
+    });
+  }
+
+  function duvetTex() {
+    return v5Tex('duvet', 32, 48, (x) => {
+      // Crisp white folded top sheet + quilted navy-sky anime duvet
+      R(x, '#e6e2d8', 0, 0, 32, 14);
+      R(x, '#cfc9bc', 0, 13, 32, 2);
+      R(x, '#5a82a8', 0, 15, 32, 33);
+      for (let y = 18; y < 48; y += 6) {
+        R(x, '#4c7296', 0, y, 32, 1);
+        R(x, '#6e96bc', 0, y + 1, 32, 1);
+      }
+      for (let i = 4; i < 32; i += 8) R(x, '#4c7296', i, 15, 1, 33);
+      R(x, '#385470', 0, 46, 32, 2);
+    });
+  }
+
+  function wardrobeTex() {
+    return v5Tex('wardrobe', 32, 48, (x) => {
+      R(x, '#8e6442', 0, 0, 32, 48);
+      R(x, '#563a24', 0, 0, 32, 2); R(x, '#563a24', 0, 46, 32, 2);
+      R(x, '#563a24', 0, 0, 2, 48); R(x, '#563a24', 30, 0, 2, 48);
+      R(x, '#4c321e', 15, 2, 2, 44);
+      // Recessed wooden door panels
+      R(x, '#7a5436', 3, 4, 11, 38); R(x, '#9c724e', 4, 5, 9, 36);
+      R(x, '#7a5436', 18, 4, 11, 38); R(x, '#9c724e', 19, 5, 9, 36);
+      // Brass handles
+      R(x, '#d8b464', 12, 20, 2, 6); R(x, '#d8b464', 18, 20, 2, 6);
+    });
+  }
+
+  function bookshelfTex(isKonbini) {
+    return v5Tex(isKonbini ? 'kshelf' : 'bshelf', 32, 48, (x) => {
+      if (isKonbini) {
+        R(x, '#d8d8d0', 0, 0, 32, 48);
+        R(x, '#9a9e98', 0, 0, 32, 2); R(x, '#9a9e98', 0, 46, 32, 2);
+        const cols = ['#d85848', '#4a9a68', '#e0a848', '#4c7eb8', '#d87898', '#8c64b0', '#e8d468'];
+        for (let row = 0; row < 4; row++) {
+          const y = 3 + row * 11;
+          R(x, '#383c40', 2, y, 28, 8);
+          R(x, '#c4c8c0', 2, y + 8, 28, 2);
+          // Price tag strip
+          R(x, '#e07a3c', 3, y + 8, 6, 1); R(x, '#3aa068', 13, y + 8, 6, 1); R(x, '#e07a3c', 23, y + 8, 5, 1);
+          for (let i = 0; i < 6; i++) {
+            const c = cols[(row * 5 + i) % cols.length];
+            R(x, c, 3 + i * 4.5 | 0, y + 1, 4, 7);
+            R(x, '#ece8dc', (3 + i * 4.5 | 0) + 1, y + 2, 2, 2);
+          }
+        }
+      } else {
+        R(x, '#785034', 0, 0, 32, 48);
+        R(x, '#4a301c', 0, 0, 32, 2); R(x, '#4a301c', 0, 46, 32, 2);
+        R(x, '#4a301c', 0, 0, 2, 48); R(x, '#4a301c', 30, 0, 2, 48);
+        const bcols = ['#c84848', '#4a7ab0', '#e0a848', '#529864', '#b86498', '#e4dcd0', '#8858a8', '#d87844'];
+        for (let row = 0; row < 4; row++) {
+          const y = 3 + row * 11;
+          R(x, '#342014', 2, y, 28, 9);
+          R(x, '#8c603e', 2, y + 9, 28, 2);
+          let bx = 3;
+          for (let i = 0; i < 8 && bx < 28; i++) {
+            const bw = (i % 3 === 0) ? 4 : 3;
+            const bh = 6 + ((row + i) % 3);
+            R(x, bcols[(row * 7 + i * 3) % bcols.length], bx, y + 9 - bh, bw, bh);
+            R(x, '#f0ece0', bx + 1, y + 10 - bh, Math.max(1, bw - 2), 1);
+            bx += bw;
+          }
+        }
+      }
+    });
+  }
+
+  function counterFrontTex(id) {
+    return v5Tex('cnt_' + id, 32, 32, (x) => {
+      if (id === 'cafe') {
+        R(x, '#5a7a8c', 0, 0, 32, 32);
+        for (let i = 2; i < 30; i += 7) { R(x, '#4a6878', i, 3, 5, 25); R(x, '#688a9c', i + 1, 4, 3, 23); }
+        R(x, '#384c58', 0, 29, 32, 3);
+      } else if (id === 'konbini') {
+        R(x, '#d6d4cc', 0, 0, 32, 32);
+        R(x, '#3aa068', 0, 2, 32, 3);
+        R(x, '#e07a3c', 0, 5, 32, 2);
+        R(x, '#b8b6ae', 0, 28, 32, 4);
+      } else if (id === 'ramen' || id === 'bookstore') {
+        R(x, '#7c5234', 0, 0, 32, 32);
+        for (let i = 0; i < 32; i += 4) R(x, '#623e24', i, 0, 1, 32);
+        R(x, '#482c18', 0, 28, 32, 4);
+      } else {
+        R(x, '#a47e58', 0, 0, 32, 32);
+        R(x, '#8c6846', 2, 3, 12, 23); R(x, '#b28c64', 3, 4, 10, 21);
+        R(x, '#8c6846', 18, 3, 12, 23); R(x, '#b28c64', 19, 4, 10, 21);
+        R(x, '#5a3e28', 0, 29, 32, 3);
+      }
+    });
+  }
+
+  function fridgeFrontTex(isCooler) {
+    return v5Tex(isCooler ? 'cooler' : 'fridge', 32, 48, (x) => {
+      if (isCooler) {
+        R(x, '#cfd6dc', 0, 0, 32, 48);
+        R(x, '#2a3846', 2, 3, 28, 38);
+        const drinks = ['#d84848', '#48a068', '#4884c8', '#e0b048', '#e07098', '#68b8c8'];
+        for (let row = 0; row < 4; row++) {
+          const y = 5 + row * 9;
+          R(x, '#9ab0c0', 3, y + 7, 26, 1);
+          for (let i = 0; i < 6; i++) {
+            const c = drinks[(row * 3 + i) % drinks.length];
+            R(x, c, 4 + i * 4, y + 1, 3, 6);
+            R(x, '#e8f0f4', 5 + i * 4, y + 1, 1, 2);
+          }
+        }
+        R(x, '#9aa4ac', 2, 42, 28, 4);
+      } else {
+        // Cozy cream-sage retro fridge with chrome handles & cute magnets!
+        R(x, '#ccd4cc', 0, 0, 32, 48);
+        R(x, '#aab4ac', 0, 0, 32, 2); R(x, '#aab4ac', 0, 46, 32, 2);
+        R(x, '#8c9690', 2, 18, 28, 2);
+        // Chrome handles
+        R(x, '#7c868e', 25, 6, 2, 9); R(x, '#7c868e', 25, 22, 2, 12);
+        // Cute colorful magnets & sticky notes
+        R(x, '#e8d068', 5, 6, 5, 5); R(x, '#d85868', 7, 5, 2, 2);
+        R(x, '#88c0e0', 13, 8, 5, 4); R(x, '#e08048', 15, 7, 2, 2);
+        R(x, '#e8e4d8', 6, 24, 7, 8); R(x, '#4a8a68', 9, 23, 2, 2);
+      }
+    });
+  }
+
+  function showcaseItemsTex(id) {
+    return v5Tex('case_' + id, 32, 32, (x) => {
+      x.clearRect(0, 0, 32, 32);
+      // 2 glass shelves with pixel-art items inside!
+      R(x, 'rgba(180,210,224,0.55)', 2, 14, 28, 2);
+      R(x, 'rgba(180,210,224,0.55)', 2, 28, 28, 2);
+      if (id === 'cafe') {
+        // Strawberry shortcakes, croissants, matcha tarts!
+        R(x, '#f2e8d8', 4, 8, 6, 6); R(x, '#d84858', 6, 6, 2, 2); R(x, '#e898a4', 4, 11, 6, 1);
+        R(x, '#c88844', 13, 9, 7, 5); R(x, '#e0a85c', 14, 8, 5, 2);
+        R(x, '#74a858', 22, 9, 6, 5); R(x, '#c89858', 22, 13, 6, 1);
+        R(x, '#d89850', 4, 22, 7, 6); R(x, '#e8b870', 5, 21, 5, 2);
+        R(x, '#f0d8c0', 13, 22, 6, 6); R(x, '#8c5234', 13, 22, 6, 2);
+        R(x, '#f0c8d8', 22, 22, 6, 6); R(x, '#d84858', 24, 20, 2, 2);
+      } else if (id === 'konbini') {
+        // Warm nikuman steamed buns & karaage skewers
+        for (let i = 0; i < 3; i++) {
+          R(x, '#efe8dc', 4 + i * 9, 8, 6, 6); R(x, '#d8ccb8', 5 + i * 9, 7, 4, 1);
+          R(x, '#c87c38', 4 + i * 9, 22, 6, 6); R(x, '#e09a4e', 5 + i * 9, 21, 4, 2);
+        }
+      } else if (id === 'entrance') {
+        // Gold & silver school trophies!
+        R(x, '#e0b848', 5, 6, 6, 6); R(x, '#b48a28', 7, 12, 2, 2);
+        R(x, '#c8d0d8', 14, 7, 5, 5); R(x, '#8a929c', 16, 12, 1, 2);
+        R(x, '#e0b848', 22, 6, 6, 6); R(x, '#b48a28', 24, 12, 2, 2);
+        R(x, '#c84848', 7, 18, 18, 9); R(x, '#e0c060', 11, 21, 10, 3);
+      } else {
+        // Bento/books/models
+        R(x, '#c84848', 4, 8, 7, 6); R(x, '#e0b848', 13, 8, 7, 6); R(x, '#4a88b8', 22, 8, 6, 6);
+        R(x, '#589c68', 5, 22, 9, 6); R(x, '#d87898', 17, 22, 9, 6);
+      }
+    });
+  }
+
+  function screenArtTex(kind) {
+    return v5Tex('scr_' + kind, 32, 24, (x) => {
+      if (kind === 'pc') {
+        R(x, '#4c88c4', 0, 0, 32, 24);
+        R(x, '#7ab8e8', 0, 0, 32, 14);
+        R(x, '#f0ece4', 4, 4, 16, 13);
+        R(x, '#d85868', 4, 4, 16, 3);
+        R(x, '#6a7888', 6, 9, 10, 1); R(x, '#6a7888', 6, 11, 12, 1); R(x, '#6a7888', 6, 13, 8, 1);
+        R(x, '#2a3444', 0, 20, 32, 4);
+      } else if (kind === 'tv') {
+        // Vibrant pixel-art RPG scene!
+        R(x, '#54a0e0', 0, 0, 32, 14);
+        R(x, '#f4e8c8', 22, 3, 5, 5);
+        R(x, '#58a054', 0, 14, 32, 10);
+        R(x, '#3c7840', 4, 10, 6, 6); R(x, '#7c5234', 6, 15, 2, 3);
+        R(x, '#d84858', 15, 13, 3, 5); R(x, '#f4d4b0', 15, 11, 3, 2);
+      } else {
+        // Arcade vibrant pixel game screen
+        const pal = kind === 'arc0' ? ['#1e1438','#ff4fa3','#50e8ff','#ffe058']
+          : kind === 'arc1' ? ['#142438','#58e888','#ffe058','#ff6858']
+          : ['#281438','#b868ff','#ff8848','#58f0e8'];
+        R(x, pal[0], 0, 0, 32, 24);
+        R(x, pal[1], 4, 4, 24, 3);
+        R(x, pal[2], 6, 10, 5, 5); R(x, pal[3], 18, 12, 6, 4);
+        R(x, pal[1], 13, 18, 6, 3);
+      }
+    });
+  }
+
+  function wallArtTex(kind) {
+    return v5Tex('wart_' + kind, 48, 32, (x) => {
+      if (kind === 'chalkboard') {
+        R(x, '#7c5234', 0, 0, 48, 32);
+        R(x, '#2a5640', 2, 2, 44, 26);
+        R(x, '#32644a', 3, 3, 42, 24);
+        // Chalk writing, math diagram & date
+        for (let i = 0; i < 6; i++) R(x, '#e6e8de', 6 + i * 5, 6, 3, 2);
+        for (let i = 0; i < 4; i++) R(x, '#e6e8de', 6 + i * 5, 11, 4, 2);
+        R(x, '#f0d878', 30, 7, 10, 10); R(x, '#32644a', 31, 8, 8, 8);
+        R(x, '#e898a4', 33, 10, 4, 4);
+        R(x, '#966844', 0, 28, 48, 4);
+        R(x, '#ece8de', 10, 27, 4, 1); R(x, '#d87858', 18, 26, 4, 2);
+      } else if (kind === 'cafe_menu') {
+        R(x, '#7c5434', 0, 0, 48, 32);
+        R(x, '#2a3038', 2, 2, 44, 28);
+        R(x, '#f0d898', 10, 5, 28, 3);
+        R(x, '#e6e4dc', 6, 12, 18, 2); R(x, '#e8a878', 32, 12, 8, 2);
+        R(x, '#e6e4dc', 6, 17, 20, 2); R(x, '#e8a878', 32, 17, 8, 2);
+        R(x, '#e6e4dc', 6, 22, 16, 2); R(x, '#e8a878', 32, 22, 8, 2);
+      } else if (kind === 'sea_art') {
+        R(x, '#8c623e', 0, 0, 48, 32);
+        R(x, '#88c4e4', 3, 3, 42, 14);
+        R(x, '#f4e0a0', 34, 6, 5, 5);
+        R(x, '#3a78a8', 3, 17, 42, 12);
+        R(x, '#dceef8', 8, 20, 12, 2); R(x, '#dceef8', 24, 24, 14, 2);
+      } else if (kind === 'poster1') {
+        R(x, '#2a2234', 0, 0, 48, 32);
+        R(x, '#3a5898', 2, 2, 44, 28);
+        R(x, '#f0b858', 8, 6, 12, 12);
+        R(x, '#e05878', 24, 8, 16, 18);
+        R(x, '#f4ece0', 6, 23, 36, 4);
+      } else if (kind === 'poster2') {
+        R(x, '#2a2234', 0, 0, 48, 32);
+        R(x, '#c84858', 2, 2, 44, 28);
+        R(x, '#f4d878', 14, 5, 20, 18);
+        R(x, '#3a4a68', 18, 9, 12, 10);
+      } else if (kind === 'cork') {
+        R(x, '#7a5234', 0, 0, 48, 32);
+        R(x, '#b88a5a', 2, 2, 44, 28);
+        R(x, '#f0ece0', 5, 5, 11, 12); R(x, '#d84848', 10, 4, 2, 2);
+        R(x, '#f4e498', 20, 7, 10, 10); R(x, '#4a7ab8', 24, 6, 2, 2);
+        R(x, '#d8eef4', 33, 5, 10, 14); R(x, '#589c68', 37, 4, 2, 2);
+        R(x, '#f4d8e0', 11, 19, 14, 8);
+      } else if (kind === 'timetable') {
+        R(x, '#2c3440', 0, 0, 48, 32);
+        R(x, '#182028', 2, 2, 44, 28);
+        R(x, '#58c878', 5, 6, 14, 3); R(x, '#f0c858', 24, 6, 16, 3);
+        R(x, '#58c878', 5, 13, 14, 3); R(x, '#f0c858', 24, 13, 16, 3);
+        R(x, '#e07848', 5, 20, 14, 3); R(x, '#f0c858', 24, 20, 16, 3);
+      } else if (kind === 'scoreboard') {
+        R(x, '#2a3038', 0, 0, 48, 32);
+        R(x, '#181e24', 2, 2, 44, 28);
+        R(x, '#e85848', 6, 8, 12, 14); R(x, '#e8c848', 21, 10, 6, 8); R(x, '#58a8e8', 30, 8, 12, 14);
+      } else {
+        // Ramen wooden menu slats
+        R(x, '#5a3a22', 0, 0, 48, 32);
+        for (let i = 0; i < 6; i++) {
+          R(x, '#d8bc8e', 3 + i * 7, 3, 6, 26);
+          R(x, '#3a2418', 5 + i * 7, 6, 2, 16);
+        }
+      }
+    });
+  }
+
   function buildInteriorScene(m) {
     const grp = new THREE.Group();
     const lights = [];
     const beams = [];
-    const W = m.w, H = m.h;
+    const W = m.w, H = m.h, id = m.id;
 
-    // 1. Crisp Pixel-Art Floor
+    // 1. Soft Harmonious HD-2D Floor + Unified Woven Rugs
     const fc = mkCanvas(W * 16, H * 16);
-    const fx = fc.getContext('2d');
-    for (let j = 0; j < H; j++) {
-      for (let i = 0; i < W; i++) {
-        floorTile(fx, m, i, j, i * 16, j * 16);
-        const ch = m.ch(i, j);
-        if (ch === 'c') {
-          R(fx, '#8e4a62', i * 16, j * 16, 16, 16);
-          R(fx, '#a8627a', i * 16 + 1, j * 16 + 1, 14, 14);
-          dith(fx, '#74384c', i * 16 + 2, j * 16 + 2, 12, 12, 0);
-        }
-        if (ch === 'D') {
-          R(fx, '#4c4654', i * 16 + 1, j * 16 + 2, 14, 12);
-          for (let q = 3; q < 13; q += 2) R(fx, '#746e7c', i * 16 + 2, j * 16 + q, 12, 1);
-        }
-        if (ch === 'U') {
-          for (let q = 0; q < 16; q += 4) { R(fx, '#8c6644', i * 16 + 1, j * 16 + q, 14, 3); R(fx, '#523824', i * 16 + 1, j * 16 + q + 3, 14, 1); }
-        }
-      }
-    }
-    if (m.id === 'gym') {
-      fx.strokeStyle = 'rgba(246,240,228,0.88)';
-      fx.lineWidth = 2;
-      fx.strokeRect(20, 34, W * 16 - 40, H * 16 - 58);
-      fx.beginPath(); fx.arc(W * 8, H * 8 + 4, 24, 0, Math.PI * 2); fx.stroke();
-      fx.beginPath(); fx.moveTo(W * 8, 34); fx.lineTo(W * 8, H * 16 - 24); fx.stroke();
-      // Key / free-throw lanes on both ends
-      fx.strokeRect(20, H * 8 - 22, 36, 48);
-      fx.strokeRect(W * 16 - 56, H * 8 - 22, 36, 48);
-    }
-
+    drawInteriorFloorV5(fc.getContext('2d'), m);
     const fMat = new THREE.MeshStandardMaterial({
       map: pxTex(fc),
-      roughness: m.id === 'gym' ? 0.34 : m.id === 'konbini' ? 0.55 : 0.85,
-      metalness: m.id === 'gym' ? 0.08 : 0.02
+      roughness: id === 'gym' ? 0.36 : id === 'konbini' ? 0.62 : 0.86,
+      metalness: id === 'gym' ? 0.06 : 0.0
     });
     const floorM = new THREE.Mesh(new THREE.PlaneGeometry(W, H), fMat);
     floorM.rotation.x = -Math.PI / 2;
@@ -1180,8 +1600,9 @@ const HD2D = (() => {
     floorM.receiveShadow = true;
     grp.add(floorM);
 
-    // 2. Architectural Walls (WH = 3.8u) or Rooftop Chain-Link Perimeter
-    if (m.id === 'rooftop') {
+    // 2. Architectural Walls (WH = 3.4u) or Rooftop Chain-Link Fence
+    const WH = 3.4;
+    if (id === 'rooftop') {
       const fenM = new THREE.MeshStandardMaterial({ map: fenceTex(W, 2), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 });
       const fenSide = new THREE.MeshStandardMaterial({ map: fenceTex(H, 2), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 });
       const postM = stdMat('#5c6470', null, 0.5);
@@ -1191,290 +1612,494 @@ const HD2D = (() => {
       for (let i = 0; i < W; i += 2) grp.add(box(0.12, 2.3, 0.12, postM, i + 0.5, 1.15, 0.5));
       for (let j = 0; j < H; j += 2) { grp.add(box(0.12, 2.3, 0.12, postM, 0.5, 1.15, j + 0.5)); grp.add(box(0.12, 2.3, 0.12, postM, W - 0.5, 1.15, j + 0.5)); }
       grp.add(box(W, 0.55, 0.48, stdMat('#9a9892'), W / 2, 0.27, 0.35));
-      // Distant anime skyline + ocean vista
       const bColors = ['#4a5672', '#56627e', '#3e4a64', '#626c84'];
       for (let i = 0; i < 18; i++) {
         const bw = 2.4 + (i % 3) * 1.1, bh = 3.5 + ((i * 7) % 6) * 1.4;
         grp.add(box(bw, bh, 2.6, stdMat(bColors[i % bColors.length], null, 0.92), -12 + i * 2.5, bh / 2 - 4.5, -16 - (i % 3) * 5, false));
       }
     } else {
-      const WH = 3.8;
       const wTex = interiorWallTex(m);
-      const backM = new THREE.MeshStandardMaterial({ map: wTex.clone(), roughness: 0.9 });
-      backM.map.wrapS = THREE.RepeatWrapping; backM.map.repeat.set(W / 2, 1); backM.map.needsUpdate = true;
-      const sideM = new THREE.MeshStandardMaterial({ map: wTex.clone(), roughness: 0.9 });
-      sideM.map.wrapS = THREE.RepeatWrapping; sideM.map.repeat.set(H / 2, 1); sideM.map.needsUpdate = true;
-      grp.add(box(W, WH, 0.42, backM, W / 2, WH / 2, 0.4));
-      grp.add(box(0.42, WH, H, sideM, 0.4, WH / 2, H / 2));
-      grp.add(box(0.42, WH, H, sideM, W - 0.4, WH / 2, H / 2));
-      // Clean cutaway front edge trim
-      grp.add(box(W, 0.2, 0.26, stdMat('#261e30'), W / 2, 0.1, H - 0.14, false));
-    }
+      const backM = new THREE.MeshStandardMaterial({ map: wTex.clone(), roughness: 0.92 });
+      backM.map.wrapS = THREE.RepeatWrapping; backM.map.repeat.set(W / 2.5, 1); backM.map.needsUpdate = true;
+      const sideM = new THREE.MeshStandardMaterial({ map: wTex.clone(), roughness: 0.92 });
+      sideM.map.wrapS = THREE.RepeatWrapping; sideM.map.repeat.set(H / 2.5, 1); sideM.map.needsUpdate = true;
+      const trimM = stdMat('#3c2e42', null, 0.85);
 
-    // 3. Windows + Volumetric Sunbeams (both Back Wall and Left Wall for Classroom!)
-    const winW = makeWinMat(false);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fff2c8'), transparent: true, opacity: 0.13,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-    });
-    sunbeamMats.push(beamMat);
+      const bw = new THREE.Mesh(new THREE.PlaneGeometry(W, WH), backM); bw.position.set(W / 2, WH / 2, 0.5); bw.receiveShadow = true; grp.add(bw);
+      const lw = new THREE.Mesh(new THREE.PlaneGeometry(H, WH), sideM); lw.rotation.y = Math.PI / 2; lw.position.set(0.5, WH / 2, H / 2); lw.receiveShadow = true; grp.add(lw);
+      const rw = new THREE.Mesh(new THREE.PlaneGeometry(H, WH), sideM); rw.rotation.y = -Math.PI / 2; rw.position.set(W - 0.5, WH / 2, H / 2); rw.receiveShadow = true; grp.add(rw);
+      grp.add(box(W, 0.16, 0.42, trimM, W / 2, WH + 0.08, 0.35, false));
+      grp.add(box(0.42, 0.16, H, trimM, 0.35, WH + 0.08, H / 2, false));
+      grp.add(box(0.42, 0.16, H, trimM, W - 0.35, WH + 0.08, H / 2, false));
+      grp.add(box(W, 0.24, 0.28, trimM, W / 2, 0.12, H - 0.14, false));
 
-    for (let i = 0; i < W; i++) {
-      if (m.ch(i, 0) === 'w') {
-        const wx = i + 0.5;
-        grp.add(box(1.15, 1.45, 0.14, winW, wx, 2.05, 0.63, false));
-        const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 4.8), beamMat);
-        beam.position.set(wx + 0.7, 1.15, 2.4); beam.rotation.x = -0.78; beam.rotation.z = -0.22;
-        grp.add(beam); beams.push(beam);
+      // Back wall windows ('w') + soft feathered golden light pools + curtains!
+      const winM = new THREE.MeshStandardMaterial({ map: windowTex(16, 20, false), roughness: 0.35 });
+      const sbTex = sunbeamTex();
+      const beamMat = new THREE.MeshBasicMaterial({ map: sbTex, transparent: true, opacity: 0.20, depthWrite: false, side: THREE.DoubleSide });
+      const poolMat = new THREE.MeshBasicMaterial({ map: sbTex, transparent: true, opacity: 0.24, depthWrite: false });
+      const curtM = stdMat(id === 'cafe' ? '#c8d8e0' : '#e6dcc4', null, 0.9);
+      const rodM = stdMat('#5a4230', null, 0.6);
+
+      for (let i = 0; i < W; i++) {
+        if (m.ch(i, 0) === 'w') {
+          const wm = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.38), winM);
+          wm.position.set(i + 0.5, 2.15, 0.53); grp.add(wm);
+          // Cozy curtains on bedroom/kitchen/cafe
+          if (id === 'bedroom' || id === 'kitchen' || id === 'cafe') {
+            grp.add(box(1.48, 0.06, 0.06, rodM, i + 0.5, 2.9, 0.56, false));
+            grp.add(box(0.22, 1.5, 0.06, curtM, i - 0.06, 2.14, 0.56, false));
+            grp.add(box(0.22, 1.5, 0.06, curtM, i + 1.06, 2.14, 0.56, false));
+          }
+          if (!m.dark) {
+            const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 3.2), beamMat);
+            bm.position.set(i + 0.8, 1.35, 1.7); bm.rotation.x = -0.68; bm.rotation.z = -0.14;
+            grp.add(bm); beams.push(bm);
+            const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.6), poolMat);
+            pl.rotation.x = -Math.PI / 2; pl.position.set(i + 0.9, 0.015, 2.3);
+            grp.add(pl); beams.push(pl);
+          }
+        }
+      }
+      // Left wall windows ('w' at x=0, e.g. Classroom 2-B!)
+      for (let j = 0; j < H; j++) {
+        if (m.ch(0, j) === 'w') {
+          const wm = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.55), winM);
+          wm.rotation.y = Math.PI / 2; wm.position.set(0.53, 2.12, j + 0.5); grp.add(wm);
+          const bm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.8), beamMat);
+          bm.rotation.y = Math.PI / 2; bm.rotation.x = 0.52; bm.position.set(2.0, 1.25, j + 0.5);
+          grp.add(bm); beams.push(bm);
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), poolMat);
+          pl.rotation.x = -Math.PI / 2; pl.position.set(2.4, 0.015, j + 0.5);
+          grp.add(pl); beams.push(pl);
+        }
+      }
+
+      // Room-Specific Architectural Wall Art & Fixtures
+      const addWallArt = (kind, px, py, w, h, z = 0.54) => {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: wallArtTex(kind), roughness: 0.78 }));
+        mesh.position.set(px, py, z); grp.add(mesh);
+      };
+      const addPendant = (px, pz, col = '#d8a854') => {
+        grp.add(box(0.04, 0.7, 0.04, stdMat('#3c322c'), px, 3.1, pz, false));
+        const sh = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.22, 8), stdMat(col, null, 0.45));
+        sh.position.set(px, 2.7, pz); grp.add(sh);
+        const blb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: '#fff0c4' }));
+        blb.position.set(px, 2.58, pz); grp.add(blb);
+      };
+
+      if (id === 'bedroom') {
+        addWallArt('poster1', 5.8, 2.1, 1.15, 0.85);
+        addWallArt('poster2', 10.6, 2.1, 1.0, 0.8);
+        // Round wall clock
+        const clk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12), stdMat('#e4dcc8', null, 0.6));
+        clk.rotation.x = Math.PI / 2; clk.position.set(7.1, 2.65, 0.54); grp.add(clk);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 12), stdMat('#5c3e26', null, 0.7));
+        rim.rotation.x = Math.PI / 2; rim.position.set(7.1, 2.65, 0.52); grp.add(rim);
+      } else if (id === 'kitchen') {
+        // Upper wooden kitchen cabinets!
+        grp.add(box(3.2, 0.82, 0.42, stdMat('#9c744e', woodGrainTex('cab', '#9c744e', '#ac825a', '#8c6642', '#5c3e28'), 0.75), 7.5, 2.65, 0.72));
+        addWallArt('sea_art', 11.8, 2.15, 1.1, 0.78);
+      } else if (id === 'classroom') {
+        // FULLY VISIBLE framed green chalkboard at y=1.82!
+        addWallArt('chalkboard', 7.0, 1.82, 5.4, 1.48);
+        const clk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12), stdMat('#e8e4d8', null, 0.6));
+        clk.rotation.x = Math.PI / 2; clk.position.set(7.0, 2.88, 0.54); grp.add(clk);
+        addWallArt('cork', 12.6, 2.0, 1.8, 1.1);
+      } else if (id === 'cafe') {
+        addWallArt('cafe_menu', 4.5, 2.18, 2.2, 1.15);
+        addWallArt('sea_art', 11.5, 2.18, 1.45, 0.95);
+        addPendant(4.5, 2.2, '#b88c48'); addPendant(8.0, 4.5, '#b88c48'); addPendant(4.0, 5.5, '#b88c48');
+      } else if (id === 'ramen') {
+        addWallArt('ramen_menu', 7.5, 2.25, 3.8, 1.05);
+        // Red noren curtain panels
+        for (let nx = 3.6; nx <= 11.2; nx += 1.9) {
+          grp.add(box(1.5, 0.58, 0.05, stdMat('#a83232', null, 0.85), nx, 2.95, 2.15, false));
+        }
+      } else if (id === 'bookstore') {
+        addWallArt('poster1', 7.5, 2.15, 1.4, 0.95);
+        addWallArt('cork', 11.5, 2.15, 1.6, 1.0);
+        addPendant(4.5, 4.5, '#548458'); addPendant(11.0, 4.5, '#548458');
+      } else if (id === 'entrance' || id === 'hallway') {
+        addWallArt('cork', 4.5, 2.1, 1.6, 1.0);
+        addWallArt('cork', W - 4.5, 2.1, 1.6, 1.0);
+      } else if (id === 'cafeteria') {
+        addWallArt('cafe_menu', 6.5, 2.2, 2.6, 1.1);
+        addPendant(5.0, 5.0, '#c89a58'); addPendant(11.0, 5.0, '#c89a58');
+      } else if (id === 'gym') {
+        addWallArt('scoreboard', W / 2, 2.35, 3.2, 1.2);
+      } else if (id === 'station') {
+        addWallArt('timetable', 8.0, 2.28, 3.4, 1.2);
+      } else if (id === 'arcade') {
+        const neonM1 = new THREE.MeshBasicMaterial({ map: signTex(99, '#1c1230', '#ff58b0', 4) });
+        const neonM2 = new THREE.MeshBasicMaterial({ map: signTex(42, '#1c1230', '#50e4ff', 4) });
+        const s1 = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.95), neonM1); s1.position.set(5.0, 2.45, 0.55); grp.add(s1);
+        const s2 = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.95), neonM2); s2.position.set(11.5, 2.45, 0.55); grp.add(s2);
       }
     }
-    for (let j = 1; j < H - 1; j++) {
-      if (m.ch(0, j) === 'w') {
-        const wz = j + 0.5;
-        grp.add(box(0.14, 1.55, 1.15, winW, 0.63, 2.05, wz, false));
-        const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.25), beamMat);
-        beam.position.set(2.6, 1.05, wz + 0.35); beam.rotation.x = -Math.PI / 2 + 0.32; beam.rotation.y = 0.24;
-        grp.add(beam); beams.push(beam);
+
+    // 3. Shared Artisanal Materials
+    const oakM = stdMat('#ffffff', woodGrainTex('oak', '#b68658', '#c49464', '#a47448', '#6a482c'), 0.72);
+    const walM = stdMat('#ffffff', woodGrainTex('wal', '#7c5436', '#8c6242', '#6a462c', '#422a18'), 0.72);
+    const topStoneM = stdMat('#cfc9be', null, 0.55);
+    const metalM = stdMat('#58606c', null, 0.42, 0.35);
+    const chromeM = stdMat('#9aa4ae', null, 0.35, 0.45);
+    const cntFrontM = stdMat('#ffffff', counterFrontTex(id), 0.78);
+    const shelfMat = stdMat('#ffffff', bookshelfTex(id === 'konbini'), 0.78);
+    const lockerMat = stdMat('#ffffff', cachedTex('locker_v5', 24, 32, (x) => {
+      R(x, '#8c623e', 0, 0, 24, 32);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+        R(x, '#3a2618', 2 + c * 7, 2 + r * 7, 5, 5);
+        if ((r + c) % 2 === 0) R(x, '#dcd4c4', 3 + c * 7, 5 + r * 7, 3, 2); // indoor slippers!
       }
-    }
+    }), 0.78);
 
-    // 4. Bespoke Multi-Part 3D Furniture for Every Tile Code!
-    const wdM = stdMat('#8a603c', woodPlankTex('#8a603c', 1, 1));
-    const wdDk = stdMat('#583a24');
-    const mtM = stdMat('#505664', null, 0.5);
-    const whtM = stdMat('#e4e0d8', null, 0.6);
-    const sofaM = stdMat('#4a6e8a', null, 0.85);
-    const leafMat = new THREE.MeshStandardMaterial({ map: plantLeafTex(), alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide });
+    const usedBed = new Set();
 
+    // 4. Populate Every Furniture & Prop Tile with Human-Scaled Artisanal 3D Models
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         const ch = m.ch(i, j);
-        const x = i + 0.5, z = j + 0.5;
+        const cx = i + 0.5, cz = j + 0.5;
 
-        if (ch === 'B') { // 3D Bed (2 tiles vertical)
-          if (m.ch(i, j - 1) !== 'B') {
-            grp.add(box(0.96, 0.44, 1.96, wdDk, x, 0.22, z + 0.5));
-            grp.add(box(0.98, 0.98, 0.14, wdM, x, 0.52, z - 0.44));
-            grp.add(box(0.86, 0.18, 1.84, whtM, x, 0.5, z + 0.5));
-            grp.add(box(0.7, 0.18, 0.44, stdMat('#f6f1e6'), x, 0.65, z - 0.15));
-            grp.add(box(0.88, 0.22, 1.28, stdMat('#4a6ea0'), x, 0.56, z + 0.78));
+        if (ch === 'B' && !usedBed.has(i + ',' + j)) {
+          // Full-sized human-scaled cozy bed (1.36u wide x 2.12u long)!
+          const below = m.ch(i, j + 1) === 'B';
+          if (below) usedBed.add(i + ',' + (j + 1));
+          const bz = below ? cz + 0.48 : cz;
+          const blen = below ? 2.12 : 1.32;
+          grp.add(box(1.36, 0.32, blen, walM, cx - 0.12, 0.16, bz));
+          // Headboard & footboard
+          grp.add(box(1.42, 0.98, 0.14, walM, cx - 0.12, 0.52, bz - blen / 2 + 0.07));
+          grp.add(box(1.42, 0.52, 0.10, walM, cx - 0.12, 0.28, bz + blen / 2 - 0.05));
+          // Plump quilted duvet & fluffy pillow
+          const duvM = stdMat('#ffffff', duvetTex(), 0.88);
+          grp.add(box(1.28, 0.24, blen - 0.18, duvM, cx - 0.12, 0.44, bz + 0.03));
+          grp.add(box(0.84, 0.16, 0.42, stdMat('#ece6da', null, 0.92), cx - 0.12, 0.60, bz - blen / 2 + 0.38));
+        } else if (ch === 'K' || ch === 'P') {
+          // Full waist-high oak study desk + chair + colorful pixel PC + glowing brass lamp!
+          grp.add(box(1.06, 0.08, 0.78, oakM, cx, 0.78, cz));
+          grp.add(box(0.32, 0.74, 0.68, walM, cx + 0.34, 0.37, cz));
+          grp.add(box(0.08, 0.74, 0.08, walM, cx - 0.44, 0.37, cz - 0.3));
+          grp.add(box(0.08, 0.74, 0.08, walM, cx - 0.44, 0.37, cz + 0.3));
+          // Chair tucked in front
+          grp.add(box(0.46, 0.07, 0.44, walM, cx - 0.08, 0.44, cz + 0.48));
+          grp.add(box(0.46, 0.44, 0.07, walM, cx - 0.08, 0.68, cz + 0.66));
+          if (ch === 'P') {
+            // Monitor with colorful anime desktop screen!
+            grp.add(box(0.58, 0.40, 0.07, stdMat('#2c303a'), cx, 1.08, cz - 0.14));
+            const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.32), new THREE.MeshBasicMaterial({ map: screenArtTex('pc') }));
+            scr.position.set(cx, 1.08, cz - 0.10); grp.add(scr);
+            grp.add(box(0.14, 0.14, 0.12, stdMat('#2c303a'), cx, 0.86, cz - 0.14));
+            grp.add(box(0.42, 0.03, 0.16, stdMat('#d4d0c8'), cx, 0.83, cz + 0.12));
+          } else {
+            // Open notebook + warm brass study lamp
+            grp.add(box(0.34, 0.03, 0.24, stdMat('#e8e2d4'), cx - 0.14, 0.83, cz + 0.05));
+            grp.add(box(0.14, 0.05, 0.14, stdMat('#b48a3c'), cx + 0.28, 0.84, cz - 0.16));
+            grp.add(box(0.04, 0.32, 0.04, stdMat('#b48a3c'), cx + 0.28, 1.00, cz - 0.16));
+            const lsh = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.18, 8), stdMat('#d8b060', null, 0.6));
+            lsh.position.set(cx + 0.28, 1.18, cz - 0.16); grp.add(lsh);
+            lights.push({ x: cx + 0.28, y: 1.25, z: cz, col: 0xffd288, dist: 5.5, int: 0.55, nightOnly: false });
           }
-        } else if (ch === 'W') { // Wardrobe (bedroom) or Stairwell Penthouse (rooftop)
-          if (m.id === 'rooftop') {
-            if (m.ch(i - 1, j) !== 'W') {
-              grp.add(box(2.1, 2.35, 1.5, stdMat('#b4b8be', concreteTex('#b4b8be', 2, 2)), x + 0.5, 1.175, z));
-              grp.add(box(0.95, 1.85, 0.08, stdMat('#646c76'), x + 0.5, 0.92, z + 0.76, false));
+        } else if (ch === 'Y') {
+          // Walnut media console + TV displaying colorful pixel-art RPG game!
+          grp.add(box(1.16, 0.52, 0.56, walM, cx, 0.26, cz));
+          grp.add(box(0.92, 0.58, 0.10, stdMat('#24262e'), cx, 0.88, cz - 0.06));
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.48), new THREE.MeshBasicMaterial({ map: screenArtTex('tv') }));
+          scr.position.set(cx, 0.88, cz + 0.0); grp.add(scr);
+          // Retro game console beside TV
+          grp.add(box(0.30, 0.07, 0.22, stdMat('#586074'), cx + 0.32, 0.56, cz + 0.12));
+        } else if (ch === 'W') {
+          if (id === 'rooftop') {
+            grp.add(box(1.02, 2.35, 1.02, stdMat('#9c9ea4', null, 0.88), cx, 1.17, cz));
+            grp.add(box(0.66, 1.72, 0.08, stdMat('#646a74'), cx, 0.88, cz + 0.52));
+          } else {
+            const wm = stdMat('#ffffff', wardrobeTex(), 0.78);
+            grp.add(box(1.0, 2.12, 0.82, wm, cx, 1.06, cz));
+            grp.add(box(1.06, 0.10, 0.88, walM, cx, 2.15, cz));
+          }
+        } else if (ch === 'S') {
+          const sh = id === 'konbini' ? 1.56 : 2.02;
+          grp.add(box(0.98, sh, 0.68, shelfMat, cx, sh / 2, cz));
+          grp.add(box(1.04, 0.08, 0.74, id === 'konbini' ? topStoneM : walM, cx, sh + 0.04, cz));
+        } else if (ch === 'C') {
+          // Artisanal counter with overhanging countertop + room-specific props!
+          grp.add(box(1.0, 0.88, 0.86, cntFrontM, cx, 0.44, cz));
+          grp.add(box(1.04, 0.10, 0.96, id === 'cafe' || id === 'bookstore' ? walM : topStoneM, cx, 0.93, cz));
+          // Room-specific rich props on counter!
+          if (id === 'cafe' && i === 3) {
+            // Espresso machine!
+            grp.add(box(0.56, 0.44, 0.42, chromeM, cx, 1.18, cz - 0.08));
+            grp.add(box(0.46, 0.12, 0.34, stdMat('#343840'), cx, 1.04, cz + 0.08));
+            grp.add(box(0.12, 0.12, 0.12, stdMat('#e8e2d8'), cx - 0.12, 1.04, cz + 0.14));
+            grp.add(box(0.12, 0.12, 0.12, stdMat('#e8e2d8'), cx + 0.10, 1.04, cz + 0.14));
+          } else if (id === 'cafe' && i === 5) {
+            // Coffee grinder + cup stack + menu stand
+            grp.add(box(0.22, 0.36, 0.22, stdMat('#3a3430'), cx - 0.2, 1.16, cz - 0.06));
+            grp.add(box(0.16, 0.16, 0.16, stdMat('#e4dcd0'), cx + 0.18, 1.06, cz + 0.08));
+            grp.add(box(0.16, 0.16, 0.16, stdMat('#c86858'), cx + 0.18, 1.22, cz + 0.08));
+          } else if ((id === 'konbini' && i === 11) || (id === 'bookstore' && i === 11)) {
+            // Detailed cash register with POS display!
+            grp.add(box(0.44, 0.18, 0.36, stdMat('#383c44'), cx, 1.06, cz));
+            grp.add(box(0.38, 0.28, 0.08, stdMat('#282c34'), cx, 1.26, cz - 0.08));
+            const posS = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.20), new THREE.MeshBasicMaterial({ map: screenArtTex('pc') }));
+            posS.position.set(cx, 1.26, cz - 0.03); grp.add(posS);
+          } else if (id === 'kitchen' && i === 7) {
+            // Stainless sink + faucet
+            grp.add(box(0.68, 0.04, 0.52, chromeM, cx, 0.99, cz));
+            grp.add(box(0.06, 0.26, 0.06, chromeM, cx, 1.12, cz - 0.24));
+          } else if (id === 'kitchen' && i === 8) {
+            // Cutting board & fresh veggies
+            grp.add(box(0.46, 0.04, 0.32, oakM, cx, 1.00, cz));
+            grp.add(box(0.14, 0.10, 0.12, stdMat('#589c54'), cx - 0.06, 1.06, cz));
+            grp.add(box(0.12, 0.08, 0.10, stdMat('#d85848'), cx + 0.10, 1.05, cz));
+          } else if (id === 'cafeteria' && i % 2 === 1) {
+            // Stainless food warmer tray with colorful dish
+            grp.add(box(0.68, 0.08, 0.50, chromeM, cx, 1.02, cz));
+            grp.add(box(0.56, 0.05, 0.38, stdMat(i === 3 ? '#c87c38' : i === 5 ? '#589c54' : '#d86848'), cx, 1.05, cz));
+          }
+        } else if (ch === 'I') {
+          // Clear tinted glass showcase with vibrant pixel-art pastries / trophies / snacks inside (ZERO whiteout!)
+          grp.add(box(0.96, 0.72, 0.78, id === 'cafe' ? cntFrontM : walM, cx, 0.36, cz));
+          grp.add(box(1.0, 0.06, 0.82, walM, cx, 0.74, cz));
+          // Interior pixel-art items billboard inside the glass!
+          const items = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.84, 0.68),
+            new THREE.MeshStandardMaterial({ map: showcaseItemsTex(id), alphaTest: 0.25, roughness: 0.65, side: THREE.DoubleSide })
+          );
+          items.position.set(cx, 1.12, cz); grp.add(items);
+          // Clear subtle glass box & dark metal corner posts
+          const gls = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.74, 0.72),
+            new THREE.MeshStandardMaterial({ color: '#9ab8c8', transparent: true, opacity: 0.22, roughness: 0.18 })
+          );
+          gls.position.set(cx, 1.14, cz); grp.add(gls);
+          grp.add(box(0.96, 0.05, 0.76, metalM, cx, 1.52, cz));
+        } else if (ch === 'f') {
+          const fm = stdMat('#ffffff', fridgeFrontTex(id === 'konbini'), 0.45);
+          grp.add(box(0.96, 1.98, 0.76, fm, cx, 0.99, cz));
+        } else if (ch === 'G') {
+          // Plush human-scaled upholstered sofa with armrests, backrest, seat cushion & throw pillow!
+          const sCol = id === 'cafe' ? '#5e88a0' : id === 'bedroom' ? '#c87860' : '#6e8c7a';
+          const sMat = stdMat(sCol, null, 0.88);
+          const sDk  = stdMat(id === 'cafe' ? '#4a6e84' : id === 'bedroom' ? '#a65e48' : '#587464', null, 0.88);
+          const pCol = id === 'cafe' ? '#e8d498' : '#e8dec8';
+          // Wooden legs
+          grp.add(box(0.10, 0.18, 0.10, walM, cx - 0.38, 0.09, cz - 0.32));
+          grp.add(box(0.10, 0.18, 0.10, walM, cx + 0.38, 0.09, cz - 0.32));
+          grp.add(box(0.10, 0.18, 0.10, walM, cx - 0.38, 0.09, cz + 0.32));
+          grp.add(box(0.10, 0.18, 0.10, walM, cx + 0.38, 0.09, cz + 0.32));
+          // Base & plush seat cushion
+          grp.add(box(0.96, 0.24, 0.84, sDk, cx, 0.28, cz));
+          grp.add(box(0.84, 0.18, 0.72, sMat, cx, 0.46, cz + 0.04));
+          // Backrest & rounded armrests (face south toward room, or face coffee table in cafe)
+          const faceNorth = id === 'cafe' && j >= 6;
+          grp.add(box(0.96, 0.56, 0.22, sMat, cx, 0.72, faceNorth ? cz + 0.32 : cz - 0.32));
+          grp.add(box(0.16, 0.38, 0.84, sDk, cx - 0.44, 0.54, cz));
+          grp.add(box(0.16, 0.38, 0.84, sDk, cx + 0.44, 0.54, cz));
+          // Cozy throw pillow
+          const pil = box(0.28, 0.24, 0.14, stdMat(pCol, null, 0.92), cx - 0.18, 0.64, faceNorth ? cz + 0.16 : cz - 0.16);
+          pil.rotation.z = 0.18; grp.add(pil);
+        } else if (ch === 'J') {
+          // Warm oak nightstand / coffee table with glowing lamp or books/mugs!
+          grp.add(box(0.76, 0.07, 0.66, oakM, cx, 0.52, cz));
+          grp.add(box(0.68, 0.06, 0.58, walM, cx, 0.24, cz));
+          grp.add(box(0.07, 0.50, 0.07, walM, cx - 0.30, 0.25, cz - 0.24));
+          grp.add(box(0.07, 0.50, 0.07, walM, cx + 0.30, 0.25, cz - 0.24));
+          grp.add(box(0.07, 0.50, 0.07, walM, cx - 0.30, 0.25, cz + 0.24));
+          grp.add(box(0.07, 0.50, 0.07, walM, cx + 0.30, 0.25, cz + 0.24));
+          if (id === 'bedroom' && j <= 2) {
+            grp.add(box(0.14, 0.08, 0.14, stdMat('#b48a3c'), cx, 0.58, cz));
+            const sh = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.20, 8), stdMat('#e4c880', null, 0.6));
+            sh.position.set(cx, 0.74, cz); grp.add(sh);
+            lights.push({ x: cx, y: 0.95, z: cz, col: 0xffd080, dist: 5.5, int: 0.65, nightOnly: false });
+          } else {
+            // Books & coffee cup on coffee table
+            grp.add(box(0.28, 0.05, 0.20, stdMat('#c85858'), cx - 0.14, 0.58, cz));
+            grp.add(box(0.12, 0.10, 0.12, stdMat('#e6e0d4'), cx + 0.16, 0.60, cz + 0.06));
+          }
+        } else if (ch === 'T') {
+          if (id === 'cafe') {
+            // Charming coastal oak bistro table with soft cream cloth, latte cups & pink flower vase!
+            const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 0.72, 8), walM);
+            ped.position.set(cx, 0.36, cz); grp.add(ped);
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.07, 14), oakM);
+            top.position.set(cx, 0.74, cz); top.castShadow = true; grp.add(top);
+            const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.03, 12), stdMat('#dfd6c4', null, 0.9));
+            cloth.position.set(cx, 0.78, cz); grp.add(cloth);
+            // Tiny bud vase with pink flower + 2 coffee cups
+            grp.add(box(0.08, 0.16, 0.08, stdMat('#78a8b8'), cx, 0.87, cz));
+            grp.add(box(0.12, 0.10, 0.12, stdMat('#e884a4'), cx, 0.98, cz));
+            grp.add(box(0.10, 0.09, 0.10, stdMat('#e8e2d6'), cx - 0.22, 0.84, cz + 0.12));
+            grp.add(box(0.10, 0.09, 0.10, stdMat('#e8e2d6'), cx + 0.22, 0.84, cz - 0.08));
+            // 2 wooden bistro chairs
+            grp.add(box(0.36, 0.06, 0.36, walM, cx - 0.66, 0.44, cz));
+            grp.add(box(0.06, 0.42, 0.36, walM, cx - 0.82, 0.66, cz));
+            grp.add(box(0.36, 0.06, 0.36, walM, cx + 0.66, 0.44, cz));
+            grp.add(box(0.06, 0.42, 0.36, walM, cx + 0.82, 0.66, cz));
+          } else {
+            // Kitchen / Cafeteria / Ramen full dining table with trays/dishes & benches
+            grp.add(box(0.98, 0.08, 0.84, oakM, cx, 0.74, cz));
+            grp.add(box(0.08, 0.72, 0.08, walM, cx - 0.38, 0.36, cz - 0.32));
+            grp.add(box(0.08, 0.72, 0.08, walM, cx + 0.38, 0.36, cz - 0.32));
+            grp.add(box(0.08, 0.72, 0.08, walM, cx - 0.38, 0.36, cz + 0.32));
+            grp.add(box(0.08, 0.72, 0.08, walM, cx + 0.38, 0.36, cz + 0.32));
+            // Dining bench / chairs
+            grp.add(box(0.76, 0.07, 0.26, walM, cx, 0.42, cz + 0.56));
+            if (i % 2 === 0) {
+              // Food tray / plate + cup
+              grp.add(box(0.42, 0.04, 0.30, stdMat(id === 'ramen' ? '#8c3228' : '#d8d0c0'), cx, 0.80, cz));
+              grp.add(box(0.16, 0.07, 0.16, stdMat('#e4b868'), cx - 0.06, 0.85, cz));
+              grp.add(box(0.09, 0.09, 0.09, stdMat('#589c68'), cx + 0.14, 0.86, cz));
             }
-          } else {
-            grp.add(box(0.92, 2.15, 0.72, wdM, x, 1.075, z));
-            grp.add(box(0.04, 1.95, 0.74, wdDk, x, 1.075, z, false));
-            grp.add(box(0.06, 0.2, 0.06, stdMat('#e0b850'), x - 0.12, 1.15, z + 0.38, false));
-            grp.add(box(0.06, 0.2, 0.06, stdMat('#e0b850'), x + 0.12, 1.15, z + 0.38, false));
           }
-        } else if (ch === 'G') { // Cushioned 3D Sofa!
-          grp.add(box(0.96, 0.36, 0.84, sofaM, x, 0.24, z));
-          grp.add(box(0.96, 0.58, 0.22, sofaM, x, 0.62, z - 0.32));
-          grp.add(box(0.32, 0.28, 0.16, stdMat('#e0a868'), x - 0.2, 0.54, z - 0.14, false));
-          grp.add(box(0.1, 0.1, 0.1, wdDk, x - 0.4, 0.05, z + 0.32));
-          grp.add(box(0.1, 0.1, 0.1, wdDk, x + 0.4, 0.05, z + 0.32));
-        } else if (ch === 'J') { // Coffee Table / Nightstand
-          grp.add(box(0.84, 0.08, 0.62, wdM, x, 0.44, z));
-          [[-0.34, -0.22], [0.34, -0.22], [-0.34, 0.22], [0.34, 0.22]].forEach(([a, b]) => grp.add(box(0.07, 0.42, 0.07, wdDk, x + a, 0.21, z + b)));
-          if (m.id === 'bedroom') {
-            grp.add(box(0.22, 0.26, 0.22, new THREE.MeshStandardMaterial({ color: '#ffe498', emissive: '#ffbe58', emissiveIntensity: 1.4 }), x, 0.62, z, false));
-          } else {
-            grp.add(box(0.28, 0.04, 0.22, whtM, x - 0.12, 0.5, z, false));
+        } else if (ch === 'd' || ch === 'Q') {
+          // Properly scaled waist-high Japanese student desk + chair + open textbook!
+          grp.add(box(0.92, 0.07, 0.66, oakM, cx, 0.76, cz - 0.06));
+          grp.add(box(0.84, 0.14, 0.56, metalM, cx, 0.65, cz - 0.06));
+          grp.add(box(0.05, 0.74, 0.05, metalM, cx - 0.38, 0.37, cz - 0.32));
+          grp.add(box(0.05, 0.74, 0.05, metalM, cx + 0.38, 0.37, cz - 0.32));
+          grp.add(box(0.05, 0.74, 0.05, metalM, cx - 0.38, 0.37, cz + 0.20));
+          grp.add(box(0.05, 0.74, 0.05, metalM, cx + 0.38, 0.37, cz + 0.20));
+          // Open notebook + pencil case on desk
+          grp.add(box(0.32, 0.03, 0.22, stdMat('#ebe6dc'), cx - 0.10, 0.81, cz - 0.06));
+          grp.add(box(0.16, 0.04, 0.07, stdMat(ch === 'Q' ? '#d85868' : '#4a7ab0'), cx + 0.22, 0.81, cz - 0.12));
+          // Matching chair
+          grp.add(box(0.46, 0.06, 0.42, oakM, cx, 0.44, cz + 0.40));
+          grp.add(box(0.46, 0.42, 0.06, oakM, cx, 0.68, cz + 0.58));
+          grp.add(box(0.05, 0.44, 0.05, metalM, cx - 0.18, 0.22, cz + 0.24));
+          grp.add(box(0.05, 0.44, 0.05, metalM, cx + 0.18, 0.22, cz + 0.24));
+          grp.add(box(0.05, 0.66, 0.05, metalM, cx - 0.18, 0.33, cz + 0.58));
+          grp.add(box(0.05, 0.66, 0.05, metalM, cx + 0.18, 0.33, cz + 0.58));
+        } else if (ch === 'k') {
+          // Teacher's wooden podium with lesson book
+          grp.add(box(1.12, 1.04, 0.74, walM, cx, 0.52, cz));
+          grp.add(box(1.22, 0.08, 0.84, oakM, cx, 1.06, cz));
+          grp.add(box(0.38, 0.04, 0.26, stdMat('#ebe6dc'), cx, 1.12, cz));
+        } else if (ch === 'L') {
+          grp.add(box(0.96, 1.56, 0.66, lockerMat, cx, 0.78, cz));
+          grp.add(box(1.0, 0.07, 0.70, walM, cx, 1.59, cz));
+        } else if (ch === 'E') {
+          // Wooden tiered gymnasium bleachers
+          grp.add(box(1.0, 0.36, 0.94, oakM, cx, 0.18, cz + 0.02));
+          grp.add(box(1.0, 0.72, 0.64, walM, cx, 0.36, cz - 0.14));
+          grp.add(box(1.0, 1.08, 0.34, oakM, cx, 0.54, cz - 0.30));
+        } else if (ch === 'b') {
+          // Basketball rack with orange basketballs
+          grp.add(box(0.86, 0.92, 0.50, metalM, cx, 0.46, cz));
+          const bm = stdMat('#d86c28', null, 0.68);
+          for (let k = -1; k <= 1; k++) {
+            const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), bm); b1.position.set(cx + k * 0.28, 0.98, cz); grp.add(b1);
+            const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), bm); b2.position.set(cx + k * 0.28, 0.56, cz); grp.add(b2);
           }
-        } else if (ch === 'I') { // Glass Display Case (trophies, pastries, manga, hot food!)
-          grp.add(box(0.94, 0.62, 0.72, m.id === 'cafe' ? stdMat('#e8dfd0') : wdM, x, 0.31, z));
-          const gl = new THREE.MeshStandardMaterial({ color: '#dff4ff', emissive: '#b8e4f8', emissiveIntensity: 0.28, transparent: true, opacity: 0.68 });
-          grp.add(box(0.9, 0.56, 0.68, gl, x, 0.9, z, false));
-          // Colorful items inside!
-          grp.add(box(0.2, 0.2, 0.2, stdMat('#e88098'), x - 0.22, 0.74, z, false));
-          grp.add(box(0.2, 0.22, 0.2, stdMat('#f0c858'), x + 0.02, 0.75, z, false));
-          grp.add(box(0.2, 0.18, 0.2, stdMat('#68a868'), x + 0.24, 0.73, z, false));
-        } else if (ch === 'E') { // Tiered Wooden Gym Bleachers
-          grp.add(box(1.0, 0.28, 0.96, wdDk, x, 0.14, z));
-          grp.add(box(1.0, 0.32, 0.64, wdM, x, 0.44, z - 0.16));
-          grp.add(box(1.0, 0.32, 0.32, wdM, x, 0.76, z - 0.32));
-        } else if (ch === 'b') { // Basketball Equipment Rack
-          grp.add(box(0.86, 0.72, 0.52, mtM, x, 0.36, z));
-          [-0.22, 0.22].forEach(ox => {
-            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), stdMat('#e06c28', null, 0.75));
-            ball.position.set(x + ox, 0.86, z); ball.castShadow = true; grp.add(ball);
+        } else if (ch === 'h') {
+          // Realistic elevated 3D basketball hoop with clear glass backboard, orange rim & net!
+          grp.add(box(0.16, 2.8, 0.16, metalM, cx + 0.24, 1.4, cz));
+          grp.add(box(0.45, 0.12, 0.12, metalM, cx + 0.02, 2.55, cz));
+          const bb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 1.5), new THREE.MeshStandardMaterial({ color: '#dceaf2', transparent: true, opacity: 0.48, roughness: 0.2 }));
+          bb.position.set(cx - 0.20, 2.65, cz); grp.add(bb);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 6, 14), stdMat('#e05424', null, 0.4));
+          rim.rotation.x = Math.PI / 2; rim.position.set(cx - 0.52, 2.38, cz); grp.add(rim);
+          const net = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.36, 8, 1, true), new THREE.MeshStandardMaterial({ color: '#e6e4dc', wireframe: true }));
+          net.position.set(cx - 0.52, 2.18, cz); grp.add(net);
+        } else if (ch === 'R') {
+          // Ramen wooden counter with ramen bowls & chopstick jars
+          grp.add(box(1.0, 0.92, 0.84, cntFrontM, cx, 0.46, cz));
+          grp.add(box(1.04, 0.09, 0.94, oakM, cx, 0.95, cz));
+          if (i % 2 === 1) {
+            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.10, 0.13, 10), stdMat('#b83428', null, 0.45));
+            bowl.position.set(cx, 1.06, cz + 0.08); grp.add(bowl);
+            const broth = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 10), stdMat('#e0b058', null, 0.5));
+            broth.position.set(cx, 1.12, cz + 0.08); grp.add(broth);
+          }
+        } else if (ch === 's') {
+          // Red cushioned ramen counter stools
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.52, 8), metalM);
+          leg.position.set(cx, 0.26, cz); grp.add(leg);
+          const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.12, 10), stdMat('#b83a38', null, 0.6));
+          seat.position.set(cx, 0.56, cz); grp.add(seat);
+        } else if (ch === 'o') {
+          // Kitchen / Ramen stove with steaming broth pot
+          grp.add(box(0.96, 0.88, 0.84, stdMat('#b8bcc0', null, 0.48), cx, 0.44, cz));
+          grp.add(box(0.84, 0.04, 0.72, stdMat('#32363e'), cx, 0.90, cz));
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.26, 10), chromeM);
+          pot.position.set(cx, 1.04, cz); grp.add(pot);
+        } else if (ch === 'A') {
+          // Detailed 3D Japanese arcade cabinet with colorful pixel game screen & joystick!
+          const acCols = ['#c83878', '#3878c8', '#7c48b8', '#38a878'];
+          const cabM = stdMat(acCols[(i + j) % 4], null, 0.45);
+          grp.add(box(0.86, 1.88, 0.78, cabM, cx, 0.94, cz));
+          grp.add(box(0.78, 0.62, 0.10, stdMat('#1c1a28'), cx, 1.32, cz + 0.36));
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.50), new THREE.MeshBasicMaterial({ map: screenArtTex('arc' + ((i + j) % 3)) }));
+          scr.position.set(cx, 1.32, cz + 0.42); grp.add(scr);
+          // Control deck + joystick + arcade buttons
+          grp.add(box(0.84, 0.10, 0.32, stdMat('#282438'), cx, 0.92, cz + 0.46));
+          grp.add(box(0.05, 0.12, 0.05, stdMat('#e04858'), cx - 0.18, 1.02, cz + 0.48));
+          grp.add(box(0.08, 0.04, 0.08, stdMat('#50e8ff'), cx + 0.12, 0.98, cz + 0.48));
+          grp.add(box(0.08, 0.04, 0.08, stdMat('#ffe058'), cx + 0.24, 0.98, cz + 0.48));
+        } else if (ch === 'Z') {
+          // Clear glass claw machine with colorful plushies visibly inside!
+          grp.add(box(0.94, 0.84, 0.86, stdMat('#d85898', null, 0.45), cx, 0.42, cz));
+          const gls = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.96, 0.80), new THREE.MeshStandardMaterial({ color: '#a8d8f0', transparent: true, opacity: 0.24, roughness: 0.2 }));
+          gls.position.set(cx, 1.32, cz); grp.add(gls);
+          // Colorful plushies inside!
+          const pCols = ['#f4d060', '#ff88b8', '#78d8a8', '#88c0f8'];
+          for (let k = 0; k < 4; k++) {
+            const pl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), stdMat(pCols[(k + i) % 4], null, 0.85));
+            pl.position.set(cx + (k % 2 ? 0.18 : -0.18), 0.98, cz + (k < 2 ? -0.14 : 0.14)); grp.add(pl);
+          }
+          grp.add(box(0.96, 0.22, 0.88, stdMat('#e8b858', null, 0.45), cx, 1.90, cz));
+        } else if (ch === 'M') {
+          // Commuter ticket machine / token changer
+          grp.add(box(0.88, 1.72, 0.68, stdMat('#5c7a96', null, 0.45), cx, 0.86, cz));
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.42), new THREE.MeshBasicMaterial({ map: screenArtTex('pc') }));
+          scr.position.set(cx, 1.24, cz + 0.35); grp.add(scr);
+        } else if (ch === 'V') {
+          // Crisp pixel-art vending machine
+          const vm = stdMat('#ffffff', v5Tex('vend_int', 24, 40, (x) => {
+            R(x, '#3c629c', 0, 0, 24, 40);
+            R(x, '#243a5e', 3, 4, 18, 18);
+            const cc = ['#d85048', '#48a068', '#e0b048', '#58a8e0', '#d87898'];
+            for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) R(x, cc[(r * 4 + c) % 5], 4 + c * 3, 5 + r * 5, 2, 4);
+            R(x, '#1c2028', 3, 28, 18, 8);
+          }), 0.45);
+          grp.add(box(0.94, 1.96, 0.72, vm, cx, 0.98, cz));
+        } else if (ch === 'H') {
+          // Wooden waiting / rooftop / bookstore bench
+          grp.add(box(0.94, 0.08, 0.46, oakM, cx, 0.46, cz));
+          grp.add(box(0.94, 0.42, 0.08, oakM, cx, 0.70, cz - 0.18));
+          grp.add(box(0.08, 0.46, 0.40, metalM, cx - 0.38, 0.23, cz));
+          grp.add(box(0.08, 0.46, 0.40, metalM, cx + 0.38, 0.23, cz));
+        } else if (ch === 'p') {
+          // Lush crisp pixel-art leafy potted plant (zero low-poly spheres!)
+          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 8), stdMat('#b46848', null, 0.85));
+          pot.position.set(cx, 0.18, cz); grp.add(pot);
+          const leafT = v5Tex('plant_v5', 24, 28, (x) => {
+            x.clearRect(0, 0, 24, 28);
+            blobTree(x, 24, 26, [[12, 16, 7], [7, 13, 6], [17, 13, 6], [12, 8, 6]], ['#285636', '#3a7a48', '#5aa05c', '#82c474'], 11);
+            outlineCanvas(x.canvas);
           });
-        } else if (ch === 'S') { // Bookshelf / Manga Shelf / Konbini Aisle
-          const isKon = m.id === 'konbini';
-          const sfM = stdMat(null, shelfTex(!isKon));
-          const sideC = stdMat(isKon ? '#dcd8ce' : '#583a24');
-          const shH = isKon ? 1.55 : 2.1;
-          const mm = new THREE.Mesh(new THREE.BoxGeometry(0.94, shH, 0.68), [sideC, sideC, sideC, sideC, sfM, sfM]);
-          mm.position.set(x, shH / 2, z); mm.castShadow = true; mm.receiveShadow = true; grp.add(mm);
-        } else if (ch === 'K') { // Study Desk + Warm Lamp + Chair
-          grp.add(box(0.96, 0.09, 0.72, wdM, x, 0.68, z));
-          [[-0.4, -0.28], [0.4, -0.28], [-0.4, 0.28], [0.4, 0.28]].forEach(([a, b]) => grp.add(box(0.07, 0.66, 0.07, wdDk, x + a, 0.33, z + b)));
-          grp.add(box(0.32, 0.04, 0.24, whtM, x - 0.14, 0.75, z + 0.06, false));
-          grp.add(box(0.06, 0.36, 0.06, mtM, x + 0.32, 0.9, z - 0.16));
-          grp.add(box(0.24, 0.14, 0.2, new THREE.MeshStandardMaterial({ color: '#ffe498', emissive: '#ffbe58', emissiveIntensity: 1.5 }), x + 0.28, 1.1, z - 0.14, false));
-          lights.push({ x, y: 1.35, z: z + 0.2, col: 0xffc878, dist: 5.5, int: 1.0, nightOnly: false });
-        } else if (ch === 'P') { // PC Desk + Glowing Monitor
-          grp.add(box(0.96, 0.09, 0.72, wdM, x, 0.68, z));
-          [[-0.4, -0.28], [0.4, -0.28], [-0.4, 0.28], [0.4, 0.28]].forEach(([a, b]) => grp.add(box(0.07, 0.66, 0.07, wdDk, x + a, 0.33, z + b)));
-          grp.add(box(0.64, 0.44, 0.08, stdMat('#24202c'), x, 1.0, z - 0.16));
-          grp.add(box(0.54, 0.34, 0.09, new THREE.MeshStandardMaterial({ color: '#68c8e0', emissive: '#58c4e8', emissiveIntensity: 1.25 }), x, 1.0, z - 0.15, false));
-          grp.add(box(0.42, 0.04, 0.16, stdMat('#c8c4bc'), x, 0.75, z + 0.14, false));
-          lights.push({ x, y: 1.15, z: z + 0.2, col: 0x70d0ff, dist: 4.5, int: 0.75, nightOnly: false });
-        } else if (ch === 'Y') { // TV on Stand
-          grp.add(box(0.96, 0.46, 0.52, wdDk, x, 0.23, z));
-          grp.add(box(0.84, 0.56, 0.12, stdMat('#1e1828'), x, 0.76, z));
-          grp.add(box(0.74, 0.44, 0.14, new THREE.MeshStandardMaterial({ color: '#6898d0', emissive: '#6898e0', emissiveIntensity: 0.85 }), x, 0.76, z, false));
-        } else if (ch === 'd' || ch === 'Q') { // Properly Scaled 3D School Desk + Chair
-          grp.add(box(0.86, 0.08, 0.58, wdM, x, 0.66, z - 0.06));
-          [[-0.36, -0.22], [0.36, -0.22], [-0.36, 0.22], [0.36, 0.22]].forEach(([a, b]) => grp.add(box(0.05, 0.64, 0.05, mtM, x + a, 0.32, z - 0.06 + b)));
-          if (ch === 'Q' || (i + j) % 2 === 0) {
-            grp.add(box(0.28, 0.03, 0.22, whtM, x - 0.08, 0.715, z - 0.06, false));
-            if (ch === 'Q') grp.add(box(0.09, 0.04, 0.22, stdMat('#d04850'), x + 0.15, 0.72, z - 0.06, false));
-          }
-          grp.add(box(0.5, 0.06, 0.44, wdDk, x, 0.4, z + 0.36));
-          grp.add(box(0.5, 0.38, 0.06, wdM, x, 0.62, z + 0.55));
-          [[-0.2, 0.2], [0.2, 0.2], [-0.2, 0.52], [0.2, 0.52]].forEach(([a, b]) => grp.add(box(0.05, 0.4, 0.05, mtM, x + a, 0.2, z + b)));
-        } else if (ch === 'k') { // Teacher's Podium
-          grp.add(box(1.15, 0.94, 0.7, wdM, x, 0.47, z));
-          grp.add(box(1.24, 0.09, 0.78, wdDk, x, 0.96, z));
-          grp.add(box(0.34, 0.05, 0.26, whtM, x - 0.12, 1.03, z, false));
-        } else if (ch === 'X') { // Grand Chalkboard
-          if (m.ch(i - 1, j) !== 'X') {
-            let span = 0; while (m.ch(i + span, j) === 'X') span++;
-            grp.add(box(span, 1.65, 0.14, stdMat(null, chalkboardTex()), i + span / 2, 1.95, 0.66, false));
-          }
-        } else if (ch === 'L') { // School Shoe Lockers
-          const lM = stdMat(null, lockerTex());
-          const mm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.45, 0.58), [wdDk, wdDk, wdM, wdDk, lM, lM]);
-          mm.position.set(x, 0.725, z); mm.castShadow = true; mm.receiveShadow = true; grp.add(mm);
-        } else if (ch === 'T') { // Dining / Café Table with Chairs!
-          if (m.id === 'cafe') {
-            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.08, 10), stdMat('#f0e4d0'));
-            top.position.set(x, 0.72, z); top.castShadow = true; grp.add(top);
-            grp.add(box(0.12, 0.7, 0.12, mtM, x, 0.35, z));
-            [-0.55, 0.55].forEach(ox => {
-              grp.add(box(0.36, 0.06, 0.36, wdM, x + ox, 0.42, z));
-              grp.add(box(0.06, 0.42, 0.06, wdDk, x + ox, 0.21, z));
-            });
-            grp.add(box(0.14, 0.1, 0.14, whtM, x - 0.12, 0.81, z, false));
-          } else {
-            grp.add(box(0.98, 0.1, 0.96, wdM, x, 0.72, z));
-            grp.add(box(0.16, 0.7, 0.16, wdDk, x, 0.35, z));
-            if ((i + j) % 2 === 0) {
-              grp.add(box(0.32, 0.05, 0.28, whtM, x - 0.12, 0.79, z, false));
-              grp.add(box(0.22, 0.06, 0.18, stdMat('#e0a848'), x - 0.12, 0.83, z, false));
-            }
-          }
-        } else if (ch === 'C' || ch === 'R') { // Counter / Ramen Bar
-          const topC = ch === 'R' ? wdM : stdMat('#ece2cc');
-          const baseC = ch === 'R' ? wdDk : stdMat('#b8a888');
-          grp.add(box(1.0, 0.84, 0.84, baseC, x, 0.42, z));
-          grp.add(box(1.02, 0.1, 0.92, topC, x, 0.88, z));
-          if (ch === 'R' && i % 2 === 0) {
-            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.14, 0.15, 8), stdMat('#c84438'));
-            bowl.position.set(x, 0.99, z + 0.1); grp.add(bowl);
-            const broth = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 8), stdMat('#e8c060'));
-            broth.position.set(x, 1.06, z + 0.1); grp.add(broth);
-          }
-        } else if (ch === 's') { // Ramen Bar Stool
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.48, 6), mtM);
-          pole.position.set(x, 0.24, z); grp.add(pole);
-          const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.1, 8), stdMat('#c84840'));
-          seat.position.set(x, 0.51, z); seat.castShadow = true; grp.add(seat);
-        } else if (ch === 'f') { // Glowing Drink Cooler (Konbini) or 2-Door Fridge
-          if (m.id === 'konbini') {
-            const cTex = coolerTex();
-            const fM = new THREE.MeshStandardMaterial({ map: cTex, emissiveMap: cTex, emissive: '#c8f0ff', emissiveIntensity: 0.48, roughness: 0.3 });
-            const sM = stdMat('#dce4ea');
-            const cm = new THREE.Mesh(new THREE.BoxGeometry(0.96, 2.05, 0.72), [sM, sM, sM, sM, fM, sM]);
-            cm.position.set(x, 1.025, z); cm.castShadow = true; grp.add(cm);
-          } else {
-            grp.add(box(0.88, 2.0, 0.72, whtM, x, 1.0, z));
-            grp.add(box(0.84, 0.04, 0.74, stdMat('#b0b6be'), x, 1.32, z, false));
-            grp.add(box(0.06, 0.34, 0.06, mtM, x + 0.32, 1.56, z + 0.38, false));
-          }
-        } else if (ch === 'o') { // Kitchen Stove + Pot
-          grp.add(box(0.96, 0.84, 0.78, stdMat('#8a909a'), x, 0.42, z));
-          grp.add(box(0.44, 0.06, 0.44, stdMat('#2a2832'), x, 0.87, z, false));
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.24, 8), stdMat('#b8bec6', null, 0.4));
-          pot.position.set(x, 1.0, z); grp.add(pot);
-        } else if (ch === 'V') { // Interior Vending Machine
-          const fTex = vendingFrontTex();
-          const frontM = new THREE.MeshStandardMaterial({ map: fTex, emissiveMap: fTex, emissive: '#c8ecff', emissiveIntensity: 0.7 });
-          const sideM = stdMat('#38567e');
-          const vm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.85, 0.68), [sideM, sideM, sideM, sideM, frontM, sideM]);
-          vm.position.set(x, 0.925, z); vm.castShadow = true; grp.add(vm);
-          lights.push({ x, y: 1.3, z: z + 0.75, col: 0x80d0ff, dist: 5.0, int: 0.9, nightOnly: false });
-        } else if (ch === 'A' || ch === 'Z') { // 3D Arcade Cabinet / Claw Machine
-          if (ch === 'Z') {
-            grp.add(box(0.94, 0.84, 0.84, stdMat('#d85888'), x, 0.42, z));
-            const gl = new THREE.MeshStandardMaterial({ color: '#c8f0ff', emissive: '#78d8ff', emissiveIntensity: 0.5, transparent: true, opacity: 0.72 });
-            grp.add(box(0.88, 1.02, 0.78, gl, x, 1.34, z, false));
-            grp.add(box(0.96, 0.24, 0.86, stdMat('#e8c048'), x, 1.96, z));
-            grp.add(box(0.22, 0.22, 0.22, stdMat('#f0a0b8'), x - 0.18, 0.96, z, false));
-            grp.add(box(0.22, 0.22, 0.22, stdMat('#f0d870'), x + 0.16, 0.96, z + 0.1, false));
-            lights.push({ x, y: 1.6, z: z + 0.85, col: 0x58e8ff, dist: 7.0, int: 1.6, nightOnly: false });
-          } else {
-            const fTex = arcadeFrontTex(i + j);
-            const fM = new THREE.MeshStandardMaterial({ map: fTex, emissiveMap: fTex, emissive: '#ffffff', emissiveIntensity: 0.95 });
-            const sM = stdMat('#282038');
-            const cab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.88, 0.78), [sM, sM, sM, sM, fM, sM]);
-            cab.position.set(x, 0.94, z); cab.castShadow = true; grp.add(cab);
-            if ((i + j) % 2 === 0) {
-              const lc = [0xff58c8, 0x48e8ff, 0xffd048, 0x68ff98][(i + j) % 4];
-              lights.push({ x, y: 1.4, z: z + 0.9, col: lc, dist: 6.5, int: 1.5, nightOnly: false });
-            }
-          }
-        } else if (ch === 'h') { // Elevated 3D Basketball Hoop!
-          grp.add(box(0.16, 2.9, 0.16, mtM, x + 0.2, 1.45, z));
-          grp.add(box(0.1, 1.0, 1.45, whtM, x - 0.05, 2.65, z));
-          grp.add(box(0.12, 0.45, 0.58, stdMat('#d84840'), x - 0.07, 2.55, z, false));
-          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.04, 6, 12), stdMat('#e86828'));
-          rim.rotation.x = Math.PI / 2; rim.position.set(x - 0.36, 2.3, z); grp.add(rim);
-          const net = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.15, 0.38, 8, 1, true), new THREE.MeshStandardMaterial({ color: '#f0ece4', wireframe: true }));
-          net.position.set(x - 0.36, 2.1, z); grp.add(net);
-        } else if (ch === 'H') { // Bench
-          grp.add(box(0.96, 0.1, 0.46, wdM, x, 0.42, z));
-          grp.add(box(0.96, 0.36, 0.08, wdM, x, 0.65, z - 0.19));
-          grp.add(box(0.08, 0.42, 0.42, mtM, x - 0.4, 0.21, z));
-          grp.add(box(0.08, 0.42, 0.42, mtM, x + 0.4, 0.21, z));
-        } else if (ch === 'M') { // Ticket / Token Machine
-          grp.add(box(0.88, 1.65, 0.64, stdMat('#4a76a0'), x, 0.825, z));
-          grp.add(box(0.58, 0.44, 0.67, new THREE.MeshStandardMaterial({ color: '#98e0f0', emissive: '#68d0ec', emissiveIntensity: 0.9 }), x, 1.18, z, false));
-        } else if (ch === 'p') { // Crisp Pixel-Art Potted Plant (no ugly low-poly ball!)
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.19, 0.42, 8), stdMat('#a45a3c'));
-          pot.position.set(x, 0.21, z); pot.castShadow = true; grp.add(pot);
-          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.27, 0.09, 8), stdMat('#bc6c4a'));
-          rim.position.set(x, 0.42, z); grp.add(rim);
-          const lf = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.1), leafMat);
-          lf.position.set(x, 0.86, z); lf.rotation.x = -0.2; lf.castShadow = true; grp.add(lf);
+          const lfM = new THREE.MeshStandardMaterial({ map: leafT, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 });
+          const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.05), lfM); p1.position.set(cx, 0.80, cz); grp.add(p1);
+          const p2 = p1.clone(); p2.rotation.y = Math.PI / 2; grp.add(p2);
         }
       }
     }
 
-    // 5. Room-Specific Wall Decor & Cozy Lighting
-    if (m.id === 'bedroom') {
-      const p1 = cachedTex('poster1', 16, 20, (x) => { R(x, '#241c2c', 0, 0, 16, 20); R(x, '#3c5a88', 1, 1, 14, 18); R(x, '#f0d878', 6, 4, 4, 4); R(x, '#e8e0d0', 4, 10, 8, 6); R(x, '#d85058', 6, 12, 4, 3); });
-      const p2 = cachedTex('poster2', 16, 20, (x) => { R(x, '#241c2c', 0, 0, 16, 20); R(x, '#b84e5a', 1, 1, 14, 18); R(x, '#f4c8d4', 3, 3, 10, 7); R(x, '#2a2234', 5, 12, 6, 5); R(x, '#f0d878', 7, 13, 2, 3); });
-      grp.add(box(0.85, 1.05, 0.06, stdMat(null, p1), 6.2, 2.25, 0.64, false));
-      grp.add(box(0.85, 1.05, 0.06, stdMat(null, p2), 7.4, 2.25, 0.64, false));
-    }
-    if (m.id === 'ramen') {
-      lights.push({ x: W / 2, y: 2.9, z: H / 2, col: 0xffa858, dist: 16, int: 1.45, nightOnly: false });
+    // 5. Controlled Warm Interior Accent Lights (NEVER blowing out!)
+    if (id === 'ramen') {
+      lights.push({ x: W / 2, y: 2.8, z: H / 2, col: 0xffb868, dist: 15, int: 0.85, nightOnly: false });
       for (let lx = 3.5; lx <= 11.5; lx += 4.0) {
-        const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.48, 8), new THREE.MeshStandardMaterial({ color: '#e84838', emissive: '#ff5a36', emissiveIntensity: 1.5 }));
-        lan.position.set(lx, 2.8, 2.4); grp.add(lan);
+        const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.44, 8), new THREE.MeshStandardMaterial({ color: '#d84232', emissive: '#e85234', emissiveIntensity: 0.85 }));
+        lan.position.set(lx, 2.75, 2.3); grp.add(lan);
       }
-    } else if (m.id === 'cafe' || m.id === 'bookstore') {
-      lights.push({ x: W / 2, y: 3.0, z: H / 2, col: 0xffd89c, dist: 16, int: 1.15, nightOnly: false });
-    } else if (m.id === 'konbini') {
-      lights.push({ x: W / 2, y: 3.1, z: H / 2, col: 0xdcecf4, dist: 16, int: 0.48, nightOnly: false });
-    } else if (!m.dark && !m.outdoor) {
-      lights.push({ x: W / 2, y: 3.0, z: H / 2, col: 0xffe0a8, dist: 16, int: 0.95, nightOnly: true });
+    } else if (id === 'cafe' || id === 'bookstore' || id === 'bedroom' || id === 'kitchen') {
+      lights.push({ x: W / 2, y: 2.9, z: H / 2, col: 0xffdca8, dist: 16, int: 0.55, nightOnly: false });
+    } else if (id === 'konbini') {
+      lights.push({ x: W / 2, y: 3.0, z: H / 2, col: 0xe6f0f4, dist: 16, int: 0.35, nightOnly: false });
+    } else if (id === 'arcade') {
+      lights.push({ x: 4.5, y: 2.8, z: 5.5, col: 0xff68c8, dist: 14, int: 0.95, nightOnly: false });
+      lights.push({ x: 11.5, y: 2.8, z: 5.5, col: 0x58d8ff, dist: 14, int: 0.95, nightOnly: false });
     }
 
     return { group: grp, lights, isTown: false, sunbeams: beams };
@@ -1612,13 +2237,13 @@ const HD2D = (() => {
       scene.background = new THREE.Color('#14101c');
       if (skyDome) skyDome.visible = false;
       if (m.dark) {
-        hemiLight.color.set('#5a3e88'); hemiLight.groundColor.set('#221634'); hemiLight.intensity = 0.65;
-        sunLight.color.set('#9a78d8'); sunLight.intensity = 0.45;
+        hemiLight.color.set('#7a5cc0'); hemiLight.groundColor.set('#30244a'); hemiLight.intensity = 1.05;
+        sunLight.color.set('#b498f0'); sunLight.intensity = 0.58;
       } else {
-        hemiLight.color.copy(skyCol).lerp(new THREE.Color('#fff2dc'), 0.58);
-        hemiLight.groundColor.set('#5a4842'); hemiLight.intensity = 0.76;
-        sunLight.color.copy(sunCol).lerp(new THREE.Color('#fff0d4'), 0.4);
-        sunLight.intensity = Math.max(0.72, si * 0.85);
+        hemiLight.color.copy(skyCol).lerp(new THREE.Color('#fff0d8'), 0.65);
+        hemiLight.groundColor.set('#5c4a42'); hemiLight.intensity = 0.64;
+        sunLight.color.copy(sunCol).lerp(new THREE.Color('#ffe8c8'), 0.55);
+        sunLight.intensity = 0.56;
       }
     } else {
       scene.background = lerpCol(a.bg, b.bg, u);
@@ -1669,11 +2294,11 @@ const HD2D = (() => {
     }
 
     if (matComposite) {
-      matComposite.uniforms.uBloomStr.value = m.dark ? 0.88 : lerp(a.bloom, b.bloom);
+      matComposite.uniforms.uBloomStr.value = m.dark ? 0.42 : !m.outdoor ? 0.14 : lerp(a.bloom, b.bloom);
       matComposite.uniforms.uFocusY.value = UI.dialogOpen ? 0.58 : 0.47;
-      matComposite.uniforms.uDof.value = quality === 'ultra' ? 0.0038 : 0.0;
+      matComposite.uniforms.uDof.value = quality === 'ultra' ? (!m.outdoor ? 0.0018 : 0.0038) : 0.0;
       matComposite.uniforms.uWarmth.value.set(lerp(a.warm[0], b.warm[0]), lerp(a.warm[1], b.warm[1]), lerp(a.warm[2], b.warm[2]));
-      matBloomH.uniforms.uThresh.value = m.dark ? 0.42 : (!m.outdoor && m.id === 'konbini') ? 0.86 : lerp(a.thresh, b.thresh);
+      matBloomH.uniforms.uThresh.value = m.dark ? 0.62 : !m.outdoor ? 0.94 : lerp(a.thresh, b.thresh);
     }
     return isNight;
   }
@@ -1745,9 +2370,9 @@ const HD2D = (() => {
     const m = curMap(), [px, py] = playerPx();
     const tx = px / 16 + 0.5, tz = py / 16 + 0.5;
     const cozy = !m.outdoor;
-    const offY = cozy ? 8.2 : m.id === 'rooftop' ? 9.8 : 10.6;
-    const offZ = cozy ? 10.4 : m.id === 'rooftop' ? 12.8 : 13.8;
-    camLook.set(tx, 0.9, tz);
+    const offY = cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : 10.6;
+    const offZ = cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : 13.8;
+    camLook.set(tx, cozy ? 1.12 : 0.9, tz);
     camPos.set(tx, offY, tz + offZ);
     camLead.set(0, 0);
   }
@@ -1831,8 +2456,8 @@ const HD2D = (() => {
     } else {
       const cozy = !m.outdoor;
       const pScale = isPortrait ? 1.25 : 1.0;
-      const offY = (cozy ? 8.2 : m.id === 'rooftop' ? 9.8 : 10.6) * pScale;
-      const offZ = (cozy ? 10.4 : m.id === 'rooftop' ? 12.8 : 13.8) * pScale;
+      const offY = (cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : 10.6) * pScale;
+      const offZ = (cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : 13.8) * pScale;
       const ddx = [0, 0, -1, 1][S.dir] * (G.mv ? 0.65 : 0.2);
       const ddz = [1, -1, 0, 0][S.dir] * (G.mv ? 0.65 : 0.2);
       const kLead = Math.min(1, dt * 3.5);

@@ -12,15 +12,15 @@ function interior(id,name,rows,floor,wall,dark){
 // ---------- 14 Interiores organizados y realistas ----------
 interior('bedroom','Tu habitación',[
 "###w####w#####",
-"#WS.KP..Y..JB#",
+"#WS.KP..S..JB#",
 "#...........B#",
 "#............#",
 "#...cccccc...#",
+"#..pccJYcc...#",
 "#...cccccc...#",
-"#...cccccc...#",
-"#p..........U#",
+"#..G........U#",
 "#............#",
-"##############"],'wood','#c8d8ea');
+"##############"],'wood','#e6dcc8');
 
 interior('kitchen','Casa · Cocina y salón',[
 "###w###w###w####",
@@ -168,15 +168,15 @@ interior('bookstore','Hoshi Books · Librería y Manga',[
 
 interior('cafe','Café Brisa Marina',[
 "##w###w###w###w",
-"#f.CCC.II.....#",
+"#f.CCC.II..S.p#",
 "#.............#",
 "#.............#",
-"#..T...T...G..#",
-"#..........J..#",
-"#..T...T...G..#",
+"#..T...T..cGc.#",
+"#.........cJc.#",
+"#..T...T..cGc.#",
 "#p...........p#",
 "#.............#",
-"######DD#######"],'wood','#f4e6d2');
+"######DD#######"],'wood','#e8dfd0');
 
 // ---------- Ciudad expandida: Sakuragaoka (72 x 64) ----------
 (function buildTown(){

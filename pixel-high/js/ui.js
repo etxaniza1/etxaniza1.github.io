@@ -14,7 +14,7 @@ const UI=(()=>{
   function speaker(who){
     if(!who)return null;
     if(who==='player')return{name:G.s.name,look:G.s.look};
-    const n=NPC_BY_ID[who];return n?{name:n.name,look:n.look,cat:n.cat}:{name:who};
+    const n=NPC_BY_ID[who]||NPC_BY_ID[String(who).toLowerCase()];return n?{name:n.name,look:n.look,cat:n.cat}:{name:String(who).charAt(0).toUpperCase()+String(who).slice(1)};
   }
   function showLine(l,choices){
     return new Promise(res=>{
