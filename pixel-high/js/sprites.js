@@ -143,11 +143,22 @@ function drawChar(x,cfg,dir,pose){
     if(st==='ponyf')ph(16,4,4,14,H.sh),ph(16,4,4,2,WHITE.b);
     const near=pose===2?'back':'front';
     if(pose===0||pose===2){
-      const legs=[[6,4],[13,13]];
-      legs.forEach(([lx,sx],k)=>{const isNear=(k===0)===(near==='front');const col=fem?(isNear?S.b:S.sh):(isNear?P.b:P.sh);
-        p(lx,24,3,7,col);if(fem)p(lx,28,3,3,isNear?WHITE.b:WHITE.sh);p(sx,31,5,2,isNear?SH.b:SH.sh);p(sx,32,5,1,SH.dk);});
+      // natural angled stride: back leg first, then front leg
+      const drawLeg=(front,isNear)=>{
+        const col=fem?(isNear?S.b:S.sh):(isNear?P.b:P.sh);
+        const sock=isNear?WHITE.b:WHITE.sh;
+        if(front){
+          p(9,23,4,3,col);p(8,26,3,3,col);p(7,29,3,2,fem?sock:col);
+          p(5,31,5,2,isNear?SH.b:SH.sh);if(isNear)p(5,31,2,1,SH.hi);p(5,32,5,1,SH.dk);
+        }else{
+          p(10,23,4,3,col);p(11,26,3,3,col);p(12,29,3,2,fem?sock:col);
+          p(12,31,5,2,isNear?SH.b:SH.sh);p(12,32,5,1,SH.dk);
+        }
+      };
+      if(near==='front'){drawLeg(false,false);drawLeg(true,true);}
+      else{drawLeg(true,false);drawLeg(false,true);}
     }else{
-      const col=fem?S:P;p(11,24,3,7,col.sh);p(9,24,3,7,col.b);if(fem)p(9,28,5,3,WHITE.b);p(8,31,6,2,SH.b);p(8,31,2,1,SH.hi);p(8,32,6,1,SH.dk);
+      const col=fem?S:P;p(11,23,3,8,col.sh);p(9,23,3,8,col.b);if(fem)p(9,28,5,3,WHITE.b);p(8,31,6,2,SH.b);p(8,31,2,1,SH.hi);p(8,32,6,1,SH.dk);
     }
     if(fem){pu(7,21,10,5,SK.b);pu(14,21,3,5,SK.sh);pu(7,25,10,1,SK.dk);}
     pu(8,14,8,10,T.b);pu(14,15,2,9,T.sh);pu(8,15,1,6,T.hi);
@@ -208,8 +219,14 @@ function drawPortrait(cv,look,cat,emo){const x=cv.getContext('2d');x.imageSmooth
 function drawCatPortrait(x,emo){
   const w=ramp('#efe8dc'),o=ramp('#d08a48'),r=(a,b,ww,h,c)=>R(x,c,a,b,ww,h);
   r(10,36,28,12,w.b);r(30,38,8,10,w.sh);
-  for(let i=0;i<9;i++){r(9+i,4+i,10-i*1,1,w.b);r(29+i*0,4+i,10-i,1,w.sh);}
-  r(8,12,32,24,w.b);r(34,14,6,20,w.sh);r(12,10,24,4,w.b);r(14,6,10,8,o.b);r(15,6,4,2,o.hi);r(11,7,4,4,'#e8a0a8');r(33,7,4,4,'#d88890');
+  // pointed triangular cat ears
+  for(let i=0;i<9;i++){
+    const ew=Math.max(2,9-i);
+    r(9,12-i,ew,1,w.b);
+    r(39-ew,12-i,ew,1,w.sh);
+    if(i>=1&&i<=5){const iw=Math.max(1,6-i);r(11,12-i,iw,1,'#e8a0a8');r(37-iw,12-i,iw,1,'#d88890');}
+  }
+  r(8,12,32,24,w.b);r(34,14,6,20,w.sh);r(11,10,26,4,w.b);r(15,10,11,7,o.b);r(16,10,4,2,o.hi);
   if(emo==='happy'){r(14,22,6,2,OL);r(13,24,2,1,OL);r(19,24,2,1,OL);r(28,22,6,2,OL);r(27,24,2,1,OL);r(33,24,2,1,OL);}
   else{r(14,19,6,7,'#4a8a5a');r(15,20,4,5,'#7ac08a');r(16,21,2,3,OL);r(15,20,2,2,'#ffffff');r(28,19,6,7,'#4a8a5a');r(29,20,4,5,'#7ac08a');r(30,21,2,3,OL);r(29,20,2,2,'#ffffff');}
   r(22,27,4,2,'#e08890');r(23,29,2,2,OL);r(20,31,3,1,OL);r(25,31,3,1,OL);

@@ -59,9 +59,41 @@ function eventInfo(){return DAY_EVENTS.find(e=>e.id===G.s.event)||DAY_EVENTS[0];
 
 // ---------- Mapa y colisiones ----------
 function curMap(){return MAPS[G.s.map];}
+const NPC_ROAM={};
 function npcsHere(){const p=G.s?period():'manana',mp=G.s.map;const out=[];
-  for(const n of NPCS){const sc=n.sched.all||n.sched[p];if(sc&&sc[0]===mp)out.push({n,x:sc[1],y:sc[2]});}
+  for(const n of NPCS){const sc=n.sched.all||n.sched[p];if(sc&&sc[0]===mp){
+    const rm=NPC_ROAM[n.id];
+    if(rm&&rm.map===mp&&rm.p===p){
+      const rx=rm.mv?(rm.fx+(rm.tx-rm.fx)*rm.t):rm.x;
+      const ry=rm.mv?(rm.fy+(rm.ty-rm.fy)*rm.t):rm.y;
+      out.push({n,x:rm.x,y:rm.y,rx,ry,moving:!!rm.mv});
+    }else{out.push({n,x:sc[1],y:sc[2],rx:sc[1],ry:sc[2],moving:false});}
+  }}
   return out;}
+function updateNpcRoam(dt){
+  const S=G.s;if(!S||S.map!=='town'||isBusy())return;
+  const p=period(),m=curMap();
+  for(const n of NPCS){
+    const sc=n.sched.all||n.sched[p];
+    if(!sc||sc[0]!=='town'||n.id==='clerk'||n.id==='goro')continue;
+    let rm=NPC_ROAM[n.id];
+    if(!rm||rm.map!=='town'||rm.p!==p){rm=NPC_ROAM[n.id]={map:'town',p,hx:sc[1],hy:sc[2],x:sc[1],y:sc[2],mv:false,t:0,wait:1.5+Math.random()*3};}
+    if(rm.mv){
+      rm.t+=dt*(n.cat?1.8:1.45);
+      if(rm.t>=1){rm.x=rm.tx;rm.y=rm.ty;rm.mv=false;rm.t=0;rm.wait=2.0+Math.random()*3.5;}
+    }else{
+      rm.wait-=dt;
+      if(rm.wait<=0){
+        const d=rnd(0,3),nx=rm.x+DX[d],ny=rm.y+DY[d];
+        const nearHome=Math.abs(nx-rm.hx)<=2&&Math.abs(ny-rm.hy)<=2;
+        const onPlayer=(nx===S.x&&ny===S.y)||(G.mv&&nx===G.mv.tx&&ny===G.mv.ty);
+        if(nearHome&&!onPlayer&&!m.solid(nx,ny)&&!npcAt(nx,ny)){
+          NPC_DIR[n.id]=d;rm.mv=true;rm.fx=rm.x;rm.fy=rm.y;rm.tx=nx;rm.ty=ny;rm.t=0;
+        }else{rm.wait=1.2+Math.random()*2;NPC_DIR[n.id]=d;}
+      }
+    }
+  }
+}
 function npcAt(x,y){return npcsHere().find(o=>o.x===x&&o.y===y);}
 function blocked(x,y){const m=curMap();if(m.solid(x,y))return true;if(npcAt(x,y))return true;return false;}
 const NPC_DIR={};
@@ -83,6 +115,7 @@ function update(dt){
   if(S.map==='town'){if(G.train<-300&&Math.random()<dt/25)G.train=46*16;if(G.train>-300)G.train-=dt*90;}
   // partículas
   updateParticles(dt);
+  updateNpcRoam(dt);
   // NPCs miran alrededor
   if(Math.random()<dt*0.6){const l=npcsHere().filter(o=>!o.n.sched.all||o.n.cat);if(l.length){const o=pick(l);NPC_DIR[o.n.id]=rnd(0,3);}}
 }
@@ -341,8 +374,8 @@ function openMenu(){
         const b=r.querySelector('button');if(b)b.onclick=()=>{S.inv[k]--;if(k==='manga'){addStat('encanto',1);UI.toast('📖 "¡No subestimes el poder de la amistad!"');}else{addEnergy(it.e);UI.toast('⚡ +'+it.e+' energía');}show('moc');};B.appendChild(r);});}
     if(t==='map'){B.innerHTML='<div class="mapwrap"><canvas id="mMap"></canvas></div><p class="hint">'+(S.map==='town'?'● Tú estás aquí':'Estás en: '+curMap().name)+'</p>';const cv=$('mMap');drawTownMap(cv,14,true);
       if(S.map==='town'){const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(S.x*14-3,S.y*14-3,20,20);x.fillStyle='#ff3a6a';x.fillRect(S.x*14,S.y*14,14,14);}}
-    if(t==='opt'){B.innerHTML='<div class="optl"><button class="btn" id="oS">💾 Guardar partida</button><button class="btn alt" id="oM">'+(Sfx.muted?'🔇 Sonido: NO':'🔊 Sonido: SÍ')+'</button><button class="btn alt" id="oC">✂ Cambiar de look (peluquería en casa)</button><button class="btn alt" id="oT">🏠 Volver al título</button></div><p class="hint">Controles: WASD/Flechas para moverse · E/Espacio para interactuar · M/Esc para el menú.</p>';
-      $('oS').onclick=()=>save();$('oM').onclick=()=>{Sfx.toggleMute();show('opt');};
+    if(t==='opt'){B.innerHTML='<div class="optl"><button class="btn" id="oS">💾 Guardar partida</button><button class="btn alt" id="oM">'+(Sfx.muted?'🔇 Sonido: NO':'🔊 Sonido: SÍ')+'</button>'+(typeof HD2D!=='undefined'&&HD2D.isActive()?'<button class="btn alt" id="oQ">✨ HD-2D: '+(HD2D.getQuality()==='ultra'?'Ultra (DoF + Bloom)':'Suave')+'</button>':'')+'<button class="btn alt" id="oC">✂ Cambiar de look (peluquería en casa)</button><button class="btn alt" id="oT">🏠 Volver al título</button></div><p class="hint">Controles: WASD/Flechas para moverse · E/Espacio para interactuar · M/Esc para el menú.</p>';
+      $('oS').onclick=()=>save();$('oM').onclick=()=>{Sfx.toggleMute();show('opt');};if($('oQ'))$('oQ').onclick=()=>{HD2D.setQuality(HD2D.getQuality()==='ultra'?'smooth':'ultra');show('opt');};
       $('oC').onclick=()=>{UI.closeScreen();G.mode='creator';openCreator((n,l)=>{G.s.name=n;G.s.look=l;G.mode='play';});};
       $('oT').onclick=()=>{UI.closeScreen();showTitle();};}
   };
@@ -351,8 +384,9 @@ function openMenu(){
 }
 
 // ---------- Render ----------
-const cv=$('game'),ctx=cv.getContext('2d');let view=mkCanvas(10,10),vx=view.getContext('2d'),Z=3,VW=10,VH=10;
-function resize(){const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.floor(innerWidth*dpr);cv.height=Math.floor(innerHeight*dpr);
+const USE_HD2D=(typeof HD2D!=='undefined')&&HD2D.init();
+const cv=$('game'),ctx=USE_HD2D?null:cv.getContext('2d');let view=mkCanvas(10,10),vx=view.getContext('2d'),Z=3,VW=10,VH=10;
+function resize(){if(USE_HD2D)return;const dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.floor(innerWidth*dpr);cv.height=Math.floor(innerHeight*dpr);
   Z=Math.max(2,Math.round(Math.min(cv.width/200,cv.height/165)));VW=Math.ceil(cv.width/Z);VH=Math.ceil(cv.height/Z);view.width=VW;view.height=VH;vx=view.getContext('2d');}
 window.addEventListener('resize',resize);resize();
 let TOWN=null;const INT={};
@@ -364,12 +398,13 @@ function mapBounds(m){return m.id==='town'?{y0:0,w:m.w*16,h:m.h*16}:{y0:-16,w:m.
 function camTarget(){const m=curMap(),[px,py]=playerPx(),B=mapBounds(m);let cx=px+8-VW/2,cy=py+2-VH/2+(UI.dialogOpen?VH*0.16:0);
   cx=B.w<VW?(B.w-VW)/2:Math.max(0,Math.min(B.w-VW,cx));
   if(B.h<VH){const c0=B.y0+(B.h-VH)/2;cy=c0+(UI.dialogOpen?Math.min(VH*0.22,Math.max(0,py+34-c0-VH*0.45)):0);}else cy=Math.max(B.y0,Math.min(B.y0+B.h-VH,cy));return[cx,cy];}
-function snapCam(){const[a,b]=camTarget();G.camX=a;G.camY=b;}
+function snapCam(){if(USE_HD2D){HD2D.snapCam();return;}const[a,b]=camTarget();G.camX=a;G.camY=b;}
 const TINT=[[0,'#464a84'],[H(5.5),'#464a84'],[H(6.5),'#d6b2c4'],[H(8),'#fbf2ea'],[H(15.5),'#ffffff'],[H(17),'#ffe0b8'],[H(18.3),'#e8967a'],[H(19.3),'#8a74ae'],[H(20.5),'#464a84'],[H(24),'#464a84']];
 function tintAt(m){for(let i=0;i<TINT.length-1;i++){const a=TINT[i],b=TINT[i+1];if(m>=a[0]&&m<=b[0])return mix(a[1],b[1],(m-a[0])/((b[0]-a[0])||1));}return '#ffffff';}
 function luma(h){const c=hexRgb(h);return(0.3*c[0]+0.59*c[1]+0.11*c[2])/255;}
 const PUDDLES=[[3,15],[9,18],[14,15],[24,18],[33,15],[18,22],[21,8],[6,23],[27,23],[34,25],[11,28],[18,29]];
 function render(dt){
+  if(USE_HD2D){HD2D.render(dt);return;}
   const S=G.s;if(!S){ctx.fillStyle='#120e18';ctx.fillRect(0,0,cv.width,cv.height);return;}
   const m=curMap(),t=performance.now();
   const[tx,ty]=camTarget();const k=G.mode==='play'?Math.min(1,dt*8):1;G.camX+=(tx-G.camX)*k;G.camY+=(ty-G.camY)*k;
@@ -469,7 +504,7 @@ function goal(){const S=G.s,p=period(),D=S.daily;
 function showTitle(){
   G.mode='title';if(!G.s)G.s=newState('','');G.s.map='town';G.s.min=H(17.5);G.s.event='sakura';
   const sv=loadSave();
-  const s=UI.openScreen('<div class="title"><div class="logo"><span class="l1">PIXEL</span><span class="l2">HIGH</span><span class="l3">さくら · Sakura Days</span></div><div class="tbtns">'+(sv?'<button class="btn big" id="tC">▶ Continuar (Día '+sv.day+')</button>':'')+'<button class="btn big '+(sv?'alt':'')+'" id="tN">✦ Nueva partida</button></div><p class="tsub">Un boceto de Wive · Hecho con píxeles y cariño</p><p class="tctl">PC: WASD/Flechas · E/Espacio · M menú &nbsp;|&nbsp; Móvil: cruceta + Ⓐ Ⓑ</p></div>','title-s');
+  const s=UI.openScreen('<div class="title"><div class="logo"><span class="l1">PIXEL</span><span class="l2">HIGH</span><span class="l3">さくら · Sakura Days · HD-2D</span></div><div class="tbtns">'+(sv?'<button class="btn big" id="tC">▶ Continuar (Día '+sv.day+')</button>':'')+'<button class="btn big '+(sv?'alt':'')+'" id="tN">✦ Nueva partida</button></div><p class="tsub">Un boceto de Wive · Hecho con píxeles y cariño</p><p class="tctl">PC: WASD/Flechas · E/Espacio · M menú &nbsp;|&nbsp; Móvil: cruceta + Ⓐ Ⓑ</p></div>','title-s');
   const start=()=>{Sfx.unlock();};
   if(sv)$('tC').onclick=()=>{start();UI.closeScreen();G.s=sv;G.s.daily=G.s.daily||{};G.mode='play';snapCam();UI.say('☀ '+WEEK[weekday()]+', día '+G.s.day+'. ¡Bienvenido de nuevo, '+G.s.name+'!');};
   $('tN').onclick=async()=>{start();if(sv){UI.closeScreen();const c=await UI.ask(null,'¿Empezar de cero? Se borrará la partida guardada.',['Sí, nueva partida','No']);if(c!==0){showTitle();return;}}else UI.closeScreen();
@@ -489,4 +524,4 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   requestAnimationFrame(frame);}
 $('btnMenu').onclick=()=>{if(G.mode==='play'&&!isBusy())openMenu();};
 $('minimap').onclick=()=>{if(G.mode==='play'&&!isBusy()){openMenu();setTimeout(()=>{const b=document.querySelector('.tabs button[data-t=map]');b&&b.click();},0);}};
-showTitle();prebake();requestAnimationFrame(frame);
+showTitle();if(!USE_HD2D)prebake();requestAnimationFrame(frame);
