@@ -171,22 +171,107 @@ function addFriend(id,v){const before=hearts(id);G.s.friends[id]=Math.min(50,(G.
 
 async function talkTo(o){
   const n=o.n,S=G.s;NPC_DIR[n.id]=[1,0,3,2][S.dir];
+  S.partners=S.partners||{}; S.favorsDone=S.favorsDone||{};
   if(n.id==='clerk')return clerk();
   if(n.id==='goro')return ramenShop();
   if(n.id==='taku'){const c=await UI.ask('taku','¡Bienvenido a Hoshi Books! ¿Buscas algún manga o novela?',['Comprar libros','Charlar','Salir']);if(c===0)return openShop('📚 Hoshi Books',['manga','novela'],1,'taku');if(c===2)return;}
-  if(n.id==='yumi'){const c=await UI.ask('yumi','¡Hola! Bienvenido a Café Brisa Marina ♪ ¿Te apetece algo recién horneado?',['Ver carta del café','Charlar','Salir']);if(c===0)return openShop('☕ Café Brisa Marina',['cafe','tarta','melonpan','te'],1,'yumi');if(c===2)return;}
-  if(n.cat){await UI.say({who:n.id,text:pick((LINES[n.id]||LINES.neko).any)});if(!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,2);addStat('encanto',1);}return giftFlow(n);}
-  const p=period(),L=LINES[n.id]||{any:['...']},h=hearts(n.id);
-  let pool=[].concat(L.any||[],L[p]||[],L[p]||[]);if(h>=4&&L.high)pool=pool.concat(L.high,L.high);
-  if(!pool.length)pool=['...'];
-  // eventos especiales
+  if(n.id==='hana'){const c=await UI.ask('hana','¡Bienvenid@ a Boutique Moda Hana! ✨ ¿Buscas un regalo especial?',['Ver regalos de moda','Charlar','Salir']);if(c===0)return openShop('👗 Boutique Moda Hana',['collar','perfume','ramo','flores','chocolate'],1,'hana');if(c===2)return;}
+  if(n.id==='ryo'){const c=await UI.ask('ryo','¡Bienvenido a Karaoke Star! 🎤 ¿Quieres cantar un tema en la Sala VIP? (¥200)',['🎤 Cantar un temazo (¥200)','Charlar','Salir']);if(c===0){if(S.money<200){Sfx.bad();return UI.say({who:'ryo',text:'Necesitas ¥200 para la Sala VIP, crack.'});}S.money-=200;Sfx.good();await UI.say(['¡Agarras el micro bajo los neones y clavas el estribillo! 🎵','(+2 Encanto, +10 energía de subidón)']);addStat('encanto',2);addEnergy(10);addMin(30);return;}if(c===2)return;}
+  if(n.id==='yumi'){const c=await UI.ask('yumi','¡Hola! Bienvenido a Café Brisa Marina ♪ ¿Qué te apetece?',['☕ Ver carta del café','💬 Hablar con Yumi','Salir']);if(c===0)return openShop('☕ Café Brisa Marina',['cafe','tarta','melonpan','te'],1,'yumi');if(c===2)return;}
+  if(n.cat){await UI.say({who:n.id,text:pick((typeof NPC_RICH_LINES!=='undefined'&&NPC_RICH_LINES.mochi)||['Miau~'])});if(!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,2);addStat('encanto',1);}return giftFlow(n);}
+
+  const p=period(), h=hearts(n.id), isPartner=!!S.partners[n.id];
   if(n.id==='tanaka'&&p==='clases'&&!S.daily.classDone){await UI.say({who:'tanaka',text:'{name}, ¿qué haces de pie? ¡Siéntate en tu pupitre, la clase va a empezar!'});return;}
-  if(n.id==='kenta'&&S.event==='examen'&&p==='manana'){await UI.say({who:'kenta',text:'¡¿EXAMEN SORPRESA?! ¡Tío, que no he estudiado nada! Bueno... nunca estudio, pero hoy tampoco.'});}
-  else await UI.say({who:n.id,text:pick(pool)});
-  if(n.friend&&!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,1);}
-  if(n.id==='yui'&&p==='clubes'&&weekday()<5)await UI.say({who:'yui',text:'¡Mira hacia la canasta y demuéstrame lo que vales, kouhai!'});
+
+  const fav=(typeof NPC_FAVORS!=='undefined')&&NPC_FAVORS.find(f=>f.npc===n.id&&!S.favorsDone[f.id]);
+  if(fav&&S.inv[fav.item]>0){
+    const c=await UI.ask(n.id,'¿Traes '+ITEMS[fav.item].n+' para mí, {name}?',['🎁 Entregar '+ITEMS[fav.item].n,'Ahora no']);
+    if(c===0){
+      S.inv[fav.item]--; S.favorsDone[fav.id]=1; S.money+=fav.yen; Sfx.heart();
+      await UI.say({who:n.id,emo:'happy',text:fav.thanks});
+      addFriend(n.id,fav.hearts*4); addStat(fav.stat==='deporte'?'fisico':fav.stat,2);
+      UI.toast('✨ Recado completado: +¥'+fav.yen+' y +'+fav.hearts+' ♥');
+      return;
+    }
+  }
+
+  if(n.romance){
+    const tier=(typeof relTier==='function')?relTier(n,h,isPartner):'';
+    const opts=['💬 Conversar'];
+    const acts=['talk'];
+    if(h>=3){opts.push('💕 Invitar a salir (Cita)');acts.push('date');}
+    if(h>=7&&!isPartner){opts.push('❤️ Declararse');acts.push('confess');}
+    if(fav){opts.push('📌 Recado ('+ITEMS[fav.item].n+')');acts.push('favor');}
+    opts.push('🎁 Hacer un regalo');acts.push('gift');
+    opts.push('Hasta luego');acts.push('exit');
+    const greet=isPartner?'¡Hola, cariño! Qué alegría verte, {name} ❤️':'¡Hola, {name}! ('+tier+' · '+'♥'.repeat(h)+')';
+    const ch=await UI.ask(n.id,greet,opts);
+    const act=acts[ch];
+    if(act==='exit'||ch<0)return;
+    if(act==='favor'){await UI.say({who:n.id,emo:'happy',text:fav.ask});return;}
+    if(act==='gift')return giftFlow(n);
+    if(act==='date'){
+      if(S.daily['date_'+n.id]){await UI.say({who:n.id,emo:'happy',text:'¡Ya hemos tenido una cita preciosa hoy, {name}! Mañana repetimos ♪'});return;}
+      const sc=await UI.ask(n.id,'¡Sí! ¿A dónde te gustaría llevarme hoy, {name}?',DATE_SCOTS_OPTS());
+      if(sc<0||sc>=DATE_SPOTS.length)return;
+      const sp=DATE_SPOTS[sc]; S.daily['date_'+n.id]=1;
+      await UI.say(['Vais juntos a '+sp.name+'...',sp.desc,{who:n.id,emo:'blush',text:sp.line}]);
+      const dc=await UI.ask(n.id,'¿Qué haces en este momento especial?',['Cogerle suavemente de la mano','Decirle que está preciosa hoy','Hacerle una broma para verla reír']);
+      if(dc===0)await UI.say({who:n.id,emo:'blush',text:'*entrelaza sus dedos con los tuyos* Qué calentita tienes la mano, {name}...'});
+      else if(dc===1)await UI.say({who:n.id,emo:'blush',text:'¡Ay, {name}! Me haces latir el corazón a mil por hora...'});
+      else await UI.say({who:n.id,emo:'happy',text:'¡Ja, ja, ja! Contigo nunca me aburro ni un segundo, {name}.'});
+      Sfx.heart(); addFriend(n.id,8); addStat('encanto',2); addMin(45);
+      UI.toast('💕 ¡Cita inolvidable con '+n.name+'! (+2 ♥)');
+      return;
+    }
+    if(act==='confess'){
+      const sc=CONFESSIONS[n.id]||[{emo:'blush',text:'¡Yo también siento lo mismo por ti, {name}!'}];
+      await UI.say(sc.map(l=>({who:n.id,emo:l.emo,text:l.text})));
+      S.partners[n.id]=1; Sfx.heart(); addFriend(n.id,12);
+      UI.toast('❤️ ¡Ahora '+n.name+' y tú sois pareja!');
+      return;
+    }
+    const bList=(typeof BRANCHING_TALKS!=='undefined'&&BRANCHING_TALKS[n.id])||[];
+    if(bList.length){
+      const bt=pick(bList);
+      const bc=await UI.ask(n.id,bt.q,bt.opts.map(x=>x.t));
+      if(bc>=0&&bt.opts[bc]){
+        const op=bt.opts[bc];
+        await UI.say({who:n.id,emo:op.emo||'happy',text:op.r});
+        if(!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,(op.h||1)*2);}
+        else addFriend(n.id,op.h||1);
+        if(op.st)addStat(op.st==='deporte'?'fisico':op.st,1);
+        if(op.emo==='blush'||op.emo==='happy')Sfx.heart();
+      }
+      return;
+    }
+  }
+
+  const bList=(typeof BRANCHING_TALKS!=='undefined'&&BRANCHING_TALKS[n.id])||[];
+  if(bList.length&&!S.daily['bt_'+n.id]){
+    S.daily['bt_'+n.id]=1;
+    const bt=pick(bList);
+    const bc=await UI.ask(n.id,bt.q,bt.opts.map(x=>x.t));
+    if(bc>=0&&bt.opts[bc]){
+      const op=bt.opts[bc];
+      await UI.say({who:n.id,emo:op.emo||'happy',text:op.r});
+      addFriend(n.id,(op.h||1)*2);
+      if(op.st)addStat(op.st==='deporte'?'fisico':op.st,1);
+      return;
+    }
+  }
+  const rich=(typeof NPC_RICH_LINES!=='undefined'&&NPC_RICH_LINES[n.id])||[];
+  const L=(typeof LINES!=='undefined'&&LINES[n.id])||{};
+  let pool=[].concat(rich,L.any||[],L[p]||[]);
+  if(S.event==='lluvia')pool.push('¡Qué día más lluvioso! Menos mal que los interiores son súper acogedores.');
+  if(S.event==='sakura')pool.push('¡Mira cuántos pétalos de sakura caen hoy sobre la ciudad!');
+  if(!pool.length)pool=['¡Hola, {name}!'];
+  await UI.say({who:n.id,text:pick(pool)});
+  if(fav&&!S.daily['favhint_'+n.id]){S.daily['favhint_'+n.id]=1;await UI.say({who:n.id,text:fav.ask});}
+  if(n.friend&&!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,2);}
   if(n.friend)await giftFlow(n);
 }
+function DATE_SCOTS_OPTS(){return DATE_SPOTS.map(s=>s.name).concat(['Otro día']);}
 async function giftFlow(n){
   const S=G.s;const inv=Object.keys(S.inv).filter(k=>S.inv[k]>0);
   if(!inv.length||S.daily['g_'+n.id])return;
@@ -212,7 +297,7 @@ async function propAct(pr){
   if(pr.say==='mailbox')return UI.say(pick(['El buzón de casa. Sólo hay publicidad de una academia: "¡Aprueba sin estudiar! (Mentira)".','Hay una postal de la tía Keiko desde Okinawa. Dice: "Hace calor". Gracias, tía.']));
   if(pr.say==='shrine')return shrine();
   if(pr.say==='bus'){
-    const stops=[['🏠 Barrio Residencial',11,23],['🏫 Instituto Sakuragaoka',52,23],['🏙 Plaza Sakura (Centro)',35,34],['🌸 Gran Parque Sakura',25,41],['🏖 Playa Hoshikawa',43,51]];
+    const stops=[['🏠 Barrio Residencial',11,23],['🏫 Instituto Sakuragaoka',58,23],['🌸 Plaza Sakura',35,34],['🚆 Estación Sakuragaoka',60,35],['🏙 Distrito Urbano (Centro)',84,26],['🎤 Karaoke / Sur Urbano',84,49],['🌳 Gran Parque Sakura',25,42],['🏖 Playa Hoshikawa',48,68]];
     const c=await UI.ask(null,'🚌 Parada de autobús · ¿A qué distrito quieres viajar?',stops.map(s=>s[0]).concat(['Cancelar']));
     if(c<stops.length){Sfx.door();UI.fade(()=>{G.s.x=stops[c][1];G.s.y=stops[c][2];G.s.dir=0;snapCam();UI.toast('🚌 Llegaste a '+stops[c][0]);});}
     return;
@@ -377,13 +462,13 @@ function openMenu(){
     if(t==='est'){B.innerHTML='<div class="stat"><canvas id="mP" width="72" height="117"></canvas><div><h3>'+S.name+'</h3><p>2º curso · Clase 2-B</p><p>'+WEEK[weekday()]+', día '+S.day+' · '+clock()+'</p><p>¥ '+S.money+' · ⚡ '+Math.round(S.energy)+'/100</p></div></div>'+
       ['estudio','fisico','encanto'].map(k=>{const v=S.stats[k];return '<div class="bar"><span>'+{estudio:'📚 Estudio',fisico:'💪 Físico',encanto:'✨ Encanto'}[k]+'</span><i><b style="width:'+Math.min(100,v)+'%"></b></i><em>'+v+'</em></div>';}).join('')+'<p class="hint">Evento de hoy: '+eventInfo().txt+'</p>';
       const c=$('mP').getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(charSprite(S.look,0,4),0,0,24,39,0,0,72,117);}
-    if(t==='ami'){B.innerHTML=NPCS.filter(n=>n.friend).map(n=>{const h=hearts(n.id);return '<div class="frow"><canvas data-n="'+n.id+'" width="32" height="32"></canvas><div><b>'+n.name+'</b><small>'+n.role+'</small><span class="hearts">'+'♥'.repeat(h)+'<s>'+'♥'.repeat(10-h)+'</s></span></div></div>';}).join('');
+    if(t==='ami'){S.partners=S.partners||{};S.favorsDone=S.favorsDone||{};B.innerHTML=NPCS.filter(n=>n.friend).map(n=>{const h=hearts(n.id),tier=(typeof relTier==='function')?relTier(n,h,!!S.partners[n.id]):'';const fv=(typeof NPC_FAVORS!=='undefined')&&NPC_FAVORS.find(f=>f.npc===n.id&&!S.favorsDone[f.id]);return '<div class="frow"><canvas data-n="'+n.id+'" width="32" height="32"></canvas><div><b>'+n.name+(n.romance?' <small style="color:#ff85b3">['+tier+']</small>':'')+'</b><small>'+n.role+(fv?' · 📌 Busca '+ITEMS[fv.item].n:'')+'</small><span class="hearts">'+'♥'.repeat(h)+'<s>'+'♥'.repeat(10-h)+'</s></span></div></div>';}).join('');
       B.querySelectorAll('canvas[data-n]').forEach(c=>{const n=NPC_BY_ID[c.dataset.n];drawPortrait(c,n.look,n.cat);});}
     if(t==='moc'){const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);B.innerHTML=ks.length?'':'<p class="hint">La mochila está vacía. ¡Pásate por la konbini!</p>';
       ks.forEach(k=>{const it=ITEMS[k];const r=document.createElement('div');r.className='srow';r.innerHTML='<div><b>'+it.n+' x'+S.inv[k]+'</b><small>'+it.d+'</small></div>'+(k==='peluche'?'':'<button class="btn sm">'+((k==='manga'||k==='novela')?'Leer':'Comer')+'</button>');
         const b=r.querySelector('button');if(b)b.onclick=()=>{S.inv[k]--;if(k==='manga'){addStat('encanto',1);UI.toast('📖 "¡No subestimes el poder de la amistad!"');}else if(k==='novela'){addStat('estudio',2);UI.toast('📚 Una gran lectura. +2 Estudio');}else{addEnergy(it.e);UI.toast('⚡ +'+it.e+' energía');}show('moc');};B.appendChild(r);});}
-    if(t==='map'){B.innerHTML='<div class="mapwrap"><canvas id="mMap"></canvas></div><p class="hint">'+(S.map==='town'?'● Tú estás aquí':'Estás en: '+curMap().name)+'</p>';const cv=$('mMap');drawTownMap(cv,9,true);
-      if(S.map==='town'){const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(S.x*9-3,S.y*9-3,15,15);x.fillStyle='#ff3a6a';x.fillRect(S.x*9,S.y*9,9,9);}}
+    if(t==='map'){B.innerHTML='<div class="mapwrap"><canvas id="mMap"></canvas></div><p class="hint">'+(S.map==='town'?'● Tú estás aquí · 112×84 Sakuragaoka + Distrito Urbano':'Estás en: '+curMap().name)+'</p>';const cv=$('mMap');drawTownMap(cv,6,true);
+      if(S.map==='town'){const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(S.x*6-3,S.y*6-3,12,12);x.fillStyle='#ff3a6a';x.fillRect(S.x*6-1,S.y*6-1,8,8);}}
     if(t==='opt'){B.innerHTML='<div class="optl"><button class="btn" id="oS">💾 Guardar partida</button><button class="btn alt" id="oM">'+(Sfx.muted?'🔇 Sonido: NO':'🔊 Sonido: SÍ')+'</button>'+(typeof HD2D!=='undefined'&&HD2D.isActive()?'<button class="btn alt" id="oQ">✨ HD-2D: '+(HD2D.getQuality()==='ultra'?'Ultra (DoF + Bloom)':'Suave')+'</button>':'')+'<button class="btn alt" id="oC">✂ Cambiar de look (peluquería en casa)</button><button class="btn alt" id="oT">🏠 Volver al título</button></div><p class="hint">Controles: WASD/Flechas para moverse · E/Espacio para interactuar · M/Esc para el menú.</p>';
       $('oS').onclick=()=>save();$('oM').onclick=()=>{Sfx.toggleMute();show('opt');};if($('oQ'))$('oQ').onclick=()=>{HD2D.setQuality(HD2D.getQuality()==='ultra'?'smooth':'ultra');show('opt');};
       $('oC').onclick=()=>{UI.closeScreen();G.mode='creator';openCreator((n,l)=>{G.s.name=n;G.s.look=l;G.mode='play';});};

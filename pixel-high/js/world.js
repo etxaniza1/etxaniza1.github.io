@@ -1,5 +1,5 @@
 'use strict';
-// ===== Mundo v4: Sakuragaoka expandida (72x64), 14 interiores detallados y 24 NPCs =====
+// ===== Mundo v6: Sakuragaoka + Distrito Urbano (112x84), 16 interiores con puertas visibles y 26 NPCs =====
 const SOLID_CH='#wXhSKPYTLCAZVdQkfopMHRFBGWINJEb';
 const MAPS={};
 function interior(id,name,rows,floor,wall,dark){
@@ -9,7 +9,7 @@ function interior(id,name,rows,floor,wall,dark){
   MAPS[id]=m;return m;
 }
 
-// ---------- 14 Interiores organizados y realistas ----------
+// ---------- 16 Interiores limpios, sin bloques sueltos y con puertas claras ----------
 interior('bedroom','Tu habitación',[
 "###w####w#####",
 "#WS.KP..S..JB#",
@@ -18,7 +18,7 @@ interior('bedroom','Tu habitación',[
 "#...cccccc...#",
 "#..pccJYcc...#",
 "#...cccccc...#",
-"#..G........U#",
+"#G..........U#",
 "#............#",
 "##############"],'wood','#e6dcc8');
 
@@ -34,9 +34,10 @@ interior('kitchen','Casa · Cocina y salón',[
 "#..............#",
 "#######DD#######"],'wood','#f0dec2');
 
+// Entrada del instituto: vitrinas contra la pared norte (sin bloquear la puerta DD) y taquillas ordenadas
 interior('entrance','Instituto · Entrada (Genkan)',[
-"#######DD#######",
-"#p.....I......p#",
+"###w###DD###w###",
+"#p.I........I.p#",
 "#..............#",
 "#.LLLL....LLLL.#",
 "#..............#",
@@ -46,13 +47,14 @@ interior('entrance','Instituto · Entrada (Genkan)',[
 "#..............#",
 "#######DD#######"],'tile','#e6ece4');
 
+// Pasillo 2º piso: SIN bloques en medio del pasillo; taquillas y máquina pegadas a la pared sur
 interior('hallway','Instituto · Pasillo 2º piso',[
 "#w##D###w##D####w#D#w#",
 "#p..................p#",
 "#....................#",
-"#..LL......V.....LL..#",
-"#....................D",
 "#....................#",
+"#....................D",
+"#.LL.V..........LL.p.#",
 "##########DD##########"],'wood','#e6ece4');
 
 interior('classroom','Instituto · Clase 2-B',[
@@ -154,12 +156,13 @@ interior('station','Estación Sakuragaoka',[
 "#..............#",
 "#######DD#######"],'plaza','#dae2ea');
 
+// Hoshi Books: sin vitrina flotando en medio del pasillo
 interior('bookstore','Hoshi Books · Librería y Manga',[
 "###w###w###w###",
-"#SSSS.....CCC.#",
+"#SSSS..I..CCC.#",
 "#.............#",
 "#.............#",
-"#..SS..I..SS..#",
+"#..SS.....SS..#",
 "#..SS.....SS..#",
 "#.............#",
 "#p...HH......p#",
@@ -178,189 +181,250 @@ interior('cafe','Café Brisa Marina',[
 "#.............#",
 "######DD#######"],'wood','#e8dfd0');
 
-// ---------- Ciudad expandida: Sakuragaoka (72 x 64) ----------
+// NUEVO interior urbano 1: Karaoke Star (Sala VIP neón para citas y salidas)
+interior('karaoke','Karaoke Star · Sala VIP',[
+"################",
+"#p.Y..YYYY..V.p#",
+"#..............#",
+"#...cccccccc...#",
+"#...c.GJJG.c...#",
+"#...c......c...#",
+"#...c.GGGG.c...#",
+"#f..........CC.#",
+"#..............#",
+"#######DD#######"],'carpet','#2a1e44',true);
+
+// NUEVO interior urbano 2: Boutique Moda Hana (Tienda de moda y regalos en el Centro Ciudad)
+interior('boutique','Boutique Moda Hana',[
+"###w###w###w####",
+"#SSSS..II..CCC.#",
+"#..............#",
+"#..............#",
+"#..II......II..#",
+"#.....cccc.....#",
+"#.....cGGc.....#",
+"#p............p#",
+"#..............#",
+"#######DD#######"],'tile','#f4e8f0');
+
+// ---------- Ciudad muy ampliada: Sakuragaoka + Distrito Urbano (112 x 84) ----------
 (function buildTown(){
-  const W=72,H=64,g=new Array(W*H).fill('grass');
+  const W=112,H=84,g=new Array(W*H).fill('grass');
   const set=(x,y,t)=>{if(x>=0&&y>=0&&x<W&&y<H)g[y*W+x]=t;};
   const rect=(x,y,w,h,t)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)set(i,j,t);};
 
-  // Flores dispersas
-  for(let i=0;i<180;i++)set(Math.floor(hash(i,1,11)*W),Math.floor(hash(1,i,12)*52),'flower');
+  // Flores dispersas en zonas verdes
+  for(let i=0;i<260;i++)set(Math.floor(hash(i,1,11)*W),Math.floor(hash(1,i,12)*66),'flower');
 
-  // --- Carreteras principales y aceras ---
+  // --- Red viaria amplia (Avenidas principales y aceras) ---
   // Bulevar Central Este-Oeste (y=24..27)
   rect(0,24,W,1,'path'); rect(0,27,W,1,'path');
   rect(0,25,W,1,'roadH'); rect(0,26,W,1,'road');
-  // Avenida Norte-Sur (x=37..40)
-  rect(37,0,1,53,'path'); rect(40,0,1,53,'path');
-  rect(38,0,1,53,'roadV'); rect(39,0,1,53,'road');
+  // Segunda Avenida Urbana Sur-Este (y=47..50)
+  rect(72,47,40,1,'path'); rect(72,50,40,1,'path');
+  rect(72,48,40,1,'roadH'); rect(72,49,40,1,'road');
+  // Avenida Norte-Sur Oeste (x=37..40)
+  rect(37,0,1,69,'path'); rect(40,0,1,69,'path');
+  rect(38,0,1,69,'roadV'); rect(39,0,1,69,'road');
   rect(38,25,2,2,'road');
+  // Gran Avenida Ciudad Norte-Sur (x=73..76)
+  rect(73,0,1,69,'path'); rect(76,0,1,69,'path');
+  rect(74,0,1,69,'roadV'); rect(75,0,1,69,'road');
+  rect(74,25,2,2,'road');
+  rect(74,48,2,2,'road');
+  // Avenida Este Ciudad (x=96..99)
+  rect(96,24,1,45,'path'); rect(99,24,1,45,'path');
+  rect(97,24,1,45,'roadV'); rect(98,24,1,45,'road');
+  rect(97,25,2,2,'road'); rect(97,48,2,2,'road');
 
-  // --- Distrito Residencial (NW) ---
-  rect(2,11,35,2,'path'); // calle tranquila residencial
+  // --- Distrito Residencial (NW: x=2..36, y=2..23) ---
+  rect(2,11,35,2,'path');
   rect(8,20,1,4,'path'); rect(18,20,1,4,'path'); rect(28,20,1,4,'path');
   rect(7,9,1,2,'path'); rect(18,9,1,2,'path');
-  rect(3,13,10,8,'dirt'); // jardín frontal de tu casa
+  rect(3,13,10,8,'dirt');
   rect(4,14,8,6,'grass');
 
-  // --- Colina del Santuario Inari (N-Centro) ---
-  rect(30,8,6,16,'path');
-  rect(29,2,8,7,'plaza');
+  // --- Colina del Santuario Inari (N-Centro: x=41..50, y=2..23) ---
+  rect(42,8,6,16,'path');
+  rect(41,2,8,7,'plaza');
 
-  // --- Campus del Instituto Sakuragaoka (NE) ---
-  rect(42,12,27,11,'dirt'); // patio del instituto
-  rect(53,12,5,12,'plaza'); // acceso central
-  rect(63,13,5,8,'path'); // pista exterior
+  // --- Campus del Instituto Sakuragaoka (N-Centro-Este: x=51..72, y=2..23) ---
+  rect(52,12,20,11,'dirt');
+  rect(59,12,5,12,'plaza');
+  rect(67,13,4,8,'path');
 
-  // --- Centro / Shotengai y Plaza Sakura (Centro) ---
-  rect(1,34,69,3,'path'); // gran paseo comercial
-  rect(32,28,10,8,'plaza'); // Plaza Sakura con fuente
-  rect(42,37,30,1,'platform'); // andén estación
-  rect(42,38,30,2,'rail'); // vías del tren
+  // --- Norte Urbano / Zona Universitaria y Residencial Moderna (NE: x=77..110, y=2..23) ---
+  rect(77,2,33,22,'plaza');
+  rect(79,4,29,18,'path');
+  rect(80,14,27,7,'grass'); // pequeño parque urbano
 
-  // --- Gran Parque Sakura (SW) ---
-  rect(2,41,34,11,'grass');
-  for(let i=0;i<60;i++)set(3+Math.floor(hash(i,9,31)*32),42+Math.floor(hash(9,i,32)*9),'flower');
-  rect(4,42,31,1,'path'); rect(4,51,31,1,'path');
-  rect(4,42,1,10,'path'); rect(24,42,1,10,'path'); rect(34,42,1,10,'path');
-  // Estanque grande del parque + puente arqueado
-  rect(10,45,11,4,'water');
-  rect(14,45,3,4,'bridge');
-  rect(14,43,3,2,'path'); rect(14,49,3,2,'path');
+  // --- Centro / Shotengai y Plaza Sakura (Centro-Oeste: x=1..72, y=28..44) ---
+  rect(1,34,72,3,'path');
+  rect(31,28,10,8,'plaza'); // Plaza Sakura con fuente
+  rect(42,38,31,1,'platform'); // andén estación
+  rect(42,39,31,2,'rail'); // vías del tren
 
-  // --- Paseo Marítimo y Café (SE) ---
-  rect(42,41,28,11,'plaza');
-  rect(43,42,26,9,'grass');
-  rect(42,49,28,2,'path');
-  rect(51,48,3,5,'path');
+  // --- NUEVO DISTRITO URBANO / CENTRO CIUDAD (Este: x=77..111, y=28..68) ---
+  rect(77,28,34,19,'plaza'); // gran manzana comercial urbana norte
+  rect(77,36,34,3,'path');   // paseo peatonal comercial (Shotengai Centro)
+  rect(85,37,10,8,'plaza');  // Plaza Central de la Ciudad
+  rect(77,51,34,18,'plaza'); // manzana cultural y nocturna sur (Karaoke, Boutique, Cine)
+  rect(77,59,34,3,'path');   // bulevar de ocio y tiendas
 
-  // --- Playa Hoshikawa, Paseo y Océano (Sur) ---
-  rect(0,53,W,1,'plaza'); // paseo marítimo elevado
-  rect(0,54,W,5,'sand');  // playa de arena dorada
-  rect(0,59,W,5,'water'); // océano animado
-  rect(44,58,4,5,'bridge'); // muelle de madera 3D
-  rect(44,54,4,4,'path'); // acceso al muelle
+  // --- Gran Parque Sakura ampliado (SW: x=2..36, y=42..68) ---
+  rect(2,42,34,25,'grass');
+  for(let i=0;i<110;i++)set(3+Math.floor(hash(i,9,31)*32),43+Math.floor(hash(9,i,32)*23),'flower');
+  rect(4,43,31,1,'path'); rect(4,56,31,1,'path'); rect(4,65,31,1,'path');
+  rect(4,43,1,23,'path'); rect(24,43,1,23,'path'); rect(34,43,1,23,'path');
+  // Gran estanque del parque + puente arqueado
+  rect(10,47,12,6,'water');
+  rect(14,47,3,6,'bridge');
+  rect(14,44,3,3,'path'); rect(14,53,3,3,'path');
 
-  // --- Edificios a escala realista ---
+  // --- Paseo Marítimo y Café (Sur-Centro: x=41..72, y=43..68) ---
+  rect(42,43,30,24,'plaza');
+  rect(43,44,28,20,'grass');
+  rect(42,54,30,2,'path');
+  rect(42,64,30,2,'path');
+  rect(52,51,3,17,'path');
+
+  // --- Playa Hoshikawa ampliada, Paseo Marítimo y Océano (Sur: y=69..83) ---
+  rect(0,69,W,2,'plaza'); // amplio paseo marítimo
+  rect(0,71,W,7,'sand');  // gran playa de arena dorada
+  rect(0,78,W,6,'water'); // océano animado
+  rect(50,76,4,6,'bridge'); // muelle de madera
+  rect(50,71,4,5,'path');   // acceso al muelle
+  rect(90,76,4,6,'bridge'); // segundo muelle urbano
+
+  // --- Edificios a escala realista (incluyendo torres urbanas 4-5 plantas!) ---
   const buildings=[
-    // Residencial
+    // Distrito Residencial (NW)
     {id:'home',type:'house',x:4,y:14,w:8,h:6,name:'Tu casa',roof:'#8c4a4a',wall:'#dfd2bc'},
     {id:'n1',type:'house',x:15,y:15,w:7,h:5,name:'Casa de los Sato',roof:'#4a5e7a',wall:'#d4c9b6'},
     {id:'n2',type:'house',x:4,y:4,w:7,h:5,name:'Casa de los Mori',roof:'#4f6a4a',wall:'#d8ccb8'},
     {id:'n3',type:'house',x:15,y:4,w:7,h:5,name:'Casa de la abuela Fumi',roof:'#6a4a6e',wall:'#dcd0be'},
-    {id:'n4',type:'apt',x:24,y:14,w:6,h:6,name:'Apartamentos Sakura',roof:'#586478',wall:'#d6cfc2'},
+    {id:'n4',type:'apt',x:24,y:14,w:7,h:6,name:'Apartamentos Sakura',roof:'#586478',wall:'#d6cfc2'},
     // Santuario
-    {id:'shrine',type:'shrine',x:30,y:3,w:6,h:5,name:'Santuario Inari',nodoor:true},
-    // Instituto (¡enorme edificio de 3 plantas!)
-    {id:'school',type:'school',x:46,y:3,w:18,h:9,name:'Instituto Sakuragaoka'},
+    {id:'shrine',type:'shrine',x:42,y:3,w:6,h:5,name:'Santuario Inari',nodoor:true},
+    // Instituto (edificio grande de 3 plantas)
+    {id:'school',type:'school',x:52,y:3,w:18,h:9,name:'Instituto Sakuragaoka'},
+    // Zona Urbana Norte (NE)
+    {id:'t_north1',type:'tower',x:79,y:4,w:9,h:7,name:'Torre Mirai',roof:'#3a4e6c',wall:'#dce4ec',nodoor:true},
+    {id:'t_north2',type:'apt',x:91,y:5,w:8,h:6,name:'Residencial Hoshi',roof:'#546278',wall:'#e4ddd2',nodoor:true},
+    {id:'t_north3',type:'tower',x:101,y:4,w:8,h:7,name:'Oficinas Sakuragaoka',roof:'#425870',wall:'#d6dfe8',nodoor:true},
     // Avenida Comercial (Shotengai)
     {id:'konbini',type:'konbini',x:3,y:29,w:8,h:5,name:'Konbini 7-Sakura'},
     {id:'ramen',type:'ramen',x:13,y:29,w:8,h:5,name:'Ramen Goro'},
-    {id:'bookstore',type:'bookstore',x:23,y:29,w:8,h:5,name:'Hoshi Books'},
+    {id:'bookstore',type:'bookstore',x:22,y:29,w:8,h:5,name:'Hoshi Books'},
     {id:'arcade',type:'arcade',x:43,y:29,w:9,h:6,name:'Recreativos Neon'},
-    {id:'station',type:'station',x:55,y:29,w:12,h:6,name:'Estación Sakuragaoka'},
-    // Paseo Marítimo
-    {id:'cafe',type:'cafe',x:48,y:43,w:8,h:5,name:'Café Brisa Marina'},
-    {id:'n5',type:'apt',x:59,y:43,w:8,h:5,name:'Edificio Miramar',roof:'#46647c',wall:'#e4dfd4'}
+    {id:'station',type:'station',x:55,y:29,w:13,h:6,name:'Estación Sakuragaoka'},
+    // NUEVO DISTRITO URBANO / CENTRO CIUDAD (Este)
+    {id:'boutique',type:'mall',x:78,y:29,w:10,h:6,name:'Boutique Moda Hana'},
+    {id:'cinema',type:'cinema',x:100,y:29,w:10,h:6,name:'Cine Lumière',nodoor:true},
+    {id:'tower_c1',type:'tower',x:78,y:40,w:8,h:6,name:'Torre Sakura Center',roof:'#384864',wall:'#dde6f0',nodoor:true},
+    {id:'tower_c2',type:'tower',x:101,y:40,w:9,h:6,name:'Hotel Skyline',roof:'#46526c',wall:'#e2e6ee',nodoor:true},
+    {id:'karaoke',type:'karaoke',x:78,y:52,w:10,h:6,name:'Karaoke Star'},
+    {id:'mall_east',type:'mall',x:100,y:52,w:10,h:6,name:'Galerías Shibuya',nodoor:true},
+    {id:'tower_s1',type:'apt',x:88,y:62,w:7,h:5,name:'Apartamentos Bahía',roof:'#48647c',wall:'#e6e0d6',nodoor:true},
+    // Paseo Marítimo (Sur-Centro)
+    {id:'cafe',type:'cafe',x:48,y:47,w:8,h:5,name:'Café Brisa Marina'},
+    {id:'n5',type:'apt',x:59,y:47,w:8,h:5,name:'Edificio Miramar',roof:'#46647c',wall:'#e4dfd4',nodoor:true}
   ];
   buildings.forEach(b=>b.door={x:b.x+Math.floor(b.w/2),y:b.y+b.h-1});
 
-  // --- Props distribuidos con sentido ---
+  // --- Props distribuidos por todos los distritos ---
   const props=[];
   const add=(t,x,y,o)=>props.push(Object.assign({t,x,y,v:props.length},o||{}));
 
-  // Cerezos sakura (campus, parque, residencial, plaza)
+  // Cerezos sakura
   [
     [2,14],[13,14],[2,21],[13,21],[22,10],[2,3],[12,3],
-    [43,13],[43,18],[43,22],[61,13],[61,22],[67,11],
-    [6,43],[8,48],[6,50],[22,44],[26,44],[28,48],[31,44],[32,49],[18,50],[11,50],
-    [33,30],[41,30],[45,44],[57,44],[45,48]
+    [51,13],[51,18],[51,22],[65,13],[65,22],[71,11],
+    [6,44],[8,52],[6,60],[22,45],[26,45],[28,52],[31,45],[32,60],[18,58],[11,60],[16,63],
+    [32,30],[40,30],[45,48],[57,48],[45,58],[66,58],
+    [82,16],[89,16],[95,16],[102,16],[89,31],[94,31],[90,54],[94,54]
   ].forEach(p=>add('sakura',p[0],p[1]));
 
-  // Árboles verdes (perímetro, colina del santuario, paseo)
+  // Árboles verdes
   [
-    [1,1],[1,6],[1,10],[24,2],[27,3],[27,8],[28,11],
-    [41,2],[41,7],[41,11],[66,2],[69,3],[69,8],[69,14],[69,20],
-    [2,40],[15,40],[28,40],[35,40],[2,46],[3,52],[20,52],[32,52],
-    [42,41],[68,42],[68,48],[70,45]
+    [1,1],[1,6],[1,10],[24,2],[33,3],[33,8],[34,14],
+    [49,2],[49,7],[49,11],[71,2],[72,7],[72,15],[72,20],
+    [2,41],[15,41],[28,41],[35,41],[2,50],[3,67],[20,67],[32,67],
+    [42,45],[69,46],[69,56],[71,62],[78,66],[108,66],[109,18]
   ].forEach(p=>add('tree',p[0],p[1]));
 
   // Arbustos y flores
-  [[3,20],[12,20],[23,20],[45,12],[65,12],[34,34],[40,34],[9,44],[21,44],[47,48],[56,48]].forEach(p=>add('bush',p[0],p[1]));
+  [[3,20],[12,20],[23,20],[52,12],[70,12],[33,34],[39,34],[9,46],[21,46],[47,52],[56,52],[86,44],[94,44],[80,62],[104,62]].forEach(p=>add('bush',p[0],p[1]));
 
   // 3 puertas Torii en la escalinata del Santuario Inari + faroles de piedra
-  add('torii',31,10,{say:'shrine',noSolid:true});
-  add('torii',31,15,{say:'shrine',noSolid:true});
-  add('torii',31,20,{say:'shrine',noSolid:true});
-  [[30,11],[35,11],[30,16],[35,16],[30,21],[35,21]].forEach(p=>add('lantern',p[0],p[1],{say:'Un farol de piedra cubierto de musgo. Ilumina la subida al santuario.'}));
+  add('torii',43,10,{say:'shrine',noSolid:true});
+  add('torii',43,15,{say:'shrine',noSolid:true});
+  add('torii',43,20,{say:'shrine',noSolid:true});
+  [[42,11],[47,11],[42,16],[47,16],[42,21],[47,21]].forEach(p=>add('lantern',p[0],p[1],{say:'Un farol de piedra cubierto de musgo. Ilumina la subida al santuario.'}));
 
-  // Fuente central de Plaza Sakura
-  add('fountain',36,31,{say:'La fuente de Plaza Sakura. El agua brilla bajo los cerezos. Alguien ha tirado monedas de ¥5.'});
+  // Fuentes (Plaza Sakura + Plaza Central de la Ciudad!)
+  add('fountain',35,31,{say:'La fuente de Plaza Sakura. El agua brilla bajo los cerezos. Alguien ha tirado monedas de ¥5.'});
+  add('fountain',90,41,{say:'La gran fuente moderna de la Plaza Central. Por la noche sus chorros brillan con luces de colores.'});
 
-  // Farolas a lo largo de avenidas, parque y paseo marítimo
+  // Farolas a lo largo de avenidas, ciudad, parque y paseo marítimo
   [
-    [6,24],[16,24],[26,24],[36,24],[44,24],[54,24],[64,24],
-    [6,28],[16,28],[26,28],[42,28],[53,28],[68,28],
-    [36,12],[36,18],[41,16],[36,44],[41,44],
-    [8,42],[18,42],[28,42],[8,52],[22,52],[36,52],[50,52],[62,52]
+    [6,24],[18,24],[30,24],[44,24],[58,24],[70,24],[82,24],[94,24],[106,24],
+    [6,28],[18,28],[30,28],[42,28],[54,28],[70,28],[82,28],[94,28],[106,28],
+    [36,12],[36,18],[41,16],[36,46],[41,46],[36,60],
+    [72,12],[72,34],[72,56],[77,34],[77,46],[77,56],[95,34],[95,56],[100,46],
+    [8,43],[20,43],[30,43],[8,68],[24,68],[40,68],[56,68],[72,68],[88,68],[104,68]
   ].forEach(p=>add('lamp',p[0],p[1]));
 
   // Postes eléctricos con cables
   const POLE_CHAINS=[
-    [[3,23],[13,23],[23,23],[36,23],[45,23],[58,23],[68,23]],
-    [[3,36],[15,36],[29,36],[43,36],[54,36]]
+    [[3,23],[15,23],[27,23],[36,23],[50,23],[64,23],[72,23]],
+    [[3,36],[17,36],[30,36],[43,36],[54,36],[68,36]]
   ];
   POLE_CHAINS.forEach(ch=>ch.forEach(([x,y])=>add('pole',x,y)));
   window.POLE_CHAINS=POLE_CHAINS;
 
   // Máquinas expendedoras, bancos, buzones, gashapon, bicis
-  add('vending',11,29,{say:'vending'});
-  add('vending',45,11,{say:'vending'});
-  add('vending',35,41,{say:'vending'});
-  add('vending',57,48,{say:'vending'});
+  [[11,29],[51,11],[35,42],[57,52],[89,36],[89,52],[100,59]].forEach(p=>add('vending',p[0],p[1],{say:'vending'}));
   add('mailbox',3,19,{say:'mailbox'});
-  [[9,43],[19,43],[26,46],[29,46],[12,51],[28,51],[34,32],[39,32],[46,52],[58,52],[16,53],[30,53]].forEach(p=>add('bench',p[0],p[1],{say:'bench'}));
-  [[44,15],[44,16],[44,17],[12,33],[22,33],[53,34]].forEach(p=>add('bike',p[0],p[1],{say:'Una bicicleta de paseo con cesta. Perfecta para recorrer Sakuragaoka.'}));
+  [[9,44],[19,44],[26,48],[29,48],[12,57],[28,57],[33,32],[38,32],[46,68],[62,68],[16,70],[32,70],[80,70],[87,39],[93,39],[85,59],[94,59]].forEach(p=>add('bench',p[0],p[1],{say:'bench'}));
+  [[50,15],[50,16],[50,17],[12,33],[21,33],[53,34],[88,35],[77,58]].forEach(p=>add('bike',p[0],p[1],{say:'Una bicicleta de paseo con cesta. Perfecta para recorrer la ciudad.'}));
   add('capsule',52,31,{say:'Máquinas de cápsulas gashapon. ¡Colección "Gatos con bufanda"!'});
   add('capsule',52,32,{say:'Gashapon retro de pixel art. Sale un llavero de onigiri brillante.'});
+  add('capsule',88,58,{say:'Gashapon edición limitada de Karaoke Star. ¡Micros en miniatura!'});
   add('trash',2,33,{say:'Papeleras separadas: combustible, plástico y latas.'});
-  add('trash',43,52,{say:'Papeleras de la playa. ¡Mantén limpia Playa Hoshikawa!'});
+  add('trash',43,68,{say:'Papeleras del paseo marítimo. ¡Mantén limpia Playa Hoshikawa!'});
+  add('trash',84,46,{say:'Papeleras urbanas modernas del Distrito Centro.'});
   add('mirror',36,24,{say:'Un espejo de tráfico en el cruce principal.'});
-  add('planter',5,20); add('planter',11,20); add('planter',49,48); add('planter',55,48);
+  add('mirror',72,24,{say:'Espejo de tráfico en la entrada al Distrito Urbano.'});
+  [[5,20],[11,20],[49,52],[55,52],[79,35],[87,35],[79,58],[87,58]].forEach(p=>add('planter',p[0],p[1]));
 
-  // Elementos de Playa Hoshikawa (sombrillas, red de vóley, faro, caseta)
-  [[10,56],[18,55],[26,56],[34,55],[54,56],[60,55]].forEach(p=>add('umbrella',p[0],p[1],{say:'Una sombrilla de playa colorida con vistas al océano. ¡Brisa marina fresca!'}));
-  add('volleyball',22,56,{say:'¡Red de vóley playa! Daiki siempre reta a todo el mundo aquí los fines de semana.'});
-  add('lighthouse',66,55,{say:'El Faro de Hoshikawa. De noche su luz guía a los barcos pesqueros.'});
-  add('gazebo',29,45,{say:'El cenador de madera del Parque Sakura. Un sitio tranquilo para dibujar o leer.'});
+  // Playa Hoshikawa ampliada (sombrillas, vóley, faro, palmeras/caseta)
+  [[10,73],[18,74],[26,73],[34,74],[42,73],[60,74],[70,73],[80,74],[98,73],[105,74]].forEach(p=>add('umbrella',p[0],p[1],{say:'Una sombrilla de playa colorida frente al mar. ¡Brisa marina fresca!'}));
+  add('volleyball',64,74,{say:'Una red de vóley playa. ¡Sora siempre reta a jugar partidos aquí!'});
+  add('lighthouse',107,71,{say:'El viejo faro de Cabo Hoshikawa. Desde aquí se ven toda la playa y los rascacielos del centro.'});
 
-  // Carteles orientativos de distritos
-  add('sign',10,23,{say:'Barrio Residencial · Al sur: Avenida Comercial (Shotengai).'});
-  add('sign',50,23,{say:'Instituto Sakuragaoka — "¡Estudia, sueña y disfruta tu juventud!"'});
-  add('sign',34,29,{say:'Plaza Sakura · Konbini, Ramen Goro, Hoshi Books, Recreativos y Estación.'});
-  add('sign',13,42,{say:'Gran Parque Sakura · Estanque, puente y zona de cerezos.'});
-  add('sign',42,53,{say:'Playa Hoshikawa · Paseo marítimo, muelle pesquero y Café Brisa Marina.'});
-
-  // Paradas de autobús (¡Viaje rápido por toda Sakuragaoka!)
+  // 8 Paradas de autobús (viaje rápido entre todos los distritos)
   [
     [11,24,'Residencial'],
-    [52,24,'Instituto'],
-    [35,35,'Centro / Plaza'],
-    [25,42,'Parque Sakura'],
-    [43,52,'Playa Hoshikawa']
+    [58,24,'Instituto'],
+    [35,35,'Plaza Sakura'],
+    [60,36,'Estación'],
+    [25,43,'Parque Sakura'],
+    [84,27,'Centro Ciudad'],
+    [84,50,'Karaoke / Sur Urbano'],
+    [48,69,'Playa Hoshikawa']
   ].forEach(([x,y,loc])=>add('bus',x,y,{say:'bus',loc}));
 
   // Colisiones
   const solid=new Uint8Array(W*H);
   g.forEach((t,i)=>{if(t==='water'||t==='rail')solid[i]=1;});
-  const enterable=['home','school','konbini','ramen','bookstore','arcade','station','cafe'];
+  const enterable=['home','school','konbini','ramen','bookstore','arcade','station','cafe','karaoke','boutique'];
   buildings.forEach(b=>{
     for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)solid[j*W+i]=1;
     if(!b.nodoor&&enterable.includes(b.id))solid[b.door.y*W+b.door.x]=0;
   });
   props.forEach(p=>{if(!p.noSolid)solid[p.y*W+p.x]=1;});
-  // Pilares de los 3 torii (x y x+2)
-  [10,15,20].forEach(ty=>{solid[ty*W+31]=1;solid[ty*W+33]=1;});
+  [10,15,20].forEach(ty=>{solid[ty*W+43]=1;solid[ty*W+45]=1;});
 
   const m={id:'town',name:'Sakuragaoka',w:W,h:H,ground:g,buildings,props,outdoor:true,solidArr:solid};
   m.ch=()=>'';
@@ -369,121 +433,131 @@ interior('cafe','Café Brisa Marina',[
   MAPS.town=m;
 })();
 
-// ---------- Puertas / Warps ----------
+// ---------- Puertas / Warps + Etiquetas visibles en todos los interiores ----------
 const WARPS={};
-function warp(m,x,y,to,tx,ty,dir,cond){WARPS[m+','+x+','+y]={to,x:tx,y:ty,dir:dir==null?0:dir,cond};}
+const DOOR_LABELS={
+  town:'SALIDA',
+  kitchen:'COCINA',
+  bedroom:'HABITACIÓN',
+  entrance:'ENTRADA',
+  hallway:'PASILLO 2º',
+  classroom:'CLASE 2-B',
+  cafeteria:'COMEDOR',
+  rooftop:'AZOTEA',
+  gym:'GIMNASIO',
+  konbini:'KONBINI',
+  ramen:'RAMEN',
+  bookstore:'LIBRERÍA',
+  arcade:'ARCADE',
+  station:'ESTACIÓN',
+  cafe:'CAFÉ',
+  karaoke:'KARAOKE',
+  boutique:'BOUTIQUE'
+};
+function warp(m,x,y,to,tx,ty,dir,cond,label){WARPS[m+','+x+','+y]={to,x:tx,y:ty,dir:dir==null?0:dir,cond,label:label||DOOR_LABELS[to]||'SALIDA'};}
 
-// Casa (Tu casa <-> Cocina <-> Dormitorio)
+// Casa
 warp('town',8,19,'kitchen',7,8,1);
-warp('kitchen',7,9,'town',8,20,0); warp('kitchen',8,9,'town',8,20,0);
-warp('kitchen',13,1,'bedroom',11,7,2);
-warp('bedroom',12,7,'kitchen',13,2,0);
+warp('kitchen',7,9,'town',8,20,0,null,'SALIDA'); warp('kitchen',8,9,'town',8,20,0,null,'SALIDA');
+warp('kitchen',13,1,'bedroom',11,7,2,null,'HABITACIÓN');
+warp('bedroom',12,7,'kitchen',13,2,0,null,'COCINA');
 
-// Instituto (Town <-> Entrada <-> Pasillo <-> Clase / Cafetería / Azotea / Gimnasio)
-warp('town',55,11,'entrance',7,8,1,'school');
-warp('entrance',7,9,'town',55,12,0); warp('entrance',8,9,'town',55,12,0);
-warp('entrance',7,0,'hallway',10,5,1); warp('entrance',8,0,'hallway',11,5,1);
-warp('hallway',10,6,'entrance',7,2,0); warp('hallway',11,6,'entrance',8,2,0);
-warp('hallway',4,0,'classroom',11,9,1);
-warp('classroom',11,10,'hallway',4,1,0); warp('classroom',12,10,'hallway',4,1,0);
-warp('hallway',11,0,'cafeteria',7,8,1);
-warp('cafeteria',7,9,'hallway',11,1,0); warp('cafeteria',8,9,'hallway',11,1,0);
-warp('hallway',18,0,'rooftop',7,8,1);
-warp('rooftop',7,9,'hallway',18,1,0); warp('rooftop',8,9,'hallway',18,1,0);
-warp('hallway',21,4,'gym',1,5,3);
-warp('gym',0,5,'hallway',20,4,2);
+// Instituto (Escuela en x=52..69, y=3..11 -> puerta en x=61, y=11)
+warp('town',61,11,'entrance',7,8,1,'school');
+warp('entrance',7,9,'town',61,12,0,null,'SALIDA'); warp('entrance',8,9,'town',61,12,0,null,'SALIDA');
+warp('entrance',7,0,'hallway',10,5,1,null,'PASILLO 2º'); warp('entrance',8,0,'hallway',11,5,1,null,'PASILLO 2º');
+warp('hallway',10,6,'entrance',7,2,0,null,'ENTRADA'); warp('hallway',11,6,'entrance',8,2,0,null,'ENTRADA');
+warp('hallway',4,0,'classroom',11,9,1,null,'CLASE 2-B');
+warp('classroom',11,10,'hallway',4,1,0,null,'PASILLO 2º'); warp('classroom',12,10,'hallway',4,1,0,null,'PASILLO 2º');
+warp('hallway',11,0,'cafeteria',7,8,1,null,'COMEDOR');
+warp('cafeteria',7,9,'hallway',11,1,0,null,'PASILLO 2º'); warp('cafeteria',8,9,'hallway',11,1,0,null,'PASILLO 2º');
+warp('hallway',18,0,'rooftop',7,8,1,null,'AZOTEA');
+warp('rooftop',7,9,'hallway',18,1,0,null,'PASILLO 2º'); warp('rooftop',8,9,'hallway',18,1,0,null,'PASILLO 2º');
+warp('hallway',21,4,'gym',1,5,3,null,'GIMNASIO');
+warp('gym',0,5,'hallway',20,4,2,null,'PASILLO 2º');
 
 // Tiendas y lugares de la ciudad
 warp('town',7,33,'konbini',7,8,1);
-warp('konbini',7,9,'town',7,34,0); warp('konbini',8,9,'town',7,34,0);
+warp('konbini',7,9,'town',7,34,0,null,'SALIDA'); warp('konbini',8,9,'town',7,34,0,null,'SALIDA');
 
 warp('town',17,33,'ramen',6,8,1,'ramen');
-warp('ramen',6,9,'town',17,34,0); warp('ramen',7,9,'town',17,34,0);
+warp('ramen',6,9,'town',17,34,0,null,'SALIDA'); warp('ramen',7,9,'town',17,34,0,null,'SALIDA');
 
-warp('town',27,33,'bookstore',6,8,1);
-warp('bookstore',6,9,'town',27,34,0); warp('bookstore',7,9,'town',27,34,0);
+warp('town',26,33,'bookstore',6,8,1);
+warp('bookstore',6,9,'town',26,34,0,null,'SALIDA'); warp('bookstore',7,9,'town',26,34,0,null,'SALIDA');
 
 warp('town',47,34,'arcade',7,8,1,'arcade');
-warp('arcade',7,9,'town',47,35,0); warp('arcade',8,9,'town',47,35,0);
+warp('arcade',7,9,'town',47,35,0,null,'SALIDA'); warp('arcade',8,9,'town',47,35,0,null,'SALIDA');
 
 warp('town',61,34,'station',7,7,1);
-warp('station',7,8,'town',61,35,0); warp('station',8,8,'town',61,35,0);
+warp('station',7,8,'town',61,35,0,null,'SALIDA'); warp('station',8,8,'town',61,35,0,null,'SALIDA');
 
-warp('town',52,47,'cafe',6,8,1);
-warp('cafe',6,9,'town',52,48,0); warp('cafe',7,9,'town',52,48,0);
+warp('town',52,51,'cafe',6,8,1);
+warp('cafe',6,9,'town',52,52,0,null,'SALIDA'); warp('cafe',7,9,'town',52,52,0,null,'SALIDA');
 
-// ---------- 24 NPCs Anime con personalidad, retratos y horarios ----------
+// NUEVOS interiores urbanos: Karaoke Star & Boutique Moda Hana
+warp('town',83,57,'karaoke',7,8,1);
+warp('karaoke',7,9,'town',83,58,0,null,'SALIDA'); warp('karaoke',8,9,'town',83,58,0,null,'SALIDA');
+
+warp('town',83,34,'boutique',7,8,1);
+warp('boutique',7,9,'town',83,35,0,null,'SALIDA'); warp('boutique',8,9,'town',83,35,0,null,'SALIDA');
+
+// ---------- 26 NPCs Anime (7 personajes femeninos con romance, citas y diálogos ramificados) ----------
 const NPCS=[
- // --- Familia y amigos principales ---
+ // --- Familia y mejores amigos ---
  {id:'mama',name:'Mamá',role:'Tu madre',look:{female:1,hair:'bun',hairColor:'#4a2e22',eyes:'#3a2a20',skin:'#f8d0b0',outfit:'apron',outfitColor:'#d87a90',acc:'none'},sched:{manana:['kitchen',5,2],tarde:['kitchen',5,2],noche:['kitchen',5,2],finde:['kitchen',5,2]},likes:['leche','chocolate']},
- {id:'hina',name:'Hina',role:'Hermana pequeña',friend:1,look:{female:1,hair:'twin',hairColor:'#6a3a28',eyes:'#d6455b',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#2a3050',acc:'none'},sched:{manana:['kitchen',11,3],tarde:['town',12,43],noche:['kitchen',10,5],finde:['town',15,55]},likes:['melonpan','peluche','tarta']},
- {id:'kenta',name:'Kenta',role:'Mejor amigo',friend:1,look:{hair:'pinchos',hairColor:'#d86a2a',eyes:'#3a2a20',skin:'#f0c49c',outfit:'gakuran',outfitColor:'#1f2440',acc:'tirita'},sched:{manana:['town',52,18],clases:['classroom',6,9],almuerzo:['cafeteria',10,5],clubes:['gym',10,5],tarde:['arcade',5,3],finde:['town',20,56]},likes:['manga','yakisoba']},
- {id:'aiko',name:'Aiko',role:'Compañera tsundere',friend:1,look:{female:1,hair:'ponyf',hairColor:'#d6455b',eyes:'#e0a020',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#2a3050',acc:'none'},sched:{manana:['town',49,21],clases:['classroom',6,5],almuerzo:['rooftop',10,4],tarde:['cafe',6,5],finde:['town',36,34]},likes:['chocolate','peluche','tarta']},
- {id:'tanaka',name:'Prof. Tanaka',role:'Profesor estricto',friend:1,look:{hair:'liso',hairColor:'#3a3a3a',eyes:'#2a2a2a',skin:'#e8b48c',outfit:'suit',outfitColor:'#4a4f5a',acc:'gafas'},sched:{clases:['classroom',8,2],almuerzo:['hallway',14,2],clubes:['hallway',14,2],tarde:['ramen',10,4],noche:['ramen',10,4]},likes:['te','cafe']},
- {id:'yui',name:'Yui-senpai',role:'Presidenta del consejo',friend:1,look:{female:1,hair:'long',hairColor:'#2b2233',eyes:'#9b59d6',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#2a3050',acc:'none'},sched:{manana:['entrance',5,4],almuerzo:['cafeteria',5,5],clubes:['gym',7,3],tarde:['bookstore',5,6],noche:['station',10,5],finde:['town',15,44]},likes:['te','melonpan','novela']},
- {id:'ryuji',name:'Ryuji',role:'El delincuente',friend:1,look:{hair:'pinchos',hairColor:'#f2d16b',eyes:'#d6455b',skin:'#e8b48c',outfit:'yankii',outfitColor:'#3a3a3a',acc:'cinta'},sched:{clases:['rooftop',4,5],almuerzo:['rooftop',4,5],clubes:['rooftop',4,5],tarde:['arcade',11,6],noche:['town',45,59],finde:['town',45,59]},likes:['onigiri','yakisoba']},
- {id:'fumi',name:'Abuela Fumi',role:'Vecina del barrio',friend:1,look:{female:1,hair:'bun',hairColor:'#d8d8e0',eyes:'#3a2a20',skin:'#f0c8a8',outfit:'apron',outfitColor:'#5a8a6a',acc:'none'},sched:{manana:['town',18,10],tarde:['town',18,10],finde:['town',32,18]},likes:['te','tarta']},
- // --- Dependientes y tiendas ---
- {id:'clerk',name:'Sr. Yamada',role:'Konbini 7-Sakura',look:{hair:'liso',hairColor:'#2b2233',eyes:'#3a2a20',skin:'#f8d0b0',outfit:'shop',outfitColor:'#2fae6b',acc:'none'},sched:{all:['konbini',11,2]}},
- {id:'goro',name:'Maestro Goro',role:'Ramen Goro',look:{hair:'rapado',hairColor:'#3a3a3a',eyes:'#2a2a2a',skin:'#c98e62',outfit:'apron',outfitColor:'#3a3a3a',acc:'cinta'},sched:{all:['ramen',6,1]}},
- {id:'taku',name:'Taku',role:'Dependiente · Hoshi Books',friend:1,look:{hair:'desp',hairColor:'#3a4a6e',eyes:'#4a7ab0',skin:'#f8d0b0',outfit:'shop',outfitColor:'#6a5488',acc:'gafas'},sched:{all:['bookstore',11,2]},likes:['manga','cafe']},
- {id:'yumi',name:'Yumi',role:'Dueña · Café Brisa Marina',friend:1,look:{female:1,hair:'bob',hairColor:'#9a5a3c',eyes:'#5a8a5a',skin:'#ffe3cf',outfit:'apron',outfitColor:'#d89668',acc:'none'},sched:{all:['cafe',4,2]},likes:['tarta','te']},
- // --- 12 NUEVOS personajes anime ---
- {id:'kaede',name:'Kaede',role:'Amante de los libros',friend:1,look:{female:1,hair:'bob',hairColor:'#3a5448',eyes:'#4a7a6a',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#2a3050',acc:'gafas'},sched:{manana:['town',58,19],clases:['classroom',9,5],almuerzo:['bookstore',4,3],clubes:['bookstore',4,3],tarde:['bookstore',4,6],finde:['town',27,46]},likes:['novela','te']},
- {id:'daiki',name:'Daiki',role:'Capitán de atletismo',friend:1,look:{hair:'rapado',hairColor:'#4a3222',eyes:'#3a2a20',skin:'#d8a074',outfit:'chandal',outfitColor:'#c84840',acc:'cinta'},sched:{manana:['town',65,16],clases:['classroom',12,7],almuerzo:['cafeteria',11,7],clubes:['gym',13,6],tarde:['town',23,56],finde:['town',23,56]},likes:['onigiri','yakisoba']},
- {id:'haru',name:'Haru',role:'Artista del parque',friend:1,look:{hair:'melena',hairColor:'#5a6a8a',eyes:'#6a8ac8',skin:'#f8d0b0',outfit:'sudadera',outfitColor:'#6a8a78',acc:'gorra'},sched:{manana:['town',15,43],clases:['classroom',3,7],almuerzo:['rooftop',11,5],tarde:['town',29,47],noche:['town',46,60],finde:['town',29,47]},likes:['cafe','melonpan']},
- {id:'mika',name:'Mika',role:'Compañera popular · Idol',friend:1,look:{female:1,hair:'twin',hairColor:'#e8b85a',eyes:'#5a9ad8',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#3a4068',acc:'none'},sched:{manana:['entrance',10,4],clases:['classroom',9,7],almuerzo:['cafeteria',6,7],clubes:['hallway',7,2],tarde:['town',38,34],finde:['cafe',9,5]},likes:['tarta','chocolate','peluche']},
- {id:'akira',name:'Akira',role:'Estudiante de intercambio',friend:1,look:{hair:'emo',hairColor:'#e0dce8',eyes:'#c84858',skin:'#ffe3cf',outfit:'blazer',outfitColor:'#2a2838',acc:'auris'},sched:{manana:['town',32,14],clases:['classroom',12,5],almuerzo:['rooftop',13,3],clubes:['bookstore',10,6],tarde:['station',5,5],finde:['town',32,12]},likes:['cafe','novela']},
- {id:'nao',name:'Dra. Nao',role:'Enfermera escolar',friend:1,look:{female:1,hair:'long',hairColor:'#7a4a58',eyes:'#4a6a5a',skin:'#f8d0b0',outfit:'camisa',outfitColor:'#ece6dc',acc:'gafas'},sched:{manana:['hallway',16,2],clases:['entrance',11,6],almuerzo:['hallway',16,2],tarde:['town',20,24],finde:['cafe',4,6]},likes:['te','chocolate']},
- {id:'kaito',name:'Kaito',role:'Surfista y socorrista',friend:1,look:{hair:'desp',hairColor:'#d8a048',eyes:'#3a8aa0',skin:'#c88e62',outfit:'camisa',outfitColor:'#4a98b8',acc:'none'},sched:{manana:['town',32,56],tarde:['town',32,56],noche:['cafe',9,6],finde:['town',32,56]},likes:['leche','yakisoba']},
- {id:'sho',name:'Sho',role:'Músico callejero',friend:1,look:{hair:'melena',hairColor:'#3a2824',eyes:'#a86a3a',skin:'#f0c49c',outfit:'sudadera',outfitColor:'#8a4a5a',acc:'auris'},sched:{manana:['town',35,33],tarde:['town',20,51],noche:['town',35,33],finde:['town',20,51]},likes:['cafe','onigiri']},
- {id:'tetsu',name:'Abuelo Tetsu',role:'Pescador del muelle',friend:1,look:{hair:'rapado',hairColor:'#d0d0d8',eyes:'#3a2a20',skin:'#c89068',outfit:'camisa',outfitColor:'#5a7058',acc:'gorra'},sched:{manana:['town',45,61],tarde:['town',45,61],finde:['town',45,61]},likes:['onigiri','te']},
- {id:'kuro',name:'Kuro',role:'Rival gamer de los recreativos',friend:1,look:{hair:'emo',hairColor:'#262034',eyes:'#8848d8',skin:'#f8d0b0',outfit:'sudadera',outfitColor:'#3a2a5a',acc:'auris'},sched:{tarde:['arcade',8,6],noche:['arcade',8,6],finde:['arcade',8,6]},likes:['manga','chocolate']},
- // --- Mascotas ---
- {id:'cat',name:'Mochi',role:'Gato del parque',friend:1,cat:1,sched:{all:['town',17,50]},likes:['leche','onigiri']},
- {id:'cat2',name:'Koma',role:'Gato del santuario',friend:1,cat:1,sched:{all:['town',32,9]},likes:['leche']}
+ {id:'hina',name:'Hina',role:'Hermana pequeña',friend:1,look:{female:1,hair:'twin',hairColor:'#6a3a28',eyes:'#d6455b',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#2a3050',acc:'none'},sched:{manana:['kitchen',11,3],tarde:['town',12,45],noche:['kitchen',10,5],finde:['town',15,72]},likes:['melonpan','peluche','tarta']},
+ {id:'kenta',name:'Kenta',role:'Mejor amigo',friend:1,look:{hair:'pinchos',hairColor:'#d86a2a',eyes:'#3a2a20',skin:'#f0c49c',outfit:'gakuran',outfitColor:'#1f2440',acc:'tirita'},sched:{manana:['town',58,18],clases:['classroom',6,9],almuerzo:['cafeteria',10,5],clubes:['gym',10,5],tarde:['arcade',5,3],finde:['town',22,72]},likes:['manga','yakisoba']},
+
+ // --- 7 Personajes femeninos con sistema de relación y romance ---
+ {id:'aiko',name:'Aiko',role:'Compañera de clase (2-B)',friend:1,romance:1,look:{female:1,hair:'largo',hairColor:'#e86a92',eyes:'#8b3aa8',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#1f2440',acc:'lazo'},sched:{manana:['entrance',5,4],clases:['classroom',9,5],almuerzo:['rooftop',5,4],clubes:['rooftop',5,4],tarde:['town',34,33],finde:['cafe',4,5]},likes:['melonpan','flores','peluche','tarta','collar']},
+ {id:'yui',name:'Yui-senpai',role:'Presidenta del Consejo',friend:1,romance:1,look:{female:1,hair:'hime',hairColor:'#1f1c2e',eyes:'#2b6cb0',skin:'#ffe3cf',outfit:'blazer',outfitColor:'#253458',acc:'gafas'},sched:{manana:['hallway',7,3],clases:['hallway',14,3],almuerzo:['cafeteria',4,5],clubes:['classroom',3,2],tarde:['bookstore',5,6],finde:['town',45,9]},likes:['te','chocolate','novela','ramo']},
+ {id:'mika',name:'Mika',role:'Cantante y compañera',friend:1,romance:1,look:{female:1,hair:'twin',hairColor:'#f0c050',eyes:'#2b8a9c',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#263868',acc:'lazo'},sched:{manana:['town',55,19],clases:['classroom',3,5],almuerzo:['cafeteria',11,7],clubes:['rooftop',11,5],tarde:['karaoke',5,5],finde:['town',89,38]},likes:['tarta','peluche','perfume','flores']},
+ {id:'kaede',name:'Kaede',role:'Amante de los libros',friend:1,romance:1,look:{female:1,hair:'hime',hairColor:'#5a3e6e',eyes:'#7a4898',skin:'#ffe3cf',outfit:'sailor',outfitColor:'#243050',acc:'gafas'},sched:{manana:['hallway',5,3],clases:['classroom',12,7],almuerzo:['bookstore',4,3],clubes:['bookstore',4,3],tarde:['bookstore',4,3],finde:['cafe',4,7]},likes:['novela','te','manga','ramo']},
+ {id:'yumi',name:'Yumi',role:'Barista de Brisa Marina',friend:1,romance:1,look:{female:1,hair:'largo',hairColor:'#8c4e38',eyes:'#5a3820',skin:'#ffe3cf',outfit:'apron',outfitColor:'#c8687a',acc:'lazo'},sched:{manana:['cafe',5,2],clases:['cafe',5,2],almuerzo:['cafe',5,2],clubes:['cafe',5,2],tarde:['cafe',5,2],noche:['cafe',5,2],finde:['cafe',5,2]},likes:['flores','tarta','cafe','perfume']},
+ {id:'sora',name:'Sora',role:'Estrella de atletismo',friend:1,romance:1,look:{female:1,hair:'corto',hairColor:'#e07a38',eyes:'#2878a0',skin:'#f0c49c',outfit:'jersey',outfitColor:'#d85840',acc:'none'},sched:{manana:['town',68,16],clases:['classroom',9,7],almuerzo:['gym',8,6],clubes:['gym',8,6],tarde:['town',62,72],finde:['town',66,73]},likes:['energetica','onigiri','yakisoba','collar']},
+ {id:'rei',name:'Rei',role:'Estudiante transferida / Gamer',friend:1,romance:1,look:{female:1,hair:'corto',hairColor:'#3a4888',eyes:'#d84878',skin:'#ffe3cf',outfit:'blazer',outfitColor:'#1e243a',acc:'auris'},sched:{manana:['hallway',16,3],clases:['classroom',6,7],almuerzo:['rooftop',10,4],clubes:['arcade',11,3],tarde:['arcade',11,3],noche:['town',86,58],finde:['boutique',5,6]},likes:['peluche','manga','energetica','perfume']},
+
+ // --- Profesores y compañeros ---
+ {id:'tanaka',name:'Prof. Tanaka',role:'Tutor de 2-B',friend:1,look:{hair:'corto',hairColor:'#444858',eyes:'#222',skin:'#e0b08a',outfit:'suit',outfitColor:'#3c4254',acc:'gafas'},sched:{manana:['entrance',11,4],clases:['classroom',7,2],almuerzo:['cafeteria',12,3],clubes:['hallway',12,3],tarde:['ramen',5,4],finde:['town',18,45]},likes:['cafe','onigiri']},
+ {id:'ren',name:'Ren',role:'Estrella del baloncesto',friend:1,look:{hair:'corto',hairColor:'#242838',eyes:'#2a4c78',skin:'#e6b892',outfit:'jersey',outfitColor:'#c83838',acc:'none'},sched:{manana:['town',66,18],clases:['classroom',12,5],almuerzo:['gym',12,5],clubes:['gym',12,5],tarde:['town',16,58],finde:['town',58,73]},likes:['energetica','yakisoba']},
+ {id:'haru',name:'Haru',role:'Músico callejero',friend:1,look:{hair:'largo',hairColor:'#3a4a68',eyes:'#4a6a98',skin:'#f4ccb0',outfit:'casual',outfitColor:'#3a4258',acc:'auris'},sched:{manana:['town',34,34],tarde:['town',90,44],noche:['town',51,70],finde:['town',88,43]},likes:['cafe','novela']},
+ {id:'daiki',name:'Daiki',role:'Fotógrafo del instituto',friend:1,look:{hair:'corto',hairColor:'#5a4030',eyes:'#2e6a40',skin:'#f0c49c',outfit:'gakuran',outfitColor:'#222842',acc:'gafas'},sched:{manana:['town',44,18],clases:['classroom',3,7],almuerzo:['rooftop',11,6],clubes:['town',16,46],tarde:['town',52,70],finde:['town',45,9]},likes:['te','onigiri']},
+ {id:'risa',name:'Risa',role:'Presidenta del club de arte',friend:1,look:{female:1,hair:'bob',hairColor:'#b8485a',eyes:'#8a3048',skin:'#ffe3cf',outfit:'blazer',outfitColor:'#4a3858',acc:'none'},sched:{manana:['town',20,44],clases:['classroom',6,5],almuerzo:['cafeteria',5,7],clubes:['town',15,53],tarde:['cafe',9,5],finde:['boutique',10,6]},likes:['tarta','flores']},
+ {id:'sho',name:'Sho',role:'Campeón del arcade',friend:1,look:{hair:'pinchos',hairColor:'#4888d8',eyes:'#284080',skin:'#f0c49c',outfit:'casual',outfitColor:'#2a243a',acc:'auris'},sched:{manana:['konbini',4,6],tarde:['arcade',11,6],noche:['arcade',11,6],finde:['arcade',11,6]},likes:['energetica','manga']},
+
+ // --- Tenderos y vecinos de Sakuragaoka & Distrito Urbano ---
+ {id:'clerk',name:'Sra. Sato',role:'Dependienta 7-Sakura',look:{female:1,hair:'bob',hairColor:'#5a3e30',eyes:'#3a2a20',skin:'#f4c8a8',outfit:'apron',outfitColor:'#3c8c64',acc:'none'},sched:{manana:['konbini',11,2],tarde:['konbini',11,2],noche:['konbini',11,2],finde:['konbini',11,2]},shop:'konbini'},
+ {id:'goro',name:'Maestro Goro',role:'Chef de Ramen Goro',friend:1,look:{hair:'corto',hairColor:'#3a3a44',eyes:'#222',skin:'#d8a680',outfit:'chef',outfitColor:'#f4efe4',acc:'bandana'},sched:{manana:['ramen',6,1],tarde:['ramen',6,1],noche:['ramen',6,1],finde:['ramen',6,1]},shop:'ramen',likes:['te']},
+ {id:'taku',name:'Sr. Taku',role:'Librero de Hoshi Books',friend:1,look:{hair:'corto',hairColor:'#6a5c50',eyes:'#3a3028',skin:'#e8be9c',outfit:'suit',outfitColor:'#5a4838',acc:'gafas'},sched:{manana:['bookstore',11,2],tarde:['bookstore',11,2],noche:['bookstore',11,2],finde:['bookstore',11,2]},shop:'bookstore',likes:['cafe','novela']},
+ {id:'hana',name:'Hana',role:'Diseñadora de Moda Hana',friend:1,look:{female:1,hair:'bob',hairColor:'#d86a98',eyes:'#5a3068',skin:'#ffe3cf',outfit:'blazer',outfitColor:'#7a3c68',acc:'lazo'},sched:{manana:['boutique',12,2],tarde:['boutique',12,2],noche:['boutique',12,2],finde:['boutique',12,2]},shop:'boutique',likes:['flores','perfume']},
+ {id:'ryo',name:'Ryo',role:'Anfitrión de Karaoke Star',friend:1,look:{hair:'pinchos',hairColor:'#7a48d8',eyes:'#3a2868',skin:'#f4ccb0',outfit:'suit',outfitColor:'#2a2048',acc:'auris'},sched:{manana:['karaoke',13,6],tarde:['karaoke',13,6],noche:['karaoke',13,6],finde:['karaoke',13,6]},likes:['energetica','cafe']},
+ {id:'fumi',name:'Abuela Fumi',role:'Vecina entrañable',friend:1,look:{female:1,hair:'bun',hairColor:'#c8ccd4',eyes:'#3a3030',skin:'#ecc4a6',outfit:'apron',outfitColor:'#8a6a98',acc:'none'},sched:{manana:['town',18,12],tarde:['town',20,23],noche:['town',18,12],finde:['town',44,9]},likes:['te','melonpan']},
+ {id:'kenji',name:'Kenji',role:'Jefe de estación',look:{hair:'corto',hairColor:'#3a404c',eyes:'#222',skin:'#e4b894',outfit:'suit',outfitColor:'#263858',acc:'none'},sched:{manana:['station',6,3],tarde:['station',6,3],noche:['station',6,3],finde:['station',6,3]},likes:['cafe']},
+ {id:'miyu',name:'Miyu',role:'Miko del Santuario',friend:1,look:{female:1,hair:'hime',hairColor:'#242030',eyes:'#8a2838',skin:'#ffe3cf',outfit:'miko',outfitColor:'#c83840',acc:'lazo'},sched:{manana:['town',45,8],tarde:['town',45,8],noche:['town',45,8],finde:['town',45,8]},likes:['te','flores']},
+ {id:'taro',name:'Taro',role:'Pescador del muelle',look:{hair:'corto',hairColor:'#5a524c',eyes:'#333',skin:'#d6a078',outfit:'casual',outfitColor:'#3c5c78',acc:'bandana'},sched:{manana:['town',51,77],tarde:['town',51,77],noche:['ramen',9,4],finde:['town',51,77]},likes:['onigiri','cafe']},
+ {id:'mochi',name:'Mochi',role:'Gato del barrio',cat:1,friend:1,look:{cat:1,fur:'#f4a852'},sched:{manana:['town',13,22],tarde:['town',28,45],noche:['town',19,35],finde:['town',49,53]},likes:['onigiri','leche']}
 ];
 const NPC_BY_ID={};NPCS.forEach(n=>NPC_BY_ID[n.id]=n);
 
-// ---------- Diálogos ----------
-const LINES={
- mama:['¡Buenos días, {name}! Desayuna bien que hoy tienes el instituto a tope.','Esta casa es enorme comparada con nuestro antiguo piso, ¿verdad?','¿Has probado el café nuevo cerca de la playa? Dicen que sus tartas son increíbles.'],
- hina:['¡Oye, {name}! ¡Llévame a la playa Hoshikawa algún día!','He visto a Mochi cruzando el puente del Parque Sakura. ¡Es súper mono!','Si sacas buena nota en clase te presto mis cómics... quizá.'],
- kenta:['¡Ey, {name}! ¡Qué pasada el instituto, hoy nos toca clase con Tanaka!','Después de clase vamos a Recreativos Neon, que Kuro dice que nadie le gana.','¡Oye! Si mantienes pulsado SHIFT (o ⚡ en móvil) puedes esprintar por toda la ciudad.'],
- aiko:['¿Q-qué miras, {name}? No es que te estuviera esperando en el patio ni nada...','La azotea tiene unas vistas preciosas del océano al atardecer.','A veces me paso por Café Brisa Marina a estudiar... ¡no me sigas!'],
- tanaka:['¡{name}! Espero verte sentado en tu pupitre junto a la ventana antes de que suene el timbre.','Un buen estudiante equilibra estudio, deporte y descanso.','El ramen de Maestro Goro es el único secreto para aguantar corrigiendo exámenes.'],
- yui:['Hola, {name}. Como presidenta del consejo, me alegra ver tanta vida en el campus.','Si quieres mejorar tu Encanto, prueba a leer novelas de Hoshi Books o pasear por la playa.','Recuerda que las paradas de autobús te llevan rápido entre barrios.'],
- ryuji:['Tch... La azotea es el único sitio tranquilo de todo el instituto.','Por la noche voy al muelle a mirar las estrellas. No se lo digas a nadie, ¿eh?','¿Que si juego al arcade? Bueno... a veces.'],
- fumi:['Ay, {name}, ¡qué mayor te estás haciendo!','Si subes por las puertas torii del Santuario Inari y rezas, la suerte te sonreirá.','Toma el aire en el parque, que los cerezos están en su mejor momento.'],
- taku:['¡Bienvenido a Hoshi Books! ¡Acaba de llegar el tomo 42 de "Sakura Blade"!','¿Buscas manga o una novela para estudiar? ¡Tengo de todo!'],
- yumi:['¡Bienvenido a Café Brisa Marina! Recién horneado con aroma a mar ♪','El café con leche y la tarta de fresa te recargan las pilas al instante.'],
- kaede:['Ah... h-hola, {name}. Estaba leyendo una novela de misterio increíble...','Hoshi Books huele a papel nuevo y madera. Es mi lugar favorito de Sakuragaoka.','Si me regalas una novela algún día... ¡me harías muy feliz!'],
- daiki:['¡VAMOS, {name}! ¡Hoy corro 10 kilómetros desde el campus hasta Playa Hoshikawa!','En el gimnasio tenemos canastas nuevas. ¡Échate unos tiros cuando quieras!','¡El vóley playa al atardecer es lo mejor del mundo!'],
- haru:['...Shh, estoy dibujando el reflejo de los cerezos en el estanque.','La luz dorada de la tarde aquí parece sacada de una película, ¿no crees?','Me encanta pintar desde el cenador del parque o al final del muelle.'],
- mika:['¡Holaa, {name}~! ♪ ¿A que el pasillo del instituto brilla genial hoy?','Estoy practicando una canción nueva para el festival escolar. ¡Ven a verme!','¡Las tartas de Café Brisa Marina son literalmente lo más fotogénico de la ciudad!'],
- akira:['...Sakuragaoka es más tranquila que Tokio, pero tiene un encanto especial.','Me gusta escuchar música en la azotea mirando la línea del horizonte.','Interesante... tú también tienes mirada de protagonista, {name}.'],
- nao:['¡Hola, {name}! No te olvides de comer bien y vigilar tu barra de energía.','Si alguna vez te cansas de correr por la ciudad, pásate por el café o come un onigiri.','¡Qué bien sienta pasear por la avenida comercial al salir del instituto!'],
- kaito:['¡Buenas olas hoy en Playa Hoshikawa, colega! 🌊','Cuando baje el sol, el Faro de Hoshikawa se enciende y el agua parece oro líquido.','Si necesitas despejarte de los exámenes, la playa siempre está abierta.'],
- sho:['♪ Rasgueando acordes bajo los cerezos... ¡Ey, {name}, te gusta esta melodía?','Compuse una canción sobre el tren que cruza Sakuragaoka al atardecer.','Un café caliente y una guitarra: no hace falta nada más.'],
- tetsu:['¡Jo, jo! Llevo cincuenta años pescando en este muelle, muchacho.','Dicen que en los días de suerte salta una carpa dorada cerca del faro.','La paciencia es como la pesca: si esperas con calma, llega algo bueno.'],
- kuro:['¿Crees que puedes superar mi récord en Sakura Catch? Ja, inténtalo.','Los recreativos de noche tienen la mejor luz de toda la ciudad.','Si consigues más de 150 puntos en la máquina, te ganarás mi respeto.'],
- cat:['¡Miau~! (Mochi se frota contra tu pierna y ronronea feliz.)','Purrrr... (Te mira con ojos verdes enormes esperando leche.)'],
- cat2:['¡Miau! (Koma, el gato guardián del santuario, te bendice con una patita.)','Nya~ (Se echa una siesta al sol junto a las puertas torii.)']
-};
-
-// ---------- Objetos, tiendas, examen y eventos ----------
+// ---------- Tienda / Objetos (incluyendo regalos de Boutique Moda Hana) ----------
 const ITEMS={
- onigiri:{n:'🍙 Onigiri de salmón',d:'Recupera 25 de energía',p:150,e:25},
- melonpan:{n:'🥐 Melonpan recién hecho',d:'Dulce y crujiente (+35 energía)',p:220,e:35},
- te:{n:'🍵 Té verde frío',d:'Refrescante (+20 energía)',p:120,e:20},
- leche:{n:'🥛 Leche fresca',d:'Ideal para ti o para los gatos (+25 energía)',p:140,e:25},
- yakisoba:{n:'🍝 Pan de yakisoba',d:'Clásico escolar (+45 energía)',p:300,e:45},
- chocolate:{n:'🍫 Chocolate artesanal',d:'Gran regalo (+30 energía)',p:280,e:30},
- manga:{n:'📖 Manga semanal',d:'Léelo en la mochila (+1 Encanto)',p:420,e:0},
- novela:{n:'📚 Novela literaria',d:'Léela para ganar +2 Estudio',p:520,e:0},
- cafe:{n:'☕ Café latte marino',d:'Aroma increíble (+40 energía)',p:320,e:40},
+ onigiri:{n:'🍙 Onigiri de salmón',d:'Clásico de konbini (+25 energía)',p:150,e:25},
+ melonpan:{n:'🥐 Melonpan',d:'Crujiente y dulce (+30 energía). ¡Favorito de Aiko!',p:180,e:30},
+ leche:{n:'🥛 Leche de fresa',d:'Fresquita (+20 energía)',p:140,e:20},
+ te:{n:'🍵 Té verde',d:'Relajante (+20 energía)',p:130,e:20},
+ cafe:{n:'☕ Café con leche',d:'Despierta el alma (+30 energía)',p:220,e:30},
+ energetica:{n:'⚡ Bebida energética',d:'Subidón (+45 energía)',p:280,e:45},
+ yakisoba:{n:'🍝 Pan de yakisoba',d:'El tesoro de la cafetería (+40 energía)',p:260,e:40},
+ chocolate:{n:'🍫 Bombones',d:'Un detalle dulce para regalar (+15 energía)',p:350,e:15},
+ manga:{n:'📖 Tomo de manga',d:'¡Último número! Gran regalo o lectura (+estudio)',p:480,e:0},
+ novela:{n:'📚 Novela juvenil',d:'Bestseller de Hoshi Books (+2 estudio al leerla)',p:520,e:0},
+ flores:{n:'💐 Flores de cerezo',d:'Ramo fresco. A casi todo el mundo le encanta.',p:420,e:0},
  tarta:{n:'🍰 Tarta de fresa',d:'Especialidad de Brisa Marina (+55 energía)',p:450,e:55},
- peluche:{n:'🧸 Peluche sakura',d:'Premio de la máquina de gancho. Regalo ideal.',p:500,e:0}
+ peluche:{n:'🧸 Peluche sakura',d:'Premio de la máquina de gancho. Regalo ideal.',p:500,e:0},
+ collar:{n:'📿 Collar estrella',d:'Joya delicada de Moda Hana. ¡Enamora al instante!',p:850,e:0},
+ perfume:{n:'🌸 Perfume sakura',d:'Aroma floral de Boutique Hana. Regalo muy especial.',p:780,e:0},
+ ramo:{n:'🌹 Ramo romántico',d:'Rosas y flores de cerezo para alguien especial.',p:650,e:0}
 };
 
 const QUIZ=[
@@ -500,8 +574,8 @@ const QUIZ=[
 ];
 
 const DAY_EVENTS=[
- {id:'normal',w:4,txt:'Hace un día precioso en Sakuragaoka. ☀'},
- {id:'sakura',w:3,txt:'¡Lluvia de pétalos de cerezo! Todo el pueblo huele a primavera. 🌸'},
+ {id:'normal',w:4,txt:'Hace un día luminoso y precioso en Sakuragaoka. ☀'},
+ {id:'sakura',w:3,txt:'¡Lluvia de pétalos de cerezo! Toda la ciudad huele a primavera. 🌸'},
  {id:'lluvia',w:2,txt:'Hoy llueve suavemente sobre la ciudad y la playa. ☔'},
  {id:'carta',w:1,school:1,txt:'Tienes un presentimiento extraño... Quizá deberías mirar tu taquilla.'},
  {id:'examen',w:1,school:1,txt:'Rumor: hoy Tanaka pone EXAMEN SORPRESA. (Ya no es sorpresa.)'},
@@ -509,8 +583,8 @@ const DAY_EVENTS=[
 ];
 const WEEK=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const FORTUNES=[
- ['大吉 Gran fortuna','¡Hoy todo te saldrá bien! Hasta el pelo.',2],
- ['吉 Buena suerte','Un encuentro especial te espera cerca del mar.',1],
+ ['大吉 Gran fortuna','¡Hoy el amor y la suerte están de tu lado!',2],
+ ['吉 Buena suerte','Un encuentro especial te espera en el Distrito Urbano o la playa.',1],
  ['中吉 Suerte media','Estudia un poco y el examen será tuyo.',1],
  ['末吉 Suerte futura','Tu suerte llegará... más tarde. Paciencia.',0],
  ['凶 Mala suerte','Cuidado con las cáscaras de plátano. Y con Tanaka.',0]
