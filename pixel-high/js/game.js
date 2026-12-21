@@ -63,6 +63,7 @@ function eventInfo(){return DAY_EVENTS.find(e=>e.id===G.s.event)||DAY_EVENTS[0];
 function curMap(){return MAPS[G.s.map];}
 const NPC_ROAM={};
 function npcsHere(){const p=G.s?period():'manana',mp=G.s.map;const out=[];
+  if(mp==='npc_home'&&window.CUR_HOME_NPC){const hn=NPC_BY_ID[window.CUR_HOME_NPC];if(hn)out.push({n:hn,x:6,y:3,rx:6,ry:3,moving:false});return out;}
   for(const n of NPCS){const sc=n.sched.all||n.sched[p];if(sc&&sc[0]===mp){
     const rm=NPC_ROAM[n.id];
     if(rm&&rm.map===mp&&rm.p===p){
@@ -144,10 +145,10 @@ function findTarget(){
   const S=G.s,[fx,fy]=frontTile(),m=curMap();let o=npcAt(fx,fy);const ch=m.ch(fx,fy);
   if(!o&&(ch==='C'||ch==='R'))o=npcAt(fx+DX[S.dir],fy+DY[S.dir]);
   if(o)return{kind:'npc',o,label:o.n.cat?'Acariciar a '+o.n.name:'Hablar con '+o.n.name};
-  if(S.map==='town'){const pr=m.props.find(p=>p.x===fx&&p.y===fy&&p.say);if(pr)return{kind:'prop',pr,label:pr.say==='vending'?'Máquina expendedora':pr.say==='bench'?'Sentarse':pr.say==='mailbox'?'Buzón':pr.say==='shrine'?'Santuario':pr.say==='bus'?'Parada de autobús (Viaje rápido)':'Leer'};
+  if(S.map==='town'){const pr=m.props.find(p=>p.x===fx&&p.y===fy&&p.say);if(pr)return{kind:'prop',pr,label:pr.say==='vending'?'Máquina expendedora':pr.say==='bench'?'Sentarse':pr.say==='mailbox'?'Buzón':pr.say==='shrine'?'Santuario':pr.say==='bus'?'Parada de autobús (Viaje rápido)':pr.say==='crepe'?'🍓 Puesto de Crepes':pr.say==='fountain_city'?'⛲ Fuente de Plaza Central':'Leer'};
     const b=m.buildings.find(b=>fx>=b.x&&fx<b.x+b.w&&fy>=b.y&&fy<b.y+b.h);
     if(b&&b.id==='shrine')return{kind:'shrine',label:'Rezar en el santuario'};
-    if(b&&b.id.startsWith('n')&&fx===b.door.x&&fy===b.door.y)return{kind:'house',b,label:'Llamar a la puerta'};
+    if(b&&(b.id.startsWith('n')||b.id==='t_north2'||b.id==='tower_s1')&&fx===b.door.x&&fy===b.door.y)return{kind:'house',b,label:b.type==='apt'?'🏢 Directorio de Vecinos':'🏠 Entrar en '+b.name};
     if(fy>=0&&fy<m.h&&fx>=0&&fx<m.w&&m.tile(fx,fy)==='water')return{kind:'river',label:'Contemplar el agua'};
     return null;}
   const lab=TILE_LABEL[ch];if(lab)return{kind:'tile',ch,label:typeof lab==='function'?lab():lab};
@@ -159,7 +160,7 @@ async function doTarget(t){
   if(t.kind==='npc')return talkTo(t.o);
   if(t.kind==='prop')return propAct(t.pr);
   if(t.kind==='shrine')return shrine();
-  if(t.kind==='house')return UI.say(pick(['Llamas a la puerta de la '+t.b.name+'... No contesta nadie.','Ding-dong. Se oye un perro ladrar. Mejor no insistir.','('+t.b.name+') Un cartel: "No queremos comprar enciclopedias".']));
+  if(t.kind==='house')return visitBuildingHomes(t.b);
   if(t.kind==='river'){const p=period();if(p==='tarde'||p==='noche'){if(!G.s.daily.river){G.s.daily.river=1;await UI.say(['Te quedas mirando el reflejo de las luces en el río...','Te sientes como el protagonista de un opening de anime.']);addStat('encanto',1);}else await UI.say('El agua brilla. Precioso.');}else await UI.say('El agua corre tranquila. Ves un pez saltar. ¡Splash!');return;}
   if(t.kind==='tile')return tileAct(t.ch);
 }
@@ -167,7 +168,35 @@ function needEnergy(n){if(G.s.energy<n){UI.say('Estás demasiado cansado... (Ene
 function addStat(k,v){G.s.stats[k]=Math.min(999,G.s.stats[k]+v);const ic={estudio:'📚 Estudio',fisico:'💪 Físico',encanto:'✨ Encanto'}[k];UI.toast((v>=0?'+':'')+v+' '+ic);Sfx.select();}
 function addEnergy(v){G.s.energy=Math.max(0,Math.min(100,G.s.energy+v));}
 function hearts(id){return Math.min(10,Math.floor((G.s.friends[id]||0)/5));}
-function addFriend(id,v){const before=hearts(id);G.s.friends[id]=Math.min(50,(G.s.friends[id]||0)+v);const n=NPC_BY_ID[id];UI.toast('♥ +'+v+' '+n.name);if(hearts(id)>before){Sfx.heart();UI.toast('💗 ¡'+n.name+' ahora: '+hearts(id)+' corazones!');}}
+async function visitBuildingHomes(b){
+  const residents = Object.keys(NPC_HOMES||{}).filter(id=>NPC_HOMES[id].bld===b.id);
+  if(!residents.length) return UI.say('Llamas al timbre de '+b.name+'... Parece que hoy no hay nadie.');
+  if(residents.length===1){
+    const id=residents[0], n=NPC_BY_ID[id];
+    const c=await UI.ask(null,'🏠 '+b.name+' · ¿Llamar y visitar a '+n.name+'?',['Entrar a visitar a '+n.name,'Ahora no']);
+    if(c===0) enterNpcHome(id, b);
+    return;
+  }
+  const opts = residents.map(id=>'🚪 '+NPC_BY_ID[id].name+' ('+NPC_HOMES[id].addr.split('·')[1].trim()+')').concat(['Salir']);
+  const c = await UI.ask(null,'🏢 '+b.name+' · Portero / Directorio de Vecinos:',opts);
+  if(c>=0 && c<residents.length) enterNpcHome(residents[c], b);
+}
+function enterNpcHome(npcId, b){
+  const S=G.s, n=NPC_BY_ID[npcId], hm=NPC_HOMES[npcId];
+  if(!n||!hm)return;
+  window.CUR_HOME_NPC = npcId;
+  window.CUR_HOME_THEME = hm.theme;
+  window.CUR_HOME_LABEL = n.name;
+  MAPS.npc_home.name = '🏠 ' + hm.addr;
+  MAPS.npc_home.dark = (hm.theme === 'gamer');
+  const ex = b ? b.door.x : 8, ey = b ? b.door.y + 1 : 20;
+  WARPS['npc_home,6,9'] = {to:'town',x:ex,y:ey,dir:0,label:'SALIDA'};
+  WARPS['npc_home,7,9'] = {to:'town',x:ex,y:ey,dir:0,label:'SALIDA'};
+  if(typeof HD2D!=='undefined'&&HD2D.clearMapCache) HD2D.clearMapCache('npc_home');
+  Sfx.door(); G.mv=null;
+  UI.fade(()=>{S.map='npc_home';S.x=6;S.y=8;S.dir=1;snapCam();UI.toast('🏠 Bienvenido a '+hm.addr);});
+}
+function addFriend(id,v){const before=hearts(id);G.s.friends[id]=Math.min(50,(G.s.friends[id]||0)+v);const n=NPC_BY_ID[id];UI.toast('♥ +'+v+' '+n.name);if(hearts(id)>before){Sfx.heart();UI.toast('💗 ¡'+n.name+' ahora: '+hearts(id)+' corazones!');}if(typeof checkPhoneUnlocks==='function')checkPhoneUnlocks(G.s,id);}
 
 async function talkTo(o){
   const n=o.n,S=G.s;NPC_DIR[n.id]=[1,0,3,2][S.dir];
@@ -176,7 +205,7 @@ async function talkTo(o){
   if(n.id==='goro')return ramenShop();
   if(n.id==='taku'){const c=await UI.ask('taku','¡Bienvenido a Hoshi Books! ¿Buscas algún manga o novela?',['Comprar libros','Charlar','Salir']);if(c===0)return openShop('📚 Hoshi Books',['manga','novela'],1,'taku');if(c===2)return;}
   if(n.id==='hana'){const c=await UI.ask('hana','¡Bienvenid@ a Boutique Moda Hana! ✨ ¿Buscas un regalo especial?',['Ver regalos de moda','Charlar','Salir']);if(c===0)return openShop('👗 Boutique Moda Hana',['collar','perfume','ramo','flores','chocolate'],1,'hana');if(c===2)return;}
-  if(n.id==='ryo'){const c=await UI.ask('ryo','¡Bienvenido a Karaoke Star! 🎤 ¿Quieres cantar un tema en la Sala VIP? (¥200)',['🎤 Cantar un temazo (¥200)','Charlar','Salir']);if(c===0){if(S.money<200){Sfx.bad();return UI.say({who:'ryo',text:'Necesitas ¥200 para la Sala VIP, crack.'});}S.money-=200;Sfx.good();await UI.say(['¡Agarras el micro bajo los neones y clavas el estribillo! 🎵','(+2 Encanto, +10 energía de subidón)']);addStat('encanto',2);addEnergy(10);addMin(30);return;}if(c===2)return;}
+  if(n.id==='ryo'){const c=await UI.ask('ryo','¡Bienvenido a Karaoke Star! 🎤 ¿Quieres cantar en la Sala VIP? (¥200)',['🎤 Cantar mini-evento (¥200)','Charlar','Salir']);if(c===0){if(S.money<200){Sfx.bad();return UI.say({who:'ryo',text:'Necesitas ¥200 para la Sala VIP, crack.'});}S.money-=200;const g=await UI.ask('ryo','¡Elige tu estilo musical!',['🌸 Pop Sakura','🎸 Rock Anime','💕 Balada Romántica']);const q1=await UI.ask(null,'🎵 ¡Llega el estribillo! ¿Cómo lo cantas?',['¡A todo pulmón con energía!','Con sentimiento y mirando al público','Haciendo un falsete épico']);Sfx.good();const pts=q1===0?96:q1===1?99:92;await UI.say(['🎤 ¡Puntuación en pantalla: '+pts+'/100! ¡El público aplaude bajo los neones!',{who:'ryo',emo:'happy',text:'¡BRUTAL! ¡Tienes estrella de idol, {name}! Toma un premio de la casa.'}]);S.money+=350;addStat('encanto',3);addEnergy(10);addMin(35);UI.toast('🎤 '+pts+'/100 · +¥350 y +3 Encanto');return;}if(c===2)return;}
   if(n.id==='yumi'){const c=await UI.ask('yumi','¡Hola! Bienvenido a Café Brisa Marina ♪ ¿Qué te apetece?',['☕ Ver carta del café','💬 Hablar con Yumi','Salir']);if(c===0)return openShop('☕ Café Brisa Marina',['cafe','tarta','melonpan','te'],1,'yumi');if(c===2)return;}
   if(n.cat){await UI.say({who:n.id,text:pick((typeof NPC_RICH_LINES!=='undefined'&&NPC_RICH_LINES.mochi)||['Miau~'])});if(!S.daily['t_'+n.id]){S.daily['t_'+n.id]=1;addFriend(n.id,2);addStat('encanto',1);}return giftFlow(n);}
 
@@ -296,6 +325,8 @@ async function propAct(pr){
   if(pr.say==='bench'){if(S.daily.bench>=3){return UI.say('Ya has descansado bastante. ¡A moverse!');}S.daily.bench=(S.daily.bench||0)+1;await UI.say(['Te sientas en el banco y miras los pétalos caer...','(+15 energía, +30 min)']);addEnergy(15);addMin(30);return;}
   if(pr.say==='mailbox')return UI.say(pick(['El buzón de casa. Sólo hay publicidad de una academia: "¡Aprueba sin estudiar! (Mentira)".','Hay una postal de la tía Keiko desde Okinawa. Dice: "Hace calor". Gracias, tía.']));
   if(pr.say==='shrine')return shrine();
+  if(pr.say==='crepe'){const c=await UI.ask(null,'🍓 Puesto de Crepes de Plaza Central · ¿Un crepe recién hecho? (¥320)',['Comprar Crepe de fresa ¥320 (+45⚡)','Ahora no']);if(c===0){if(S.money<320){Sfx.bad();return UI.say('Necesitas ¥320.');}S.money-=320;S.inv.crepe=(S.inv.crepe||0)+1;Sfx.coin();UI.toast('🍓 +1 Crepe de fresa');}return;}
+  if(pr.say==='fountain_city'){const c=await UI.ask(null,'⛲ Fuente Moderna de Plaza Central · ¿Lanzar una moneda de ¥10 y pedir un deseo?',['Lanzar ¥10 ✨','Solo admirar el agua']);if(c===0){if(S.money<10)return UI.say('No tienes ¥10.');S.money-=10;Sfx.coin();await UI.say(['¡Plop! La moneda brilla bajo el agua cristalina...','Sientes una oleada de confianza y buena suerte. (+1 Encanto)']);if(!S.daily.cityFnt){S.daily.cityFnt=1;addStat('encanto',1);}}return;}
   if(pr.say==='bus'){
     const stops=[['🏠 Barrio Residencial',11,23],['🏫 Instituto Sakuragaoka',58,23],['🌸 Plaza Sakura',35,34],['🚆 Estación Sakuragaoka',60,35],['🏙 Distrito Urbano (Centro)',84,26],['🎤 Karaoke / Sur Urbano',84,49],['🌳 Gran Parque Sakura',25,42],['🏖 Playa Hoshikawa',48,68]];
     const c=await UI.ask(null,'🚌 Parada de autobús · ¿A qué distrito quieres viajar?',stops.map(s=>s[0]).concat(['Cancelar']));
@@ -327,9 +358,15 @@ async function tileAct(ch){
   case 'B':return sleep();
   case 'K':if(!needEnergy(15))return;await UI.say(['Abres los libros y estudias durante una hora...',pick(['Las ecuaciones empiezan a tener sentido. Más o menos.','Te quedas dormido 5 minutos sobre el libro. Lo cuenta igual.','¡Has entendido la fotosíntesis! Las plantas son unas cracks.'])]);addStat('estudio',3);addEnergy(-15);addMin(60);return;
   case 'P':await UI.say(pick([['Navegas por foros de anime durante una hora.','Discutes con un desconocido sobre cuál es el mejor opening. Ganas. Creo.'],['Ves vídeos de gatos durante una hora.','No has aprendido nada, pero eres feliz.'],['Juegas una partida online... ¡VICTORIA!','Te sientes poderoso.']]));addMin(60);if(Math.random()<0.4)addStat('encanto',1);return;
-  case 'Y':if(mp==='kitchen'){return UI.say(['📺 Noticias Sakuragaoka: '+eventInfo().txt,pick(['Y ahora, el tiempo: un 90% de probabilidad de que algo interesante pase hoy.','Última hora: un gato ha sido nombrado alcalde honorífico de un pueblo vecino.','Horóscopo: los nacidos en primavera tendrán un encuentro inesperado.'])]);}
+  case 'Y':
+    if(mp==='cinema'){const c=await UI.ask(null,'🎬 Cine Lumière · ¿Ver el estreno anime "Bajo el Cielo de Sakura"? (¥400)',['Ver película solo (¥400)','Invitar a una amiga especial (¥600)','Salir']);
+      if(c===0){if(S.money<400){Sfx.bad();return UI.say('Necesitas ¥400.');}S.money-=400;Sfx.good();await UI.say(['Las luces se apagan y la gran pantalla cobra vida...','Una historia preciosa sobre promesas de primavera. ¡Sales súper inspirado! (+2 Encanto)']);addStat('encanto',2);addEnergy(15);addMin(90);return;}
+      if(c===1){if(S.money<600){Sfx.bad();return UI.say('Necesitas ¥600 para dos entradas.');}const girls=NPCS.filter(x=>x.romance);const gi=await UI.ask(null,'¿A quién invitas al cine?',girls.map(x=>x.name).concat(['Cancelar']));if(gi<0||gi>=girls.length)return;const gn=girls[gi];S.money-=600;Sfx.heart();await UI.say(['Ves la película junto a '+gn.name+' compartiendo palomitas...', {who:gn.id,emo:'blush',text:'¡Qué final tan bonito, {name}! Gracias por invitarme al cine contigo 💕'}]);addFriend(gn.id,6);addStat('encanto',2);addMin(90);return;}
+      return;}
+    if(mp==='npc_home'&&window.CUR_HOME_NPC){const hm=NPC_HOMES[window.CUR_HOME_NPC];return UI.say('🏠 '+(hm?hm.hobby:'Un rincón acogedor de su habitación.'));}
+    if(mp==='kitchen'){return UI.say(['📺 Noticias Sakuragaoka: '+eventInfo().txt,pick(['Y ahora, el tiempo: un 90% de probabilidad de que algo interesante pase hoy.','Última hora: un gato ha sido nombrado alcalde honorífico de un pueblo vecino.','Horóscopo: los nacidos en primavera tendrán un encuentro inesperado.'])]);}
     await UI.say(['Enciendes la consola y juegas a "Super Pixel Fighter"...','¡K.O.! Una hora se ha esfumado.']);addMin(60);addEnergy(5);return;
-  case 'S':if(mp==='konbini')return openShop('🏪 Konbini 7-Sakura',['onigiri','melonpan','te','leche','chocolate','manga'],S.event==='oferta'?0.5:1);
+  case 'S':if(mp==='npc_home'&&window.CUR_HOME_NPC){const hm=NPC_HOMES[window.CUR_HOME_NPC];return UI.say('🏠 '+(hm?hm.hobby:'Estantería personal.'));}if(mp==='konbini')return openShop('🏪 Konbini 7-Sakura',['onigiri','melonpan','te','leche','chocolate','manga'],S.event==='oferta'?0.5:1);
     return UI.say(pick(['Tu colección de manga. Falta el tomo 37... (Lo tiene Kenta desde hace dos años.)','Libros de texto sin abrir. Siguen oliendo a nuevo. Mala señal.','Una figura de tu personaje favorito te juzga en silencio.']));
   case 'T':if(mp==='kitchen'){if(p==='manana'&&!S.daily.breakfast){S.daily.breakfast=1;await UI.say([{who:'mama',text:'¡Siéntate, que se enfría! Arroz, sopa de miso y tamagoyaki.'},{who:'player',text:'¡Itadakimasu!'}]);addEnergy(25);UI.toast('⚡ +25 energía');return;}
       if(p==='noche'&&!S.daily.dinner){S.daily.dinner=1;await UI.say([{who:'mama',text:'¡La cena está lista! Curry casero, tu favorito.'},{who:'hina',text:'¡Onii-chan, yo me pido las patatas!'}]);addEnergy(30);UI.toast('⚡ +30 energía');addMin(30);return;}
@@ -350,7 +387,11 @@ async function tileAct(ch){
   case 'C':if(mp==='cafeteria'){if(p!=='almuerzo'&&p!=='clubes')return UI.say('La cafetería sólo sirve comida a la hora del almuerzo (12:30).');return openShop('🍱 Cafetería',['yakisoba','onigiri','te'],1);}return UI.say('El mostrador.');
   case 'V':return vending();
   case 'A':return arcade();
-  case 'Z':return crane();
+  case 'Z':
+    if(mp==='mall_east'){const c=await UI.ask(null,'📸 Purikura (Fotomatón) de Galerías Shibuya · ¿Haceros fotos con filtros y pegatinas? (¥200)',['📸 Foto con una amiga especial (¥200)','📸 Foto en solitario (¥150)','Salir']);
+      if(c===0){if(S.money<200){Sfx.bad();return UI.say('Necesitas ¥200.');}const girls=NPCS.filter(x=>x.romance);const gi=await UI.ask(null,'¿Con quién entras al Purikura?',girls.map(x=>x.name).concat(['Cancelar']));if(gi<0||gi>=girls.length)return;const gn=girls[gi];S.money-=200;Sfx.heart();await UI.say(['¡FLASH! ✨ ¡3, 2, 1... sonrisa!',{who:gn.id,emo:'blush',text:'¡Mira qué monos salimos con orejitas de gato y corazones, {name}! Te la paso al móvil 💕'}]);addFriend(gn.id,5);if(typeof checkPhoneUnlocks==='function')checkPhoneUnlocks(S,gn.id,gn.id+'_1');return;}
+      if(c===1){if(S.money<150){Sfx.bad();return UI.say('Necesitas ¥150.');}S.money-=150;Sfx.good();await UI.say(['¡FLASH! ✨ Sales épico con filtros neón de Shibuya. (+2 Encanto)']);addStat('encanto',2);return;}
+      return;}return crane();
   case 'h':return hoops();
   case 'M':return UI.say(['Máquina de billetes: "Tren a la Gran Ciudad — ¥5000".','Una pegatina: "PRÓXIMAMENTE en la siguiente actualización". El desarrollador te guiña un ojo.']);
   case 'H':if(S.daily.bench>=3)return UI.say('Ya has descansado bastante.');S.daily.bench=(S.daily.bench||0)+1;await UI.say('Te sientas un rato. (+10 energía, +20 min)');addEnergy(10);addMin(20);return;
@@ -457,13 +498,42 @@ async function newDay(out){
 // ---------- Menú ----------
 function openMenu(){
   Sfx.select();
-  const s=UI.openScreen('<div class="panel menu"><div class="tabs"><button data-t="est">Estado</button><button data-t="ami">Amigos</button><button data-t="moc">Mochila</button><button data-t="map">Mapa</button><button data-t="opt">Opciones</button></div><div id="mBody"></div><button class="btn" id="mX">Cerrar</button></div>','dim');
+  const s=UI.openScreen('<div class="panel menu"><div class="tabs"><button data-t="est">Estado</button><button data-t="ami">Amigos</button><button data-t="pho">📱 Móvil</button><button data-t="moc">Mochila</button><button data-t="map">Mapa</button><button data-t="opt">Opciones</button></div><div id="mBody"></div><button class="btn" id="mX">Cerrar</button></div>','dim');
   const show=t=>{s.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));const B=$('mBody');const S=G.s;
     if(t==='est'){B.innerHTML='<div class="stat"><canvas id="mP" width="72" height="117"></canvas><div><h3>'+S.name+'</h3><p>2º curso · Clase 2-B</p><p>'+WEEK[weekday()]+', día '+S.day+' · '+clock()+'</p><p>¥ '+S.money+' · ⚡ '+Math.round(S.energy)+'/100</p></div></div>'+
       ['estudio','fisico','encanto'].map(k=>{const v=S.stats[k];return '<div class="bar"><span>'+{estudio:'📚 Estudio',fisico:'💪 Físico',encanto:'✨ Encanto'}[k]+'</span><i><b style="width:'+Math.min(100,v)+'%"></b></i><em>'+v+'</em></div>';}).join('')+'<p class="hint">Evento de hoy: '+eventInfo().txt+'</p>';
       const c=$('mP').getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(charSprite(S.look,0,4),0,0,24,39,0,0,72,117);}
-    if(t==='ami'){S.partners=S.partners||{};S.favorsDone=S.favorsDone||{};B.innerHTML=NPCS.filter(n=>n.friend).map(n=>{const h=hearts(n.id),tier=(typeof relTier==='function')?relTier(n,h,!!S.partners[n.id]):'';const fv=(typeof NPC_FAVORS!=='undefined')&&NPC_FAVORS.find(f=>f.npc===n.id&&!S.favorsDone[f.id]);return '<div class="frow"><canvas data-n="'+n.id+'" width="32" height="32"></canvas><div><b>'+n.name+(n.romance?' <small style="color:#ff85b3">['+tier+']</small>':'')+'</b><small>'+n.role+(fv?' · 📌 Busca '+ITEMS[fv.item].n:'')+'</small><span class="hearts">'+'♥'.repeat(h)+'<s>'+'♥'.repeat(10-h)+'</s></span></div></div>';}).join('');
+    if(t==='ami'){S.partners=S.partners||{};S.favorsDone=S.favorsDone||{};B.innerHTML=NPCS.filter(n=>n.friend).map(n=>{const h=hearts(n.id),tier=(typeof relTier==='function')?relTier(n,h,!!S.partners[n.id]):'';const fv=(typeof NPC_FAVORS!=='undefined')&&NPC_FAVORS.find(f=>f.npc===n.id&&!S.favorsDone[f.id]);const hm=(typeof NPC_HOMES!=='undefined'&&NPC_HOMES[n.id])?(' · 🏠 '+NPC_HOMES[n.id].addr):'';return '<div class="frow"><canvas data-n="'+n.id+'" width="32" height="32"></canvas><div><b>'+n.name+(n.romance?' <small style="color:#ff85b3">['+tier+']</small>':'')+'</b><small>'+n.role+hm+(fv?' · 📌 Busca '+ITEMS[fv.item].n:'')+'</small><span class="hearts">'+'♥'.repeat(h)+'<s>'+'♥'.repeat(10-h)+'</s></span></div></div>';}).join('');
       B.querySelectorAll('canvas[data-n]').forEach(c=>{const n=NPC_BY_ID[c.dataset.n];drawPortrait(c,n.look,n.cat);});}
+    if(t==='pho'){
+      S.photos=S.photos||{}; S.phoneMsgs=S.phoneMsgs||[]; S.unreadPhone=0;
+      const unlocked=Object.keys(S.photos).length, total=(typeof GALLERY_PHOTOS!=='undefined')?GALLERY_PHOTOS.length:21;
+      B.innerHTML='<div class="ph-tabs"><button id="phM" class="on">💬 Mensajes ('+S.phoneMsgs.length+')</button><button id="phG">🖼 Galería ('+unlocked+'/'+total+')</button></div><div id="phBox"></div>';
+      const drawMsgs=()=>{
+        $('phM').classList.add('on'); $('phG').classList.remove('on');
+        const box=$('phBox');
+        if(!S.phoneMsgs.length){box.innerHTML='<p class="hint">📱 Aún no tienes mensajes. ¡Sube corazones (3 ♥+), ten citas o hazte fotos en el Purikura para recibir mensajes y fotos!</p>';return;}
+        box.innerHTML=S.phoneMsgs.map((m,idx)=>{
+          const nn=NPC_BY_ID[m.npc]||{name:m.npc};
+          return '<div class="ph-msg"><canvas data-pn="'+m.npc+'" width="36" height="36"></canvas><div style="flex:1"><b>'+nn.name+' · Día '+m.day+'</b><p>'+m.text+'</p>'+(m.photoId?'<button class="btn sm" data-vp="'+m.photoId+'">📸 Ver foto</button> ':'')+(m.replied?'<small style="color:#88e4a8">✓ Respondido</small>':'<button class="btn sm alt" data-rp="'+idx+'">❤️ Responder</button>')+'</div></div>';
+        }).join('');
+        box.querySelectorAll('canvas[data-pn]').forEach(c=>{const nn=NPC_BY_ID[c.dataset.pn];if(nn)drawPortrait(c,nn.look,nn.cat);});
+        box.querySelectorAll('button[data-vp]').forEach(b=>b.onclick=()=>{const ph=GALLERY_PHOTOS.find(x=>x.id===b.dataset.vp);if(ph)openPhotoViewer(ph);});
+        box.querySelectorAll('button[data-rp]').forEach(b=>b.onclick=()=>{const m=S.phoneMsgs[+b.dataset.rp];if(m){m.replied=true;addFriend(m.npc,1);UI.toast('💌 Respuesta enviada a '+(NPC_BY_ID[m.npc]?NPC_BY_ID[m.npc].name:m.npc));drawMsgs();}});
+      };
+      const drawGal=()=>{
+        $('phG').classList.add('on'); $('phM').classList.remove('on');
+        const box=$('phBox');
+        box.innerHTML='<div class="gal-grid">'+GALLERY_PHOTOS.map(ph=>{
+          if(S.photos[ph.id]) return '<div class="gal-card" data-gp="'+ph.id+'"><canvas data-cg="'+ph.id+'" width="192" height="120"></canvas><small>'+ph.title+'</small></div>';
+          return '<div class="gal-lock"><b>🔒</b>'+ph.req+'</div>';
+        }).join('')+'</div>';
+        box.querySelectorAll('canvas[data-cg]').forEach(c=>{const ph=GALLERY_PHOTOS.find(x=>x.id===c.dataset.cg);if(ph)renderCGPhoto(c,ph);});
+        box.querySelectorAll('.gal-card').forEach(el=>el.onclick=()=>{const ph=GALLERY_PHOTOS.find(x=>x.id===el.dataset.gp);if(ph)openPhotoViewer(ph);});
+      };
+      $('phM').onclick=drawMsgs; $('phG').onclick=drawGal;
+      drawMsgs();
+    }
     if(t==='moc'){const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);B.innerHTML=ks.length?'':'<p class="hint">La mochila está vacía. ¡Pásate por la konbini!</p>';
       ks.forEach(k=>{const it=ITEMS[k];const r=document.createElement('div');r.className='srow';r.innerHTML='<div><b>'+it.n+' x'+S.inv[k]+'</b><small>'+it.d+'</small></div>'+(k==='peluche'?'':'<button class="btn sm">'+((k==='manga'||k==='novela')?'Leer':'Comer')+'</button>');
         const b=r.querySelector('button');if(b)b.onclick=()=>{S.inv[k]--;if(k==='manga'){addStat('encanto',1);UI.toast('📖 "¡No subestimes el poder de la amistad!"');}else if(k==='novela'){addStat('estudio',2);UI.toast('📚 Una gran lectura. +2 Estudio');}else{addEnergy(it.e);UI.toast('⚡ +'+it.e+' energía');}show('moc');};B.appendChild(r);});}

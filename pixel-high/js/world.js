@@ -207,6 +207,45 @@ interior('boutique','Boutique Moda Hana',[
 "#..............#",
 "#######DD#######"],'tile','#f4e8f0');
 
+// NUEVO interior urbano 3: Cine Lumière
+interior('cinema','Cine Lumière · Sala 1',[
+"################",
+"#p..YYYYYYYY..p#",
+"#..............#",
+"#..HHHHHHHHHH..#",
+"#..............#",
+"#..HHHHHHHHHH..#",
+"#..............#",
+"#f.CCC......V.p#",
+"#..............#",
+"#######DD#######"],'carpet','#241c34',true);
+
+// NUEVO interior urbano 4: Galerías Shibuya (Purikura + Gacha + Tiendas)
+interior('mall_east','Galerías Shibuya · Purikura',[
+"###w###w###w####",
+"#ZZ..MM..II.CCC#",
+"#..............#",
+"#..............#",
+"#..II..cc..II..#",
+"#......cc......#",
+"#..HH......HH..#",
+"#p............p#",
+"#..............#",
+"#######DD#######"],'tile','#f2e8f6');
+
+// Interior dinámico visitable para las casas y apartamentos de TODOS los 26 NPCs
+interior('npc_home','Habitación de vecino',[
+"###w####w#####",
+"#WS.KP..S..JB#",
+"#...........B#",
+"#............#",
+"#...cccccc...#",
+"#..pccJYcc...#",
+"#...cccccc...#",
+"#p..G.......p#",
+"#............#",
+"######DD######"],'wood','#ece2d2');
+
 // ---------- Ciudad muy ampliada: Sakuragaoka + Distrito Urbano (112 x 84) ----------
 (function buildTown(){
   const W=112,H=84,g=new Array(W*H).fill('grass');
@@ -300,17 +339,20 @@ interior('boutique','Boutique Moda Hana',[
   const buildings=[
     // Distrito Residencial (NW)
     {id:'home',type:'house',x:4,y:14,w:8,h:6,name:'Tu casa',roof:'#8c4a4a',wall:'#dfd2bc'},
-    {id:'n1',type:'house',x:15,y:15,w:7,h:5,name:'Casa de los Sato',roof:'#4a5e7a',wall:'#d4c9b6'},
-    {id:'n2',type:'house',x:4,y:4,w:7,h:5,name:'Casa de los Mori',roof:'#4f6a4a',wall:'#d8ccb8'},
+    {id:'n1',type:'house',x:15,y:15,w:7,h:5,name:'Casa de Aiko',roof:'#c85a7a',wall:'#eee2d4'},
+    {id:'n2',type:'house',x:4,y:4,w:7,h:5,name:'Casa de Kenta',roof:'#4a6a8a',wall:'#e4dac8'},
     {id:'n3',type:'house',x:15,y:4,w:7,h:5,name:'Casa de la abuela Fumi',roof:'#6a4a6e',wall:'#dcd0be'},
     {id:'n4',type:'apt',x:24,y:14,w:7,h:6,name:'Apartamentos Sakura',roof:'#586478',wall:'#d6cfc2'},
+    {id:'n6',type:'house',x:24,y:4,w:7,h:5,name:'Casa de Yui-senpai',roof:'#3a4a70',wall:'#eae4da'},
+    {id:'n7',type:'house',x:32,y:15,w:5,h:5,name:'Casa de Mika',roof:'#d89440',wall:'#f2e8d8'},
+    {id:'n8',type:'house',x:32,y:4,w:5,h:5,name:'Casa de Sora',roof:'#d4543c',wall:'#ece2d2'},
     // Santuario
     {id:'shrine',type:'shrine',x:42,y:3,w:6,h:5,name:'Santuario Inari',nodoor:true},
     // Instituto (edificio grande de 3 plantas)
     {id:'school',type:'school',x:52,y:3,w:18,h:9,name:'Instituto Sakuragaoka'},
     // Zona Urbana Norte (NE)
     {id:'t_north1',type:'tower',x:79,y:4,w:9,h:7,name:'Torre Mirai',roof:'#3a4e6c',wall:'#dce4ec',nodoor:true},
-    {id:'t_north2',type:'apt',x:91,y:5,w:8,h:6,name:'Residencial Hoshi',roof:'#546278',wall:'#e4ddd2',nodoor:true},
+    {id:'t_north2',type:'apt',x:91,y:5,w:8,h:6,name:'Residencial Hoshi',roof:'#546278',wall:'#e4ddd2'},
     {id:'t_north3',type:'tower',x:101,y:4,w:8,h:7,name:'Oficinas Sakuragaoka',roof:'#425870',wall:'#d6dfe8',nodoor:true},
     // Avenida Comercial (Shotengai)
     {id:'konbini',type:'konbini',x:3,y:29,w:8,h:5,name:'Konbini 7-Sakura'},
@@ -320,15 +362,15 @@ interior('boutique','Boutique Moda Hana',[
     {id:'station',type:'station',x:55,y:29,w:13,h:6,name:'Estación Sakuragaoka'},
     // NUEVO DISTRITO URBANO / CENTRO CIUDAD (Este)
     {id:'boutique',type:'mall',x:78,y:29,w:10,h:6,name:'Boutique Moda Hana'},
-    {id:'cinema',type:'cinema',x:100,y:29,w:10,h:6,name:'Cine Lumière',nodoor:true},
+    {id:'cinema',type:'cinema',x:100,y:29,w:10,h:6,name:'Cine Lumière'},
     {id:'tower_c1',type:'tower',x:78,y:40,w:8,h:6,name:'Torre Sakura Center',roof:'#384864',wall:'#dde6f0',nodoor:true},
     {id:'tower_c2',type:'tower',x:101,y:40,w:9,h:6,name:'Hotel Skyline',roof:'#46526c',wall:'#e2e6ee',nodoor:true},
     {id:'karaoke',type:'karaoke',x:78,y:52,w:10,h:6,name:'Karaoke Star'},
-    {id:'mall_east',type:'mall',x:100,y:52,w:10,h:6,name:'Galerías Shibuya',nodoor:true},
-    {id:'tower_s1',type:'apt',x:88,y:62,w:7,h:5,name:'Apartamentos Bahía',roof:'#48647c',wall:'#e6e0d6',nodoor:true},
+    {id:'mall_east',type:'mall',x:100,y:52,w:10,h:6,name:'Galerías Shibuya'},
+    {id:'tower_s1',type:'apt',x:88,y:62,w:7,h:5,name:'Apartamentos Bahía',roof:'#48647c',wall:'#e6e0d6'},
     // Paseo Marítimo (Sur-Centro)
     {id:'cafe',type:'cafe',x:48,y:47,w:8,h:5,name:'Café Brisa Marina'},
-    {id:'n5',type:'apt',x:59,y:47,w:8,h:5,name:'Edificio Miramar',roof:'#46647c',wall:'#e4dfd4',nodoor:true}
+    {id:'n5',type:'apt',x:59,y:47,w:8,h:5,name:'Edificio Miramar',roof:'#46647c',wall:'#e4dfd4'}
   ];
   buildings.forEach(b=>b.door={x:b.x+Math.floor(b.w/2),y:b.y+b.h-1});
 
@@ -347,7 +389,7 @@ interior('boutique','Boutique Moda Hana',[
 
   // Árboles verdes
   [
-    [1,1],[1,6],[1,10],[24,2],[33,3],[33,8],[34,14],
+    [1,1],[1,6],[1,10],[23,2],
     [49,2],[49,7],[49,11],[71,2],[72,7],[72,15],[72,20],
     [2,41],[15,41],[28,41],[35,41],[2,50],[3,67],[20,67],[32,67],
     [42,45],[69,46],[69,56],[71,62],[78,66],[108,66],[109,18]
@@ -364,7 +406,9 @@ interior('boutique','Boutique Moda Hana',[
 
   // Fuentes (Plaza Sakura + Plaza Central de la Ciudad!)
   add('fountain',35,31,{say:'La fuente de Plaza Sakura. El agua brilla bajo los cerezos. Alguien ha tirado monedas de ¥5.'});
-  add('fountain',90,41,{say:'La gran fuente moderna de la Plaza Central. Por la noche sus chorros brillan con luces de colores.'});
+  add('fountain',90,41,{say:'fountain_city'});
+  add('vending',87,43,{say:'crepe'});
+  add('mirror',93,37,{say:'📍 Distrito Urbano: ◀ Boutique Moda Hana · ▶ Cine Lumière · ▼ Karaoke Star y Galerías Shibuya'});
 
   // Farolas a lo largo de avenidas, ciudad, parque y paseo marítimo
   [
@@ -418,7 +462,7 @@ interior('boutique','Boutique Moda Hana',[
   // Colisiones
   const solid=new Uint8Array(W*H);
   g.forEach((t,i)=>{if(t==='water'||t==='rail')solid[i]=1;});
-  const enterable=['home','school','konbini','ramen','bookstore','arcade','station','cafe','karaoke','boutique'];
+  const enterable=['home','school','konbini','ramen','bookstore','arcade','station','cafe','karaoke','boutique','cinema','mall_east'];
   buildings.forEach(b=>{
     for(let j=b.y;j<b.y+b.h;j++)for(let i=b.x;i<b.x+b.w;i++)solid[j*W+i]=1;
     if(!b.nodoor&&enterable.includes(b.id))solid[b.door.y*W+b.door.x]=0;
@@ -502,6 +546,14 @@ warp('karaoke',7,9,'town',83,58,0,null,'SALIDA'); warp('karaoke',8,9,'town',83,5
 warp('town',83,34,'boutique',7,8,1);
 warp('boutique',7,9,'town',83,35,0,null,'SALIDA'); warp('boutique',8,9,'town',83,35,0,null,'SALIDA');
 
+warp('town',105,34,'cinema',7,8,1);
+warp('cinema',7,9,'town',105,35,0,null,'SALIDA'); warp('cinema',8,9,'town',105,35,0,null,'SALIDA');
+
+warp('town',105,57,'mall_east',7,8,1);
+warp('mall_east',7,9,'town',105,58,0,null,'SALIDA'); warp('mall_east',8,9,'town',105,58,0,null,'SALIDA');
+
+warp('npc_home',6,9,'town',8,20,0,null,'SALIDA'); warp('npc_home',7,9,'town',8,20,0,null,'SALIDA');
+
 // ---------- 26 NPCs Anime (7 personajes femeninos con romance, citas y diálogos ramificados) ----------
 const NPCS=[
  // --- Familia y mejores amigos ---
@@ -557,7 +609,8 @@ const ITEMS={
  peluche:{n:'🧸 Peluche sakura',d:'Premio de la máquina de gancho. Regalo ideal.',p:500,e:0},
  collar:{n:'📿 Collar estrella',d:'Joya delicada de Moda Hana. ¡Enamora al instante!',p:850,e:0},
  perfume:{n:'🌸 Perfume sakura',d:'Aroma floral de Boutique Hana. Regalo muy especial.',p:780,e:0},
- ramo:{n:'🌹 Ramo romántico',d:'Rosas y flores de cerezo para alguien especial.',p:650,e:0}
+ ramo:{n:'🌹 Ramo romántico',d:'Rosas y flores de cerezo para alguien especial.',p:650,e:0},
+ crepe:{n:'🍓 Crepe de fresa y nata',d:'Recién hecho en Plaza Central (+45 energía)',p:320,e:45}
 };
 
 const QUIZ=[

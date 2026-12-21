@@ -11,7 +11,7 @@ const HD2D = (() => {
   let npcPool = {}, coinMeshes = [], promptSprite = null;
   let trainGroup = null, arcadeSignMat = null, lighthouseBeacon = null;
   let waterMats = [], emissiveWinMats = [], sunbeamMats = [];
-  let pointLightPool = [], sceneLightDefs = [], sceneOccluders = [], camOcc = 0;
+  let pointLightPool = [], sceneLightDefs = [], sceneOccluders = [], camArm = 1.0;
   let skyDome = null, skyMat = null;
   let foliageRefs = [];
   let partGroup = null, partData = [], partGeoPetal, partGeoRain, partGeoDust, partGeoFly, partGeoSteam;
@@ -1201,6 +1201,20 @@ const HD2D = (() => {
         cafe:      { up: '#eae0cf', up2: '#e0d5c2', wain: '#5c7c8e', wain2: '#4c6a7c', trim: '#d8cbb4', base: '#344854', crown: '#4a3a2e' },
         karaoke:   { up: '#36265a', up2: '#2e204e', wain: '#261a42', wain2: '#201438', trim: '#ff64c0', base: '#1a1230', crown: '#58d8ff' },
         boutique:  { up: '#faf0f4', up2: '#f2e4ec', wain: '#d8a8be', wain2: '#ca98b0', trim: '#f8e4ec', base: '#9a6880', crown: '#e4c8d6' },
+        cinema:    { up: '#361c2c', up2: '#2c1624', wain: '#22101c', wain2: '#1a0c16', trim: '#d8a454', base: '#140a10', crown: '#c89240' },
+        mall_east: { up: '#f6eefc', up2: '#ece2f6', wain: '#b894d4', wain2: '#a882c6', trim: '#f4e8fc', base: '#785894', crown: '#d8bce8' },
+        npc_home:  (function(){
+          const th = window.CUR_HOME_THEME || 'cute';
+          return {
+            cute:   { up: '#fceef2', up2: '#f6e2e8', wain: '#d89ab0', wain2: '#ca88a0', trim: '#fff4f8', base: '#8c586c', crown: '#e8b8c8' },
+            study:  { up: '#eef2f8', up2: '#e2e8f2', wain: '#6c82a4', wain2: '#5c7294', trim: '#f0f4fa', base: '#3e506c', crown: '#9cb0cc' },
+            idol:   { up: '#fff4e6', up2: '#f8e8d4', wain: '#d89858', wain2: '#c88848', trim: '#fff8ee', base: '#8a582c', crown: '#f0c080' },
+            gamer:  { up: '#30284e', up2: '#282044', wain: '#221c3c', wain2: '#1c1632', trim: '#70d8ff', base: '#141028', crown: '#ff70c8' },
+            sporty: { up: '#f6f2e8', up2: '#ece6d8', wain: '#c8644c', wain2: '#b8543c', trim: '#faf6ee', base: '#7c3828', crown: '#e08870' },
+            tatami: { up: '#f2ece0', up2: '#e8e0d0', wain: '#988868', wain2: '#887858', trim: '#d8ccb4', base: '#5c4e38', crown: '#b4a484' },
+            family: { up: '#f8f0e4', up2: '#f0e6d6', wain: '#a88260', wain2: '#987250', trim: '#f4e8d8', base: '#684c34', crown: '#c8a684' }
+          }[th] || { up: '#f8f0e4', up2: '#f0e6d6', wain: '#a88260', wain2: '#987250', trim: '#f4e8d8', base: '#684c34', crown: '#c8a684' };
+        })(),
         classroom: { up: '#e2dccb', up2: '#d9d2bf', wain: '#a6825c', wain2: '#926f4c', trim: '#be9a72', base: '#543c26', crown: '#4e3c2e' },
         hallway:   { up: '#e0dac8', up2: '#d7d0bc', wain: '#a27e58', wain2: '#8e6b48', trim: '#ba966e', base: '#543c26', crown: '#4e3c2e' },
         entrance:  { up: '#dfe2dc', up2: '#d4d8d0', wain: '#8c6a4a', wain2: '#78583c', trim: '#a6825e', base: '#463424', crown: '#4a4e4a' },
@@ -1345,6 +1359,8 @@ const HD2D = (() => {
       cafe:     { bg: '#d8ccb8', b1: '#4e7284', b2: '#e6dcc8', pat: '#688ea0', fr: '#e6dec8' },
       karaoke:  { bg: '#322254', b1: '#d858b0', b2: '#4a3478', pat: '#58c8f0', fr: '#b870d8' },
       boutique: { bg: '#f4e4ec', b1: '#c8789c', b2: '#faeef4', pat: '#e09cb8', fr: '#f4dce8' },
+      mall_east:{ bg: '#eee4f8', b1: '#9868c8', b2: '#f6f0fc', pat: '#be94e0', fr: '#e4d4f4' },
+      npc_home: { bg: '#f2e4d8', b1: '#b87064', b2: '#faf2ea', pat: '#d89888', fr: '#e8d8c8' },
       default:  { bg: '#c8b498', b1: '#7c4850', b2: '#dcd0b8', pat: '#9a6064', fr: '#e0d6c2' },
     };
     const rp = rugPals[id] || rugPals.default;
@@ -2331,6 +2347,20 @@ const HD2D = (() => {
       lights.push({ x: W / 2, y: 3.0, z: H / 2, col: 0xffe8f0, dist: 16, int: 0.65, nightOnly: false });
       const bSign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.75), new THREE.MeshBasicMaterial({ map: doorPlaqueTex('✿ MODA HANA ✿', false) }));
       bSign.position.set(W / 2, 2.55, 0.56); grp.add(bSign);
+    } else if (id === 'cinema') {
+      lights.push({ x: W / 2, y: 2.8, z: 3.0, col: 0xffd088, dist: 16, int: 1.05, nightOnly: false });
+      lights.push({ x: W / 2, y: 2.8, z: 7.5, col: 0xff9878, dist: 14, int: 0.85, nightOnly: false });
+      const cSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.88), new THREE.MeshBasicMaterial({ map: doorPlaqueTex('★ CINE LUMIÈRE ★', true) }));
+      cSign.position.set(W / 2, 2.65, 0.56); grp.add(cSign);
+    } else if (id === 'mall_east') {
+      lights.push({ x: W / 2, y: 3.0, z: H / 2, col: 0xf4e8ff, dist: 16, int: 0.70, nightOnly: false });
+      const mSign = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.78), new THREE.MeshBasicMaterial({ map: doorPlaqueTex('📸 PURIKURA · SHIBUYA', false) }));
+      mSign.position.set(W / 2, 2.55, 0.56); grp.add(mSign);
+    } else if (id === 'npc_home') {
+      const hTitle = (window.CUR_HOME_LABEL || 'HOGAR').toUpperCase().slice(0, 18);
+      lights.push({ x: W / 2, y: 2.9, z: H / 2, col: 0xffe4be, dist: 16, int: 0.65, nightOnly: false });
+      const hSign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.72), new THREE.MeshBasicMaterial({ map: doorPlaqueTex('🏠 ' + hTitle, window.CUR_HOME_THEME === 'gamer') }));
+      hSign.position.set(W / 2, 2.55, 0.56); grp.add(hSign);
     }
 
     buildInteriorDoors(m, grp);
@@ -2689,18 +2719,20 @@ const HD2D = (() => {
     } else {
       const cozy = !m.outdoor;
       const pScale = isPortrait ? 1.25 : 1.0;
-      let anyOcc = false;
+      // TRUE SPRING-ARM ZOOM-IN CAMERA BEHIND BUILDINGS (NO going upward!)
+      const defOffY = (cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : 10.6) * pScale;
+      const defOffZ = (cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : 13.8) * pScale;
+      let minT = 1.0, hitWallZ = 1e9;
       if (m.id === 'town' && sceneOccluders.length) {
-        const cx0 = camPos.x, cy0 = camPos.y, cz0 = camPos.z;
-        const tx0 = px, ty0 = 1.0, tz0 = pz;
-        const dx = tx0 - cx0, dy = ty0 - cy0, dz = tz0 - cz0;
+        const ox = px, oy = 1.25, oz = pz;
+        const dx = 0, dy = defOffY - oy, dz = defOffZ;
         for (let oi = 0; oi < sceneOccluders.length; oi++) {
           const o = sceneOccluders[oi];
-          let tmin = 0.02, tmax = 0.96;
+          let tmin = 0.02, tmax = 1.0;
           const slabs = [
-            [cx0, dx, o.minX - 0.35, o.maxX + 0.35],
-            [cy0, dy, 0.0, o.maxY + 0.2],
-            [cz0, dz, o.minZ - 0.35, o.maxZ + 0.35]
+            [ox, dx, o.minX - 0.55, o.maxX + 0.55],
+            [oy, dy, 0.0, o.maxY + 0.35],
+            [oz, dz, o.minZ - 0.35, o.maxZ + 0.35]
           ];
           let hit = true;
           for (let si = 0; si < 3; si++) {
@@ -2714,33 +2746,36 @@ const HD2D = (() => {
               if (tmin > tmax) { hit = false; break; }
             }
           }
-          if (!hit && pz < o.minZ && pz > o.minZ - 5.5 && px > o.minX - 0.6 && px < o.maxX + 0.6 && o.maxY >= 5.5) hit = true;
-          if (hit) anyOcc = true;
-          const targetOp = hit ? 0.09 : 1.0;
+          if (hit && tmin < minT) { minT = tmin; hitWallZ = Math.min(hitWallZ, o.minZ); }
+          // Last-resort gentle fade ONLY when player is pressed into a 1-tile gap (<1.4u from wall)
+          const hitDistZ = tmin * defOffZ;
+          const targetOp = (hit && hitDistZ < 1.4) ? 0.14 : 1.0;
           if (Math.abs(o.curOp - targetOp) > 0.005) {
-            o.curOp += (targetOp - o.curOp) * Math.min(1, dt * 14.0); if (Math.abs(o.curOp - targetOp) < 0.02) o.curOp = targetOp;
+            o.curOp += (targetOp - o.curOp) * Math.min(1, dt * 12.0);
+            if (Math.abs(o.curOp - targetOp) < 0.02) o.curOp = targetOp;
             const faded = o.curOp < 0.98;
             for (let mi = 0; mi < o.mats.length; mi++) {
               const mm = o.mats[mi];
+              mm.visible = o.curOp > 0.12;
               mm.transparent = faded || mm.userData._baseTrans;
               mm.opacity = mm.userData._baseOp * o.curOp;
               mm.depthWrite = !faded;
-              mm.visible = o.curOp > 0.11;
             }
           }
         }
       }
-      camOcc += ((anyOcc ? 1 : 0) - camOcc) * Math.min(1, dt * 5.0);
-      const baseOffY = cozy ? 6.4 : m.id === 'rooftop' ? 9.2 : (10.6 + camOcc * 7.5);
-      const baseOffZ = cozy ? 8.2 : m.id === 'rooftop' ? 12.0 : (13.8 - camOcc * 5.0);
+      // Spring-arm pulls IN quickly behind buildings (no upward lift!) and eases back OUT smoothly in open space
+      const hitZ = minT * defOffZ;
+      const safeArm = minT < 1.0 ? Math.max(0.14, (hitZ - 0.95) / defOffZ) : 1.0;
+      const armRate = safeArm < camArm ? 16.0 : 5.5;
+      camArm += (safeArm - camArm) * Math.min(1, dt * armRate);
       if (playerMesh) {
-        const occ = camOcc > 0.15;
-        playerMesh.renderOrder = occ ? 20 : 0;
+        playerMesh.renderOrder = 0;
         const pms = Array.isArray(playerMesh.material) ? playerMesh.material : [playerMesh.material];
-        pms.forEach(pm => { if (pm && pm.depthTest !== !occ) { pm.depthTest = !occ; pm.transparent = occ || !!pm.userData._wasTrans; pm.needsUpdate = true; } });
+        pms.forEach(pm => { if (pm && !pm.depthTest) { pm.depthTest = true; pm.needsUpdate = true; } });
       }
-      const offY = baseOffY * pScale;
-      const offZ = baseOffZ * pScale;
+      const offY = cozy ? defOffY : Math.max(2.35, defOffY * camArm);
+      const offZ = cozy ? defOffZ : Math.max(1.85, defOffZ * camArm);
       const ddx = [0, 0, -1, 1][S.dir] * (G.mv ? 0.65 : 0.2);
       const ddz = [1, -1, 0, 0][S.dir] * (G.mv ? 0.65 : 0.2);
       const kLead = Math.min(1, dt * 3.5);
@@ -2754,9 +2789,15 @@ const HD2D = (() => {
         tx = m.w <= 15 ? m.w / 2 + (tx - m.w / 2) * 0.35 : Math.max(5, Math.min(m.w - 5, tx));
         tz = m.h <= 10 ? m.h / 2 + (tz - m.h / 2) * 0.45 : Math.max(3.5, Math.min(m.h - 2.5, tz));
       }
-      const kCam = Math.min(1, dt * 6.5);
-      camLook.x += (tx - camLook.x) * kCam; camLook.y += (0.9 - camLook.y) * kCam; camLook.z += (tz - camLook.z) * kCam;
-      camPos.x += (camLook.x - camPos.x) * kCam; camPos.y += (offY - camPos.y) * kCam; camPos.z += (camLook.z + offZ - camPos.z) * kCam;
+      const bigJump = Math.hypot(tx - camLook.x, tz - camLook.z) > 8.0;
+      const kCam = bigJump ? 1.0 : Math.min(1, dt * (safeArm < 0.99 ? 12.0 : 6.5));
+      camLook.x += (tx - camLook.x) * kCam; camLook.y += (0.95 - camLook.y) * kCam; camLook.z += (tz - camLook.z) * kCam;
+      let targetCamZ = camLook.z + offZ;
+      if (hitWallZ < 1e8) targetCamZ = Math.min(targetCamZ, hitWallZ - 0.65);
+      camPos.x += (camLook.x - camPos.x) * kCam;
+      camPos.y += (offY - camPos.y) * kCam;
+      camPos.z += (targetCamZ - camPos.z) * kCam;
+      if (hitWallZ < 1e8 && camPos.z > hitWallZ - 0.55) camPos.z = hitWallZ - 0.55;
     }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
@@ -2790,5 +2831,6 @@ const HD2D = (() => {
     return quality;
   }
 
-  return { init, render, snapCam, setQuality, getQuality: () => quality, isActive: () => active };
+  function clearMapCache(id) { if (mapCache[id]) { delete mapCache[id]; if (curMapId === id) curMapId = null; } }
+  return { init, render, snapCam, clearMapCache, setQuality, getQuality: () => quality, isActive: () => active };
 })();

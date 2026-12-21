@@ -197,3 +197,18 @@ input,select{background:#120e18!important;color:var(--cr)!important;border:2px s
  .panel{max-height:92vh;overflow:auto}
  body.mg #screen{bottom:0}
 }
+
+.ph-tabs{display:flex;gap:6px;margin-bottom:8px}
+.ph-tabs button{flex:1;padding:6px 8px;border:2px solid #2a2238;background:#2a223c;color:#f5ece0;font-family:inherit;cursor:pointer}
+.ph-tabs button.on{background:#e86a92;color:#fff}
+.ph-msg{background:#261e36;border:2px solid #4c3c68;padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:flex-start}
+.ph-msg canvas{flex:none;image-rendering:pixelated;border:2px solid #fff}
+.ph-msg b{color:#ff9ec0;display:block;font-size:13px}
+.ph-msg p{margin:3px 0 6px;font-size:12px;color:#f4ece4}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:46vh;overflow:auto;padding:2px}
+.gal-card{background:#261e36;border:2px solid #5c487c;padding:4px;text-align:center;cursor:pointer}
+.gal-card:hover{border-color:#ff88b8}
+.gal-card canvas{width:100%;height:auto;image-rendering:pixelated;display:block;border:1px solid #fff}
+.gal-card small{display:block;font-size:11px;color:#ffd8e8;margin-top:4px}
+.gal-lock{background:#1b1528;border:2px dashed #4a3a64;padding:12px 6px;text-align:center;color:#9a8cb0;font-size:11px}
+.gal-lock b{display:block;font-size:18px;margin-bottom:4px;color:#ff88b8}
