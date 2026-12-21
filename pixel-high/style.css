@@ -178,3 +178,6 @@ input,select{background:#120e18!important;color:var(--cr)!important;border:2px s
 .frow small{color:var(--mute)}
 .hearts{color:var(--rose)}.hearts s{color:#4a3c5c}
 .mapwrap{border:0;border-radius:0;box-shadow:0 0 0 2px var(--ol),0 0 0 4px #8a7aa0}
+
+#btnRun{position:absolute;left:4px;top:-4px;width:44px;height:44px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#f4d878,#c89638 65%,#8a621c);color:#1b1622;font-size:18px;box-shadow:0 0 0 2px var(--ol),0 0 0 4px var(--cr),0 0 0 6px var(--ol);touch-action:none}
+#btnRun.on{background:radial-gradient(circle at 35% 30%,#98f0a8,#48b868 65%,#2c7a42);color:#fff}

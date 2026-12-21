@@ -161,7 +161,7 @@ function miniCatch(){
 
 // ---------- Mapa de la ciudad ----------
 const TCOL={grass:'#79c35a',flower:'#86c860',path:'#dccba6',road:'#5c5e6a',roadH:'#5c5e6a',roadV:'#5c5e6a',water:'#4a9fe0',sand:'#f1dca2',dirt:'#d2ae74',bridge:'#b67d47',rail:'#8d857b',plaza:'#e7ddcb',platform:'#f5c542'};
-const BCOL={house:'#d0504a',school:'#7d8ba0',konbini:'#2fae6b',ramen:'#c0392b',arcade:'#ff4fa3',station:'#2d5cbf',shrine:'#d0302a'};
+const BCOL={house:'#d0504a',apt:'#6a788e',school:'#7d8ba0',konbini:'#2fae6b',ramen:'#c0392b',bookstore:'#4a7a58',cafe:'#4a88a8',arcade:'#ff4fa3',station:'#2d5cbf',shrine:'#d0302a'};
 function drawTownMap(cv,sc,labels){
   const m=MAPS.town,x=cv.getContext('2d');cv.width=m.w*sc;cv.height=m.h*sc;x.imageSmoothingEnabled=false;
   for(let j=0;j<m.h;j++)for(let i=0;i<m.w;i++){x.fillStyle=TCOL[m.tile(i,j)]||'#79c35a';x.fillRect(i*sc,j*sc,sc,sc);}
@@ -169,5 +169,5 @@ function drawTownMap(cv,sc,labels){
   m.buildings.forEach(b=>{x.fillStyle=b.roof||BCOL[b.type];x.fillRect(b.x*sc,b.y*sc,b.w*sc,b.h*sc);x.fillStyle='rgba(0,0,0,0.25)';x.fillRect(b.x*sc,(b.y+b.h)*sc-2,b.w*sc,2);});
   if(labels){x.font='bold '+Math.max(9,sc*0.9)+'px sans-serif';x.textAlign='center';
     m.buildings.forEach(b=>{if(b.id.startsWith('n'))return;const tx=(b.x+b.w/2)*sc,ty=(b.y+b.h/2)*sc+4;x.fillStyle='rgba(0,0,0,0.65)';const w=x.measureText(b.name).width+6;x.fillRect(tx-w/2,ty-10,w,14);x.fillStyle='#fff';x.fillText(b.name,tx,ty);});
-    [['Parque Sakura',9,27],['Río Hoshikawa',30,33],['Andén',33,28.6]].forEach(l=>{x.fillStyle='rgba(0,0,0,0.55)';const w=x.measureText(l[0]).width+6;x.fillRect(l[1]*sc-w/2,l[2]*sc-10,w,14);x.fillStyle='#fff';x.fillText(l[0],l[1]*sc,l[2]*sc);});}
+    [['Barrio Residencial',14,12],['Gran Parque Sakura',16,47],['Plaza Sakura',37,33],['Playa Hoshikawa',26,56],['Muelle',46,60]].forEach(l=>{x.fillStyle='rgba(0,0,0,0.55)';const w=x.measureText(l[0]).width+6;x.fillRect(l[1]*sc-w/2,l[2]*sc-10,w,14);x.fillStyle='#fff';x.fillText(l[0],l[1]*sc,l[2]*sc);});}
 }
