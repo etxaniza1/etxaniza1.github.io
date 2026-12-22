@@ -100,7 +100,7 @@ export function createWeapons({ world, view, layer, boxes, fighters, bullets, en
         const ox = o.x - x0, oz = o.z - z0, d = Math.hypot(ox, oz);
         if (d < r + 0.4 && Math.abs(o.y - y0) < 1.8 && (d < 0.8 || (ox * dx + oz * dz) / d > Math.cos(arc / 2))) {
           hit.add(o);
-          if (hurt(o, (power ? 11 : 6) * pw(f), x0, z0, power ? 13 : 6, f)) heal(f, power ? 4 : 2);
+          if (hurt(o, (power ? 10 : 5) * pw(f), x0, z0, power ? 13 : 6, f)) heal(f, power ? 3 : 1);
         }
       }
       return r < len;
@@ -164,7 +164,7 @@ export function createWeapons({ world, view, layer, boxes, fighters, bullets, en
     },
     // onda de sonido que atraviesa a todos y te cura; una de cada tres es un acorde a tope
     guitar(f, t) {
-      const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.85; f.ch.set('punch'); f.actT = 0.3; f.swing = 1; f.glowK = 1;
+      const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.95; f.ch.set('punch'); f.actT = 0.3; f.swing = 1; f.glowK = 1;
       f.combo = f.comboT > 0 ? (f.combo || 0) + 1 : 1; f.comboT = 1.6;
       const power = f.combo % 3 === 0; sfx(power ? 'chord' : 'riff'); if (power) { if (!f.s.bot) world.punch(0.35); text(f, 2.4, '¡ACORDE!', '#ff8ac4', true); }
       soundWave(f, A.a, power);

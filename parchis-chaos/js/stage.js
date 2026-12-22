@@ -474,12 +474,12 @@ export function runBrawl(view, seats, opts = {}) {
         }, 400 / ts);
       } else if (id === 'scythe') {     // hoz: giro completo alrededor
         f.atkCd = 0.95; f.windT = 0.25; f.actT = 0.5;
-        tele(f.x, f.z, 1.9, 250 / ts, 0x7dd3fc);
+        tele(f.x, f.z, 2.4, 250 / ts, 0x7dd3fc);
         setTimeout(() => {
           if (!f.alive || f.falling) return;
           f.spinT = 0.4; f.ch.set('punch'); sfx('punch');
-          world.fx.ring(fxAt(f.x, f.z, 0.7), 0x7dd3fc, 2.4, 0.3);
-          for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 1.9) hurt(o, 12 * pw(f), f.x, f.z, 7, f);
+          world.fx.ring(fxAt(f.x, f.z, 0.7), 0x7dd3fc, 3, 0.3);
+          for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 2.4) hurt(o, 22 * pw(f), f.x, f.z, 5, f);
         }, 250 / ts);
       } else if (id === 'spring') {     // puño muelle: golpe largo en línea que empuja mucho
         f.atkCd = 0.85; f.ch.set('punch'); f.actT = 0.3; f.swing = 1; sfx('punch');
@@ -535,7 +535,7 @@ export function runBrawl(view, seats, opts = {}) {
               H0.x += dx * 21 * dt; H0.z += dz * 21 * dt;
               if (H0.t > 0.45 || hitsBox(boxes, H0.x, H0.z, H0.y)) { H0.back = true; if (H0.t <= 0.45) world.fx.burst(fxAt(H0.x, H0.z, H0.y), 0xffffff, 6, 3, 0.06); }
               else for (const o of enemies(f)) if (Math.hypot(o.x - H0.x, o.z - H0.z) < 0.75 && H0.y > o.y - 0.1 && H0.y < o.y + 1.7) {
-                hurt(o, 10 * pw(f), H0.x, H0.z, 0, f); H0.caught = o; H0.back = true; o.stun = Math.max(o.stun, 0.6);
+                hurt(o, 14 * pw(f), H0.x, H0.z, 0, f); H0.caught = o; H0.back = true; o.stun = Math.max(o.stun, 0.6);
                 world.fx.burst(fxAt(o.x, o.z, o.y + 1), 0xffd23f, 16, 5, 0.1); sfx('punch'); if (!o.s.bot || !f.s.bot) view.floatWorld(fxAt(o.x, o.z, o.y + 2.4), '¡ENGANCHADO!', '#fde047', true);
                 break;
               }
