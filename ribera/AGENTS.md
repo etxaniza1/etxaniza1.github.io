@@ -1,6 +1,6 @@
 # Pixel City / Ribera — contexto de continuidad
 
-El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v167. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
+El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v168. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
 
 ## Dirección del proyecto
 

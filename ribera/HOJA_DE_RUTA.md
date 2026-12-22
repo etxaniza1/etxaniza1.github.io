@@ -6,7 +6,7 @@ Revisión del 22-12-2026 (actualizada con v164). Sirve de guía común para Clau
 |---|---|---|
 | Interiores | 8 | Rehechos en v163 a escala real. Con versión nocturna desde v164. Falta variedad entre edificios. |
 | Interfaz | 7,5 | Rediseñada en v163. Falta inventario y mejorar los mensajes largos. |
-| Personajes | 7 | 25 diseños distintos y buenas animaciones de andar. No hay gestos: sentarse, comer, estudiar, reír. |
+| Personajes | 7 | 28 diseños distintos y buenas animaciones de andar. No hay gestos: sentarse, comer, estudiar, reír. |
 | Exteriores | 9 | Las cinco zonas son mundos 3D HD-2D desde v166. Muchos portales siguen cerrados. |
 | Vida de los NPC | 5 | Tienen horario y rutas. No reaccionan a lo que ocurre ni se relacionan entre ellos. |
 | Diálogos | 3 | Plantillas iguales para todos, con narrador en lugar de voz propia. Es lo que más resta a un simulador de personas. |

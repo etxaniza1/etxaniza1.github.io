@@ -14,7 +14,7 @@ function haloSprite(color){
 }
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));MotionNPC.preload(this);}
+ preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));MotionNPC.preload(this);TrioCasual.preload(this);}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   this.inside=false;const [x,y]=start;this.player={x,y};
@@ -158,11 +158,11 @@ class Noche extends Phaser.Scene{
   }
   const motion=this.motionCast?.[a.label];
   const w=Math.round(k*42),h=Math.round(k*69);
-  if(a.sit&&motion){a.animPhase=motion.phase;const f=MotionNPC.frame({...a,walk:false},this.t),top=-Math.round(h*.8),torso=Math.round(h*.64);c.save();c.translate(x,y);if(f.mirror)c.scale(-1,1);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,102,-(w>>1),top,w,torso);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160+102,96,58,-(w>>1),top+torso,w,-top-torso);c.restore();return}
+  if(a.sit&&motion){a.animPhase=motion.phase;const f=TrioCasual.frame({...a,walk:false},this.t),top=-Math.round(h*.8),torso=Math.round(h*.64);c.save();c.translate(x,y);if(f.mirror)c.scale(-1,1);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,102,-(w>>1),top,w,torso);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160+102,96,58,-(w>>1),top+torso,w,-top-torso);c.restore();return}
   c.save();c.translate(x,y);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   if(motion){
-   a.animPhase=motion.phase;const f=MotionNPC.frame(a,this.t);
+   a.animPhase=motion.phase;const f=TrioCasual.frame(a,this.t);
    if(f.mirror)c.scale(-1,1);
    c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,160,-(w>>1),-h,w,h+2);
   }else{
@@ -177,7 +177,7 @@ class Noche extends Phaser.Scene{
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={};this.things=[];this.actions=[];this.props={};Exterior.install(this);Mundo3D.install(this);
-  const wardrobes=MotionNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
+  const wardrobes=MotionNPC.assemble(this);TrioCasual.attach(this,wardrobes);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
   for(const p of FloorPlan.plans)this.worlds[p.id]={blocks:[],things:[],actions:[]};
   const add=(z,x,y,k,label,more={})=>{const a=this.worlds[z],p={x,y,k,label,...more};a.things.push(p);if(label)a.actions.push(p)};
   const who=(z,name,x,y,stride=0)=>add(z,x,y,'npc',name,{skin:true,home:x,stride,distance:0,sign:1,pause:400+name.charCodeAt(0)%5*180});
@@ -207,6 +207,7 @@ class Noche extends Phaser.Scene{
   who('playa','Asha',500,60,62);
   who('cine','Mina',0,40,58);
   who('cocina','Mara',-262,62,20);who('casa','Nara',72,52,24);
+  TrioCasual.spawn(who);
   FloorPlan.install(this);
   this.roster={};this.routines={};
   for(const [z,w] of Object.entries(this.worlds))for(const a of w.things)if(a.skin)this.roster[a.label]={actor:a,base:z,x:a.home,y:a.y,stride:a.stride};

@@ -1,9 +1,18 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v167, código consolidado en `ribera/src/`.
+- v168, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v168 · 2026-12-22 · Lía, Rina y Violeta
+- Integrada la rama `ribera/tres-npc-casual` (preparada sobre v163) en el motor 3D actual. El reparto pasa a 28 personajes.
+- Lía (Ilustración, parque), Rina (Batería, ciudad) y Violeta (Relatos, playa): atlas propio en `assets/motion160/trio-casual-v1.webp` y registro en `src/trio-casual.js`, que carga justo antes de `src/luz-v166.js`. Tienen contacto, clases, rutinas, conversación, amistad y boca al hablar. Atlas de 4 pasos, reposo y boca; no trae parpadeo ni respiración.
+- En `luz-v166.js` solo cambian las llamadas `TrioCasual` de precarga, montaje, aparición y fotograma. Los otros 25 conservan sus animaciones.
+- Del atlas se quitaron 114 píxeles sueltos junto a los pies. La rubia sigue sin incluirse, como indicaba la rama.
+- «Lía» fue un nombre antiguo de Iris: la migración de `barrio-v164.js` solo actúa en partidas sin `roster92`. No reutilizarla.
+- Pruebas: 14 días de horarios de los 28 sin bloqueos ni duplicados, conversación y actividad con las tres, guardado y recarga, sentadas en clase, paseo, modo plano, 85 puertas y capítulo 1.
+- Pendiente: probar en Android físico; opinión sobre Vera, que sigue fuera del juego.
 
 ## v167 · 2026-12-22 · Aceras, puertas y parque corregidos; prueba de personaje
 - Ciudad: el suelo se dibujaba 3 m desplazado y la calzada caía sobre la acera. Corregido y, además, aceras ampliadas a 3,8 m delante de los locales y 5 m en el muelle. Bancos, paradas, farolas y árboles ya no quedan frente a las puertas.
