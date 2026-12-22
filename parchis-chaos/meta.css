@@ -1,0 +1,55 @@
+/* Progresión: trofeos, Camino de trofeos, misiones, premios del final, Recta final */
+.lb-pgrp { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tr-bar { display: flex; align-items: center; gap: 6px; background: rgba(27,16,53,.8); color: #fff; border: var(--st); border-radius: 12px; padding: 3px 8px 3px 4px; box-shadow: 0 4px 0 var(--ink); font-family: "Lilita One"; }
+.tr-bar .tr-ic { width: 26px; height: 26px; }
+.tr-n { font-size: 18px; color: var(--yel); min-width: 28px; text-align: left; }
+.tr-track { position: relative; width: 110px; height: 12px; background: #2a1f4d; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.tr-track i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#ffe36b, #f59e0b); }
+.tr-next { display: flex; align-items: center; gap: 2px; font-size: 12px; }
+.tr-next .ico { width: 24px; height: 24px; }
+.tr-bar:active { transform: translateY(3px); }
+.side:nth-child(4) { background: linear-gradient(#5be38c, #16a34a); }
+.side:nth-child(5) { background: linear-gradient(#ff7aa8, #e11d74); }
+.side-n { font-style: normal; font-size: 11px; background: var(--ink); color: var(--yel); border-radius: 6px; padding: 0 4px; -webkit-text-stroke: 0; }
+@media (max-height: 500px) { .side .ico { width: 26px; height: 26px; } .lb-left { gap: 4px; } .tr-track { width: 70px; } }
+
+/* Camino de trofeos */
+.rd-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rd-road { display: flex; gap: 10px; overflow-x: auto; padding: 10px 4px 14px; scroll-snap-type: x proximity; }
+.rd-step { --rc: #fff; flex: none; width: 112px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; background: var(--paper); color: var(--ink); border: var(--st); border-top: 6px solid var(--rc); border-radius: 14px; padding: 8px 6px; box-shadow: 0 4px 0 var(--ink); text-align: center; font-size: 13px; }
+.rd-step .rd-t { font-family: "Lilita One"; font-size: 14px; background: var(--ink); color: var(--yel); border-radius: 8px; padding: 0 6px; }
+.rd-step .rd-ic .ico { width: 46px; height: 46px; }
+.rd-step.got { opacity: .6; }
+.rd-step.cur { transform: translateY(-4px) rotate(-2deg); background: var(--yel); }
+.rd-ok { position: absolute; top: -8px; right: -8px; width: 26px !important; height: 26px !important; }
+
+/* Misiones */
+.qs { display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.q { display: grid; grid-template-columns: 1fr 140px auto; gap: 10px; align-items: center; background: var(--paper); color: var(--ink); border: var(--st); border-radius: 14px; padding: 10px 12px; box-shadow: 0 4px 0 var(--ink); }
+.q.done { background: #d9ffc2; }
+.q-bar { position: relative; height: 18px; background: #e6e0f5; border: 2px solid var(--ink); border-radius: 9px; overflow: hidden; }
+.q-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#8cf03c, #22c55e); }
+.q-bar em { position: absolute; inset: 0; text-align: center; font-style: normal; font-family: "Lilita One"; font-size: 13px; line-height: 15px; }
+.q-pr { font-family: "Lilita One"; white-space: nowrap; }
+
+/* Pantalla final: premios y trofeos */
+.end-box { max-height: 96vh; overflow-y: auto; }
+.res-box { background: rgba(27,16,53,.85); border: var(--st); border-radius: 14px; padding: 4px 12px 10px; box-shadow: 0 4px 0 var(--ink); color: #fff; }
+.res-box .sc-sub { margin: 8px 0 4px; }
+.aws { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.aw { display: flex; align-items: center; gap: 6px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; padding: 4px 8px; font-size: 13px; }
+.aw > .ico { width: 24px; height: 24px; }
+.aw span { margin-left: auto; display: flex; }
+.aw span .ico { width: 22px; height: 22px; }
+.tl { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding: 2px 0; }
+.tl b { color: var(--yel); }
+.tl.total { border-top: 2px dashed rgba(255,255,255,.3); margin-top: 4px; padding-top: 6px; font-size: 16px; }
+.rw { --rc: #ffd23f; display: flex; align-items: center; gap: 8px; margin-top: 8px; background: var(--paper); color: var(--ink); border: 3px solid var(--rc); border-radius: 12px; padding: 6px 10px; animation: slamIn2 .4s cubic-bezier(.2,1.6,.4,1); flex-wrap: wrap; }
+.rw > .ico { width: 34px; height: 34px; }
+.rw small { width: 100%; font-size: 11px; font-weight: 700; color: #6c3cff; }
+
+/* tablero */
+.final-chip { color: #ff3d7f; }
+.pl-st { display: inline-flex; margin-left: 2px; }
+.pl-st .ico { width: 14px; height: 14px; }
+#panel .pn-box { max-height: 94vh; overflow-y: auto; }

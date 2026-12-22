@@ -13,6 +13,7 @@ import { profile, saveProfile, owned, collectionCount, unlockAll } from './profi
 import { runPractice } from './practice.js';
 import { ico, loadIcons, hasArt, iconURL } from './icons.js';
 import { renderPortraits, renderItemIcons } from './portraits.js';
+import { finishMatch, resultHTML, trophyBar, questsBadge, roadHTML, questsHTML } from './meta.js';
 
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
@@ -120,13 +121,16 @@ function drawLobby() {
   const w = WEAPON[profile.weapon], car = profile.car && CAR[profile.car];
   $('#lobby').innerHTML = `
     <div class="lb-top">
-      <div class="lb-prof">${ico('char_' + c.key, 'lb-av')}<div><b>Jugador</b><span>${ico('ui_trophy')} ${profile.wins} victorias</span></div></div>
+      <div class="lb-pgrp"><div class="lb-prof">${ico('char_' + c.key, 'lb-av')}<div><b>${profile.title || 'Novato'}</b><span>${ico('ui_crown')} ${profile.wins} victorias${profile.streak > 1 ? ` · racha ${profile.streak}` : ''}</span></div></div>
+      ${trophyBar()}</div>
       <div class="logo small">Parchís<b>ARENA</b></div>
       <div class="lb-res"><span class="res">${ico('ui_collection')} ${cc.have}/${cc.total}</span><button class="rbtn" data-open="settings">${ico('ui_settings')}</button></div>
     </div>
     <div class="lb-left">
       <button class="side" data-open="chars">${ico('ui_crown')}<span>Personajes</span></button>
       <button class="side" data-open="collection">${ico('ui_collection')}<span>Colección</span></button>
+      <button class="side" data-open="quests">${ico('ui_check')}<span>Misiones <em class="side-n">${questsBadge()}</em></span></button>
+      <button class="side" data-open="road">${ico('ui_trophy')}<span>Camino</span></button>
       <button class="side" data-open="how">${ico('ui_help')}<span>Cómo se juega</span></button>
     </div>
     <div class="lb-name"><b>${c.name}</b><span class="lb-ab">${ab.icon} ${ab.name}</span><span class="lb-perk">${ico('ui_perk')} ${c.perkName}: ${c.perkDesc}</span></div>
@@ -205,6 +209,12 @@ function openScreen(id) {
     el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { if (cfg.quality !== b.dataset.q) { cfg.quality = b.dataset.q; save(); location.reload(); } });
     el.querySelectorAll('[data-bd]').forEach(b => b.onclick = () => { cfg.botDuels = b.dataset.bd; save(); openScreen('settings'); });
     el.querySelector('#unlockAll2').onclick = () => { unlockAll(); sfx('fanfare'); openScreen('collection'); };
+  } else if (id === 'road') {
+    const el = showScreen('CAMINO DE TROFEOS', roadHTML());
+    el.querySelectorAll('[data-title]').forEach(b => b.onclick = () => { profile.title = b.dataset.title; saveProfile(); sfx('pick'); openScreen('road'); });
+    const cur = el.querySelector('.rd-step.cur'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  } else if (id === 'quests') {
+    showScreen('MISIONES DIARIAS', questsHTML());
   } else if (id === 'how') {
     showScreen('CÓMO SE JUEGA', `<div class="how">${HOW()}</div>`);
   }
@@ -216,6 +226,8 @@ const HOW = () => `
   <p><b>Modos.</b> ${ico('ui_mode_normal')} <b>Normal</b>: todos empiezan con equipo al azar. ${ico('ui_mode_coleccion')} <b>Colección</b>: eliges arma y coche de lo que hayas desbloqueado.</p>
   <p><b>Eventos.</b> ${ico('event_lluvia')} Lluvia de armas · ${ico('event_granpremio')} Gran Premio (coche exclusivo) · ${ico('event_mercado')} Mercado negro · ${ico('event_torneo')} Torneo del Caos (arma exclusiva).</p>
   <p><b>Niveles y duelos.</b> Ganas XP con duelos, minijuegos y vueltas. Cada nivel da más vida y daño, y en los niveles 4, 7 y 10 avanzas una casilla más. Si caes donde hay un rival, peleáis en directo: el ganador roba monedas y el perdedor retrocede 3 casillas. Cada 3 rondas hay un minijuego ${ico('ui_minigame')}.</p>
+  <p><b>Recta final.</b> Cuando el primero entra en la última vuelta, las casillas de monedas pagan el doble y el último recibe una Caja de rescate y Turbo +4. En la ${ico('cell_shop')} tienda hay Dado doble y Escudo antitrampas.</p>
+  <p><b>Trofeos y misiones.</b> Al terminar ganas ${ico('ui_trophy')} trofeos según tu puesto, los premios del final (Rey del duelo, Rey de los minijuegos, Coleccionista y Ricachón), tu racha de victorias y las 3 misiones del día. Con ellos avanzas por el Camino de trofeos, que desbloquea armas, coches y títulos.</p>
   <p><b>Controles de las batallas.</b> En móvil: joystick a la izquierda y botones a la derecha. En ordenador: WASD o flechas, J/Espacio o clic arma, E o clic derecho habilidad del arma, L/Shift esquiva, K habilidad del personaje.</p>`;
 
 // ---------- equipo inicial según el modo ----------
@@ -282,8 +294,13 @@ Hud.prototype.end = function (game, human) {
   profile.games++;
   if (game.winner && !game.winner.bot) profile.wins++;
   saveProfile();
-  window.__ended = { winner: game.winner && game.winner.key, rounds: game.round };
-  return origEnd.call(this, game, human);
+  let r = null;
+  try { r = finishMatch(game); } catch (e) { console.warn('trofeos', e); }
+  window.__ended = { winner: game.winner && game.winner.key, rounds: game.round, trophies: r && r.total };
+  const p = origEnd.call(this, game, human);
+  const box = document.querySelector('#endScreen .end-box');
+  if (box && r) box.querySelector('#again').insertAdjacentHTML('beforebegin', resultHTML(r));
+  return p;
 };
 
 boot().catch(e => { console.error(e); $('#bootMsg').textContent = 'Error al cargar: ' + e.message; });
