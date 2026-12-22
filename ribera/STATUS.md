@@ -12,6 +12,7 @@
 - Nuevo: agua con orilla y espuma, hierba y flores 2D, setos, cables, luz del faro, pétalos, luciérnagas y surtidores en 3D.
 - `luz`, `living`, `vida`, `exteriores`, `world` y `hogar` pasan a v166. `ciudad3d` se llama ahora `mundo3d`. Partidas compatibles, misma clave de guardado.
 - Pruebas (Chromium, WebGL por software): 85 puertas con ida y vuelta, accesos, atajos del mapa, NPC, capítulo 1, minijuegos, conchas, lluvia, cambio de modo, giro de tamaño, equipo sin WebGL y fallo de carga. Hasta 51 llamadas de dibujo y 162.000 triángulos por imagen.
+- En la web publicada: v166 arranca, archivos nuevos accesibles. La vista 3D publicada falta verla en un equipo con gráfica.
 - Pendiente: rendimiento y memoria en Android físico.
 
 ## v165 · 2026-12-22 · Ciudad HD-2D a prueba
