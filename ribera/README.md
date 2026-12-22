@@ -1,6 +1,6 @@
 # Ribera · Entre mareas
 
-Simulador de vida HD-2D. Versión activa: v164.
+Simulador de vida HD-2D. Versión activa: v165.
 
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
@@ -11,7 +11,7 @@ Simulador de vida HD-2D. Versión activa: v164.
 - `index.html`: única entrada del juego.
 - `src/`: scripts activos, sistemas de mundo, NPC, relaciones, interfaz y dibujo.
 - `assets/`: sprites, mapas visuales, animaciones y salas interiores horneadas.
-- `lib/`: Phaser y su licencia.
+- `lib/`: Phaser, Three.js (paquete reducido) y sus licencias.
 - `editor/`: herramientas de mapas y vista previa aislada, con sus dependencias en `preview/`.
 - `animaciones/`: visor de animaciones, no es otro juego.
 - `herramientas/salas/`: generador de interiores y exteriores (Python y Blender).

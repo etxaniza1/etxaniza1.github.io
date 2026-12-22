@@ -100,5 +100,5 @@ const Exterior=(()=>{
   if(['parque','afueras','instituto'].includes(z)&&n<.7)for(let i=0;i<13;i++){const f=(t*.00006*(1+i%3*.3)+i*.137)%1,x=(i*97+f*150+Math.sin(t*.001+i)*14+VIEW.w-scene.extView.cx*.6%VIEW.w)%VIEW.w;c.fillStyle=i%2?'#f6c6d2':'#eaa2b8';c.fillRect(Math.round(x),Math.round(40+f*360),i%3?2:3,2)}
   if(n>.5&&z!=='centro'&&z!=='playa')for(let i=0;i<14;i++){const x=(i*211+Math.sin(t*.0005+i)*30-scene.extView.cx%VIEW.w+2*VIEW.w)%VIEW.w,y=210+(i*47)%150+Math.sin(t*.0009+i*2)*12;scene.halo(x,y,8,'#d8e87a',.5*Math.max(0,Math.sin(t*.0016+i*1.7))*n)}
   const g=scene.extVig||=(()=>{const g=c.createRadialGradient(VIEW.w/2,216,210,VIEW.w/2,216,VIEW.w*.66);g.addColorStop(0,'#120c2400');g.addColorStop(1,'#120c2466');return g})();c.fillStyle=g;c.fillRect(0,0,VIEW.w,432)}
- return {has:z=>ids.includes(z),free,install,view,project,unproject,draw,traffic,blocked,night,dusk,rains,person};
+ return {cielo,stamp:()=>skyKey,areas,has:z=>ids.includes(z),free,install,view,project,unproject,draw,traffic,blocked,night,dusk,rains,person};
 })();

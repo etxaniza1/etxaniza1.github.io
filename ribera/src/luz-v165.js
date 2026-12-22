@@ -37,18 +37,19 @@ class Noche extends Phaser.Scene{
     const q=this.hits.slice().reverse().find(a=>px>=a.x&&px<=a.r&&py>=a.y&&py<=a.b);
     if(q)return this.walk(q.to.x,q.to.y,q.to);
     if(this.roomPlan){const at=FloorPlan.unproject(this,px,py);if(at)return this.walk(...at);return}
-    this.walk(...Exterior.unproject(this,px,py))
+    this.walk(...(this.hd()?City3D.unproject(px,py):Exterior.unproject(this,px,py)))
   });
   this.cameras.main.fadeIn(200,9,13,39);
   this.challenge=null;
   this.ui=new Interface(this);
  } 
  say(s){el('msg').textContent=s;this.timer?.remove();this.timer=this.time.delayedCall(3200,()=>el('msg').textContent='')}
- free(x,y){return this.freeAt(this.zone,x,y)&&!(this.ext&&Exterior.blocked(this,x,y))}
+ hd(z=this.zone){return z==='centro'&&City3D.on()}
+ free(x,y){return this.freeAt(this.zone,x,y)&&!(this.ext&&(this.hd()?City3D.blocked(x,y):Exterior.blocked(this,x,y)))}
  freeAt(z,x,y){
   const w=this.worlds[z];if(!w)return false;
   if(w.plan)return FloorPlan.free(this,z,x,y);
-  return Exterior.free(z,x,y)
+  return this.hd(z)?City3D.free(x,y):Exterior.free(z,x,y)
  }
  walk(x,y,target){
   if(target){x=target.ux??x;y=target.uy??y}
@@ -119,12 +120,12 @@ class Noche extends Phaser.Scene{
   if(this.useLabel!==label){this.useLabel=label;this.ui?.action(label,this.challenge?'aim':this.seat?'up':a)}
   const place=zonasTitulo[this.zone];
   if(this.placeName!==place){this.placeName=place;this.ui?.place(place)}
-  if(this.ext)Exterior.traffic(this,Math.min(dt,60));
+  if(this.ext){if(this.hd())City3D.traffic(this,Math.min(dt,60));else Exterior.traffic(this,Math.min(dt,60))}
   this.draw(dt)
  }
  project(x,y){
   if(this.roomPlan)return FloorPlan.project(this,x,y);
-  return Exterior.project(this,x,y)
+  return this.hd()?City3D.project(x,y):Exterior.project(this,x,y)
  }
  halo(x,y,r,color,strength){
   if(x+r<0||x-r>VIEW.w||y+r<0||y-r>432)return;const c=this.c;
@@ -166,11 +167,12 @@ class Noche extends Phaser.Scene{
   c.restore()
  }
  draw(dt){
-  if(this.roomPlan)FloorPlan.draw(this);else Exterior.draw(this,dt);
-  this.shot();if(this.challenge)this.meter()
+  const main=this.c;if(!this.hd())City3D.leave();
+  if(this.roomPlan)FloorPlan.draw(this);else if(this.hd())City3D.draw(this,dt);else Exterior.draw(this,dt);
+  this.shot();if(this.challenge)this.meter();this.c=main
  }
  setup(){
-  this.atlas=atlas();this.cast={};this.worlds={};this.things=[];this.actions=[];this.props={};Exterior.install(this);
+  this.atlas=atlas();this.cast={};this.worlds={};this.things=[];this.actions=[];this.props={};Exterior.install(this);City3D.install(this);
   const wardrobes=MotionNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
   for(const p of FloorPlan.plans)this.worlds[p.id]={blocks:[],things:[],actions:[]};
   const add=(z,x,y,k,label,more={})=>{const a=this.worlds[z],p={x,y,k,label,...more};a.things.push(p);if(label)a.actions.push(p)};
@@ -213,7 +215,8 @@ class Noche extends Phaser.Scene{
   const w=this.worlds[z];if(w.plan)return FloorPlan.npcSpot(this,z,n,r);const safe=(x,y,stride)=>{for(let q=x-stride;q<=x+stride;q+=4)if(!this.freeAt(z,q,y))return false;return !w.things.some(a=>a.skin&&a.label!==n&&Math.abs(a.y-y)<40&&Math.abs(a.home-x)<stride+(a.stride||0)+35)};
   if(z===r.base&&safe(r.x,r.y,r.stride))return [r.x,r.y,r.stride];
   const indoor=!!w.wall;let xs=indoor?[-330,-250,-170,-85,0,85,170,250,330]:z==='centro'?[-2960,-2670,-2120,-1550,-900,-500,-235,0,235,500,900,1750,2220,2700,2990]:z==='playa'?[-1900,-1600,-1200,-810,-470,-220,0,240,480,810,1200,1690,1950]:[-630,-500,-365,-235,-115,0,115,235,365,500,630];
-  let ys=indoor?[56,123,-40,-113,164]:[65,143,-83,198,-155];const slots=ys.flatMap(y=>xs.map(x=>[x,y]));
+  if(this.hd(z)){xs=Array.from({length:17},(_,i)=>-2900+i*365);}
+  let ys=this.hd(z)?City3D.slots:indoor?[56,123,-40,-113,164]:[65,143,-83,198,-155];const slots=ys.flatMap(y=>xs.map(x=>[x,y]));
   const i=Object.keys(this.roster).indexOf(n);const offset=(i*17+record.day*3)%slots.length;
   for(let j=0;j<slots.length;j++){let [x,y]=slots[(j+offset)%slots.length];for(const stride of [55,42,30,18])if(safe(x,y,stride))return [x,y,stride]}
   for(let [x,y] of slots)if(safe(x,y,0))return [x,y,0];

@@ -1,6 +1,6 @@
 # Pixel City / Ribera — contexto de continuidad
 
-El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v164. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
+El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v165. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
 
 ## Dirección del proyecto
 
@@ -19,6 +19,7 @@ El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mar
 - Cada sala tiene imagen de día y de noche (`<id>-n.webp`).
 - La galería se eliminó por petición del autor. No volver a añadirla.
 - **Exteriores (desde v164):** mismas reglas. `calle.py` es el catálogo (casas, edificios, árboles hoja a hoja, coches, farolas) y `zonas.py` las cinco zonas. `SPP=12 python3 hornear_calles.py <zona>` genera tramos de día y de noche, el atlas de objetos y `src/calles-datos.js`. `--montar` reutiliza renders y `--datos` solo reescribe la geometría. Escala exterior: 1 unidad = 1,1 px. El juego los compone en `src/exteriores-v164.js`.
+- **Ciudad HD-2D (v165, a prueba):** mundo 3D con luz horneada y personajes 2D. `herramientas/salas/plano3d.py` es el plano (calles, edificios, objetos) y `ciudad3d.py` los modelos. Flujo: `python3 ciudad3d.py <modelos> suelo arboles montar`; si solo cambia el plano, `montar` (y `suelo` si se mueven edificios). Motor: `src/ciudad3d-v165.js` con `lib/three-ribera.min.js`, que solo se carga al entrar en la ciudad. Se apaga en Ajustes (`record.flatCity`) y, si WebGL falla, vuelve sola a la ciudad de v164. El autor prefiere profundidad real a la vista plana: si aprueba la prueba, se extiende a las demás zonas exteriores.
 - No dibujar fachadas, árboles ni mobiliario con código de lienzo: eso es lo que daba aspecto de plástico.
 - La hora manda en todas las zonas: ninguna tiene un cielo fijo.
 - Prioridades y fases en `HOJA_DE_RUTA.md`.

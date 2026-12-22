@@ -1,9 +1,16 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v164, código consolidado en `ribera/src/`.
+- v165, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v165 · 2026-12-22 · Ciudad HD-2D a prueba
+- La ciudad se dibuja como mundo 3D: tres calles paralelas, cinco bocacalles, 65 edificios con laterales, torres al fondo, árboles y personajes 2D, desenfoque de profundidad y resplandor de neones. Tráfico en los dos sentidos con coches, furgonetas y autobuses.
+- Archivos nuevos: `src/ciudad3d-v165.js`, `src/ciudad-datos.js`, `assets/ciudad` (3,4 MB), `lib/three-ribera.min.js`, `herramientas/salas/ciudad3d.py` y `plano3d.py`. `luz`, `exteriores`, `vida` y `living` pasan a v165.
+- Interruptor en Ajustes para volver a la ciudad de v164 (`flatCity`); se usa también si WebGL falla. Partidas compatibles.
+- Pruebas (Chromium, WebGL por software): acceso a todas las acciones, entrada y salida de seis locales, historia, NPC, cambio de modo. Escena: 35 llamadas de dibujo y 81.000 triángulos. La calidad baja sola si va lento.
+- Pendiente: opinión del autor, rendimiento en Android físico, y decidir si se extiende a afueras, instituto, parque y playa.
 
 ## v164 · 2026-12-22 · Exteriores rehechos y luz por hora
 - Las cinco zonas (afueras, parque, instituto, playa, ciudad) se han rehecho en `herramientas/salas/calle.py` y `zonas.py`, con versión de día y de noche. Motor: `src/exteriores-v164.js`; datos: `src/calles-datos.js`; imágenes: `assets/calles` (carga por tramos).
