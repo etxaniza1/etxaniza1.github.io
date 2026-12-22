@@ -106,6 +106,7 @@ const W = {
   car_tiburoneta: () => carSvg({ body: '#3b82f6', kind: 'shark' }),
   car_petardogt: () => carSvg({ body: '#ef4444', kind: 'f1', accent: '#ffd23f' }),
   car_monster: () => carSvg({ body: '#ff9f1c', kind: 'monster' }),
+  car_buggy: () => carSvg({ body: '#8b2be2', kind: 'neon' }),
   car_neon: () => carSvg({ body: '#b45cff', kind: 'neon' }),
   car_tanque: () => carSvg({ kind: 'tank' }),
   car_motofutura: () => `${wheel(14, 46, 9)}${wheel(50, 46, 9)}<path d="M8 36l8-6h10l6-8h10l8 10 6 2-4 6H14z" ${F('#7c3aed')}/><path d="M18 34l10 2M40 26l6 8" stroke="#2ee6ff" stroke-width="3.5" stroke-linecap="round"/><path d="M42 22l6-6" ${st(4)}/>`,
