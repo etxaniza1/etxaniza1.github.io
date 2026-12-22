@@ -1,9 +1,19 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v166, código consolidado en `ribera/src/`.
+- v167, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v167 · 2026-12-22 · Aceras, puertas y parque corregidos; prueba de personaje
+- Ciudad: el suelo se dibujaba 3 m desplazado y la calzada caía sobre la acera. Corregido y, además, aceras ampliadas a 3,8 m delante de los locales y 5 m en el muelle. Bancos, paradas, farolas y árboles ya no quedan frente a las puertas.
+- El club de la ciudad es un teatro, el del parque un alquiler de bicis y el karaoke tiene texto propio: el club de música solo está en el instituto. Los quioscos del instituto venden merienda en vez de abrir la cafetería.
+- Puertas rehechas: entrada principal, gimnasio y ciencias del instituto, casa de té, invernadero y casas de madera. Revisadas las 85 con captura.
+- Parque: techo del invernadero, columpios, catalejo y reloj nuevos; quitados el árbol y las matas que atravesaban el cenador y las losas bajo el templete.
+- Pantalla: las franjas laterales tras girar el móvil se corrigen solas.
+- Prueba de personaje (Vera) en `herramientas/personajes`, fuera del juego: 168 fotogramas, cuatro direcciones, andar, correr, reposo y saludo.
+- Archivos con nombre v166 y caché 167. Pruebas: 85 puertas, accesos, atajos, NPC y capítulo 1.
+- Pendiente: opinión del autor sobre Vera; rendimiento en Android físico.
 
 ## v166 · 2026-12-22 · Todos los exteriores en HD-2D
 - El autor aprobó el estilo de v165. Afueras, instituto, parque y playa pasan a mundo 3D, con planos nuevos y más grandes.

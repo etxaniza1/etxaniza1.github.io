@@ -1,7 +1,7 @@
 /* Exteriores HD-2D: mundos 3D con luz horneada, personajes y plantas 2D. Se apagan en Ajustes (record.flatCity).
    Unidades del mundo: metros. x este, y arriba, z sur. 1 m = 40 unidades de juego. Datos: herramientas/salas/mundo3d.py. */
 const Mundo3D=(()=>{
- const D=MUNDO,U=40,F=620,DIST=17,ALTO=6.9,HZ=86,VER='166';let R=null,fail=false,Z=null;
+ const D=MUNDO,U=40,F=620,DIST=17,ALTO=6.9,HZ=86,VER='167';let R=null,fail=false,Z=null;
  const supported=(()=>{try{return !!document.createElement('canvas').getContext('webgl2')}catch{return false}})();
  const has=z=>!!D.zonas[z],on=(z='centro')=>supported&&!fail&&!record.flatCity&&has(z),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
  // --- Zonas: plano, colisiones (mapa de bits de 4 unidades) y acciones
@@ -16,7 +16,7 @@ const Mundo3D=(()=>{
   const L=(d.suelo[1]-d.suelo[0])/2+12;q.L=L;for(const {c,n} of d.trafico){const [a,b]=d.calles[c];for(const dir of [1,-1])for(let j=0;j<n;j++){const s=c*7+j*3;q.cars.push({m:d.moto&&j===1?'moto':n>2&&(c===0&&dir<0&&j===1)?'bus':j%3===2?'furgo':'coche',dir,i:c,x:-L+2*L*((j+(dir>0?0:.45))/n),z:dir>0?b-.35:a+1.95,v:3,s:4.6+s%5*.45,t:[[1,.98,.93],[.86,.34,.28],[.36,.55,.68],[.92,.72,.32],[.44,.5,.46],[.8,.82,.86]][(c*2+j+(dir>0?0:3))%6]})}}
   return q}
  function free(z,x,y){const q=zona(z),A=q.A;return x>A[0]&&x<A[1]&&y>A[2]&&y<A[3]&&!q.bits[Math.round((y-A[2])/C)*q.GW+Math.round((x-A[0])/C)]}
- const road=(z,x,y)=>{const d=D.zonas[z];return d.calles.some(([a,b])=>y>a*U-6&&y<b*U+6)||z==='centro'&&y<80&&d.cruces.some(c=>Math.abs(x-c*U)<78)};
+ const road=(z,x,y)=>{const d=D.zonas[z];return d.calles.some(([a,b])=>y>a*U-6&&y<b*U+6)||z==='centro'&&y<150&&d.cruces.some(c=>Math.abs(x-c*U)<78)};
  const flat={},solid={};
  function build(id){const d=D.zonas[id],w={blocks:[],things:[],actions:[],ext:{hd:true}};
   for(const o of d.objetos)if(o.label&&!o.f){const q={x:o.x*U,y:o.y*U,w:o.c?o.c[0]*U:40,d:o.c?o.c[1]*U:20,k:o.k,label:o.label,to:o.to,dice:o.dice,rot:0,obj:o};q.ux=q.x;q.uy=q.y;w.things.push(q);w.actions.push(q)}
@@ -86,7 +86,7 @@ const Mundo3D=(()=>{
   const pt=[tex(pl[0]),tex(pl[1])],hojas=o=>mat(pt[0],pt[1],{cut:.5,sway:1,...o}),trees=add(inst(quad(),520),hojas());
   // Una zona: suelo que continua en espejo mas alla del borde, agua, lejanias y hierba
   function monta(q,[sd,sn,ag]){const d=q.d,[X0,X1,Y0,Y1]=d.suelo,W=X1-X0,H=Y1-Y0,m=scene.children.length,T=[tex(sd),tex(sn)];for(const t of T){t.wrapS=t.wrapT=1002}
-   const mar=d.cielo===1,ex=60,ny=mar?20:34,uv=[-ex/W,-ny/H,1+ex/W,1+3/H],o={};let mm;
+   const mar=d.cielo===1,ex=60,ny=mar?20:34,uv=[-ex/W,-ny/H,1+ex/W,1+(d.agua_sur?0:3)/H],o={};let mm;
    if(ag){mm=tex(ag,false,false);mm.wrapS=mm.wrapT=1001;const u={tM:{value:mm},uM:{value:new THREE.Vector4(X0,Y0,W,H)},uMar:{value:mar?1:0},uSol:R0.sol};o.frag=agua;const s=mat(T[0],T[1],o);Object.assign(s.uniforms,u);plane(X0-ex,X1+ex,Y0-ny,Y1+3,0,s,uv);if(mar){const l=mat(px('#4b9aa4'),px('#152a5c'),o);Object.assign(l.uniforms,u);plane(-900,900,-1100,Y0-ny,0,l)}}
    else plane(X0-ex,X1+ex,Y0-ny,Y1+(d.agua_sur?0:3),0,mat(T[0],T[1]),uv);
    const lej={centro:['#6c6a70','#1c2350'],afueras:['#6f9a5b','#1b3350'],instituto:['#6f9a5b','#1b3350'],parque:['#6d8f62','#1b3350']}[q.id];if(lej){const l=mat(px(lej[0]),px(lej[1]));plane(-420,420,-420,Y0-ny,-.02,l);plane(-420,X0-ex,Y0-ny,Y1,-.02,l);plane(X1+ex,420,Y0-ny,Y1,-.02,l)}

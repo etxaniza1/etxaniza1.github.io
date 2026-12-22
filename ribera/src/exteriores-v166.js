@@ -18,7 +18,7 @@ const Exterior=(()=>{
   const near=index[z].get(Math.floor(x/BAND));if(near)for(const b of near)if(x>b[0]&&x<b[1]&&y>b[2]&&y<b[3])return false;return true}
  function install(scene){for(const z of ids){const d=data[z],w=scene.worlds[z]={blocks:[],things:[],actions:[],ext:d};limites[z]=areas[z];
   for(const o of d.items){const r=o.rot||0;o.ux=r===90?o.x+o.w/2:r===270?o.x-o.w/2:o.x;o.uy=r===180?o.y-o.d:r===90||r===270?o.y-o.d/2:o.y;w.things.push(o);if(o.label)w.actions.push(o)}
-  for(const b of d.blocks)if(b.label)w.actions.push({x:b.door,y:b.y+16,k:b.kind,label:b.label,house:b});
+  for(const b of d.blocks)if(b.label){const ajeno=b.kind==='club'&&z!=='instituto';w.actions.push({x:b.door,y:b.y+16,k:ajeno?'visita':b.kind,label:b.label,house:b,dice:ajeno?'Hoy está cerrado. El club de música ensaya en el instituto.':undefined})}
   const old=[-395,74,845];d.loose.forEach(([x,y],i)=>{const o={x:old[i],y:Math.round(y*40),k:'shell',label:'Recoger',loose:true,found:record.shells.includes(old[i])};w.things.push(o);w.actions.push(o)})}}
  // --- Imagenes: solo los tramos cercanos; los lejanos se liberan.
  const pics=new Map();let tick=0;

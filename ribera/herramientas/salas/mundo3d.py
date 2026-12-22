@@ -5,7 +5,7 @@ import sys,os,json,math,random,time; HERE=os.path.dirname(os.path.abspath(__file
 import numpy as np, cv2, bpy, bmesh
 from calle import *; from modelos3d import *; from modelos3d import MOD
 OUT=HERE+'/../../assets/mundo'; TMP=os.environ.get('CIUDAD_TMP','/tmp/ciudad'); os.makedirs(OUT,exist_ok=True); os.makedirs(TMP,exist_ok=True)
-SPP=int(os.environ.get('SPP','24')); SMART={'bocata','helado','zumos','buzon'}
+SPP=int(os.environ.get('SPP','24')); ABIERTOS={'templete','noria','socorrista'}; SMART={'bocata','helado','zumos','buzon'}
 # ---- geometria y horneado
 def unir(s):
     vl=bpy.context.view_layer; obs=[o for o in s.col.objects if o.type in('MESH','FONT') and not o.get('suelo')]
@@ -89,7 +89,7 @@ def suelo(id):
     n0=len(s.col.objects); wl=mat('#8a7f76')
     for b in z.B:
         if b.get('fondo')==1: continue
-        w,d=b['w'],b['d']; h=p.ALTO[b['m']]*b.get('sy',1); i=s.deco(w,d,b['x'],b['y']); i.box(0,0,0,w,d,h,wl,0)
+        w,d=b['w'],b['d']; h=p.ALTO[b['m']]*b.get('sy',1); i=s.deco(w,d,b['x'],b['y']); i.box(0,0,0,w,d,h,wl,0) if b['m'] not in ABIERTOS else [i.cyl(0,0,3.6,3.1,.3,wl,n=8) if b['m']=='templete' else i.box(0,0,1.6,w,d,.3,wl,0)]
         for q in b.get('puertas',[]): s.glow(i,q['dx'],d/2+1.0+q.get('ey',0),2.6,60 if not b.get('neon') else 75,b.get('neon','#ffcf86'))
     for o in z.O:
         m=o['m']
@@ -190,7 +190,7 @@ def monta_zona(z):
         if ref is None: break
         g=cv2.imread(f'{TMP}/suelo-{z.id}_{m}.png'); neg=(ref.max(2)<16).astype(np.uint8)
         for b in z.B:
-            if b.get('fondo')==1: continue
+            if b.get('fondo')==1 or b['m'] in ABIERTOS: continue
             x0,x1=int((b['x']-b['w']/2-X0)*DS)-1,int((b['x']+b['w']/2-X0)*DS)+2; y0,y1=int((b['y']-b['d']-Y0)*DS)-1,int((b['y']-Y0)*DS)+2; x0,x1,y0,y1=max(x0,0),min(x1,g.shape[1]),max(y0,0),min(y1,g.shape[0]); g[y0:y1,x0:x1]=huella(y1-y0,x1-x0,m); neg[y0:y1,x0:x1]=0
         g=cv2.inpaint(g,cv2.dilate(neg,np.ones((3,3),np.uint8)),4,cv2.INPAINT_TELEA)
         if m=='d': g=np.clip(255*np.power(g/255.,.64 if z.id=='centro' else .74)*np.array([.93,.98,1.04]),0,255).astype(np.uint8)

@@ -1,6 +1,6 @@
 # Pixel City / Ribera — contexto de continuidad
 
-El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v166. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
+El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v167. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
 
 ## Dirección del proyecto
 
@@ -24,7 +24,9 @@ El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mar
   - Si solo cambian rótulos, textos o plantas basta `montar`; si se mueve un edificio, objeto o camino, también `suelo:<zona>`.
   - Motor: `src/mundo3d-v166.js` con `lib/three-ribera.min.js`. Datos generados: `src/mundo-datos.js` y `assets/mundo`. Cada zona carga solo sus atlas.
   - Todo edificio accesible lleva `puertas`; si no tiene interior propio, un texto en `dice`. No enviar tiendas ajenas a la cafetería.
+  - Aceras de la ciudad: 3,8 m delante de los locales; no poner bancos, paradas ni árboles frente a una puerta. Toda puerta debe verse (revisar cada una con captura tras cambiar un modelo). El club de música solo existe en el instituto.
   - Se apaga en Ajustes (`record.flatCity`) y, si WebGL falla, vuelven los exteriores planos de v164 (`exteriores-v166.js`, `assets/calles`).
+- **Personajes nuevos:** `herramientas/personajes` genera hojas de 160×256 con la misma base que Zen a partir de un cuerpo 3D con esqueleto (`personaje.cpp`) y su paso a píxel (`pixel.py`). `vera-atlas.png` es una prueba pendiente de aprobación: no está en el juego.
 - No dibujar fachadas, árboles ni mobiliario con código de lienzo: eso es lo que daba aspecto de plástico.
 - La hora manda en todas las zonas: ninguna tiene un cielo fijo.
 - Prioridades y fases en `HOJA_DE_RUTA.md`.

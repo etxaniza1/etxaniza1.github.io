@@ -25,7 +25,9 @@ class Noche extends Phaser.Scene{
   this.c=this.textures.get('pantalla').context;this.c.imageSmoothingEnabled=false;this.c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
   this.screenImage=this.add.image(0,0,'pantalla').setOrigin(0);
   const resize=()=>{const w=VIEW.w;fitView();if(w===VIEW.w)return;const t=this.textures.get('pantalla');t.setSize(VIEW.w*RENDER_SCALE,432*RENDER_SCALE);this.c.imageSmoothingEnabled=false;this.c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);this.vignette=this.extVig=null;this.screenImage.setFrame(t.firstFrame);this.scale.setGameSize(VIEW.w*RENDER_SCALE,432*RENDER_SCALE);this.cameras.main.setSize(VIEW.w*RENDER_SCALE,432*RENDER_SCALE)};
-  addEventListener('resize',()=>{clearTimeout(this.fitTimer);this.fitTimer=setTimeout(resize,120)});
+  const refit=()=>{clearTimeout(this.fitTimer);this.fitTimer=setTimeout(resize,120)};addEventListener('resize',refit);addEventListener('orientationchange',refit);document.addEventListener('fullscreenchange',refit);visualViewport?.addEventListener('resize',refit);
+  // Algunos moviles cambian de tamaño sin avisar (barra del navegador, giro): se comprueba cada segundo.
+  clearInterval(this.fitClock);this.fitClock=setInterval(()=>{const c=this.game.canvas.getBoundingClientRect(),q=el('scene').getBoundingClientRect(),w=VIEW.w;fitView();const n=VIEW.w;VIEW.w=w;if(n!==w)resize();else if(innerWidth>innerHeight&&(Math.abs(c.width-Math.min(q.width,q.height*w/432))>3))this.scale.refresh()},1000);
   this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT');this.running=false;el('run').onclick=()=>{this.running=!this.running;el('run').setAttribute('aria-pressed',String(this.running))};
   this.input.keyboard.on('keydown',e=>{if(!e.repeat&&['KeyE','Space'].includes(e.code)){e.preventDefault();this.use()}});
 
