@@ -1,9 +1,21 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v169, código consolidado en `ribera/src/`.
+- v170, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v170 · 2026-12-22 · Vehículos nuevos, deportes de verdad, arena láser, carreras y animales
+- Vehículos: 12 modelos nuevos completos (compacto, berlina, taxi, todoterreno, deportivo, clásico, descapotable, camioneta, furgoneta, autobús, escúter y kart) con pintura que refleja, faros y ruedas que giran. Sustituyen a todos los anteriores.
+- Baloncesto: uno contra uno, dos contra dos y concurso de tiro. Botes, pases, bandejas, mates, tapones y robos. Fútbol sala: tres contra tres con porteros. El campo del instituto tiene ahora dos porterías; las dos pistas, líneas nuevas.
+- Arena Orbit (local ORBIT de la ciudad): láser cuatro contra cuatro, seis marcadoras distintas y mapa propio.
+- Carreras (TALLER del barrio alto): tres circuitos con desniveles, cinco rivales, derrape y turbo.
+- Equipo: pestaña nueva con Zen sujetando cada marcadora o conduciendo cada vehículo, tienda con monedas y color. Datos en `record.juego`; la clave de guardado no cambia.
+- Animales: gatos, perros, palomas, gorriones, gaviotas, patos, ardillas, conejos, cangrejos y mariposas, según la zona. Gatos y perros se pueden acariciar.
+- Sonido sintetizado propio en cada modo; respeta el ajuste de sonido.
+- Archivos nuevos: `fx`, `juego`, `fauna`, `deportes`, `arena`, `carreras` y `muneco` (v170). `mundo3d`, `luz` y `vida` pasan a v170.
+- Pruebas (Chromium, WebGL por software): todos los accesos y las 87 puertas, horarios de los 28 personajes, capítulo 1, modo plano, partidas completas simuladas de los cinco modos sin errores ni bloqueos, compra y guardado, pantallas de 844×390 y 915×412.
+- Pendiente: probar en Android físico (rendimiento y tacto de los mandos); conducir por la ciudad.
 
 ## v169 · 2026-12-22 · Gran Plaza, Gran Vía peatonal y ciudad con relieve
 - Gran Plaza: rotonda ovalada con fuente, parterres, conos de tejo y cuatro pasos de cebra; coches en un sentido que ceden el paso. Alrededor, edificios señoriales nuevos y ayuntamiento.

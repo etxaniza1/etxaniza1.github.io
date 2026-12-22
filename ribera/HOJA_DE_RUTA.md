@@ -10,9 +10,9 @@ Revisión del 22-12-2026 (actualizada con v164). Sirve de guía común para Clau
 | Exteriores | 9 | Las cinco zonas son mundos 3D HD-2D desde v166. Muchos portales siguen cerrados. |
 | Vida de los NPC | 5 | Tienen horario y rutas. No reaccionan a lo que ocurre ni se relacionan entre ellos. |
 | Diálogos | 3 | Plantillas iguales para todos, con narrador en lugar de voz propia. Es lo que más resta a un simulador de personas. |
-| Sistemas | 2 | La energía no tiene consecuencias; no hay dinero, trabajo, notas, inventario ni compras. |
+| Sistemas | 4 | Hay monedas, equipo que comprar y marcas (v170). Faltan trabajo, notas e inventario. |
 | Historia | 4 | El misterio del faro es bueno, pero el capítulo se termina en unos minutos. |
-| Minijuegos | 2 | Los cinco son la misma barra de puntería. |
+| Minijuegos | 7 | Baloncesto, fútbol sala, arena láser y carreras propios (v170). Vóley, pesca y arcade siguen con la barra. |
 | Sonido | 2 | Ambiente sintético; sin música, pasos ni efectos. |
 | Código | 5 | Funciona, pero hay líneas enormes, estado global y ninguna prueba automática en el repositorio. |
 
@@ -38,10 +38,10 @@ Se añadían cosas a lo ancho (más zonas, más NPC, más plantas) sin cerrar ni
 
 ## Fase 3. Actividades grandes, como módulos
 Cada una es una escena propia que recibe al jugador y devuelve un resultado (dinero, relación, reputación). No se mezclan con el código de la ciudad.
-1. **Contrato común de actividades:** `iniciar(datos) -> resultado {dinero, animo, relacion, objetos}`. Va antes que cualquier modo.
-2. **Baloncesto y fútbol de verdad**, para sustituir la barra de puntería.
-3. **Coches:** carnet, garaje y carreras en un circuito de las afueras.
-4. **Shooter:** arena de láser o paintball en la ciudad, con equipos formados por NPC. Encaja con el tono y el elenco del instituto.
+1. [x] **Contrato común de actividades:** `iniciar(datos) -> resultado {dinero, animo, relacion, objetos}`. Va antes que cualquier modo.
+2. [x] **Baloncesto y fútbol de verdad**, para sustituir la barra de puntería.
+3. [x] **Coches:** garaje y tres circuitos (v170). Pendiente: carnet y conducir por la ciudad.
+4. [x] **Shooter:** arena de láser o paintball en la ciudad, con equipos formados por NPC. Encaja con el tono y el elenco del instituto.
 - Salida: cada modo es divertido por sí solo durante 10 minutos antes de empezar el siguiente.
 
 ## Fase 4. Publicación

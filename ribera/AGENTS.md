@@ -1,6 +1,6 @@
 # Pixel City / Ribera — contexto de continuidad
 
-El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v169. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
+El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v170. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
 
 ## Dirección del proyecto
 
@@ -22,13 +22,18 @@ El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mar
 - **Exteriores HD-2D (v166, estilo aprobado por el autor):** las cinco zonas son mundos 3D con luz horneada y personajes, árboles y hierba 2D. El autor quiere profundidad real: varias filas de edificios y fondo con sentido.
   - Plano de cada zona (edificios, objetos, suelo, agua, tráfico): `herramientas/salas/planos3d.py`. Modelos: `modelos3d.py`. Horneado y empaquetado: `python3 mundo3d.py <modelos> suelo:<zona> plantas montar`. Los renders intermedios viven en `/tmp/ciudad` y no se guardan: en un equipo nuevo hay que hornear todo (cerca de una hora) antes de `montar`.
   - Si solo cambian rótulos, textos o plantas basta `montar`; si se mueve un edificio, objeto o camino, también `suelo:<zona>`.
-  - Motor: `src/mundo3d-v166.js` con `lib/three-ribera.min.js`. Datos generados: `src/mundo-datos.js` y `assets/mundo`. Cada zona carga solo sus atlas.
+  - Motor: `src/mundo3d-v170.js` con `lib/three-ribera.min.js`. Datos generados: `src/mundo-datos.js` y `assets/mundo`. Cada zona carga solo sus atlas.
   - Todo edificio accesible lleva `puertas`; si no tiene interior propio, un texto en `dice`. No enviar tiendas ajenas a la cafetería.
   - Aceras de la ciudad: 3,8 m delante de los locales; no poner bancos, paradas ni árboles frente a una puerta. Toda puerta debe verse (revisar cada una con captura tras cambiar un modelo). El club de música solo existe en el instituto.
   - **Relieve (v169):** cada zona puede declarar alturas en metros con `z.nivel` (rectángulos y elipses, manda el último) y escaleras con `z.esc`. De ahí salen la malla del suelo, los muros, los bordes que cortan el paso (más de 35 cm) y la altura de personas, objetos, coches y rótulos. Las calzadas van a -14 cm. La ciudad tiene tres cotas: barrio alto (+2,7), calles (0) y muelle bajo (-1,5).
   - La ciudad es peatonal salvo la calle del muelle y el anillo de la Gran Plaza (`z.anillo`). El autor no quiere más carretera.
   - Tras hornear, `python3 auditar.py` lista las superficies negras visibles. Ningún modelo de edificio debe pasar de unos 3 m2.
   - Se apaga en Ajustes (`record.flatCity`) y, si WebGL falla, vuelven los exteriores planos de v164 (`exteriores-v166.js`, `assets/calles`).
+- **Actividades (v170):** marco común en `src/juego-v170.js` (`Juego`: monedas, equipo y pantalla de equipo; `Modos`: mandos, marcador, pausa y resultado; `Jug`: jugador en pista). Cada modo es una clase con `inicia`, `paso(dt)`, `gente`, `dibuja`, `hud` y `acaba`: `deportes`, `arena` y `carreras`. No mezclarlos con el código de la ciudad.
+  - `src/muneco-v170.js` separa los brazos de los sprites originales y los dibuja en cualquier postura (sujetar, botar, tirar, conducir). Sirve para los 29 personajes y no cambia ningún diseño ni atlas.
+  - Vehículos: `herramientas/salas/vehiculos.py` genera `assets/mundo/coches.bin` y `src/coches-datos.js`. Son modelos completos sin textura; el reflejo se calcula en el motor. Tráfico, carreras y escaparate usan los mismos.
+  - Animales: `herramientas/animales` (compilar `sdf.cpp`) y comportamiento en `src/fauna-v170.js`. Marcadoras: `herramientas/armas`.
+  - Las armas son marcadoras de luz de una arena deportiva; no se usan contra vecinos ni por la calle.
 - **Personajes nuevos:** `herramientas/personajes` genera hojas de 160×256 con la misma base que Zen a partir de un cuerpo 3D con esqueleto (`personaje.cpp`) y su paso a píxel (`pixel.py`). `vera-atlas.png` es una prueba pendiente de aprobación: no está en el juego.
 - No dibujar fachadas, árboles ni mobiliario con código de lienzo: eso es lo que daba aspecto de plástico.
 - La hora manda en todas las zonas: ninguna tiene un cielo fijo.
