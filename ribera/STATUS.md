@@ -12,6 +12,7 @@
 - Del atlas se quitaron 114 píxeles sueltos junto a los pies. La rubia sigue sin incluirse, como indicaba la rama.
 - «Lía» fue un nombre antiguo de Iris: la migración de `barrio-v164.js` solo actúa en partidas sin `roster92`. No reutilizarla.
 - Pruebas: 14 días de horarios de los 28 sin bloqueos ni duplicados, conversación y actividad con las tres, guardado y recarga, sentadas en clase, paseo, modo plano, 85 puertas y capítulo 1.
+- En la web publicada: v168 vista en 3D en PC, con los 28 personajes cargados y Lía en el parque.
 - Pendiente: probar en Android físico; opinión sobre Vera, que sigue fuera del juego.
 
 ## v167 · 2026-12-22 · Aceras, puertas y parque corregidos; prueba de personaje
