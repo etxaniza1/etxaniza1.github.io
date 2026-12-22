@@ -221,7 +221,7 @@ export class View {
     const f = this.pieces[pi], o = f.obj; f.busy = true; f.ch.set('tumble'); sfx('ko');
     const s = o.position.clone(), [x, z] = this.cellPos(c), to = new THREE.Vector3(x, TOP, z);
     await this.tween(800, (e, t) => { o.position.lerpVectors(s, to, t); o.position.y += Math.sin(t * Math.PI) * 4; o.rotation.x = t * Math.PI * 4; }, true);
-    o.rotation.x = 0; f.ch.set('sad'); f.ch.squash(0.5); sfx('land'); this.world.fx.dust(this.localToWorld(o.position), 10);
+    o.rotation.x = 0; f.ch.set('sad'); f.ch.squash(0.5); sfx('land'); this.world.fx.dust(this.localToWorld(o.position), 10); this.world.particles.dust(this.localToWorld(o.position.clone()), 1.3);
     await sleep(500); f.ch.set('idle'); f.busy = false;
   }
   async teleport(pi, c) {
@@ -271,7 +271,7 @@ export class View {
   burst(x, z, color = 0xf97316, n = 24) { this.world.fx.burst(this.lw(x, z, TOP + 0.5), color, n); }
   boom(x, z, color = 0xf97316) {
     const p = this.lw(x, z, TOP + 0.3);
-    this.world.fx.burst(p, color, 40, 8, 0.16); this.world.fx.ring(p, color, 3); this.world.punch(0.8); sfx('boom', 0.1);
+    this.world.fx.burst(p, color, 40, 8, 0.16); this.world.fx.ring(p, color, 3); this.world.punch(0.8); sfx('boom', 0.1); this.world.particles.explosion(p);
   }
   floatText(x, z, text, color = '#fff', big = false) { this.floatWorld(this.lw(x, z, TOP + 1.8), text, color, big); }
   floatWorld(wp, text, color = '#fff', big = false) {

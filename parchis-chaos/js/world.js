@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { syncOutline } from './bstoon.js';
 import { FX } from './fx.js';
+import { Particles } from './particles.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
 
@@ -45,6 +46,7 @@ export class World {
     this.perf = { acc: 0, n: 0, good: 0 };
     this.buildLights(L.shadows); this.buildSky(); this.buildSea();
     this.fx = new FX(this.scene);
+    this.particles = new Particles(this.scene, this.level);
     addEventListener('resize', () => this.resize());
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
@@ -185,7 +187,7 @@ export class World {
     const dt = rdt * this.timeScale;
     this.t += dt;
     for (const fn of this.updaters) fn(dt, this.t, rdt);
-    this.fx.update(dt);
+    this.fx.update(dt); this.particles.update(dt);
     this.sea.material.uniforms.t.value = this.t;
     this.clouds.rotation.y += rdt * 0.004;
     this.sky.position.copy(this.camera.position);

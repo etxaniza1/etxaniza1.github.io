@@ -646,6 +646,7 @@ export function runBrawl(view, seats, opts = {}) {
     // ---- habilidad secundaria del arma (botón E / clic derecho) ----
     const fireField = (x, z, y, owner, T = 2.6, r = 1.25) => {   // suelo ardiendo
       const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), glowMat(0xff6a00, 0.45)); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.04, z); layer.add(m);
+      world.particles.fire(new THREE.Vector3(x, y + 0.2 + Y0, z), T, r * 0.8);
       let t = 0, tick = 0;
       addSpecial({ update(dt) {
         t += dt; tick -= dt; m.material.opacity = 0.45 * Math.min(1, (T - t) * 2) * (0.8 + 0.2 * Math.sin(world.t * 20));
@@ -1065,13 +1066,13 @@ export function runBrawl(view, seats, opts = {}) {
           dead = true; break;
         }
         if (dead && b.kind === 'fire') {
-          world.fx.burst(b.m.position, 0xff6a00, 30, 7, 0.15); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xff3d00, 2.2); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.25);
+          world.fx.burst(b.m.position, 0xff6a00, 30, 7, 0.15); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xff3d00, 2.2); sfx('boom', 0.1); world.particles.explosion(b.m.position, 0.8); world.shake = Math.max(world.shake, 0.25);
           for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 1.6) hurt(o, b.dmg * 0.45, b.x, b.z, 6, b.owner);
           fireField(b.x, b.z, groundAt(boxes, b.x, b.z, b.y), b.owner);
         }
         if (dead && b.kind === 'plasma') world.fx.burst(b.m.position, 0x2ee6ff, 8, 3, 0.07);
         if (dead && b.kind === 'rocket') {
-          world.fx.burst(b.m.position, 0xff6a00, 26, 7, 0.14); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xffaa00, 2.2); sfx('boom', 0.1); world.shake = Math.max(world.shake, 0.25);
+          world.fx.burst(b.m.position, 0xff6a00, 26, 7, 0.14); world.fx.ring(fxAt(b.x, b.z, 0.1), 0xffaa00, 2.2); sfx('boom', 0.1); world.particles.explosion(b.m.position, 0.8); world.shake = Math.max(world.shake, 0.25);
           for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 1.5) hurt(o, b.dmg * 0.6, b.x, b.z, 7, b.owner);
         }
         if (dead) { b.m.removeFromParent(); bullets.splice(i, 1); }

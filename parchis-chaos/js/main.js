@@ -8,7 +8,7 @@ import { loadModels } from './chars.js';
 import { loadItems } from './items.js';
 import { runBrawl, vsSplash, weaponMesh, enterArena, GUNS } from './stage.js';
 import { playMinigame } from './mini/index.js';
-import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
+import { unlockAudio, music, setMuted, isMuted, sfx, voice } from './audio.js';
 import { profile, saveProfile, owned, collectionCount, unlockAll } from './profile.js';
 import { runPractice } from './practice.js';
 import { ico, loadIcons, hasArt, iconURL } from './icons.js';
@@ -250,7 +250,7 @@ function matchedKit(weaponId, carId) {
 
 async function start() {
   save();
-  sfx('go'); music('board');
+  sfx('go'); music('board'); voice('bienvenida');
   $('#start').classList.add('hidden'); $('#screen').classList.add('hidden');
   document.body.dataset.mode = 'board';
   const allBots = qs.get('bots') === 'all';

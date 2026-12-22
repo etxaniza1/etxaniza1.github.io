@@ -1,0 +1,45 @@
+# DISEÑO — Parchís Arena
+
+Las reglas fijas del juego y las decisiones que ya tomó aritz. Léelo antes de cambiar el gameplay. Si una decisión cambia, actualiza este archivo en el mismo PR.
+
+## Qué es
+
+Un party game 3D para el móvil en horizontal, con el feel de **Brawl Stars** (personajes con carisma, armas únicas, UI de juego nada genérica) y la estructura de **Mario Party** (tablero, dado, caos, minijuegos cortos entre turnos). Ahora se juega contra 3 bots.
+
+## Pilares
+
+1. **Caos divertido.** Algo inesperado pasa a menudo: cajas, trampas, portales, eventos, minijuegos.
+2. **Mi personaje y mis cosas.** Eliges personaje; ganas armas y coches con rareza y los guardas en tu colección.
+3. **Acción de verdad.** Los duelos, carreras y minijuegos son arcade de verdad, con controles táctiles, no animaciones automáticas.
+
+Si una idea no refuerza al menos uno de los tres, probablemente sobra.
+
+## Partida
+
+- Circuito en bucle de **40 casillas** (`TRACK` en `js/data.js`). Gana quien complete antes las vueltas elegidas (por defecto 2, unas 13-15 rondas).
+- Cada jugador es **un solo personaje** (15 en `CHARACTERS`, con vida, velocidad, habilidad y ventaja pasiva).
+- Casillas: salida, monedas, caja, mejora, estrella (XP), trampa, tienda, armería, taller, portal, duelo y evento.
+- Eventos: Lluvia de armas, Gran Premio, Mercado negro, Torneo del Caos.
+- **Minijuego cada 3 rondas** (`MINI_EVERY`): Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 30 s cada uno.
+- Caer donde hay un rival = **duelo en directo** en un campo aparte; el ganador roba monedas y el perdedor retrocede 3.
+- Nivel 1-10 dentro de la partida (XP). Armas (8) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
+- Recta final: cuando el líder entra en la última vuelta, monedas x2 y el último recibe ayuda.
+- Entre partidas: colección, trofeos, Camino de trofeos y 3 misiones diarias (PR 142).
+
+## Decisiones de aritz (no las cambies sin preguntarle)
+
+- 3D con Three.js, no 2D. Juego en **horizontal**.
+- Batallas, carreras y eventos **siempre en un campo aparte**, nunca encima del tablero.
+- Shooter en **primera persona** con el arma visible y salto; en coche, cámara detrás.
+- **Cero emojis** en la UI: iconos dibujados (`js/icons.js` o `assets/ui/`).
+- Personajes GLB **sin toon** encima de su material original; solo contorno negro. Mover poco los brazos del auto-rig para no deformar la ropa.
+- Animaciones con los 12 principios: squash and stretch moderado, peso y momentum, nada rígido.
+- Quitados a propósito: 7 personajes (conazo, turtobola, rubibot, buton, mofeta, kaledy, dante), la Moto Fantasma y el minijuego "Batalla desde arriba".
+- Modos de menú: Normal (todo al azar) y Colección (solo lo desbloqueado).
+
+## Preguntas abiertas (2026-12-13)
+
+- ¿Cuáles son los 2 o 3 sistemas de progreso que importan? Hoy hay monedas, XP y nivel, rarezas, nivel de objeto, trofeos, misiones y colección.
+- ¿Más decisiones en el turno? Ideas: bifurcaciones, usar un objeto antes de tirar, elegir entre dos dados, elegir a quién retar.
+- ¿Multijugador? Primero en el mismo móvil, luego online (necesitaría Supabase).
+- Duración objetivo de una partida: propuesta de 8 a 12 minutos.

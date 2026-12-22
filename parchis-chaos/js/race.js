@@ -143,7 +143,7 @@ export function runRace(view, seats, opts = {}) {
           r.vy -= 25 * dt; r.y += r.vy * dt;
           if (r.y <= 0) {
             if (overGap(r.x)) { if (r.y < -0.3) { r.falling = true; r.ch.set('tumble'); } }
-            else { r.y = 0; r.vy = 0; if (!r.grounded) world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 4); r.grounded = true; }
+            else { r.y = 0; r.vy = 0; if (!r.grounded) { world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 4); world.particles.dust(new THREE.Vector3(r.x, 0.05, r.z), 0.8); } r.grounded = true; }
           }
           // checkpoint antes de cada hueco
           for (const [a, b] of T.gaps) if (r.x > b + 0.5 && r.checkpoint < b + 0.5) r.checkpoint = b + 0.8;
