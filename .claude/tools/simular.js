@@ -11,7 +11,7 @@ await p.goto('https://game.local/parchis-chaos/index.html?q=fast');await p.waitF
 const r=await p.evaluate(async([N,goal])=>{
  const {Game}=await import('/parchis-chaos/js/game.js');const {Hud}=await import('/parchis-chaos/js/hud.js');const D=await import('/parchis-chaos/js/data.js');
  const view=window.__view;window.__world.renderer.setAnimationLoop(null);
- const n0=async()=>{};for(const k of['rollDice','runPath','knockTo','teleport','act'])view[k]=n0;for(const k of['placeAll','setCar','floatText','follow','pulseCell','boom','rarityBeam','boardShot','hideDice'])view[k]=()=>{};
+ const n0=async()=>{};for(const k of['projectile','rollDice','runPath','knockTo','teleport','act'])view[k]=n0;for(const k of['setPeels','placeAll','setCar','floatText','follow','pulseCell','boom','rarityBeam','boardShot','hideDice'])view[k]=()=>{};
  view.world.fx.beam=view.world.fx.ring=()=>{};
  const real=window.setTimeout;const S={games:0,rounds:[],win:[0,0,0,0],gap:[],duels:0,watchDuels:0,minis:0,land:{},turns:0,perk:{},perkN:{},coinsEnd:[],lead0:0,err:[],lvl:[],start:0};
  const pick=a=>a[Math.floor(Math.random()*a.length)];

@@ -25,7 +25,9 @@ Si una idea no refuerza al menos uno de los tres, probablemente sobra.
 - En la casilla de duelo el jugador elige a quién retar. Las peleas entre bots se pueden saltar.
 - Casillas: salida, monedas, caja, mejora, estrella (XP), trampa, tienda, armería, taller, portal, duelo y evento.
 - Eventos: Lluvia de armas, Gran Premio, Mercado negro, Torneo del Caos.
-- **Minijuego cada 3 rondas** (`MINI_EVERY`): Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 30 s cada uno.
+- **Trucos** (`TRICKS`): máximo 2 guardados, uno por turno antes de tirar (plátano, misil, imán, cambiazo, cohete). Se consiguen en estrellas, en la tienda y quedando 3º o 4º en un minijuego. Adelantar a un rival le quita 2 monedas.
+- **Minijuego cada 2 rondas** (`MINI_EVERY`), con apuesta opcional de 5 monedas: Guerra de pintura, Salta la barra, Un dos tres dado, Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 15-35 s cada uno.
+- **Salsa de los minijuegos de arena** (`js/mini/extras.js`): cajas de poder, un giro al azar en 2 de cada 3 partidas y venganza (el eliminado suelta bombas en vez de mirar). Un minijuego nuevo la recibe gratis; se ajusta con `powers`, `twists`, `onPower` y `onRevenge`. Al tocarlos, mide con `.claude/tools/minijuegos.js`.
 - Caer donde hay un rival = **duelo en directo** en un campo aparte; el ganador roba monedas y el perdedor retrocede 3.
 - Nivel 1-10 dentro de la partida (XP). Armas (8) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
 - Recta final: cuando el líder entra en la última vuelta, monedas x2 y el último recibe ayuda.

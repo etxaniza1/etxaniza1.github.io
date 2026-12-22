@@ -1,6 +1,6 @@
 import { ico } from './icons.js';
 // Parchís Arena: reglas del circuito (una ficha = un personaje por jugador)
-import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY, ofRarity, DICE, DIE, WIND_GAP, WIND } from './data.js';
+import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY, ofRarity, DICE, DIE, WIND_GAP, WIND, TRICKS, TRICK, MAX_TRICKS, BET } from './data.js';
 import { N_CELLS } from './view.js';
 import { runBrawl, vsSplash, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
@@ -40,11 +40,12 @@ export class Game {
       return {
         idx: i, key: s.key, arm: s.arm, bot: !!s.bot, name: c.name + (s.bot ? '' : ' (tú)'), short: c.name,
         pos: 0, maxLap: 0, xp: 0, level: 1, coins: 10,
-        weapon, car: s.car ? { id: s.car, lvl: 1 } : null, turbo: 0, dbl: false, shield: false,
+        weapon, car: s.car ? { id: s.car, lvl: 1 } : null, turbo: 0, dbl: false, shield: false, tricks: [pick(TRICKS).id],
         stats: { duelsWon: 0, boxes: 0, minis: 0, legend: 0, buys: 0, best: null },
       };
     });
     this.round = 1; this.current = 0; this.over = false; this.winner = null;
+    this.peels = new Map();   // casilla -> jugador que dejó ahí un plátano
     this.finalLap = false; this.coinMul = 1;   // Recta final: ayuda al último y monedas dobles
   }
 
@@ -102,7 +103,7 @@ export class Game {
     this.view.follow(this.view.pieces[pi].obj);
     this.botTurn = p.bot && !!this.human;
     let die = DIE.normal;
-    if (p.bot) { die = this.botDie(p); await this.wait(500); }
+    if (p.bot) { const t = this.botTrick(p); if (t) await this.useTrick(pi, t); die = this.botDie(p); await this.wait(500); }
     else die = DIE[await this.hud.waitRoll(this, p)] || die;
     if (die.cost > p.coins) die = DIE.normal;
     if (die.cost) { p.coins -= die.cost; this.hud.setPlayers(this); this.say(`${ico('ui_dice')} ${p.name} paga ${die.cost} monedas por el dado ${die.name}.`); }
@@ -169,8 +170,86 @@ export class Game {
     const goalPos = this.goal * N_CELLS;
     const stop = cells.findIndex(c => c >= goalPos);
     const path = stop >= 0 ? cells.slice(0, stop + 1) : cells;
+    // plátano de un rival en el camino: resbala y se queda ahí
+    const slip = path.findIndex(c => { const by = this.peels.get(c % N_CELLS); return by !== undefined && by !== pi && c < goalPos; });
+    if (slip >= 0) path.length = slip + 1;
+    const passed = this.players.filter(q => q !== p && q.pos > p.pos && q.pos < path[path.length - 1] && this.round > 1);
     await this.view.runPath(pi, path.map(c => c % N_CELLS), p.car ? 8.5 : 7 * Math.min(1.6, this.speed));
     await this.advanceTo(pi, path[path.length - 1]);
+    if (this.over) return;
+    if (slip >= 0) await this.slip(pi);
+    // adelantar a un rival le quita 2 monedas
+    let got = 0;
+    for (const q of passed) { const n = Math.min(2, q.coins); q.coins -= n; got += n; if (n) this.float(q.idx, `-${n} ${ico('ui_coin')}`, '#ff6b6b'); }
+    if (got) { this.say(`${ico('ui_dodge')} ¡Adelantamiento! ${p.name} quita ${got} monedas al pasar.`); await this.addCoins(pi, got); }
+  }
+
+  // ---------- trucos ----------
+  giveTrick(pi) {
+    const p = this.players[pi];
+    if (p.tricks.length >= MAX_TRICKS) return;
+    const t = pick(TRICKS); p.tricks.push(t.id);
+    this.float(pi, `${t.icon} ${t.name}`, '#ff9ad5', true); sfx('pick');
+    this.say(`${t.icon} ${p.name} consigue un truco: ${t.name}.`);
+  }
+  ahead(p) { return this.players.filter(q => q !== p && q.pos > p.pos).sort((a, b) => a.pos - b.pos)[0]; }
+  missileTarget(p) { return this.ranking().find(q => q !== p && q.pos > 0); }
+  // ¿se puede usar ahora?
+  canTrick(p, id) {
+    if (id === 'platano') return this.cellOf(p) !== 0 && !this.peels.has(this.cellOf(p));
+    if (id === 'misil') return !!this.missileTarget(p);
+    if (id === 'iman') return this.players.some(q => q !== p && q.coins > 0);
+    if (id === 'cambio') return !!this.ahead(p);
+    return true;
+  }
+  botTrick(p) {
+    const ok = p.tricks.filter(id => this.canTrick(p, id)); if (!ok.length) return null;
+    const rank = this.ranking().indexOf(p), a = this.ahead(p);
+    const val = { platano: rank < 3 ? 0.45 : 0, misil: rank > 0 ? 0.5 : 0.25, iman: 0.45, cambio: a && a.pos - p.pos >= 5 ? 0.9 : 0, cohete: 0.4 };
+    return ok.find(id => Math.random() < val[id]) || null;
+  }
+  // gasta el truco y lo aplica
+  async useTrick(pi, id) {
+    const p = this.players[pi], T = TRICK[id];
+    if (!p.tricks.includes(id) || !this.canTrick(p, id)) return;
+    p.tricks.splice(p.tricks.indexOf(id), 1);
+    this.hud.setPlayers(this); sfx('power');
+    this.float(pi, `${T.icon} ${T.name}`, '#ff9ad5', true);
+    if (id === 'platano') {
+      const c = this.cellOf(p); this.peels.set(c, pi); this.view.setPeels(this.peels);
+      this.say(`${T.icon} ${p.name} deja un plátano en su casilla.`); await this.wait(600);
+    } else if (id === 'misil') {
+      const t = this.missileTarget(p);
+      this.say(`${T.icon} ¡${p.name} lanza un misil a ${t.name}!`);
+      const a = this.view.pieces[pi].obj.position, b = this.view.pieces[t.idx].obj.position;
+      this.view.follow(this.view.pieces[t.idx].obj);
+      await this.view.projectile([a.x, a.z], [b.x, b.z], 0xff4040, 900, 5);
+      this.view.boom(b.x, b.z, 0xff6a00);
+      if (this.blocked(t)) await this.wait(700); else await this.knockBack(t.idx, 4);
+      this.view.follow(this.view.pieces[pi].obj);
+    } else if (id === 'iman') {
+      let n = 0; for (const q of this.players) if (q !== p) { const k = Math.min(3, q.coins); q.coins -= k; n += k; if (k) this.float(q.idx, `-${k} ${ico('ui_coin')}`, '#ff6b6b'); }
+      this.say(`${T.icon} ${p.name} roba ${n} monedas con el imán.`); await this.addCoins(pi, n); await this.wait(600);
+    } else if (id === 'cambio') {
+      const t = this.ahead(p), a = p.pos, b = t.pos;
+      this.say(`${T.icon} ¡Cambiazo! ${p.name} y ${t.name} cambian de sitio.`);
+      await this.view.teleport(t.idx, a % N_CELLS); t.pos = a;
+      await this.view.teleport(pi, b % N_CELLS); await this.advanceTo(pi, b); this.sync();
+      this.view.follow(this.view.pieces[pi].obj);
+    } else if (id === 'cohete') { p.turbo += 4; this.say(`${T.icon} ${p.name} enciende el cohete: +4 casillas.`); await this.wait(500); }
+    this.hud.setPlayers(this);
+  }
+  // el escudo para una trampa, un misil o un plátano
+  blocked(p) {
+    if (!p.shield) return false;
+    p.shield = false; sfx('power'); this.float(p.idx, `${ico('ui_shield')} ¡Escudo!`, '#3b9bff', true); this.say(`${ico('ui_shield')} El escudo protege a ${p.name} y se rompe.`); this.hud.setPlayers(this); return true;
+  }
+  async slip(pi) {
+    const p = this.players[pi], c = this.cellOf(p), by = this.players[this.peels.get(c)];
+    this.peels.delete(c); this.view.setPeels(this.peels);
+    this.say(`${TRICK.platano.icon} ¡${p.name} pisa el plátano de ${by.name} y se queda aquí!`);
+    this.float(pi, '¡ZAS!', '#ffd23f', true); sfx('fall');
+    await this.view.act(pi, 'tumble', 700);
   }
   async advanceTo(pi, newPos) {
     const p = this.players[pi], old = p.pos;
@@ -216,7 +295,7 @@ export class Game {
     if (type !== 'duel' && type !== 'event' && type !== 'tele') this.say(`${C.icon} ${p.name}: ${C.name}.`);
     switch (type) {
       case 'coins': { const n = (4 + rnd(5)) * this.coinMul; await this.addCoins(pi, n); break; }
-      case 'xp': await this.addXp(pi, 35); break;
+      case 'xp': await this.addXp(pi, 35); this.giveTrick(pi); this.hud.setPlayers(this); break;
       case 'box': await this.openBox(pi); break;
       case 'upgrade': await this.upgrade(pi, p.car && Math.random() < 0.4 ? 'car' : 'weapon'); break;
       case 'forge': await this.upgrade(pi, 'weapon'); break;
@@ -327,7 +406,8 @@ export class Game {
       { id: 'wup', icon: `${ico('ui_upgrade')}`, name: 'Mejorar arma', desc: `${WEAPON[p.weapon.id].icon} a nivel ${Math.min(MAX_ITEM_LVL, p.weapon.lvl + 1)}`, cost: 15, off: p.weapon.lvl >= MAX_ITEM_LVL },
       { id: 'turbo', icon: `${ico('ui_turbo')}`, name: 'Turbo', desc: '+3 casillas en la próxima tirada', cost: 6 },
       { id: 'dbl', icon: `${ico('ui_dice')}`, name: 'Dado doble', desc: 'En tu próxima tirada lanzas dos dados', cost: 8, off: p.dbl },
-      { id: 'shield', icon: `${ico('ui_shield')}`, name: 'Escudo antitrampas', desc: 'La próxima trampa no te hace nada', cost: 5, off: p.shield || this.perk(p) === 'pinchos' },
+      { id: 'shield', icon: `${ico('ui_shield')}`, name: 'Escudo', desc: 'Para la próxima trampa o misil', cost: 5, off: p.shield },
+      { id: 'trick', icon: `${ico('truco_misil')}`, name: 'Truco sorpresa', desc: 'Uno al azar para usar cuando quieras', cost: 5, off: p.tricks.length >= MAX_TRICKS },
     ];
     let choice;
     if (p.bot) {
@@ -346,6 +426,7 @@ export class Game {
     if (o.id === 'box') await this.openBox(pi, 0, 'Tienda');
     else if (o.id === 'wup') await this.upgrade(pi, 'weapon');
     else if (o.id === 'dbl') { p.dbl = true; this.float(pi, `${ico('ui_dice')} Dado doble`, '#fff', true); this.hud.setPlayers(this); }
+    else if (o.id === 'trick') this.giveTrick(pi);
     else if (o.id === 'shield') { p.shield = true; this.float(pi, `${ico('ui_shield')} Escudo`, '#3b9bff', true); this.hud.setPlayers(this); }
     else { p.turbo = 3; this.float(pi, `${ico('ui_turbo')} Turbo +3`, '#2ee6ff', true); }
   }
@@ -436,7 +517,7 @@ export class Game {
   }
 
   // ---------- minijuegos ----------
-  async playMini(id = null) {
+  async playMini(id = null, bet = null) {
     const seats = this.players.map((_, i) => this.seat(i));
     const watch = seats.every(s => s.bot);
     let order;
@@ -444,7 +525,7 @@ export class Game {
     else {
       this.hud.setMode('battle'); music('battle');
       this.view.pieces.forEach(f => f.obj.visible = false);
-      ({ order } = await playMinigame(this.view, seats, { fast: watch, id }));
+      ({ order } = await playMinigame(this.view, seats, { fast: watch, id, bet }));
       this.view.pieces.forEach(f => f.obj.visible = true);
       this.hud.setMode('board'); music('board');
     }
@@ -452,7 +533,8 @@ export class Game {
     return order;
   }
   async miniRound() {
-    const order = await this.playMini();
+    const h = this.human, bet = h && h.coins >= BET ? { cost: BET, on: false } : null;
+    const order = await this.playMini(null, bet);
     const names = order.map(i => this.players[i].short);
     this.say(`${ico('ui_minigame')} Minijuego: ${names.join(' › ')}`);
     this.players[order[0]].stats.minis++;
@@ -463,6 +545,13 @@ export class Game {
       if (c) await this.addCoins(pi, c);
       await this.addXp(pi, x);
     }
+    if (bet && bet.on) {
+      const ok = order.indexOf(h.idx) < 2;
+      this.say(ok ? `${ico('ui_coin')} ¡Apuesta ganada! +${BET} monedas.` : `${ico('ui_coin')} Apuesta perdida: -${BET} monedas.`);
+      await this.addCoins(h.idx, ok ? BET : -BET);
+    }
+    // consuelo: los dos últimos reciben un truco para vengarse
+    for (const pi of order.slice(2)) this.giveTrick(pi);
     this.sync();
   }
 }

@@ -82,7 +82,8 @@ export function runRace(view, seats, opts = {}) {
     const input = human ? new Input({ a: `${ico('ui_jump')}<small>Saltar</small>`, b: `${ico('ui_dodge')}<small>Turbo</small>`, c: '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
     $('#bHelp').innerHTML = human ? `Corres solo: muévete a los lados para esquivar (A/D). ${ico('ui_jump')} Saltar los huecos (J/Espacio). ${ico('ui_dodge')} Turbo (L/Shift).` : 'Carrera entre bots…';
-    let time = 32, intro = 1.6, outro = -1, place = 0;
+    const LIMIT = Math.max(32, (T.finishX - T.startX) / 2.6);   // con cualquier largo de pista
+    let time = LIMIT, intro = 1.6, outro = -1, place = 0;
     hud.banner('¡CARRERA!<small>3… 2… 1…</small>', 1400);
     world.cut(); world.shotK = 6; if (!opts.wipe) world.flash('#fff', 400);
     world.shadowAt(T.startX + 10, STAGE.z, 18);
@@ -167,7 +168,7 @@ export function runRace(view, seats, opts = {}) {
           if (r.grounded && Math.random() < 0.4) world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 1);
           if (r.boost > 0) world.fx.trail(new THREE.Vector3(r.x - 0.3, 0.6, r.z), TEAMS[r.s.arm].hex, 0.2);
           if (r.x >= T.finishX) {
-            r.finished = true; r.finishT = 32 - time; place++;
+            r.finished = true; r.finishT = LIMIT - time; place++;
             world.fx.confetti(new THREE.Vector3(r.x, 2, r.z), 50); world.cheerUp(1);
             if (place === 1) hud.banner(`¡${r.cls.name} gana!<small>${r.s.name}</small>`, 1400);
           }
@@ -178,7 +179,7 @@ export function runRace(view, seats, opts = {}) {
         r.hp = Math.min(1, (r.x - T.startX) / (T.finishX - T.startX)); // la barra muestra el progreso
       }
       hud.update(time);
-      if (runners.every(r => r.finished) || time <= 0 || (humanR && humanR.finished && place >= 2) || (!human && place >= 1 && time < 24)) { outro = 1.6; hud.banner(time <= 0 ? '¡Tiempo!' : '¡Meta!', 1200); }
+      if (runners.every(r => r.finished) || time <= 0 || (humanR && humanR.finished && place >= 2) || (!human && place >= 1 && time < LIMIT - 8)) { outro = 1.6; hud.banner(time <= 0 ? '¡Tiempo!' : '¡Meta!', 1200); }
     };
     world.updaters.add(tick);
   });

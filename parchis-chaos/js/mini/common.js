@@ -7,6 +7,7 @@ import { Character } from '../chars.js';
 import { STAGE, Input, kitOf } from '../stage.js';
 import { toon, addOutline } from '../toon.js';
 import { sfx } from '../audio.js';
+import { Extras } from './extras.js';
 
 export { STAGE, toon, addOutline, sfx, TEAMS, THREE };
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -69,6 +70,8 @@ export function runMini(view, seats, def, opts = {}) {
     ctx.float = (p, text, color = '#fff', big = false) => view.floatWorld(V(p.x, p.y + 2.1, p.z), text, color, big);
     ctx.alive = () => ctx.players.filter(p => !p.out && !p.falling);
     ctx.end = () => { ctx.over = true; };
+    const X = ctx.extras = new Extras(ctx, opts.twist);   // cajas de poder, giro y venganza
+    ctx.mul = 1;   // puntos dobles en el tramo final de los juegos de puntos
 
     await world.wipe(() => {
       def.setup(ctx);
@@ -95,12 +98,12 @@ export function runMini(view, seats, def, opts = {}) {
     ctx.input = input;
     // cuenta atrás
     let phase = 'count', countT = fast ? 1.2 : 3.2, lastN = 4, outroT = 0;
-    const ts = fast ? 1.6 : 1;
+    const ts = (fast ? 1.6 : 1) * X.time;
 
     const pushHit = (a, b) => {
       if (b.out || b.falling || b.inv > 0) return;
       const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
-      const k = def.pushForce || 13;
+      const k = (def.pushForce || 13) * X.push(a, b);
       b.kx += dx / l * k; b.kz += dz / l * k; b.stun = 0.45; b.inv = 0.3;
       b.ch.set('hit'); b.ch.flash(0.2); b.ch.squash(0.35);
       a.dashT = 0; a.kx -= dx / l * 3; a.kz -= dz / l * 3;
@@ -117,7 +120,7 @@ export function runMini(view, seats, def, opts = {}) {
     };
     const step = (p, c, dt) => {
       p.stun -= dt; p.dashCd -= dt; p.inv -= dt; p.dashT -= dt;
-      if (p.out) { p.ch.update(dt); return; }
+      if (p.out) { X.ghost(p, dt); return; }
       if (p.falling) {
         p.vy -= 26 * dt; p.y += p.vy * dt; p.x += p.kx * dt * 0.6; p.z += p.kz * dt * 0.6;
         if (p.y < -3.0 && !p.splashed) { p.splashed = true; world.fx.burst(V(p.x, -3, p.z), 0xe0f7ff, 26, 5, 0.14, 0.9, 7); world.fx.ring(V(p.x, -3.1, p.z), 0xffffff, 2.5); sfx('splash'); }
@@ -125,7 +128,7 @@ export function runMini(view, seats, def, opts = {}) {
         p.ch.root.position.set(p.x, p.y, p.z); p.ch.update(dt); return;
       }
       if (def.move) {           // movimiento propio (p. ej. coches)
-        def.move(ctx, p, p.stun > 0 ? { mx: 0, mz: 0 } : c, dt);
+        def.move(ctx, p, p.stun > 0 || X.frozen(p) ? { mx: 0, mz: 0 } : c, dt);
         const gh = def.groundAt ? def.groundAt(ctx, p.x, p.z, p) : (Math.hypot(p.x - STAGE.x, p.z - STAGE.z) < (def.R || 7) ? 0 : null);
         if (gh === null) { p.falling = true; p.grounded = false; p.ch.set('tumble'); sfx('fall'); p.vy = 2; }
         for (const o of ctx.players) if (o !== p && !o.out && !o.falling) def.bump && def.bump(ctx, p, o);
@@ -133,7 +136,7 @@ export function runMini(view, seats, def, opts = {}) {
         return;
       }
       let mx = 0, mz = 0;
-      if (p.stun <= 0 && !p.frozen) {
+      if (p.stun <= 0 && !p.frozen && !X.frozen(p)) {
         mx = c.mx || 0; mz = c.mz || 0;
         if (c.a && p.dashCd <= 0 && def.buttons?.a) {
           // empujón: embestida corta
@@ -142,18 +145,18 @@ export function runMini(view, seats, def, opts = {}) {
         }
         if (c.b && p.grounded && def.buttons?.b) { p.vy = def.jumpV || 8.8; p.grounded = false; p.ch.set('jump'); p.ch.squash(-0.3); sfx('jump'); world.fx.dust(V(p.x, 0.05, p.z), 5); }
       }
-      const sp = (def.speed || 6.4) * p.speedMul;
+      const sp = (def.speed || 6.4) * p.speedMul * X.speed(p);
       let vx = mx * sp, vz = mz * sp;
       if (p.dashT > 0) { vx = Math.sin(p.face) * 17; vz = Math.cos(p.face) * 17; world.fx.trail(V(p.x, 0.7, p.z), p.team.hex, 0.18);
-        for (const o of ctx.players) if (o !== p && !o.out && !o.falling && Math.hypot(o.x - p.x, o.z - p.z) < 1.05) pushHit(p, o); }
+        for (const o of ctx.players) if (o !== p && !o.out && !o.falling && Math.hypot(o.x - p.x, o.z - p.z) < 1.05 * (p.scaleK || 1)) pushHit(p, o); }
       // inercia suave
-      const ka = 1 - Math.exp(-dt * 14);
+      const ka = 1 - Math.exp(-dt * X.grip);
       p.vx += (vx - p.vx) * ka; p.vz += (vz - p.vz) * ka;
       if (p.dashT > 0) { p.vx = vx; p.vz = vz; }
       p.x += (p.vx + p.kx) * dt; p.z += (p.vz + p.kz) * dt;
       p.kx *= Math.exp(-dt * 5); p.kz *= Math.exp(-dt * 5);
       // altura y suelo
-      p.vy -= 26 * dt; p.y += p.vy * dt;
+      p.vy -= 26 * X.gravity * dt; p.y += p.vy * dt;
       const gh = def.groundAt ? def.groundAt(ctx, p.x, p.z, p) : (Math.hypot(p.x - STAGE.x, p.z - STAGE.z) < (def.R || 7) ? 0 : null);
       if (gh !== null && p.y <= gh) { if (!p.grounded && p.vy < -4) { world.fx.dust(V(p.x, gh + 0.05, p.z), 5); world.particles.dust(V(p.x, gh + 0.05, p.z)); p.ch.squash(0.25); sfx('land'); } p.y = gh; p.vy = 0; p.grounded = true; }
       else if (gh === null && p.y <= 0.05) { p.falling = true; p.grounded = false; p.ch.set('tumble'); sfx('fall'); if (p.vy > 0) p.vy = 0; p.vy = Math.min(p.vy, 3); }
@@ -209,18 +212,20 @@ export function runMini(view, seats, def, opts = {}) {
         countT -= rdt * ts;
         const n = Math.ceil(countT);
         if (n !== lastN && n >= 1 && n <= 3) { lastN = n; ctx.banner(`<span class="count">${n}</span>`, 700); sfx('count'); }
-        if (countT <= 0) { phase = 'play'; ctx.banner('<span class="count go">¡YA!</span>', 700); sfx('go'); }
+        if (countT <= 0) { phase = 'play'; ctx.banner('<span class="count go">¡YA!</span>' + (X.tw.name ? `<small>${X.tw.name}</small>` : ''), X.tw.name ? 1300 : 700); sfx('go'); }
         for (const p of ctx.players) { p.ch.set('idle'); p.ch.update(dt); }
         updateHud(); return;
       }
       if (phase === 'play') {
         ctx.time -= dt; ctx.elapsed += dt;
-        def.update && def.update(ctx, dt);
+        def.update && def.update(ctx, dt); X.update(dt);
+        if (def.finale && ctx.mul === 1 && ctx.time <= 10) { ctx.mul = 2; ctx.banner('¡PUNTOS DOBLES!<small>Últimos 10 segundos</small>', 1500); sfx('fanfare'); world.punch(0.8); }
         for (const p of ctx.players) step(p, control(p, dt), dt);
         if (ctx.time <= 5 && Math.ceil(ctx.time) !== ctx.lastSec) { ctx.lastSec = Math.ceil(ctx.time); if (ctx.time > 0) sfx('tick'); }
         const al = ctx.alive();
         if (ctx.over || ctx.time <= 0 || (def.lastStanding && al.length <= 1)) {
-          phase = 'outro'; outroT = 2.0;
+          phase = 'outro'; outroT = 2.0; ctx.over = true;
+          for (const p of ctx.players) { X.thaw(p); if (p.aim) p.aim.visible = false; }
           order = def.rank ? def.rank(ctx) : defaultRank(ctx);
           const w = ctx.players[order[0]];
           ctx.banner(ctx.time <= 0 && !def.lastStanding ? '¡TIEMPO!' : '¡FIN!', 1200); sfx('fanfare');

@@ -174,6 +174,20 @@ export class View {
     this.boardRoot.add(g);
   }
 
+  // plátanos en el circuito (Map casilla -> jugador)
+  setPeels(map) {
+    if (this.peelG) this.peelG.removeFromParent();
+    const g = this.peelG = new THREE.Group();
+    this.peelGeo ||= new THREE.TorusGeometry(0.34, 0.11, 8, 14, Math.PI * 0.95);
+    for (const [c, pi] of map) {
+      const p = CELL_POS[c], o = new THREE.Group(); o.position.set(p.x, TOP + 0.12, p.z); o.userData.spin = true;
+      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(this.peelGeo, toon(0xffe14d)); m.rotation.y = k * Math.PI * 2 / 3; m.position.y = 0.1; m.castShadow = true; addOutline(m, 0.03); o.add(m); }
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), new THREE.MeshBasicMaterial({ color: TEAMS[this.pieces[pi].ch.arm ?? 0]?.hex ?? 0xffffff })); r.rotation.x = -Math.PI / 2; r.position.y = -0.1; o.add(r);
+      g.add(o);
+    }
+    this.boardRoot.add(g);
+  }
+
   // ---------- bucle ----------
   update(dt, t) {
     const camLocal = this.boardRoot.worldToLocal(this.world.camera.position.clone());

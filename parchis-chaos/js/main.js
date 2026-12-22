@@ -222,12 +222,14 @@ function openScreen(id) {
 const HOW = () => `
   <p><b>El circuito.</b> Cada jugador es un solo personaje. Elige dado ${ico('ui_dice')} y avanza por un circuito de 40 casillas. Gana quien complete antes las vueltas elegidas. Al pasar por la salida ${ico('ui_flag')}: +8 ${ico('ui_coin')} y +50 XP.</p>
   <p><b>Tres dados.</b> <b>Normal</b> (1 a 6, gratis), <b>Preciso</b> (3 o 4, sin el dado del coche, 4 ${ico('ui_coin')}) para caer donde quieres, y <b>Loco</b> (un 1 o un 8, 4 ${ico('ui_coin')}). Antes de tirar ves en el tablero dónde puedes caer. Si vas 10 casillas o más por detrás del primero, el viento a favor te da +2.</p>
-  <p><b>Casillas.</b> ${ico('cell_coins')} monedas · ${ico('cell_box')} caja (arma o coche al azar) · ${ico('cell_upgrade')} mejora · ${ico('cell_xp')} XP · ${ico('cell_trap')} trampa · ${ico('cell_shop')} tienda · ${ico('cell_forge')} armería · ${ico('cell_garage')} taller · ${ico('cell_tele')} portal (atajo) · ${ico('cell_duel')} duelo (eliges rival) · ${ico('cell_event')} evento.</p>
+  <p><b>Casillas.</b> ${ico('cell_coins')} monedas · ${ico('cell_box')} caja (arma o coche al azar) · ${ico('cell_upgrade')} mejora · ${ico('cell_xp')} XP y un truco · ${ico('cell_trap')} trampa · ${ico('cell_shop')} tienda · ${ico('cell_forge')} armería · ${ico('cell_garage')} taller · ${ico('cell_tele')} portal (atajo) · ${ico('cell_duel')} duelo (eliges rival) · ${ico('cell_event')} evento.</p>
+  <p><b>Trucos.</b> Guardas hasta 2 y usas uno por turno, antes de tirar: Plátano (el rival que pase resbala), Misil (el primero retrocede 4), Imán (robas monedas), Cambiazo (cambias el sitio con el de delante) y Cohete (+4). Salen en las estrellas, en la tienda y al quedar 3º o 4º en un minijuego. Adelantar a un rival le quita 2 monedas.</p>
   <p><b>Rarezas.</b> ${Object.values(RARITIES).map(r => `${r.icon}<span style="color:${r.color}">${r.name}</span>`).join(' · ')}. Cuanto más rara el arma, más daño; cuanto más raro el coche, mayor su dado extra. Un repetido sube de nivel y uno peor se vende.</p>
   <p><b>Modos.</b> ${ico('ui_mode_normal')} <b>Normal</b>: todos empiezan con un arma al azar, y o tenéis coche los cuatro o ninguno. ${ico('ui_mode_coleccion')} <b>Colección</b>: eliges arma y coche de lo que hayas desbloqueado.</p>
   <p><b>Eventos.</b> ${ico('event_lluvia')} Lluvia de armas · ${ico('event_granpremio')} Gran Premio (Bólido Neón) · ${ico('event_mercado')} Mercado negro · ${ico('event_torneo')} Torneo del Caos (arma legendaria).</p>
-  <p><b>Niveles y duelos.</b> Ganas XP con duelos, minijuegos y vueltas. Cada nivel da más vida y daño, y en los niveles 4, 7 y 10 avanzas una casilla más. Si caes donde hay un rival, peleáis en directo: el ganador roba monedas y el perdedor retrocede 3 casillas. Cada 3 rondas hay un minijuego ${ico('ui_minigame')}.</p>
-  <p><b>Recta final.</b> Cuando el primero entra en la última vuelta, las casillas de monedas pagan el doble y el último recibe una Caja de rescate y Turbo +4. En la ${ico('cell_shop')} tienda hay Dado doble y Escudo antitrampas.</p>
+  <p><b>Niveles y duelos.</b> Ganas XP con duelos, minijuegos y vueltas. Cada nivel da más vida y daño, y en los niveles 4, 7 y 10 avanzas una casilla más. Si caes donde hay un rival, peleáis en directo: el ganador roba monedas y el perdedor retrocede 3 casillas. </p>
+  <p><b>Minijuegos.</b> Hay uno cada 2 rondas ${ico('ui_minigame')}. Antes puedes apostar 5 monedas a que quedas 1º o 2º. Muchos salen con una regla loca al azar, y caen cajas con poderes: gigante, veloz, hielo y onda. Si te eliminan, sigues jugando: apunta y suelta bombas a los que quedan.</p>
+  <p><b>Recta final.</b> Cuando el primero entra en la última vuelta, las casillas de monedas pagan el doble y el último recibe una Caja de rescate y Turbo +4. En la ${ico('cell_shop')} tienda hay Dado doble y Escudo, que para una trampa o un misil.</p>
   <p><b>Trofeos y misiones.</b> Al terminar ganas ${ico('ui_trophy')} trofeos según tu puesto, los premios del final (Rey del duelo, Rey de los minijuegos, Coleccionista y Ricachón), tu racha de victorias y las 3 misiones del día. Con ellos avanzas por el Camino de trofeos, que desbloquea armas, coches y títulos.</p>
   <p><b>Controles de las batallas.</b> En móvil: joystick a la izquierda y botones a la derecha. En ordenador: WASD o flechas, J/Espacio o clic arma, E o clic derecho habilidad del arma, L/Shift esquiva, K habilidad del personaje.</p>`;
 
@@ -283,7 +285,7 @@ async function start() {
     hud.setMode('battle');
     let r;
     if (test === 'duel') { await vsSplash(seatsT.slice(0, 2), 'DUELO'); r = await enterArena(view, () => runBrawl(view, seatsT.slice(0, 2), { title: 'DUELO', wipe: true })); }
-    else r = (await playMinigame(view, seatsT, { id: { ffa: 'pelea', race: 'carrera' }[test] || test, fast: allBots, skipIntro: !!qs.get('nointro') })).order;
+    else r = (await playMinigame(view, seatsT, { id: { ffa: 'pelea', race: 'carrera' }[test] || test, fast: allBots, skipIntro: !!qs.get('nointro'), twist: qs.get('twist') || undefined })).order;
     hud.setMode('board'); hud.msg('Resultado: ' + r.map(i => game.players[i].name).join(' › '));
     window.__testResult = r;
     return;
