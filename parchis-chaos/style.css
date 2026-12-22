@@ -679,3 +679,30 @@ body.practicing #bHelp { left: 256px; }
   .end-box .btn { padding: 8px; font-size: 18px; transform: none; }
   .end-box .res-box { grid-column: 2; grid-row: 1 / span 8; max-height: 88vh; overflow-y: auto; }
 }
+
+/* trucos del turno */
+#tricks { display: flex; gap: 6px; pointer-events: auto; }
+#tricks button { display: flex; align-items: center; gap: 6px; min-height: 46px; max-width: 235px; padding: 3px 9px 3px 5px; background: #ff9ad5; color: var(--ink); border: var(--st); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); text-align: left; }
+#tricks button[disabled] { opacity: .5; }
+#tricks .ico { width: 32px; height: 32px; flex: none; }
+#tricks span { display: flex; flex-direction: column; }
+#tricks b { font-size: 14px; line-height: 1.1; }
+#tricks small { font-size: 10.5px; font-weight: 700; line-height: 1.15; }
+/* giro y apuesta en la tarjeta del minijuego */
+.mc-twist { display: flex; align-items: center; gap: 8px; background: #ff3d9a; color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 5px 10px; font-size: 14px; font-weight: 700; }
+.mc-twist b { display: block; font-family: "Lilita One"; font-size: 17px; line-height: 1.1; }
+.mc-twist .ico { width: 30px; height: 30px; }
+.mc-bet { font-size: 14px; min-height: 44px; background: var(--paper); color: var(--ink); }
+.mc-bet.on { background: var(--yel); }
+#bigBanner .stop { color: #ff3d5a; font-size: 1.2em; }
+@media (max-height: 520px) {
+  #miniCard { gap: 8px; padding: 8px; }
+  #miniCard .mc-head { font-size: 32px; }
+  .mc-wheel { grid-template-columns: repeat(6, 1fr); width: min(820px, 94vw); gap: 8px; }
+  .mc-body { width: min(720px, 92vw); gap: 7px; padding: 10px 14px; transform: none; }
+  .mc-body p { font-size: 14px; }
+}
+.mc-slot span .ico { margin: 0 auto; }
+#bigBanner:has(.stop) { top: 24%; }
+#bigBanner .stop { font-size: .75em; }
+@media (max-height: 520px) { .mc-body .btn.big { padding: 8px; min-height: 48px; font-size: 24px; transform: none; } }

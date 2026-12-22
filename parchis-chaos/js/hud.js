@@ -1,6 +1,6 @@
 import { ico } from './icons.js';
 // Interfaz HTML sobre la escena 3D (circuito)
-import { TEAMS, CHAR, RARITIES, WEAPON, CAR, LEVEL_XP, DICE, CELLS, WIND } from './data.js';
+import { TEAMS, CHAR, RARITIES, WEAPON, CAR, LEVEL_XP, DICE, CELLS, WIND, TRICK, MINI_EVERY } from './data.js';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -33,7 +33,7 @@ export class Hud {
         <div class="pl-kit"><i style="--rc:${rar(w.rarity).color}" title="${w.name}">${w.icon}${p.weapon.lvl > 1 ? '<sup>+' + (p.weapon.lvl - 1) + '</sup>' : ''}</i>${car ? `<i style="--rc:${rar(car.rarity).color}" title="${car.name}">${car.icon}${p.car.lvl > 1 ? '<sup>+' + (p.car.lvl - 1) + '</sup>' : ''}</i>` : `<i class="none">${ico('ui_walk')}</i>`}<span class="pl-co">${ico('ui_coin')}${p.coins}</span>${p.dbl ? `<span class="pl-st" title="Dado doble">${ico('ui_dice')}</span>` : ''}${p.shield ? `<span class="pl-st" title="Escudo">${ico('ui_shield')}</span>` : ''}</div>
         <div class="pl-lap"><i style="width:${lapK * 100}%"></i><span>${ico('ui_flag')} ${Math.min(game.goal, p.lap ?? 0)}/${game.goal}</span></div></div>`;
     }).join('');
-    $('#round').innerHTML = `Ronda ${game.round} · ${ico('ui_minigame')} en ${3 - ((game.round - 1) % 3)}` + (game.finalLap ? ` · <b class="final-chip">${ico('ui_flag')} RECTA FINAL ×2${ico('ui_coin')}</b>` : '');
+    $('#round').innerHTML = `Ronda ${game.round} · ${ico('ui_minigame')} en ${MINI_EVERY - ((game.round - 1) % MINI_EVERY)}` + (game.finalLap ? ` · <b class="final-chip">${ico('ui_flag')} RECTA FINAL ×2${ico('ui_coin')}</b>` : '');
   }
   event(ev) {
     const el = $('#eventChip');
@@ -71,12 +71,24 @@ export class Hud {
     bar.querySelectorAll('button').forEach(b => b.onclick = () => { sfx('pick'); choose(b.dataset.die); });
     bar.classList.remove('hidden'); odds.classList.remove('hidden');
     choose(sel);
+    // trucos guardados: uno por turno; al usarlo se recalcula dónde puedes caer
+    const tr = $('#tricks'); let used = false, busy = false;
+    const showTricks = () => {
+      tr.innerHTML = p.tricks.map(id => { const t = TRICK[id]; return `<button data-t="${id}" ${used || !game.canTrick(p, id) ? 'disabled' : ''}>${t.icon}<span><b>${t.name}</b><small>${t.desc}</small></span></button>`; }).join('');
+      tr.classList.toggle('hidden', !p.tricks.length || used);
+      tr.querySelectorAll('button').forEach(b => b.onclick = async () => {
+        if (busy || used) return; busy = used = true; tr.classList.add('hidden'); $('#rollBtn').disabled = true;
+        await game.useTrick(p.idx, b.dataset.t);
+        busy = false; $('#rollBtn').disabled = false; if (!game.over) choose(sel);
+      });
+    };
+    showTricks();
     return new Promise(res => {
       const roll = $('#rollBtn');
       roll.classList.remove('hidden');
       roll.style.setProperty('--pc', TEAMS[p.arm].css);
       let sent = false;
-      const done = () => { if (sent) return; sent = true; removeEventListener('keydown', key); bar.classList.add('hidden'); odds.classList.add('hidden'); game.view.showTargets(null); this.hideRoll(); res(sel); };
+      const done = () => { if (sent || busy) return; sent = true; tr.classList.add('hidden'); removeEventListener('keydown', key); bar.classList.add('hidden'); odds.classList.add('hidden'); game.view.showTargets(null); this.hideRoll(); res(sel); };
       const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); done(); } else if (['1', '2', '3'].includes(e.key)) { const b = bar.children[+e.key - 1]; if (b && !b.disabled) b.click(); } };
       addEventListener('keydown', key);
       roll.onclick = () => { sfx('pick'); done(); };

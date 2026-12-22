@@ -98,7 +98,7 @@ export const CELLS = {
   coins: { name: 'Monedas', color: 0xffd23f, desc: '+4 a +8 monedas.' },
   box: { name: 'Caja', color: 0xff9f1c, desc: 'Arma o coche al azar según rareza.' },
   upgrade: { name: 'Mejora', color: 0x2ee6ff, desc: 'Sube de nivel tu arma o tu coche.' },
-  xp: { name: 'Estrella', color: 0xfff27a, desc: '+35 XP.' },
+  xp: { name: 'Estrella', color: 0xfff27a, desc: '+35 XP y un truco.' },
   trap: { name: 'Trampa', color: 0x5b5b6b, desc: 'Pierdes monedas o retrocedes.' },
   shop: { name: 'Tienda', color: 0x8cf03c, desc: 'Compra cajas, mejoras o turbo con monedas.' },
   forge: { name: 'Armería', color: 0xff6b6b, desc: 'Mejora tu arma gratis (+1 nivel).' },
@@ -129,18 +129,29 @@ export const DICE = [
   { id: 'loco', name: 'Loco', faces: [1, 8], cost: 4, car: true, desc: 'Un 1 o un 8' },
 ];
 export const DIE = Object.fromEntries(DICE.map(d => [d.id, d]));
+// Trucos: se guardan (máx. 2) y se usa uno por turno, antes de tirar
+export const TRICKS = [
+  { id: 'platano', name: 'Plátano', desc: 'Lo dejas en tu casilla: el primer rival que pase resbala y se para ahí.' },
+  { id: 'misil', name: 'Misil', desc: 'El rival que va primero retrocede 4 casillas.' },
+  { id: 'iman', name: 'Imán', desc: 'Robas 3 monedas a cada rival.' },
+  { id: 'cambio', name: 'Cambiazo', desc: 'Cambias tu sitio con el rival que llevas justo delante.' },
+  { id: 'cohete', name: 'Cohete', desc: '+4 casillas en esta tirada.' },
+];
+export const TRICK = Object.fromEntries(TRICKS.map(t => [t.id, t]));
+export const MAX_TRICKS = 2, BET = 5;   // BET: monedas de la apuesta antes de un minijuego
 export const WIND_GAP = 10, WIND = 2;   // viento a favor: a esta distancia (o más) del primero, avanzas de más
 
 // Niveles: XP total necesaria para cada nivel (1..10)
 export const LEVEL_XP = [0, 60, 140, 240, 360, 500, 660, 840, 1040, 1260];
 export const levelOf = xp => { let l = 1; for (let i = 0; i < LEVEL_XP.length; i++) if (xp >= LEVEL_XP[i]) l = i + 1; return l; };
-export const MINI_EVERY = 3;
+export const MINI_EVERY = 2;
 
 // icono de cada cosa (HTML): imagen de assets/ui/ o SVG propio (js/icons.js)
 const withIcon = (list, prefix, keyOf = o => o.id) => list.forEach(o => Object.defineProperty(o, 'icon', { get: () => ico(prefix + keyOf(o)), enumerable: false }));
 withIcon(CHARACTERS, 'char_', o => o.key);
 withIcon(WEAPONS, 'weapon_');
 withIcon(CARS, 'car_');
+withIcon(TRICKS, 'truco_');
 withIcon(Object.entries(CELLS).map(([k, v]) => (v.key = k, v)), 'cell_', o => o.key);
 withIcon(Object.entries(EVENTS).map(([k, v]) => (v.key = k, v)), 'event_', o => o.key);
 withIcon(Object.entries(ABILITIES).map(([k, v]) => (v.key = k, v)), 'ability_', o => o.key);
