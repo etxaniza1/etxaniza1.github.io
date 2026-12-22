@@ -24,6 +24,19 @@
       -0.12
     ]
   },
+  "car_tiburoneta": {
+    "file": "cars/tiburoneta.glb",
+    "auto": false,
+    "scale": 1.15
+  },
+  "car_buggy": {
+    "file": "cars/buggy.glb",
+    "auto": false
+  },
+  "car_taxi": {
+    "file": "cars/taxi.glb",
+    "auto": false
+  },
   "car_neon": {
     "file": "cars/neon.glb",
     "auto": false,

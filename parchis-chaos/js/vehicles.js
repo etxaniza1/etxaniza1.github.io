@@ -876,6 +876,10 @@ function skinMat(map, sp) {
 // Cada nodo se llama <rol>_<n>: w0, w1… = rueda (gira; delante si z > 0), h = manillar, s = horquilla/guardabarros
 // (giran con la dirección), b = carrocería. Lo prepara el script de separación: frente +Z, largo 1,9, suelo y=0.
 const PARTS = {
+  tiburoneta: { kind: 'car', seat: [0, 0.38, -0.05], wheel: [0, 0.6, 0.25, 0.1], pedals: [0.34, 0.5], pose: { lean: 0 } },
+  buggy: { kind: 'car', seat: [0, 0.5, -0.32], wheel: [0, 0.75, 0.05, 0.12], pedals: [0.45, 0.35], pose: { lean: 0 },
+    boostFlames: true, flames: [[0.27, 1.13, -0.93, 0.1, 0.55], [-0.27, 1.13, -0.93, 0.1, 0.55]] },
+  taxi: { kind: 'car', seat: [0, 0.6, 0] },   // solo tráfico: va cerrado
   monster: { kind: 'car', seat: [0, 0.78, -0.12], wheel: [0, 0.98, 0.22, 0.13], pedals: [0.74, 0.42], pose: { lean: 0 },
     boostFlames: true, flames: [[0.22, 0.55, -0.79, 0.08, 0.55], [-0.22, 0.55, -0.79, 0.08, 0.55]] },
   motofutura: { kind: 'bike', boostFlames: true, flames: [[-0.24, 0.5, -0.44, 0.06, 0.45], [0.24, 0.5, -0.44, 0.06, 0.45]], seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],

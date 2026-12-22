@@ -183,7 +183,7 @@ export function runCityRace(view, seats, opts = {}) {
     });
     const me = racers.find(r => !r.s.bot);
     // tráfico: coches que van despacio por su carril (como en la ciudad de verdad)
-    const traffic = ['taxi', 'golf', 'tiburoneta', 'taxi'].map((id, k) => {
+    const traffic = ['taxi', 'taxi', 'taxi', 'taxi'].map((id, k) => {
       const m = flatten(carMesh(id)); m.scale.setScalar(1.05); world.scene.add(m);
       return { m, s: 40 + k * path.L / 4, lane: k % 2 ? 2.8 : -2.8, sp: rnd(6, 8.5), x: 0, z: 0, face: 0 };
     });
