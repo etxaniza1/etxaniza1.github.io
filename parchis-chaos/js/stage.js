@@ -9,6 +9,7 @@ import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { itemModel } from './items.js';
 import { buildMap, groundAt, collide, hitsBox } from './map.js';
+import { createWeapons, NEW_AMMO, NEW_ALT_CD, NEW_GUNS, NEW_COST, REACH, ALT_REACH } from './armas.js';
 
 export const STAGE = new THREE.Vector3(140, 0, 0);   // las arenas están lejos del tablero
 // equipo de combate de un asiento: personaje + arma (rareza y nivel) + habilidad
@@ -30,10 +31,10 @@ const $ = s => document.querySelector(s);
 export const chance = (p, dt) => Math.random() < 1 - Math.pow(1 - p, dt * 60);
 const rnd = (a, b) => a + Math.random() * (b - a);
 // munición de las armas a distancia: [cargas, segundos por carga]. Las de golpe no gastan munición pero tienen preparación.
-const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9] };
+const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 3.1], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9], ...NEW_AMMO };
 // habilidad secundaria de cada arma (botón E / clic derecho): segundos de recarga
-export const ALT_CD = { shotgun: 7, scythe: 8, harpoon: 8, axe: 6, plasma: 9, runic: 6, sniper: 8, dragon: 10 };
-export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap', 'harpoon', 'plasma', 'dragon'];   // se llevan apuntando
+export const ALT_CD = { shotgun: 7, scythe: 8, harpoon: 8, axe: 6, plasma: 9, runic: 6, sniper: 8, dragon: 10, ...NEW_ALT_CD };
+export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap', 'harpoon', 'plasma', 'dragon', ...NEW_GUNS];   // se llevan apuntando
 const SPEED = 4.6;          // velocidad a pie en las peleas (antes 6,2)
 // conducción: velocidad máx., aceleración, freno, marcha atrás, giro, agarre normal y derrapando
 const DRIVE = { max: 12, acc: 12, brake: 26, rev: 5, turn: 2.5, grip: 11, slide: 1.8 };
@@ -368,16 +369,20 @@ export function runBrawl(view, seats, opts = {}) {
       if (f.fpsHide) { const t = aimAssist(f); return [t, t ? Math.hypot(t.x - f.x, t.z - f.z) : 1e9]; }
       return (f.lock && f.lock.alive && !f.lock.falling) ? [f.lock, Math.hypot(f.lock.x - f.x, f.lock.z - f.z)] : nearest(f);
     };
-    const hurt = (f, dmg, fromX, fromZ, kb, by) => {
-      if (outro >= 0 || !f.alive || f.inv > 0 || f.falling) return false;   // con la pelea acabada ya no hay daño (un golpe con retardo podía cambiar al ganador)
+    // vol: número de la ráfaga; los perdigones y bolas de una misma ráfaga cuentan todos (antes solo dañaba el primero)
+    // soft: daño seguido (rayo, abejas): quita vida pero no aturde, no congela la imagen ni da invulnerabilidad
+    const hurt = (f, dmg, fromX, fromZ, kb, by, soft = false, vol = 0) => {
+      const same = vol && f.vol === vol && f.volT > world.t && f.dashT <= 0;
+      if (outro >= 0 || !f.alive || (f.inv > 0 && !same) || f.falling) return false;   // con la pelea acabada ya no hay daño (un golpe con retardo podía cambiar al ganador)
       if (f.shield > 0) { world.fx.burst(fxAt(f.x, f.z), 0x67e8f9, 10, 4, 0.08); return false; }
       dmg = Math.round(dmg * (1 - (f.armor || 0)));
-      f.hp = Math.max(0, f.hp - dmg); f.inv = 0.25;
+      f.hp = Math.max(0, f.hp - dmg); if (!soft && !same) { f.inv = 0.25; f.vol = vol; f.volT = world.t + 0.3; }
+      if (same) kb *= 0.2;   // el empujón grande lo da el primero
       const dx = f.x - fromX, dz = f.z - fromZ, l = Math.hypot(dx, dz) || 1, k = kb * kbMul(f);
-      f.kx += dx / l * k; f.kz += dz / l * k; f.stun = Math.max(f.stun, 0.18 + kb * 0.015);
-      f.ch.set('hit'); f.ch.flash(0.2); f.actT = 0.25;
-      world.fx.burst(fxAt(f.x, f.z), 0xfff1a8, 14, 6, 0.09); world.hitStop = 0.05 + dmg * 0.002; world.shake = Math.max(world.shake, 0.25 + dmg * 0.01);
-      f.ch.squash(0.3 + dmg * 0.01); sfx(dmg >= 14 ? 'bigHit' : 'hit'); if (!f.s.bot || (by && !by.s.bot)) world.punch(0.4 + dmg * 0.03);
+      f.kx += dx / l * k; f.kz += dz / l * k; f.ch.flash(soft ? 0.08 : 0.2);
+      if (!soft) { f.stun = Math.max(f.stun, 0.18 + kb * 0.015); f.ch.set('hit'); f.actT = 0.25; world.hitStop = 0.05 + dmg * 0.002; }
+      world.fx.burst(fxAt(f.x, f.z), 0xfff1a8, soft ? 4 : 14, 6, 0.09); if (!soft) world.shake = Math.max(world.shake, 0.25 + dmg * 0.01);
+      if (!soft) { f.ch.squash(0.3 + dmg * 0.01); sfx(dmg >= 14 ? 'bigHit' : 'hit'); } if (!soft && (!f.s.bot || (by && !by.s.bot))) world.punch(0.4 + dmg * 0.03);
       if (!f.s.bot) { const v = document.getElementById('vignette'); if (v) { v.classList.remove('on'); void v.offsetWidth; v.classList.add('on'); } }
       view.floatWorld(fxAt(f.x, f.z, 2.2), '-' + dmg, by && !by.s.bot ? '#fde047' : '#fca5a5', dmg >= 15);
       if (by) { by.hits++; by.sup = Math.min(1, by.sup + dmg / SUPER_DMG); if (by.fpsHide) { const c = $('#cross'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } }
@@ -424,13 +429,14 @@ export function runBrawl(view, seats, opts = {}) {
       const [t, d] = target(f); const id = f.cls.wk;
       if ((id === 'axe' && f.boomer) || (id === 'harpoon' && f.hook)) return;   // el hacha está volando / el arpón aún no ha vuelto
       if (f.maxAmmo) {
-        const cost = id === 'flame' ? 0.12 : id === 'minigun' ? 0.1 : 1;
+        const cost = id === 'flame' ? 0.12 : id === 'minigun' ? 0.1 : NEW_COST[id] || 1;
         if (f.ammo < cost) { if (!f.s.bot && !f.emptyT) { sfx('click'); f.emptyT = 0.4; view.floatWorld(fxAt(f.x, f.z, 2.3), 'Recargando…', '#cbd5e1'); } return; }
         f.ammo -= cost;
       }
       if (t) f.face = Math.atan2(t.x - f.x, t.z - f.z);
       f.swing = 1;
-      if (id === 'rocket') {          // 🧨 petardo que explota en área
+      if (nuevas.attack[id]) nuevas.attack[id](f, t);
+      else if (id === 'rocket') {          // 🧨 petardo que explota en área
         f.atkCd = 0.6; shoot(f, t, 0, 11, 13, 0.18); bullets[bullets.length - 1].kind = 'rocket'; sfx('shoot');
       } else if (id === 'hammer') {      // 🔨 martillazo: golpe en arco con onda expansiva
         f.atkCd = 1.0; f.windT = 0.45; f.ch.set('cast'); f.actT = 0.45;
@@ -468,12 +474,12 @@ export function runBrawl(view, seats, opts = {}) {
         }, 400 / ts);
       } else if (id === 'scythe') {     // hoz: giro completo alrededor
         f.atkCd = 0.95; f.windT = 0.25; f.actT = 0.5;
-        tele(f.x, f.z, 1.9, 250 / ts, 0x7dd3fc);
+        tele(f.x, f.z, 2.4, 250 / ts, 0x7dd3fc);
         setTimeout(() => {
           if (!f.alive || f.falling) return;
           f.spinT = 0.4; f.ch.set('punch'); sfx('punch');
-          world.fx.ring(fxAt(f.x, f.z, 0.7), 0x7dd3fc, 2.4, 0.3);
-          for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 1.9) hurt(o, 12 * pw(f), f.x, f.z, 7, f);
+          world.fx.ring(fxAt(f.x, f.z, 0.7), 0x7dd3fc, 3, 0.3);
+          for (const o of enemies(f)) if (Math.hypot(o.x - f.x, o.z - f.z) < 2.4) hurt(o, 22 * pw(f), f.x, f.z, 5, f);
         }, 250 / ts);
       } else if (id === 'spring') {     // puño muelle: golpe largo en línea que empuja mucho
         f.atkCd = 0.85; f.ch.set('punch'); f.actT = 0.3; f.swing = 1; sfx('punch');
@@ -483,13 +489,13 @@ export function runBrawl(view, seats, opts = {}) {
       } else if (id === 'blaster') {    // burbujas de chicle que frenan
         f.atkCd = 0.35; shoot(f, t, 0, 7, 12, 0.2); const b = bullets[bullets.length - 1]; b.kind = 'gum'; b.m.material.color.setHex(0xff9ad5); b.col = 0xff9ad5; sfx('shoot', 0.06);
       } else if (id === 'shotgun') {    // escopeta: 6 perdigones abiertos, de cerca
-        f.atkCd = 0.8; for (let k = 0; k < 6; k++) shoot(f, t, (k - 2.5) * 0.09 + rnd(-0.03, 0.03), 5, 18, 0.1); sfx('boom', 0.05); world.punch(0.25);
-        for (let k = bullets.length - 6; k < bullets.length; k++) { bullets[k].life = 0.42; bullets[k].kb = 6; }
+        const vol = ++volley; f.atkCd = 0.8; for (let k = 0; k < 6; k++) shoot(f, t, (k - 2.5) * 0.09 + rnd(-0.03, 0.03), 5, 18, 0.1); sfx('boom', 0.05); world.punch(0.25);
+        for (let k = bullets.length - 6; k < bullets.length; k++) { bullets[k].life = 0.42; bullets[k].kb = 6; bullets[k].vol = vol; }
         f.kx -= Math.sin(f.face) * 4; f.kz -= Math.cos(f.face) * 4;
       } else if (id === 'minigun') {    // ametralladora: ráfaga continua
         f.atkCd = 0.08; shoot(f, t, rnd(-0.07, 0.07), 3.2, 20, 0.09); const b = bullets[bullets.length - 1]; const c = [0xff3d7f, 0x2ee6ff, 0xffd23f, 0x8cf03c][Math.floor(Math.random() * 4)]; b.m.material.color.setHex(c); b.col = c; sfx('shoot', 0.03);
       } else if (id === 'sniper') {     // rifle: un disparo muy rápido y fuerte
-        f.atkCd = 1.0; shoot(f, t, 0, 34, 55, 0.1); const b = bullets[bullets.length - 1]; b.life = 0.9; b.kb = 9; sfx('bigHit'); world.punch(0.5);
+        f.atkCd = 1.0; shoot(f, t, 0, 20, 55, 0.1); const b = bullets[bullets.length - 1]; b.life = 0.9; b.kb = 9; sfx('bigHit'); world.punch(0.5);
       } else if (id === 'flame') {      // chorro de fuego en cono corto
         f.atkCd = 0.14; f.ch.set('shoot'); f.actT = 0.2; sfx('dash', 0.12);
         for (let k = 0; k < 4; k++) { const a = f.face + rnd(-0.35, 0.35), sp = rnd(7, 10); world.fx.add('glow', { x: f.x + Math.sin(f.face) * 0.7, y: 0.9 + Y0, z: f.z + Math.cos(f.face) * 0.7, vx: Math.sin(a) * sp, vy: rnd(0, 1), vz: Math.cos(a) * sp, g: 2, life: 0.32, max: 0.32, size: rnd(0.15, 0.28), color: [0xff6a00, 0xffb020, 0xff3d00][k % 3], drag: 2 }); }
@@ -529,7 +535,7 @@ export function runBrawl(view, seats, opts = {}) {
               H0.x += dx * 21 * dt; H0.z += dz * 21 * dt;
               if (H0.t > 0.45 || hitsBox(boxes, H0.x, H0.z, H0.y)) { H0.back = true; if (H0.t <= 0.45) world.fx.burst(fxAt(H0.x, H0.z, H0.y), 0xffffff, 6, 3, 0.06); }
               else for (const o of enemies(f)) if (Math.hypot(o.x - H0.x, o.z - H0.z) < 0.75 && H0.y > o.y - 0.1 && H0.y < o.y + 1.7) {
-                hurt(o, 10 * pw(f), H0.x, H0.z, 0, f); H0.caught = o; H0.back = true; o.stun = Math.max(o.stun, 0.6);
+                hurt(o, 14 * pw(f), H0.x, H0.z, 0, f); H0.caught = o; H0.back = true; o.stun = Math.max(o.stun, 0.6);
                 world.fx.burst(fxAt(o.x, o.z, o.y + 1), 0xffd23f, 16, 5, 0.1); sfx('punch'); if (!o.s.bot || !f.s.bot) view.floatWorld(fxAt(o.x, o.z, o.y + 2.4), '¡ENGANCHADO!', '#fde047', true);
                 break;
               }
@@ -547,11 +553,11 @@ export function runBrawl(view, seats, opts = {}) {
           dispose() { tip.removeFromParent(); rope.removeFromParent(); cone.geometry.dispose(); f.hook = null; },
         });
       } else if (id === 'plasma') {     // rifle de plasma: ráfaga de 3 bolas muy rápidas
-        const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.55; f.ch.set('shoot'); f.actT = 0.35;
+        const A = aimAt(f, t); f.face = A.a; f.atkCd = 0.55; f.ch.set('shoot'); f.actT = 0.35; const vol = ++volley;
         for (let k = 0; k < 3; k++) after(k * 0.08, () => {
           if (!f.alive || f.falling) return;
           const a = (t || f.fpsHide ? aimAt(f, t).a : f.face) + rnd(-0.03, 0.03);
-          const A2 = aimAt(f, t); bullet(f, a, { A: A2, geo: GEO.bolt, col: k === 1 ? 0xb45cff : 0x2ee6ff, speed: 30, dmg: 6, life: 0.8, kb: 3, kind: 'plasma' });
+          const A2 = aimAt(f, t); bullet(f, a, { A: A2, geo: GEO.bolt, col: k === 1 ? 0xb45cff : 0x2ee6ff, speed: 30, dmg: 4.5, life: 0.8, kb: 3, kind: 'plasma' }).vol = vol;
           f.recoil = 0.7; f.glowK = Math.max(f.glowK, 0.8); f.ch.kick && f.ch.kick(); sfx('shoot', 0.05);
           world.fx.burst(muzzle(f), 0x2ee6ff, 6, 2.5, 0.07);
         });
@@ -589,6 +595,8 @@ export function runBrawl(view, seats, opts = {}) {
         } else zap(f.x, f.z, f.x + Math.sin(f.face) * 4, f.z + Math.cos(f.face) * 4, TEAMS[f.s.arm].hex);
       }
     };
+    const nuevas = createWeapons({ world, view, layer, boxes, fighters, bullets, enemies, hurt, aimAt, target, dirOf, muzzle, fxAt, tele, after, addSpecial, glowMat, pw, hitsBox, groundAt, viewModel: f => f === humanF ? vm : null, Y0, ts });
+    let volley = 0;   // cada ráfaga lleva su número
     const zaps = [], lobs = [];
     const zap = (x0, z0, x1, z1, col, straight = false) => {
       const pts = []; const n = 8;
@@ -671,7 +679,8 @@ export function runBrawl(view, seats, opts = {}) {
       const w = WEAPON[f.cls.wid];
       f.altCd = f.altMax; f.face = A.a;
       if (!f.s.bot || Math.random() < 0.5) view.floatWorld(fxAt(f.x, f.z, f.y + 2.5), '¡' + (w.alt || '').replace(/[¡!]/g, '').toUpperCase() + '!', '#7df9ff', true);
-      if (id === 'harpoon') {          // ¡Hínchate!: el pez se hincha y suelta pinchos en círculo
+      if (nuevas.alt[id]) nuevas.alt[id](f, A);
+      else if (id === 'harpoon') {          // ¡Hínchate!: el pez se hincha y suelta pinchos en círculo
         f.puffT = 0.5; f.ch.set('cast'); f.actT = 0.5; f.windT = 0.45; sfx('power');
         after(0.45, () => {
           if (!f.alive || f.falling) return;
@@ -742,7 +751,7 @@ export function runBrawl(view, seats, opts = {}) {
           if (!f.alive || f.falling) return;
           const a = f.face, ex = f.x + Math.sin(a) * L, ez = f.z + Math.cos(a) * L;
           zap(f.x, f.z, ex, ez, 0xffd23f, true); f.recoil = 1.8; sfx('bigHit'); world.shake = Math.max(world.shake, 0.3); if (!f.s.bot) world.punch(0.6);
-          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), perp = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < L && perp < 0.65) hurt(o, 30 * pw(f), f.x, f.z, 10, f); }
+          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), perp = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < L && perp < 0.65) hurt(o, 24 * pw(f), f.x, f.z, 10, f); }
         });
       }
     };
@@ -771,7 +780,7 @@ export function runBrawl(view, seats, opts = {}) {
     const ai = (f, dt) => {
       const [t, d] = nearest(f); f.lock = t;
       if (!t) return { mx: 0, mz: 0 };
-      f.aiT -= dt; if (f.aiT <= 0) { f.aiT = rnd(0.5, 1.3); if (Math.random() < 0.4) f.aiDir *= -1; f.aiRush = Math.random() < (['hammer', 'sword', 'flame', 'wave', 'axe', 'scythe', 'spring'].includes(f.cls.wk) ? 0.7 : 0.3); }
+      f.aiT -= dt; if (f.aiT <= 0) { f.aiT = rnd(0.5, 1.3); if (Math.random() < 0.4) f.aiDir *= -1; f.aiRush = Math.random() < (['hammer', 'sword', 'flame', 'wave', 'axe', 'scythe', 'spring', 'punch', 'guitar'].includes(f.cls.wk) ? 0.7 : 0.3); }
       const dx = t.x - f.x, dz = t.z - f.z;
       const want = f.car ? 0 : f.aiRush ? 1.2 : 3.5;
       let mx = -dz / d * f.aiDir * 0.8, mz = dx / d * f.aiDir * 0.8;
@@ -785,12 +794,14 @@ export function runBrawl(view, seats, opts = {}) {
       const l = Math.hypot(mx, mz) || 1;
       const out = { mx: mx / Math.max(1, l), mz: mz / Math.max(1, l), a: false, b: false, c: false, j: chance(0.006, dt) || (f.stuckT > 0.25 && chance(0.1, dt)) };
       out.a = f.atkCd <= 0 && (f.ammo >= 1 || !f.maxAmmo) && chance(d < 1.8 ? 0.3 : f.cls.wk === 'minigun' ? 0.5 : 0.06, dt) && (!f.maxAmmo || d < (f.cls.wk === 'sniper' ? 26 : 9));
+      const rg = REACH[f.cls.wk], rgE = ALT_REACH[f.cls.wk], within = r => d >= r[0] && d <= r[1];
+      if (rg) out.a = within(rg) && f.atkCd <= 0 && (!f.maxAmmo || f.ammo >= (f.beam ? NEW_COST[f.cls.wk] : 1)) && (f.beam || chance(d < 1.8 ? 0.3 : 0.07, dt));
       for (const b of bullets) {
         if (b.owner === f) continue;
         const bx = f.x - b.x, bz = f.z - b.z, bd = Math.hypot(bx, bz);
         if (bd < 2 && (b.vx * bx + b.vz * bz) > 0 && chance(0.12, dt)) { if (Math.random() < 0.4) out.j = true; else { out.b = true; out.mx = -b.vz; out.mz = b.vx; } }
       }
-      if (f.altCd <= 0 && f.altMax && !f.car) out.e = chance(0.04, dt) && (['scythe', 'harpoon', 'dragon'].includes(f.cls.wk) ? d < 3.4 : f.cls.wk === 'shotgun' ? d > 3 && d < 9 : d < 12);
+      if (f.altCd <= 0 && f.altMax && !f.car) out.e = chance(0.04, dt) && (rgE ? within(rgE) : ['scythe', 'harpoon', 'dragon'].includes(f.cls.wk) ? d < 3.4 : f.cls.wk === 'shotgun' ? d > 3 && d < 9 : d < 12);
       if (f.sup >= 1) {
         const id = f.cls.id;
         out.c = id === 'nube' ? f.hp < f.maxHp * 0.7 : id === 'toro' ? d < 4 : chance(0.04, dt);
@@ -909,7 +920,7 @@ export function runBrawl(view, seats, opts = {}) {
         f.wpn.rotation.set(d === 0 ? -sw * 2.4 + 0.2 : 0.2 - sw * 0.6, 0, d === 1 ? (sw - 0.5) * 2.6 * sw : d === 2 ? -sw * 1.4 : 0);
         ho.set(d === 1 ? -sw * 0.25 : 0, sw * 0.3, sw * 0.15);
       }
-      else if (['hammer', 'sword', 'axe', 'scythe'].includes(wk)) { f.wpn.rotation.x = -sw * 2.2 + 0.2; ho.set(0, sw * 0.3, 0); }
+      else if (['hammer', 'sword', 'axe', 'scythe', 'guitar'].includes(wk)) { f.wpn.rotation.x = -sw * 2.2 + 0.2; ho.set(0, sw * 0.3, 0); }
       else if (GUNS.includes(wk)) { ho.set(rnd(-shake, shake), sw * 0.05 + rnd(-shake, shake), -sw * 0.25 - rc * 0.16); f.wpn.rotation.x = -sw * 0.35 - rc * 0.28; }
       else { ho.set(0, 0, 0); f.wpn.rotation.x = sw * 1.2; f.wpn.userData.star && (f.wpn.userData.star.rotation.y += dt * 4); }
       // pez globo hinchándose / deshinchándose
@@ -1071,7 +1082,7 @@ export function runBrawl(view, seats, opts = {}) {
         if (b.y < 0.02 || hitsBox(boxes, b.x, b.z, b.y)) { dead = true; world.fx.burst(b.m.position, 0xffffff, 6, 3, 0.06); }
         // saltando se pueden esquivar las balas (comprueba también la altura)
         if (!dead) for (const o of enemies(b.owner)) if (Math.hypot(o.x - b.x, o.z - b.z) < 0.6 && b.y > o.y - 0.05 && b.y < o.y + 1.6) {
-          hurt(o, b.dmg, b.x - b.vx * 0.05, b.z - b.vz * 0.05, b.kb || 5, b.owner);
+          hurt(o, b.dmg, b.x - b.vx * 0.05, b.z - b.vz * 0.05, b.kb || 5, b.owner, false, b.vol);
           if (b.kind === 'gum') { o.slowT = 1.2; world.fx.burst(fxAt(o.x, o.z, 1), 0xff9ad5, 10, 3, 0.1); }
           dead = true; break;
         }
@@ -1139,6 +1150,7 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.car) f.wpn.visible = false;
         if (fps) buildViewModel();
         f.altMax = ALT_CD[f.cls.wk] || 0; f.altCd = 0.5; f.puffT = 0; f.breathT = 0; f.whirlT = 0; f.chargeK = null;
+        if (f.swarm) f.swarm.end = true;
         if (f.hook) { f.hook.dispose(); specials.splice(specials.indexOf(f.hook), 1); }
         const a = $('#btnA'); a.innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`;
         const e = $('#btnE'); e.innerHTML = f.altMax ? altLabel(f) : ''; e.classList.toggle('hidden', !f.altMax); input.rightAlt = f.cls.wk !== 'sniper';
@@ -1164,8 +1176,8 @@ export function weaponMesh(id, hex, rarity) {
   // si hay GLB del arma (assets/models/items.json), se usa ese
   const w = Object.values(WEAPON).find(o => o.kind === id);
   const glb = w && itemModel('weapon_' + w.id);
-  if (glb && ['plasma', 'runic', 'dragon', 'harpoon'].includes(id)) {   // materiales propios para que el arma pueda brillar
-    const col = { plasma: 0x2ee6ff, runic: 0x38bdf8, dragon: 0xff5a1f, harpoon: 0xffb020 }[id]; glb.userData.mats = [];
+  if (glb && ['plasma', 'runic', 'dragon', 'harpoon', 'guitar', 'ufo'].includes(id)) {   // materiales propios para que el arma pueda brillar
+    const col = { plasma: 0x2ee6ff, runic: 0x38bdf8, dragon: 0xff5a1f, harpoon: 0xffb020, guitar: 0xff3d9a, ufo: 0x7dff3c }[id]; glb.userData.mats = [];
     glb.traverse(o => { if (o.isMesh && !o.userData.outline && o.material.emissive) { o.material = o.material.clone(); o.material.emissive.setHex(col); o.material.emissiveIntensity = 0; glb.userData.mats.push(o.material); } });
   }
   if (glb) return glb;   // la rareza ya se ve en la carta y en el HUD (un aro flotando en la mano quedaba raro)

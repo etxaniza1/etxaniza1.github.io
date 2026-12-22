@@ -29,7 +29,8 @@ Si una idea no refuerza al menos uno de los tres, probablemente sobra.
 - **Minijuego cada 2 rondas** (`MINI_EVERY`), con apuesta opcional de 5 monedas: Guerra de pintura, Salta la barra, Un dos tres dado, Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 15-35 s cada uno.
 - **Salsa de los minijuegos de arena** (`js/mini/extras.js`): cajas de poder, un giro al azar en 2 de cada 3 partidas y venganza (el eliminado suelta bombas en vez de mirar). Un minijuego nuevo la recibe gratis; se ajusta con `powers`, `twists`, `onPower` y `onRevenge`. Al tocarlos, mide con `.claude/tools/minijuegos.js`.
 - Caer donde hay un rival = **duelo en directo** en un campo aparte; el ganador roba monedas y el perdedor retrocede 3.
-- Nivel 1-10 dentro de la partida (XP). Armas (8) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
+- Nivel 1-10 dentro de la partida (XP). Armas (13) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
+- Cada arma se maneja distinto y tiene habilidad propia (botón E). Las cinco últimas (Lanzaglobos, Puño muelle, Lanzacolmenas, Guitarra trueno y Rayo ovni) están en `js/armas.js`; las demás, en `js/stage.js`.
 - Recta final: cuando el líder entra en la última vuelta, monedas x2 y el último recibe ayuda.
 - Entre partidas: colección, trofeos, Camino de trofeos y 3 misiones diarias (PR 142).
 

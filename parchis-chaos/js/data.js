@@ -68,11 +68,16 @@ export const RARITY_KEYS = ['comun', 'rara', 'epica', 'legendaria'];   // las ex
 export const WEAPONS = [
   { id: 'dinamita', name: 'Escopeta dinamita', kind: 'shotgun', rarity: 'comun', desc: 'Seis perdigones de cerca. Empuja fuerte.', alt: 'Cartucho de dinamita', altDesc: 'Lanza un cartucho que rebota y explota a lo grande.' },
   { id: 'hoz', name: 'Hoz lunar', kind: 'scythe', rarity: 'comun', desc: 'Giro completo: corta a todos los que tengas alrededor.', alt: 'Torbellino lunar', altDesc: 'Gira sin parar durante 1,5 s mientras te mueves.' },
+  { id: 'globos', name: 'Lanzaglobos', kind: 'balloon', rarity: 'comun', desc: 'Globos de agua por encima de los muros. Mojan en círculo y frenan.', alt: 'Lluvia de globos', altDesc: 'Seis globos caen del cielo donde apuntas.' },
   { id: 'pezglobo', name: 'Pez globo arpón', kind: 'harpoon', rarity: 'rara', desc: 'Dispara un arpón que engancha al rival y lo trae hacia ti.', alt: '¡Hínchate!', altDesc: 'El pez se hincha y suelta 14 pinchos en todas direcciones.' },
   { id: 'hacha', name: 'Hacha de gema', kind: 'axe', rarity: 'rara', desc: 'Hachazo lento en abanico ancho. Duele mucho.', alt: 'Hacha voladora', altDesc: 'Lanza el hacha girando: va, golpea a todos y vuelve.' },
+  { id: 'puno', name: 'Puño muelle', kind: 'punch', rarity: 'rara', desc: 'Un guantazo con muelle que manda lejos al rival. Contra un muro, te impulsa a ti.', alt: 'Salto muelle', altDesc: 'Sales volando hacia delante y caes con un pisotón.' },
+  { id: 'colmena', name: 'Lanzacolmenas', kind: 'bees', rarity: 'rara', desc: 'Tres abejas que persiguen solas al rival y lo frenan.', alt: 'Enjambre escudo', altDesc: 'Seis abejas te rodean 6 s: pican a quien se acerca y paran balas.' },
   { id: 'plasma', name: 'Rifle de plasma', kind: 'plasma', rarity: 'epica', desc: 'Ráfagas de tres bolas de plasma muy rápidas.', alt: 'Orbe de plasma', altDesc: 'Carga y suelta un orbe lento que electrocuta a quien pasa cerca y explota.' },
   { id: 'runica', name: 'Espada rúnica', kind: 'runic', rarity: 'epica', desc: 'Combo de tres tajos: el tercero es más ancho y fuerte.', alt: 'Tajo rúnico', altDesc: 'Lanza una media luna de energía que atraviesa a todos.' },
+  { id: 'guitarra', name: 'Guitarra trueno', kind: 'guitar', rarity: 'epica', desc: 'Ondas de sonido que atraviesan a todos y te curan. El tercer golpe es un acorde a tope.', alt: 'Solo de guitarra', altDesc: 'Cinco golpes de ritmo que hacen bailar a los rivales y te curan.' },
   { id: 'francotirador', name: 'Rifle pirata', kind: 'sniper', rarity: 'legendaria', desc: 'Un disparo, mucho daño y desde lejos. Con mira.', alt: 'Bala perforante', altDesc: 'Un disparo cargado que atraviesa a todos los rivales en línea.' },
+  { id: 'ovni', name: 'Rayo ovni', kind: 'ufo', rarity: 'legendaria', desc: 'Mantén pulsado: un rayo que se engancha al rival y cada vez duele más.', alt: 'Agujero negro', altDesc: 'Absorbe a todos los rivales de alrededor y luego explota.' },
   { id: 'dragon', name: 'Cañón dragón', kind: 'dragon', rarity: 'legendaria', boom: true, desc: 'Bolas de fuego que explotan y dejan el suelo ardiendo.', alt: 'Aliento de dragón', altDesc: 'Un chorro de fuego de 1,2 s que quema todo lo de delante.' },
 ];
 export const WEAPON = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
