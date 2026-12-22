@@ -46,9 +46,9 @@ async function introCard(def, fast, human) {
   body.innerHTML = `<p>${def.desc}</p><div class="mc-ctrl">${ico('ui_controls')} ${def.controls}</div><div class="mc-prize">${ico('ui_trophy')} 1º: +12 ${ico('ui_coin')} y 50 XP · ${ico('ui_medal2')} 2º: +6 ${ico('ui_coin')} y 30 XP · ${ico('ui_medal3')} 3º: 15 XP</div>${human ? '<button class="btn primary big" id="mcGo">¡A JUGAR!</button>' : '<div class="mc-watch">Juegan los bots…</div>'}`;
   body.classList.remove('hidden');
   await new Promise(res => {
-    let done = false; const go = () => { if (done) return; done = true; sfx('pick'); res(); };
+    let done = false; const go = () => { if (done) return; done = true; removeEventListener('keydown', key); sfx('pick'); res(); };
     const b = $('#mcGo'); if (b) b.onclick = go;
-    const key = e => { if (e.code === 'Space' || e.key === 'Enter') { removeEventListener('keydown', key); go(); } };
+    const key = e => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); go(); } };
     addEventListener('keydown', key);
     setTimeout(go, human ? 12000 : fast ? 1200 : 2600);
   });

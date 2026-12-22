@@ -89,7 +89,7 @@ export function runMini(view, seats, def, opts = {}) {
       $('#bTitle').textContent = def.title; $('#bTimer').classList.toggle('hidden', !!def.noTimer);
       $('#bBars').innerHTML = ctx.players.map(p => `<div class="sc" style="--pc:${p.team.css}"><span class="sc-ic">${p.cls.icon}</span><b>${p.s.name}${p.s.bot ? '' : ' (TÚ)'}</b><em id="sc${p.i}">${def.scoreText ? def.scoreText(p) : ''}</em></div>`).join('');
       $('#bHelp').innerHTML = human ? def.help : 'Minijuego entre bots…';
-      ctx.heads = ctx.players.map(p => { const el = document.createElement('div'); el.className = 'tag'; el.style.setProperty('--pc', p.team.css); el.textContent = p.s.bot ? p.team.name : 'TÚ'; $('#labels').append(el); return el; });
+      ctx.heads = ctx.players.map(p => { const el = document.createElement('div'); el.className = 'tag'; el.style.setProperty('--pc', p.team.css); el.textContent = p.s.bot ? p.cls.name : 'TÚ'; $('#labels').append(el); return el; });
     }, '#ffcc33');
     const input = human ? new Input({ a: def.buttons?.a || '', b: def.buttons?.b || '', c: '' }) : null;
     ctx.input = input;
@@ -243,13 +243,20 @@ export function runMini(view, seats, def, opts = {}) {
 
 // cámara por defecto: toda la arena, con un leve seguimiento del humano
 function defaultCam(ctx) {
-  const w = ctx.world, R = ctx.def.R || 7;
-  const tilt = w.portrait ? 62 : 50;
-  let cx = STAGE.x, cz = STAGE.z;
+  const w = ctx.world, R = (ctx.def.R || 7) * 1.04;
+  const tilt = w.portrait ? 62 : 46;
   const f = ctx.focus || (ctx.human && !ctx.human.out ? ctx.human : null);
-  if (f) { cx += (f.x - STAGE.x) * (ctx.focus ? 0.6 : 0.18); cz += (f.z - STAGE.z) * (ctx.focus ? 0.6 : 0.18); }
-  const d = w.fitDist(R * 0.8, tilt) * (ctx.focus ? 0.75 : 1);
-  return w.orbitShot(cx, cz - 0.4, d, tilt, Math.sin(w.t * 0.2) * 0.04, 0);
+  const { d, cz } = fitDisc(w, R, tilt), k = ctx.focus ? 0.6 : 0.06;   // sigue muy poco al humano: así nunca se sale nadie de la pantalla
+  const fx = f ? (f.x - STAGE.x) * k : 0, fz = f ? (f.z - STAGE.z) * k : 0;
+  return w.orbitShot(STAGE.x + fx, STAGE.z + cz + fz, d * (ctx.focus ? 0.6 : 1), tilt, Math.sin(w.t * 0.2) * 0.03, 0);
+}
+// distancia y centro para que un disco de radio R se vea entero: borde de abajo a ras de pantalla y el de arriba bajo el título
+function fitDisc(w, R, tiltDeg) {
+  const t = tiltDeg * Math.PI / 180, th = Math.tan(w.baseFov * Math.PI / 360), s = Math.sin(t), c = Math.cos(t);
+  const low = 0.92, high = w.portrait ? 0.6 : 0.68;
+  const a = c + s / (low * th), b = s / (high * th) - c;
+  const cz = R * (a - b) / (a + b);
+  return { d: Math.max((R - cz) * a, R / (0.95 * th * w.camera.aspect)), cz };
 }
 // orden por defecto: más puntos primero; empate, quien cayó más tarde
 function defaultRank(ctx) {

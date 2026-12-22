@@ -629,3 +629,53 @@ body.practicing #bHelp { left: 256px; }
 #btnE { right: 104px; bottom: 172px; width: 66px; height: 66px; background: conic-gradient(#ff8a00 var(--cd, 100%), #5a3510 0) !important; }
 #btnE.ready { box-shadow: 0 6px 0 var(--ink), 0 0 0 3px #7df9ff, 0 0 18px #7df9ff; }
 #btnE small { font-size: 9px !important; max-width: 62px; text-align: center; }
+
+/* ===== turno: elegir dado y ver dónde puedes caer ===== */
+#dicePick { display: flex; gap: 6px; }
+#dicePick button { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 138px; min-height: 48px; padding: 4px 8px; background: var(--paper); color: var(--ink); border: var(--st); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); text-align: left; }
+#dicePick b { font-size: 15px; line-height: 1.1; }
+#dicePick small { font-size: 11px; font-weight: 700; line-height: 1.1; }
+#dicePick i { position: absolute; right: 6px; top: 4px; font-style: normal; font-family: "Lilita One"; font-size: 12px; color: #6c3cff; display: flex; align-items: center; gap: 1px; }
+#dicePick i .ico { width: 13px; height: 13px; }
+#dicePick button.sel { background: var(--yel); outline: 3px solid #fff; }
+#dicePick button[disabled] { opacity: .5; }
+#odds { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: rgba(27,16,53,.8); border: var(--st); border-radius: 12px; padding: 3px 8px; font-size: 12px; }
+#odds b { font-size: 13px; margin-right: 2px; }
+#odds .od { display: flex; flex-direction: column; align-items: center; width: 32px; background: var(--cc); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; }
+#odds .od .ico { width: 20px; height: 20px; }
+#odds .od small { font-size: 10px; font-weight: 800; line-height: 1.1; background: var(--paper); width: 100%; text-align: center; border-radius: 0 0 5px 5px; }
+#odds em { font-style: normal; font-family: "Lilita One"; color: var(--cyan); }
+#odds em .ico { width: 16px; height: 16px; }
+#diceVal .dz.wind { background: #c9f7ff; }
+.pn-opt.rival { background: linear-gradient(90deg, var(--pc) 58px, #fff 58px); }
+/* saltar las peleas entre bots */
+#skipBtn { display: none; position: absolute; right: 14px; bottom: calc(14px + var(--safe-b)); pointer-events: auto; background: var(--yel); min-height: 48px; }
+#battleUI.watch #skipBtn { display: block; }
+/* rival fuera de la vista: flecha en el borde */
+.headbar.edge { width: 30px; height: 30px; border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.headbar.edge::after { content: ""; position: absolute; inset: 5px 8px 5px 3px; background: var(--pc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.headbar.edge.left { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.headbar.edge.left::after { inset: 5px 3px 5px 8px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.headbar.edge i { display: none; }
+@media (max-height: 520px) {
+  #dicePick { position: absolute; right: 98px; bottom: 0; flex-direction: column; gap: 5px; }
+  #dicePick button { min-height: 44px; padding: 2px 8px; }
+  #bottom { padding-right: 270px; }
+  /* marcadores en columna a la izquierda: la arena queda libre */
+  #battleUI:not(.fps) #bBars { top: calc(8px + var(--safe-t)); left: 8px; right: auto; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; }
+  #battleUI:not(.fps) .bb { flex: none; width: 150px; font-size: 11px; }
+  #battleUI:not(.fps) .sc { font-size: 12px; padding: 1px 7px 1px 2px; transform: none; }
+  #battleUI:not(.fps) .sc em { margin-left: auto; }
+  #battleUI.fps #bBars { right: 58px; }
+  /* lobby: botones en tres columnas para que no se pisen */
+  .lb-left { top: 112px; display: grid; grid-template-columns: repeat(3, 76px); gap: 7px; }
+  .side { min-height: 50px; width: 76px; }
+}
+/* final de partida en horizontal: clasificación y botones a la izquierda, trofeos a la derecha (los botones siempre a la vista) */
+@media (max-height: 520px) and (min-width: 640px) {
+  .end-box { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 14px; row-gap: 6px; width: min(860px, 94vw); padding: 8px 4px; }
+  .end-box > * { grid-column: 1; }
+  .end-box .logo { font-size: 32px; margin-bottom: 4px; }
+  .end-box .btn { padding: 8px; font-size: 18px; transform: none; }
+  .end-box .res-box { grid-column: 2; grid-row: 1 / span 8; max-height: 88vh; overflow-y: auto; }
+}

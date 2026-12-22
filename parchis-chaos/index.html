@@ -12,6 +12,7 @@
 <title>Parchís Arena</title>
 <script>window.__APP_V = '9';</script>
 <link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="meta.css?v=9">
 <script src="vendor/howler.core.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/", "three.quarks": "./vendor/three.quarks.module.js", "quarks.core": "./vendor/quarks.core.module.js" } }
@@ -33,10 +34,12 @@
   </div>
   <div id="bottom">
     <div id="msg"></div>
+    <div id="odds" class="hidden"></div>
     <div id="prompt" class="hidden"></div>
     <div id="actions">
       <div id="diceVal" class="hidden"></div>
       <button id="rollBtn" class="btn hidden"><span class="dots" id="rollIc"></span>TIRAR</button>
+      <div id="dicePick" class="hidden"></div>
     </div>
   </div>
 </div>
@@ -49,6 +52,7 @@
   <div id="bBars"></div>
   <div id="bHelp"></div>
   <div id="fpsHud"><div id="scope"></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="fpsHp"><b>100</b><small>VIDA</small></div><div id="fpsAmmo"></div><div id="feed"></div><div id="fpsHint">Haz clic para apuntar con el ratón</div></div>
+  <button id="skipBtn" class="btn">Saltar pelea</button>
   <div id="lookZone"></div>
   <div id="joyZone"><div id="joy"><div id="joyKnob"></div></div></div>
   <div id="bBtns"><button id="btnJ"></button><button id="btnC"></button><button id="btnB"></button><button id="btnA"></button><button id="btnE"></button></div>

@@ -44,6 +44,8 @@ node .claude/tools/captura.js "$(pwd)" "parchis-chaos/index.html?auto=1&nointro=
 
 - `g86` = el móvil de aritz (Motorola Moto G86: 6,67", 2712×1220, Dimensity 7300 con GPU Mali-G615 MC2), en horizontal unos 986×443 px de CSS a pantalla completa (unos 986×390 con la barra del navegador). `m` = móvil pequeño 844×390. Mira siempre la captura antes de dar algo por bueno.
 - Parámetros útiles: `?auto=1` (juega solo), `&nointro=1`, `&bots=all`, `&test=duel|ffa|race|hundir|dados|bomba|corona|coches|callejera`, `&bd=skip`, `&speed=3`, `?q=fast|hd`.
+- `node .claude/tools/partida.js prueba 95 1` juega sola una partida por la interfaz y lista los errores. `node .claude/tools/simular.js 300 2` simula partidas entre bots en segundos para medir el equilibrio: úsalo al tocar `TRACK`, dados, ventajas o premios.
+- Las decisiones al azar por fotograma de los bots van con `chance(p, dt)` (`js/stage.js`): con `Math.random() < p` a secas, en una pantalla de 120 Hz los bots atacan el doble.
 - El FPS que imprime es de render por software: sirve para comparar, no como FPS real de móvil.
 
 ### Lista de calidad antes de enseñar un cambio

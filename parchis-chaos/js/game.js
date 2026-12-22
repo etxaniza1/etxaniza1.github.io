@@ -1,7 +1,7 @@
 import { ico } from './icons.js';
 // Parchís Arena: reglas del circuito (una ficha = un personaje por jugador)
-import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY, ofRarity } from './data.js';
-import { sleep, TOP, N_CELLS } from './view.js';
+import { TEAMS, CHAR, CHARACTERS, RARITIES, RARITY_KEYS, WEAPONS, WEAPON, CARS, CAR, MAX_ITEM_LVL, CELLS, TRACK, EVENTS, levelOf, LEVEL_XP, MINI_EVERY, ofRarity, DICE, DIE, WIND_GAP, WIND } from './data.js';
+import { N_CELLS } from './view.js';
 import { runBrawl, vsSplash, enterArena } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { sfx, music } from './audio.js';
@@ -9,6 +9,7 @@ import { unlock } from './profile.js';
 
 export const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
+const BOT_PACE = 1.5;   // los turnos de los bots van más rápidos: esperas menos hasta el tuyo
 const PORTALS = TRACK.map((t, i) => t === 'tele' ? i : -1).filter(i => i >= 0);
 const ord = r => RARITIES[r].order;
 
@@ -48,7 +49,7 @@ export class Game {
   }
 
   // ---------- utilidades ----------
-  wait(ms) { return new Promise(r => setTimeout(r, ms / this.speed)); }
+  wait(ms) { return new Promise(r => setTimeout(r, ms / (this.speed * (this.botTurn ? BOT_PACE : 1)))); }
   say(t) { this.hud.msg(t); }
   cellOf(p) { return ((p.pos % N_CELLS) + N_CELLS) % N_CELLS; }
   lapOf(p) { return Math.min(this.goal, Math.floor(p.pos / N_CELLS)); }
@@ -99,27 +100,64 @@ export class Game {
     this.hud.clearDice();
     this.say(`Turno de ${p.name}.`);
     this.view.follow(this.view.pieces[pi].obj);
-    if (p.bot) await this.wait(500);
-    else await this.hud.waitRoll(this, p);
-    // dado normal + dado del coche + ventajas
-    const d = 1 + rnd(6);
+    this.botTurn = p.bot && !!this.human;
+    let die = DIE.normal;
+    if (p.bot) { die = this.botDie(p); await this.wait(500); }
+    else die = DIE[await this.hud.waitRoll(this, p)] || die;
+    if (die.cost > p.coins) die = DIE.normal;
+    if (die.cost) { p.coins -= die.cost; this.hud.setPlayers(this); this.say(`${ico('ui_dice')} ${p.name} paga ${die.cost} monedas por el dado ${die.name}.`); }
+    if (this.botTurn) this.view.world.timeScale = BOT_PACE;
+    // dado elegido + dado del coche + ventajas
+    const d = pick(die.faces);
     await this.view.rollDice(d, TEAMS[p.arm].hex);
     let d2 = 0;
     if (p.dbl) { p.dbl = false; d2 = 1 + rnd(6); await this.wait(250); await this.view.rollDice(d2, TEAMS[p.arm].hex); }
     let carD = 0;
-    if (p.car) { const max = CAR[p.car.id].dice + p.car.lvl - 1; carD = 1 + rnd(max); }
-    const perkB = this.perk(p) === 'piernas' ? 1 : 0;
-    const lvlB = (p.level >= 4) + (p.level >= 7) + (p.level >= 10);
+    if (p.car && die.car) carD = 1 + rnd(this.carMax(p));
+    const { perkB, lvlB, wind } = this.bonus(p);
     const turbo = p.turbo; p.turbo = 0;
-    const total = d + d2 + carD + perkB + lvlB + turbo;
-    this.hud.dice({ d, d2, carD, perkB, lvlB, turbo, total, car: p.car && CAR[p.car.id] });
+    const total = d + d2 + carD + perkB + lvlB + turbo + wind;
+    this.hud.dice({ d, d2, carD, perkB, lvlB, turbo, wind, total, car: p.car && CAR[p.car.id] });
     await this.wait(650);
     this.view.hideDice();
     await this.moveBy(pi, total);
+    this.view.world.timeScale = 1;   // duelos y casillas, a velocidad normal
     if (this.over) return;
     await this.land(pi);
     this.sync();
     await this.wait(250);
+  }
+
+  carMax(p) { return CAR[p.car.id].dice + p.car.lvl - 1; }
+  // casillas de más que se suman siempre a la tirada
+  bonus(p) {
+    const lead = Math.max(...this.players.map(q => q.pos));
+    return {
+      perkB: this.perk(p) === 'piernas' && !p.car ? 1 : 0,
+      lvlB: (p.level >= 4) + (p.level >= 7) + (p.level >= 10),
+      wind: lead - p.pos >= WIND_GAP ? WIND : 0,
+    };
+  }
+  // dónde puedes caer con un dado: [{ n: casillas, k: probabilidad 0..1, cell, type }]
+  odds(p, die) {
+    const { perkB, lvlB, wind } = this.bonus(p), fix = perkB + lvlB + wind + p.turbo;
+    const carF = p.car && die.car ? Array.from({ length: this.carMax(p) }, (_, i) => i + 1) : [0];
+    const dblF = p.dbl ? [1, 2, 3, 4, 5, 6] : [0];
+    const left = this.goal * N_CELLS - p.pos, k1 = 1 / (die.faces.length * carF.length * dblF.length), acc = new Map();
+    for (const a of die.faces) for (const b of carF) for (const c of dblF) { const n = Math.min(left, a + b + c + fix); acc.set(n, (acc.get(n) || 0) + k1); }
+    return [...acc].sort((a, b) => a[0] - b[0]).map(([n, k]) => { const cell = (p.pos + n) % N_CELLS; return { n, k, cell, type: n === left ? 'start' : TRACK[cell] }; });
+  }
+  // los bots miran dónde pueden caer con cada dado y eligen, con algo de error
+  botDie(p) {
+    const val = { coins: 4, box: 8, upgrade: 6, xp: 4, trap: -6, shop: p.coins > 14 ? 5 : 1, forge: 6, garage: p.car ? 5 : 11, tele: 12, duel: 3, event: 6, start: 4 };
+    let best = DIE.normal, bs = -1e9;
+    for (const die of DICE) {
+      if (die.cost > p.coins) continue;
+      const left = this.goal * N_CELLS - p.pos;
+      const sc = this.odds(p, die).reduce((a, o) => a + o.k * ((val[o.type] || 0) + o.n * 1.2 + (o.n === left ? 30 : 0)), 0) - die.cost * 0.7 + Math.random() * 3;
+      if (sc > bs) { bs = sc; best = die; }
+    }
+    return best;
   }
 
   // avanza n casillas a pie / en coche, cobrando la salida al pasar
@@ -189,7 +227,7 @@ export class Game {
       case 'trap': await this.trap(pi); break;
       case 'shop': await this.shop(pi); break;
       case 'tele': {
-        const to = PORTALS.find(c => c !== cell);
+        const to = PORTALS[(PORTALS.indexOf(cell) + 1) % PORTALS.length];
         this.say(`${ico('ui_portal')} ${p.name} entra en el portal…`);
         await this.view.teleport(pi, to);
         await this.advanceTo(pi, p.pos + ((to - cell + N_CELLS) % N_CELLS));
@@ -197,7 +235,7 @@ export class Game {
         break;
       }
       case 'duel': {
-        const t = this.nearestRival(pi);
+        const t = p.bot ? this.botRival(pi) : this.players[await this.hud.chooseRival(this, pi)];
         if (t) { this.say(`${ico('ui_duel')} ${p.name} reta a ${t.name}.`); await this.duel(pi, t.idx, true); }
         break;
       }
@@ -208,16 +246,12 @@ export class Game {
       await this.duel(pi, rival.idx, false);
     }
   }
-  nearestRival(pi) {
-    const p = this.players[pi];
-    let best = null, bd = 1e9;
-    for (const q of this.players) {
-      if (q === p) continue;
-      const d = Math.min((this.cellOf(q) - this.cellOf(p) + N_CELLS) % N_CELLS, (this.cellOf(p) - this.cellOf(q) + N_CELLS) % N_CELLS);
-      if (d < bd) { bd = d; best = q; }
-    }
-    return best;
+  // un bot reta al que más le compensa: el que tiene monedas, va por delante y pelea peor
+  botRival(pi) {
+    const score = q => q.coins * 0.3 + (q.pos - this.players[pi].pos) * 0.3 - this.power(q) * 0.5 + Math.random() * 10;
+    return this.players.filter(q => q.idx !== pi).sort((a, b) => score(b) - score(a))[0];
   }
+  power(q) { return q.level * 3 + ord(WEAPON[q.weapon.id].rarity) * 4 + q.weapon.lvl * 2 + CHAR[q.key].hp / 20; }
   async trap(pi) {
     const p = this.players[pi];
     if (this.perk(p) === 'pinchos') { this.float(pi, `${ico('ui_perk')} ¡Inmune!`, '#8cf03c', true); this.say(`${ico('ui_perk')} ${p.name} pisa la trampa… pero sus pinchos la rompen.`); return; }
@@ -376,7 +410,7 @@ export class Game {
     const watch = A.bot && D.bot;
     let winner;
     if (watch && this.botDuels === 'skip') {
-      const pw = q => q.level * 3 + ord(WEAPON[q.weapon.id].rarity) * 4 + q.weapon.lvl * 2 + CHAR[q.key].hp / 20;
+      const pw = q => this.power(q);
       winner = Math.random() * (pw(A) + pw(D)) < pw(A) ? A : D;
       await this.wait(400);
     } else {

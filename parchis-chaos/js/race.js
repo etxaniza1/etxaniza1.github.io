@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TEAMS } from './data.js';
 import { Character } from './chars.js';
-import { STAGE, Input, BattleHud, kitOf } from './stage.js';
+import { STAGE, Input, BattleHud, kitOf, chance } from './stage.js';
 
 const W = 7, LEN = 78;            // ancho y largo de la pista (eje +x)
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -76,8 +76,8 @@ export function runRace(view, seats, opts = {}) {
       return { i, s, cls, ch, x: T.startX, y: 0, z: STAGE.z + z, vz: 0, vy: 0, speed: s.bot ? rnd(7.2, 7.8) : 7.6, boost: 0, stun: 0, dashCd: 0, grounded: true, falling: false, checkpoint: T.startX, finished: false, finishT: 0, hp: 1, maxHp: 1, alive: true, aiLane: z, aiT: 0 };
     });
     const humanR = runners.find(r => !r.s.bot);
-    const hud = new BattleHud(view, runners, 'CARRERA CHAOS');
-    $('#bBars').innerHTML = runners.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.s.name} · ${r.cls.name}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
+    const hud = new BattleHud(view, runners, 'CARRERA LOCA');
+    $('#bBars').innerHTML = runners.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.cls.name}${r.s.bot ? '' : ' (tú)'}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
     for (const h of hud.heads) h.remove(); hud.heads = runners.map(() => document.createElement('div')); hud.noHeads = true;
     const input = human ? new Input({ a: `${ico('ui_jump')}<small>Saltar</small>`, b: `${ico('ui_dodge')}<small>Turbo</small>`, c: '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
@@ -127,9 +127,9 @@ export function runRace(view, seats, opts = {}) {
           for (const w of T.walls) if (w.x - r.x > 0 && w.x - r.x < 4 && Math.abs(w.z - (r.z - STAGE.z)) < 1.8) r.aiLane = w.z > 0 ? -W / 2 + 0.9 : W / 2 - 0.9;
           lat = Math.max(-1, Math.min(1, (STAGE.z + r.aiLane - r.z) * 1.5));
           const nextGap = T.gaps.find(([a]) => a - r.x > 0 && a - r.x < 1.6);
-          if (nextGap && Math.random() < 0.85) wantJump = true;
-          for (const s of T.sweepers) { const d = s.x - r.x; if (d > 0.4 && d < 1.4 && Math.random() < 0.25) wantJump = true; }
-          if (r.dashCd <= 0 && Math.random() < 0.01) wantDash = true;
+          if (nextGap && chance(0.85, dt)) wantJump = true;
+          for (const s of T.sweepers) { const d = s.x - r.x; if (d > 0.4 && d < 1.4 && chance(0.25, dt)) wantJump = true; }
+          if (r.dashCd <= 0 && chance(0.01, dt)) wantDash = true;
         }
         if (r.falling) {
           r.vy -= 25 * dt; r.y += r.vy * dt;

@@ -18,6 +18,11 @@ Si una idea no refuerza al menos uno de los tres, probablemente sobra.
 
 - Circuito en bucle de **40 casillas** (`TRACK` en `js/data.js`). Gana quien complete antes las vueltas elegidas (por defecto 2, unas 13-15 rondas).
 - Cada jugador es **un solo personaje** (15 en `CHARACTERS`, con vida, velocidad, habilidad y ventaja pasiva).
+- **Tres dados** (`DICE` en `js/data.js`): Normal (1-6, gratis), Preciso (3 o 4, sin dado del coche, 4 monedas) y Loco (1 u 8, 4 monedas). Antes de tirar se marcan las casillas donde puedes caer y su probabilidad.
+- **Viento a favor**: quien va a 10 casillas o más del primero avanza +2 (`WIND_GAP`, `WIND`).
+- En modo Normal llevan coche los 4 o ninguno: con coche solo para algunos, quien lo tenía ganaba 2 de cada 3 partidas.
+- Hay 3 portales, cada uno lleva al siguiente (+13 o +14). Con 2 había saltos de 24 casillas que decidían la partida.
+- En la casilla de duelo el jugador elige a quién retar. Las peleas entre bots se pueden saltar.
 - Casillas: salida, monedas, caja, mejora, estrella (XP), trampa, tienda, armería, taller, portal, duelo y evento.
 - Eventos: Lluvia de armas, Gran Premio, Mercado negro, Torneo del Caos.
 - **Minijuego cada 3 rondas** (`MINI_EVERY`): Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 30 s cada uno.
@@ -40,6 +45,6 @@ Si una idea no refuerza al menos uno de los tres, probablemente sobra.
 ## Preguntas abiertas (2026-12-13)
 
 - ¿Cuáles son los 2 o 3 sistemas de progreso que importan? Hoy hay monedas, XP y nivel, rarezas, nivel de objeto, trofeos, misiones y colección.
-- ¿Más decisiones en el turno? Ideas: bifurcaciones, usar un objeto antes de tirar, elegir entre dos dados, elegir a quién retar.
+- ¿Bifurcaciones en el circuito? (elegir dado y rival ya está desde el update 28)
 - ¿Multijugador? Primero en el mismo móvil, luego online (necesitaría Supabase).
 - Duración objetivo de una partida: propuesta de 8 a 12 minutos.

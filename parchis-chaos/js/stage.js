@@ -26,6 +26,8 @@ export function kitOf(s) {
   };
 }
 const $ = s => document.querySelector(s);
+// probabilidad pensada a 60 fps, ajustada al tiempo real: así los bots reaccionan igual en una pantalla de 60 Hz que en una de 120
+export const chance = (p, dt) => Math.random() < 1 - Math.pow(1 - p, dt * 60);
 const rnd = (a, b) => a + Math.random() * (b - a);
 // munición de las armas a distancia: [cargas, segundos por carga]. Las de golpe no gastan munición pero tienen preparación.
 const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9] };
@@ -171,6 +173,13 @@ export class BattleHud {
       const bar = document.getElementById('hp' + i); if (bar) bar.style.width = (k * 100) + '%';
       const el = this.heads[i];
       if (this.noHeads || !f.alive || f.finished || f.fpsHide) { el.style.display = "none"; return; }
+      // en primera persona, un rival fuera de la vista se marca con una flecha en el borde de la pantalla
+      if (me && me.fpsHide && me.alive) {
+        const c = new THREE.Vector3(f.x, f.y + 1 + (this.y0 || 0), f.z).applyMatrix4(cam.matrixWorldInverse);
+        const lim = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, off = c.z > -0.1 || Math.abs(c.x / -c.z) > lim;
+        el.classList.toggle('edge', off); el.classList.toggle('left', off && c.x < 0);
+        if (off) { el.style.display = ''; el.style.transform = `translate(${c.x < 0 ? 26 : innerWidth - 26}px, ${innerHeight * 0.3 + i * 34}px) translate(-50%, -50%)`; el.style.setProperty('--pc', TEAMS[f.s.arm].css); return; }
+      } else el.classList.remove('edge', 'left');
       const v = new THREE.Vector3(f.x, f.y + 2.0 + (this.y0 || 0), f.z).project(cam);
       el.style.display = v.z < 1 ? '' : 'none';
       el.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -50%)`;
@@ -258,6 +267,7 @@ export function runBrawl(view, seats, opts = {}) {
     if (input) { $('#btnJ').innerHTML = `${ico('ui_jump')}<small>Saltar</small>`; $('#btnJ').classList.remove('hidden'); }
     if (fps) { input.enableFps(world.renderer.domElement); $('#battleUI').classList.add('fps'); $('#feed').innerHTML = ''; }
     $('#battleUI').classList.toggle('watch', !human);
+    $('#skipBtn').onclick = () => { if (!human) { intro = 0; time = 0; } };   // pelea entre bots: decide la vida que les quede
     const helpTxt = !human ? 'Pelea entre bots…' : `Ratón: mirar · Clic: disparar · WASD: moverte · Espacio: saltar · Shift: esquivar · K: súper · E o clic derecho: habilidad del arma (con el rifle, clic derecho = mira)`;
     $('#bHelp').innerHTML = helpTxt;
     const ts = opts.fast ? 1.4 : 1;
@@ -359,7 +369,7 @@ export function runBrawl(view, seats, opts = {}) {
       return (f.lock && f.lock.alive && !f.lock.falling) ? [f.lock, Math.hypot(f.lock.x - f.x, f.lock.z - f.z)] : nearest(f);
     };
     const hurt = (f, dmg, fromX, fromZ, kb, by) => {
-      if (!f.alive || f.inv > 0 || f.falling) return false;
+      if (outro >= 0 || !f.alive || f.inv > 0 || f.falling) return false;   // con la pelea acabada ya no hay daño (un golpe con retardo podía cambiar al ganador)
       if (f.shield > 0) { world.fx.burst(fxAt(f.x, f.z), 0x67e8f9, 10, 4, 0.08); return false; }
       dmg = Math.round(dmg * (1 - (f.armor || 0)));
       f.hp = Math.max(0, f.hp - dmg); f.inv = 0.25;
@@ -773,17 +783,17 @@ export function runBrawl(view, seats, opts = {}) {
       if (f.stuckT > 0.5) { f.aiDir *= -1; f.stuckT = 0; f.unstick = 0.6; }
       if (f.unstick > 0) { f.unstick -= dt; mx = -dz / d * f.aiDir; mz = dx / d * f.aiDir; }
       const l = Math.hypot(mx, mz) || 1;
-      const out = { mx: mx / Math.max(1, l), mz: mz / Math.max(1, l), a: false, b: false, c: false, j: Math.random() < 0.006 || (f.stuckT > 0.25 && Math.random() < 0.1) };
-      out.a = f.atkCd <= 0 && (f.ammo >= 1 || !f.maxAmmo) && Math.random() < (d < 1.8 ? 0.3 : f.cls.wk === 'minigun' ? 0.5 : 0.06) && (!f.maxAmmo || d < (f.cls.wk === 'sniper' ? 26 : 9));
+      const out = { mx: mx / Math.max(1, l), mz: mz / Math.max(1, l), a: false, b: false, c: false, j: chance(0.006, dt) || (f.stuckT > 0.25 && chance(0.1, dt)) };
+      out.a = f.atkCd <= 0 && (f.ammo >= 1 || !f.maxAmmo) && chance(d < 1.8 ? 0.3 : f.cls.wk === 'minigun' ? 0.5 : 0.06, dt) && (!f.maxAmmo || d < (f.cls.wk === 'sniper' ? 26 : 9));
       for (const b of bullets) {
         if (b.owner === f) continue;
         const bx = f.x - b.x, bz = f.z - b.z, bd = Math.hypot(bx, bz);
-        if (bd < 2 && (b.vx * bx + b.vz * bz) > 0 && Math.random() < 0.12) { if (Math.random() < 0.4) out.j = true; else { out.b = true; out.mx = -b.vz; out.mz = b.vx; } }
+        if (bd < 2 && (b.vx * bx + b.vz * bz) > 0 && chance(0.12, dt)) { if (Math.random() < 0.4) out.j = true; else { out.b = true; out.mx = -b.vz; out.mz = b.vx; } }
       }
-      if (f.altCd <= 0 && f.altMax && !f.car) out.e = Math.random() < 0.04 && (['scythe', 'harpoon', 'dragon'].includes(f.cls.wk) ? d < 3.4 : f.cls.wk === 'shotgun' ? d > 3 && d < 9 : d < 12);
+      if (f.altCd <= 0 && f.altMax && !f.car) out.e = chance(0.04, dt) && (['scythe', 'harpoon', 'dragon'].includes(f.cls.wk) ? d < 3.4 : f.cls.wk === 'shotgun' ? d > 3 && d < 9 : d < 12);
       if (f.sup >= 1) {
         const id = f.cls.id;
-        out.c = id === 'nube' ? f.hp < f.maxHp * 0.7 : id === 'toro' ? d < 4 : Math.random() < 0.04;
+        out.c = id === 'nube' ? f.hp < f.maxHp * 0.7 : id === 'toro' ? d < 4 : chance(0.04, dt);
       }
       return out;
     };
@@ -1013,7 +1023,7 @@ export function runBrawl(view, seats, opts = {}) {
           let mx = 0, mz = 0;
           if (f.s.dummy === 'move') mx = Math.sin(world.t * 0.9 + f.i) * 0.6;
           else if (f.s.dummy === 'run') { const a = world.t * 0.45 + f.i; const tx = f.hx + Math.cos(a) * 4 - f.x, tz = f.hz + Math.sin(a) * 4 - f.z, l = Math.hypot(tx, tz) || 1; mx = tx / l * Math.min(1, l); mz = tz / l * Math.min(1, l); }
-          ctl = { mx, mz, j: f.s.dummy === 'run' && Math.random() < 0.004 };
+          ctl = { mx, mz, j: f.s.dummy === 'run' && chance(0.004, dt) };
           if (humanF) f.lock = humanF;
         } else ctl = f.alive && !f.falling ? ai(f, dt) : { mx: 0, mz: 0 };
         if (f.car && f !== humanF) {   // bots al volante: giran hacia donde querían ir y aceleran
