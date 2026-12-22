@@ -13,7 +13,7 @@ const PUSH = `${ico('ui_punch')}<small>Empujar</small>`, JUMP = `${ico('ui_jump'
 export const HUNDIR = (() => {
   const N = 7, S = 1.7;
   return {
-    id: 'hundir', title: 'SUELO QUE SE HUNDE', get icon() { return ico('mini_hundir'); },
+    id: 'hundir', twists: ['luna', 'resbala', 'turbo', 'cajas', 'bestia'], title: 'SUELO QUE SE HUNDE', get icon() { return ico('mini_hundir'); },
     desc: 'Las casillas tiemblan y se caen al mar. Salta los huecos, empuja a los rivales al agua y sé el último en pie.',
     help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio). ${ico('ui_jump')} Saltar (L/Shift).`,
     buttons: { a: PUSH, b: JUMP }, time: 50, R: N * S / 2 * 1.22, lastStanding: true, pushForce: 12,
@@ -99,6 +99,8 @@ export const HUNDIR = (() => {
       if (o && od < 1.7 && p.dashCd <= 0 && Math.random() < dt * 3) { const [dx, dz] = toward(p, o.x, o.z); mx = dx; mz = dz; a = true; }
       return { mx, mz, a, b };
     },
+    // la bomba de un eliminado hunde las casillas donde cae
+    onRevenge(ctx, x, z) { for (const T of ctx.tiles) if (T.state === 0 && Math.hypot(T.x - x, T.z - z) < 1.3) { T.state = 1; T.t = 0.55; } },
     rank: rankBySurvival,
   };
 })();
@@ -117,7 +119,7 @@ export const DADOS = {
   id: 'dados', title: 'LLUVIA DE DADOS', get icon() { return ico('mini_dados'); },
   desc: 'Caen dados gigantes del cielo. Cada dado suelta tantas monedas como su número. ¡Cógelas y que no te aplasten! Si te aplastan o te empujan, pierdes monedas.',
   help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio): el empujado suelta una moneda.`,
-  buttons: { a: PUSH }, time: 30, R: 7, pushForce: 10,
+  buttons: { a: PUSH }, time: 30, R: 7, pushForce: 10, finale: true,
   scoreText: p => `${ico('ui_coin')} ` + p.score,
   setup(ctx) {
     ctx.add(islandDisc(ctx.world, 7.4, 0x6fd657, { icon: 'ui_dice' }));
@@ -134,7 +136,7 @@ export const DADOS = {
     if (ctx.coinT <= 0 && ctx.coins.length < 12) { ctx.coinT = 0.55; const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R * 0.9; ctx.spawnCoin(STAGE.x + Math.cos(a) * r, STAGE.z + Math.sin(a) * r, 0, 0, 4); }
     ctx.dieT -= dt;
     if (ctx.dieT <= 0) {
-      ctx.dieT = Math.max(0.45, 1.1 - ctx.elapsed * 0.022);
+      ctx.dieT = Math.max(0.4, 1.1 - ctx.elapsed * 0.022) * (ctx.mul > 1 ? 0.7 : 1);
       let x, z;
       const al = ctx.alive();
       if (Math.random() < 0.5 && al.length) { const p = al[Math.floor(Math.random() * al.length)]; x = p.x + rnd(-1, 1); z = p.z + rnd(-1, 1); }
@@ -181,7 +183,7 @@ export const DADOS = {
       const dr = Math.hypot(C.x - STAGE.x, C.z - STAGE.z); if (dr > 6.9) { const k = 6.9 / dr; C.x = STAGE.x + (C.x - STAGE.x) * k; C.z = STAGE.z + (C.z - STAGE.z) * k; C.vx = -C.vx * 0.5; C.vz = -C.vz * 0.5; }
       C.m.position.set(C.x, C.y + (C.vy ? 0 : Math.sin(ctx.world.t * 4 + i) * 0.08), C.z); C.m.rotation.y += dt * 4;
       let got = false;
-      if (C.y < 1.2) for (const p of ctx.alive()) if (p.stun <= 0 && Math.hypot(p.x - C.x, p.z - C.z) < 0.75) { p.score++; got = true; if (p === ctx.human) sfx('coin'); ctx.world.fx.burst(V(C.x, 0.6, C.z), 0xffd34d, 8, 3, 0.07); break; }
+      if (C.y < 1.2) for (const p of ctx.alive()) if (p.stun <= 0 && Math.hypot(p.x - C.x, p.z - C.z) < 0.75) { p.score += ctx.mul; got = true; if (p === ctx.human) sfx('coin'); ctx.world.fx.burst(V(C.x, 0.6, C.z), 0xffd34d, 8, 3, 0.07); break; }
       if (got || C.life <= 0) { C.m.removeFromParent(); ctx.coins.splice(i, 1); }
     }
   },
@@ -258,7 +260,7 @@ export const BOMBA = {
     if (ctx.passCd <= 0) for (const o of ctx.alive()) if (o !== h && Math.hypot(o.x - h.x, o.z - h.z) < 1.0 && !(o === ctx.lastFrom && ctx.passCd > -0.4)) { this.give(ctx, o, h); break; }
     if (ctx.fuse <= 0) {
       // ¡BUM!
-      sfx('boom'); ctx.world.punch(1.4); ctx.world.hitStop = 0.12;
+      sfx('boom'); ctx.world.punch(1.4); ctx.world.hitStop = 0.12; ctx.world.particles.explosion(V(h.x, 1, h.z), 1.4);
       ctx.world.fx.burst(V(h.x, 1, h.z), 0xff6a00, 60, 11, 0.2); ctx.world.fx.burst(V(h.x, 1, h.z), 0x333333, 30, 6, 0.25); ctx.world.fx.ring(V(h.x, 0.1, h.z), 0xffaa00, 5);
       ctx.banner(`¡BUM! ${h.cls.name} sale volando`, 1200);
       const [dx, dz] = toward({ x: STAGE.x, z: STAGE.z }, h.x + 0.01, h.z);
@@ -297,7 +299,7 @@ export const CORONA = {
   id: 'corona', title: 'ATRAPA LA CORONA', get icon() { return ico('mini_corona'); },
   desc: 'Coge la corona y aguanta con ella. Cada segundo con la corona suma un punto. ¡Empuja al que la lleve para quitársela!',
   help: `Muévete (WASD/joystick). ${ico('ui_punch')} Empujar (J/Espacio): si golpeas al que lleva la corona, se le cae.`,
-  buttons: { a: PUSH }, time: 30, R: 7, pushForce: 11,
+  buttons: { a: PUSH }, time: 30, R: 7, pushForce: 11, finale: true,
   scoreText: p => (p.crown ? `${ico('ui_crown')} ` : '') + p.score.toFixed(1) + ' s',
   setup(ctx) {
     ctx.add(islandDisc(ctx.world, 7.4, 0x9be15d, { icon: 'ui_crown', curb: 0xffc93c }));
@@ -316,7 +318,7 @@ export const CORONA = {
   update(ctx, dt) {
     const h = ctx.holder;
     if (h) {
-      h.score += dt;
+      h.score += dt * ctx.mul;
       ctx.crown.position.set(h.x, h.y + 1.95, h.z); ctx.crown.rotation.y += dt * 2;
       if (Math.random() < 0.3) ctx.world.fx.trail(V(h.x + rnd(-0.3, 0.3), h.y + 2, h.z + rnd(-0.3, 0.3)), 0xffe066, 0.08);
     } else {
@@ -366,7 +368,7 @@ export const CORONA = {
 // ============ 5. CHOQUE DE COCHES ============
 // Cada equipo con su coche. Embiste a los demás para tirarlos al mar. El último en la isla gana.
 export const COCHES = {
-  id: 'coches', title: 'CHOQUE DE COCHES', get icon() { return ico('mini_coches'); },
+  id: 'coches', twists: ['turbo', 'cajas'], title: 'CHOQUE DE COCHES', get icon() { return ico('mini_coches'); },
   desc: 'Cada uno conduce su coche (o uno de alquiler si no tiene). Embiste a los rivales para tirarlos al mar. ¡El último en la isla gana!',
   help: `Conduce con el joystick o WASD (el coche gira hacia donde apuntas). ${ico('ui_turbo_fire')} Turbo (J/Espacio): embestida brutal.`,
   buttons: { a: `${ico('ui_turbo_fire')}<small>Turbo</small>` }, time: 50, R: 8.2, lastStanding: true, charH: 1.15,
@@ -398,7 +400,7 @@ export const COCHES = {
     if (mag > 0.15) { const want = Math.atan2(c.mx, c.mz); const d = ((want - p.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; p.heading += Math.max(-1, Math.min(1, d * 2)) * dt * 5.5; turnK = 0.3 + 0.7 * Math.max(0, Math.cos(d)); }
     p.turbo -= dt;
     if (c.a && p.dashCd <= 0) { p.turbo = 0.55; p.dashCd = 2.0; sfx('power'); ctx.world.fx.ring(V(p.x, 0.1, p.z), p.team.hex, 2); if (p === ctx.human) ctx.world.punch(0.5); }
-    const target = p.turbo > 0 ? 17 : mag * 9.5 * turnK;
+    const target = (p.turbo > 0 ? 17 : mag * 9.5 * turnK) * ctx.extras.speed(p);
     p.speed += (target - p.speed) * (1 - Math.exp(-dt * (p.turbo > 0 ? 8 : 2.6)));
     const vx = Math.sin(p.heading) * p.speed, vz = Math.cos(p.heading) * p.speed;
     p.vx = vx; p.vz = vz;
@@ -412,7 +414,7 @@ export const COCHES = {
   },
   bump(ctx, a, b) {
     if (a.i > b.i) return;   // cada pareja una vez
-    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 1.55;
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 1.55 * ((a.scaleK || 1) + (b.scaleK || 1)) / 2;
     if (d >= m || d < 0.001) return;
     const nx = dx / d, nz = dz / d;
     a.x -= nx * (m - d) / 2; a.z -= nz * (m - d) / 2; b.x += nx * (m - d) / 2; b.z += nz * (m - d) / 2;
@@ -421,8 +423,9 @@ export const COCHES = {
     if (rel <= 0.5 || (a.bumpT > ctx.elapsed && b.bumpT > ctx.elapsed)) return;
     a.bumpT = b.bumpT = ctx.elapsed + 0.25;
     const imp = rel * 0.9 + 2;
-    b.kx += nx * imp * (va > 0 ? 1 : 0.4); b.kz += nz * imp * (va > 0 ? 1 : 0.4);
-    a.kx -= nx * imp * (vb < 0 ? 1 : 0.4); a.kz -= nz * imp * (vb < 0 ? 1 : 0.4);
+    const kb = imp * (va > 0 ? 1 : 0.4) * ctx.extras.push(a, b), ka = imp * (vb < 0 ? 1 : 0.4) * ctx.extras.push(b, a);
+    b.kx += nx * kb; b.kz += nz * kb;
+    a.kx -= nx * ka; a.kz -= nz * ka;
     a.speed *= 0.4; b.speed *= 0.4;
     const big = rel > 10;
     ctx.world.fx.burst(V((a.x + b.x) / 2, 0.7, (a.z + b.z) / 2), 0xfff1a8, big ? 26 : 12, big ? 8 : 5, 0.1);
