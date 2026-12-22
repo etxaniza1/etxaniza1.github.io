@@ -183,7 +183,7 @@ class Zone(Room):
     def gablet(s,x,yf,w,z,rise,wall,cols,win_=True):
         """Piñon frontal decorativo."""
         i=s.deco(w,1,x,yf); me=bpy.data.meshes.new('gb'); me.from_pydata([(-w/2,0,0),(w/2,0,0),(0,0,rise),(-w/2,1.6,0),(w/2,1.6,0),(0,1.6,rise)],[],[(0,1,2),(3,5,4),(0,2,5,3),(1,4,5,2)]); s.ob(me,x,yf,z,m=wall); a=math.atan2(rise,w/2); L=math.hypot(w/2+.3,rise*(w/2+.3)/(w/2)); m=xm('tj'+cols[0],cols,1,'tile')
-        for q in(-1,1): o=i.box(q*(w/4+.08),-.35,z+rise/2-.02,L,1.9,.1,m,.02); o.rotation_euler[1]=q*a; o=i.box(q*(w/4+.08),.6,z+rise/2-.05,L,.06,.17,xm('fr',('#efe7d8','#d6cfc2'),3)); o.rotation_euler[1]=q*a
+        for q in(-1,1): o=i.box(q*(w/4+.08),-.35,z+rise/2-.02,L,1.9,.1,m,.02); o.rotation_euler[1]=q*a; o=i.box(q*(w/4+.08),.6+.012*q,z+rise/2-.05,L,.06,.17,xm('fr',('#efe7d8','#d6cfc2'),3)); o.rotation_euler[1]=q*a
         if win_: j=s.deco(.1,0,x,yf); s.win(j,0,.0,z+rise*.18,.62,.62,True,mull=2,sill=False)
         return i
     def block(s,x,y,w,d,h,kind='casa',sign='',label=None,door=None): s.blocks.append(dict(x=round((x-w/2)*U),y=round(y*U),w=round(w*U),d=round(d*U),h=round(h*U),kind=kind,sign=sign,label=label,door=round((door if door is not None else x)*U)))

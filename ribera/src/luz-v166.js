@@ -37,19 +37,19 @@ class Noche extends Phaser.Scene{
     const q=this.hits.slice().reverse().find(a=>px>=a.x&&px<=a.r&&py>=a.y&&py<=a.b);
     if(q)return this.walk(q.to.x,q.to.y,q.to);
     if(this.roomPlan){const at=FloorPlan.unproject(this,px,py);if(at)return this.walk(...at);return}
-    this.walk(...(this.hd()?City3D.unproject(px,py):Exterior.unproject(this,px,py)))
+    this.walk(...(this.hd()?Mundo3D.unproject(px,py):Exterior.unproject(this,px,py)))
   });
   this.cameras.main.fadeIn(200,9,13,39);
   this.challenge=null;
   this.ui=new Interface(this);
  } 
  say(s){el('msg').textContent=s;this.timer?.remove();this.timer=this.time.delayedCall(3200,()=>el('msg').textContent='')}
- hd(z=this.zone){return z==='centro'&&City3D.on()}
- free(x,y){return this.freeAt(this.zone,x,y)&&!(this.ext&&(this.hd()?City3D.blocked(x,y):Exterior.blocked(this,x,y)))}
+ hd(z=this.zone){return Mundo3D.on(z)}
+ free(x,y){return this.freeAt(this.zone,x,y)&&!(this.ext&&(this.hd()?Mundo3D.blocked(this.zone,x,y):Exterior.blocked(this,x,y)))}
  freeAt(z,x,y){
   const w=this.worlds[z];if(!w)return false;
   if(w.plan)return FloorPlan.free(this,z,x,y);
-  return this.hd(z)?City3D.free(x,y):Exterior.free(z,x,y)
+  return this.hd(z)?Mundo3D.free(z,x,y):Exterior.free(z,x,y)
  }
  walk(x,y,target){
   if(target){x=target.ux??x;y=target.uy??y}
@@ -86,6 +86,8 @@ class Noche extends Phaser.Scene{
   if(this.roomPlan&&a.k==='coffee'){a={...a,k:'table'}}
   if(a.k==="tower"){record.returnTo={zone:this.zone,x:a.x,y:a.y+12,dest:"torre"};record.tower=a.house.sign;this.via("torre");return}
   if(FloorPlan.seats.includes(a.k)){const s=FloorPlan.seat(a,this.player.x);if(this.things.some(b=>b.skin&&Math.hypot(b.x-s.x,b.y-s.y)<14)){this.say('Ese sitio está ocupado');return}this.seat=this.player;this.player={x:s.x,y:s.y};this.turn=s.turn;this.flip=s.flip;this.lift=s.lift;return}
+  if(a.dice){this.say(a.dice);return}
+  if(!this.roomPlan&&a.house?.sign){const s=a.house.sign,t=s.charAt(0)+s.slice(1).toLowerCase();if(a.k==='cafe'&&!['HORNO','LUMEN'].includes(s))zonasTitulo.cafe=t;if(a.k==='mika')zonasTitulo.mika=s==='SUPER'?'Supermercado':'Mika 24/7';if(a.k==='club')zonasTitulo.club=s==='MÚSICA'?'Club de música':t}
   if(a.label&&contacts[a.label])bond(a.label,'visit');
   if(this.zone==='comedor'&&['stand','table'].includes(a.k)){if(this.story(a))return}if(interact(this,a)||this.story(a))return;
   if(a.k==='exit')return this.salir();
@@ -120,12 +122,12 @@ class Noche extends Phaser.Scene{
   if(this.useLabel!==label){this.useLabel=label;this.ui?.action(label,this.challenge?'aim':this.seat?'up':a)}
   const place=zonasTitulo[this.zone];
   if(this.placeName!==place){this.placeName=place;this.ui?.place(place)}
-  if(this.ext){if(this.hd())City3D.traffic(this,Math.min(dt,60));else Exterior.traffic(this,Math.min(dt,60))}
+  if(this.ext){if(this.hd())Mundo3D.traffic(this,Math.min(dt,60));else Exterior.traffic(this,Math.min(dt,60))}
   this.draw(dt)
  }
  project(x,y){
   if(this.roomPlan)return FloorPlan.project(this,x,y);
-  return this.hd()?City3D.project(x,y):Exterior.project(this,x,y)
+  return this.hd()?Mundo3D.project(x,y):Exterior.project(this,x,y)
  }
  halo(x,y,r,color,strength){
   if(x+r<0||x-r>VIEW.w||y+r<0||y-r>432)return;const c=this.c;
@@ -167,12 +169,12 @@ class Noche extends Phaser.Scene{
   c.restore()
  }
  draw(dt){
-  const main=this.c;if(!this.hd())City3D.leave();
-  if(this.roomPlan)FloorPlan.draw(this);else if(this.hd())City3D.draw(this,dt);else Exterior.draw(this,dt);
+  const main=this.c;if(!this.hd())Mundo3D.leave();
+  if(this.roomPlan)FloorPlan.draw(this);else if(this.hd())Mundo3D.draw(this,dt);else Exterior.draw(this,dt);
   this.shot();if(this.challenge)this.meter();this.c=main
  }
  setup(){
-  this.atlas=atlas();this.cast={};this.worlds={};this.things=[];this.actions=[];this.props={};Exterior.install(this);City3D.install(this);
+  this.atlas=atlas();this.cast={};this.worlds={};this.things=[];this.actions=[];this.props={};Exterior.install(this);Mundo3D.install(this);
   const wardrobes=MotionNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
   for(const p of FloorPlan.plans)this.worlds[p.id]={blocks:[],things:[],actions:[]};
   const add=(z,x,y,k,label,more={})=>{const a=this.worlds[z],p={x,y,k,label,...more};a.things.push(p);if(label)a.actions.push(p)};
@@ -215,8 +217,8 @@ class Noche extends Phaser.Scene{
   const w=this.worlds[z];if(w.plan)return FloorPlan.npcSpot(this,z,n,r);const safe=(x,y,stride)=>{for(let q=x-stride;q<=x+stride;q+=4)if(!this.freeAt(z,q,y))return false;return !w.things.some(a=>a.skin&&a.label!==n&&Math.abs(a.y-y)<40&&Math.abs(a.home-x)<stride+(a.stride||0)+35)};
   if(z===r.base&&safe(r.x,r.y,r.stride))return [r.x,r.y,r.stride];
   const indoor=!!w.wall;let xs=indoor?[-330,-250,-170,-85,0,85,170,250,330]:z==='centro'?[-2960,-2670,-2120,-1550,-900,-500,-235,0,235,500,900,1750,2220,2700,2990]:z==='playa'?[-1900,-1600,-1200,-810,-470,-220,0,240,480,810,1200,1690,1950]:[-630,-500,-365,-235,-115,0,115,235,365,500,630];
-  if(this.hd(z)){xs=Array.from({length:17},(_,i)=>-2900+i*365);}
-  let ys=this.hd(z)?City3D.slots:indoor?[56,123,-40,-113,164]:[65,143,-83,198,-155];const slots=ys.flatMap(y=>xs.map(x=>[x,y]));
+  if(this.hd(z)){const [a,b]=limites[z],n=Math.max(9,Math.round((b-a)/365));xs=Array.from({length:n},(_,i)=>Math.round(a+(b-a)*(i+.6)/(n+.2)))}
+  let ys=this.hd(z)?Mundo3D.slots(z):indoor?[56,123,-40,-113,164]:[65,143,-83,198,-155];const slots=ys.flatMap(y=>xs.map(x=>[x,y]));
   const i=Object.keys(this.roster).indexOf(n);const offset=(i*17+record.day*3)%slots.length;
   for(let j=0;j<slots.length;j++){let [x,y]=slots[(j+offset)%slots.length];for(const stride of [55,42,30,18])if(safe(x,y,stride))return [x,y,stride]}
   for(let [x,y] of slots)if(safe(x,y,0))return [x,y,0];
@@ -254,7 +256,7 @@ class Noche extends Phaser.Scene{
    const start=this.player;let found=null;for(let r=12;r<=300&&!found;r+=12)for(let dy=-r;dy<=r&&!found;dy+=12)for(let dx=-r;dx<=r&&!found;dx+=12)if(Math.max(Math.abs(dx),Math.abs(dy))===r&&this.freeAt(z,start.x+dx,start.y+dy))found={x:start.x+dx,y:start.y+dy};if(found)this.player=found;
   }
   if(this.roomPlan&&!this.freeAt(z,this.player.x,this.player.y)){const p=puntos[z];this.player={x:p[0],y:p[1]}}
-  if(this.roomPlan)FloorPlan.near(z);
+  if(this.roomPlan){FloorPlan.near(z);Mundo3D.near(rootZone(z))}
   if(this.roomPlan)this.floorView=FloorPlan.view(this);
   this.turn=0;this.flip=false;this.path=[];this.goal=this.seat=this.challenge=this.throwing=null;this.hits=[];this.pins=[];release();
   this.plan=false;this.placeName=null;this.dialog=false;
@@ -302,7 +304,7 @@ class Noche extends Phaser.Scene{
   const dest={hogar:'entrada',hall:'vestibulo',clase:'aula',comedor:'comedor',gym:'gym',emisora:'radio',cine:'cinehall',legacy:'radio'}[a.k];
   if(dest){if(!this.inside)record.returnTo={zone:this.zone,x:a.x,y:a.y+12,dest};this.via(dest);return true}
   if(a.k==='shell'){
-   if(!a.found){a.found=true;record.shells.push(a.x);save();this.actions=this.actions.filter(o=>o!==a);this.things=this.things.filter(o=>o!==a)}
+   if(!a.found){a.found=true;record.shells.push(a.concha??a.x);save();this.actions=this.actions.filter(o=>o!==a);this.things=this.things.filter(o=>o!==a)}
    this.say(record.shells.length===3?'Colección completa · Nácar, espiral y estrella':'Conchas · '+record.shells.length+' de 3');return true
   }
   if(a.k==='panel'){this.talk('Instituto · Actividades','Entrada → Pasillo principal. Aula 2º B, biblioteca, comedor y gimnasio. Ala este: radio y música. Ala norte: ciencias, arte, aula 2º A y sala común.');return true}

@@ -7,7 +7,7 @@ Revisión del 22-12-2026 (actualizada con v164). Sirve de guía común para Clau
 | Interiores | 8 | Rehechos en v163 a escala real. Con versión nocturna desde v164. Falta variedad entre edificios. |
 | Interfaz | 7,5 | Rediseñada en v163. Falta inventario y mejorar los mensajes largos. |
 | Personajes | 7 | 25 diseños distintos y buenas animaciones de andar. No hay gestos: sentarse, comer, estudiar, reír. |
-| Exteriores | 8 | Rehechos en v164 con la misma cámara, escala y luz que los interiores. Muchos portales siguen cerrados. |
+| Exteriores | 9 | Las cinco zonas son mundos 3D HD-2D desde v166. Muchos portales siguen cerrados. |
 | Vida de los NPC | 5 | Tienen horario y rutas. No reaccionan a lo que ocurre ni se relacionan entre ellos. |
 | Diálogos | 3 | Plantillas iguales para todos, con narrador en lugar de voz propia. Es lo que más resta a un simulador de personas. |
 | Sistemas | 2 | La energía no tiene consecuencias; no hay dinero, trabajo, notas, inventario ni compras. |
@@ -28,6 +28,7 @@ Se añadían cosas a lo ancho (más zonas, más NPC, más plantas) sin cerrar ni
 
 ## Fase 2. Un mundo creíble
 - [x] Exteriores con la misma cámara, escala y luz que los interiores (v164).
+- [x] Las cinco zonas en HD-2D, con profundidad real (v165 y v166).
 - [x] Ciclo de día y noche en todas las zonas, lluvia algunos días y tráfico (v164). Quedan las estaciones.
 - Gestos de personaje: sentarse, comer, leer, hablar, tocar un instrumento.
 - NPC que hablan entre ellos, quedan y se enfadan.

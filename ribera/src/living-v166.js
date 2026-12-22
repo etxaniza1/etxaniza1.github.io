@@ -15,7 +15,7 @@ const Living161=(()=>{
  if(!inClass&&seq%4===0&&other.length){let o=other[h%other.length];candidates.push([o.x+45,o.y+32,'charlando con '+o.label]);}
  if(items.length&&(inClass||seq%3!==0)){let o=items[h%items.length];candidates.push([o.x+(h%2?34:-34),o.y+32,'visitando '+(o.label?.toLowerCase()||'un rincón')]);}
  for(let i=0;i<12;i++){let theta=(h%360+i*137.5)*Math.PI/180,r=(p?65:130)+(h+i*79)%Math.max(80,range-60);candidates.push([Math.max(lx,Math.min(hx,a.x+Math.cos(theta)*r)),Math.max(ly,Math.min(hy,a.y+Math.sin(theta)*r)),'paseando'])}
- for(let [x,y,activity] of candidates){if(Math.hypot(x-a.x,y-a.y)<45||g.hd(z)&&City3D.road(x,y))continue;let path=route(g,z,a.x,a.y,x,y);if(path.length&&Math.hypot(path.at(-1).x-a.x,path.at(-1).y-a.y)>35){a.aiActivity=activity;return path}}
+ for(let [x,y,activity] of candidates){if(Math.hypot(x-a.x,y-a.y)<45||g.hd(z)&&Mundo3D.road(z,x,y))continue;let path=route(g,z,a.x,a.y,x,y);if(path.length&&Math.hypot(path.at(-1).x-a.x,path.at(-1).y-a.y)>35){a.aiActivity=activity;return path}}
  return []
  }
  function patrol(g,dt){let z=g.zone;if(!g.worlds[z])return;let active=g.things.filter(x=>x.skin);for(let a of active){a.walk=false;if(a.sit){a.facing=a.sit.turn;continue}if(a.aiZone!==z||a.aiOrigin!==a.home+':'+a.homeY){a.aiZone=z;a.aiOrigin=a.home+':'+a.homeY;a.aiPath=[];a.aiWait=400+hash(a.label)%1800;a.aiStall=0}

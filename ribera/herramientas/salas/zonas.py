@@ -54,7 +54,7 @@ def afueras():
 # ===== edificios urbanos
 def edif(s,x0,w,h,y=0,d=6,wall=('#a8634c','#955541','#c9b39a'),tex='brick',sign='',kind='casa',label=None,neon='#ffb25c',aw=None,fl=None,seed=0,trim='#d8ccb8',base='#3b4652',door=0,bal=False,shop=True,tank=False,interior='#ffcf86',big=False):
     x=x0+w/2; i=s.deco(w,d,x,y); i.n=1000; f=d/2; R=random.Random(seed*13+int(x0*7)); m=xm('ed'+wall[0]+tex,wall,1,tex,wall=True); tr=xm('tr'+trim,(trim,motor_dark(trim,.86)),2); bs=xm('bs'+base,(base,motor_dark(base,.85)),2); g0=3.5
-    i.box(0,0,0,w,d,h,m,.01); i.box(0,-.1,h,w-.3,d-.4,.05,xm('grava',('#77736d','#8a857d'),5)); [i.box(q*(w/2-.1),0,h,.2,d,.45,tr) for q in(-1,1)]; i.box(0,f-.1,h,w,.2,.5,tr); i.box(0,f+.06,h-.12,w+.2,.3,.26,tr,.03); i.box(0,-f+.1,h,w,.2,.45,tr)
+    i.box(0,0,0,w,d,h,m,.01); i.box(0,-.1,h,w-.3,d-.4,.05,xm('grava',('#77736d','#8a857d'),5)); [i.box(q*(w/2-.1),-.1,h,.2,d-.6,.45,tr) for q in(-1,1)]; i.box(0,f-.1,h,w,.2,.5,tr); i.box(0,f+.06,h-.12,w+.2,.3,.26,tr,.03); i.box(0,-f+.1,h,w,.2,.45,tr)
     if tank: i.cyl(-w*.22,-.6,h+.9,.8,1.5,xm('tank',('#7d5a42','#64462f'),1,'board',wall=True),n=20); i.cyl(-w*.22,-.6,h+2.4,.95,.6,xm('tk',('#4a4440','#5a534d'),2),.1,n=20); [i.box(-w*.22+a*.5,-.6+b*.4,h,.08,.08,.95,F.INK) for a in(-1,1) for b in(-1,1)]
     else: i.box(w*.2,-.8,h,1.4,1.1,.8,xm('cl',('#9aa0a2','#868d90'),2)); i.cyl(w*.2,-.25,h+.4,.3,.02,F.INK,ax='y')
     i.cyl(-w*.38,-1,h,.02,2.2,F.INK); 

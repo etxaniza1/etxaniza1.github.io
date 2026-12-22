@@ -1,9 +1,18 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v165, código consolidado en `ribera/src/`.
+- v166, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v166 · 2026-12-22 · Todos los exteriores en HD-2D
+- El autor aprobó el estilo de v165. Afueras, instituto, parque y playa pasan a mundo 3D, con planos nuevos y más grandes.
+- Afueras: dos calles, casas con volumen, patios traseros, huerto, ermita y depósito. Instituto: edificio con reloj, dos alas, gimnasio, pista, campo, patio trasero y pabellón de ciencias. Parque: lago con puente, cenador, templete, invernadero, casa de té y la ciudad al fondo. Playa: mar animado, pueblo de pescadores, espigón con el faro, muelle de pesca, noria, barcos y ferry.
+- Ciudad: torres nuevas con portal, hotel, banco, estación y supermercado; viaducto con tren y antena en el horizonte; las calles continúan más allá del borde. Cada local tiene función o texto propio; solo los de comida abren la cafetería. Coches, furgonetas y autobuses rehechos.
+- Nuevo: agua con orilla y espuma, hierba y flores 2D, setos, cables, luz del faro, pétalos, luciérnagas y surtidores en 3D.
+- `luz`, `living`, `vida`, `exteriores`, `world` y `hogar` pasan a v166. `ciudad3d` se llama ahora `mundo3d`. Partidas compatibles, misma clave de guardado.
+- Pruebas (Chromium, WebGL por software): 85 puertas con ida y vuelta, accesos, atajos del mapa, NPC, capítulo 1, minijuegos, conchas, lluvia, cambio de modo, giro de tamaño, equipo sin WebGL y fallo de carga. Hasta 51 llamadas de dibujo y 162.000 triángulos por imagen.
+- Pendiente: rendimiento y memoria en Android físico.
 
 ## v165 · 2026-12-22 · Ciudad HD-2D a prueba
 - La ciudad se dibuja como mundo 3D: tres calles paralelas, cinco bocacalles, 65 edificios con laterales, torres al fondo, árboles y personajes 2D, desenfoque de profundidad y resplandor de neones. Tráfico en los dos sentidos con coches, furgonetas y autobuses.

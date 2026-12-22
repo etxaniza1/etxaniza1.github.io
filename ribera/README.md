@@ -1,6 +1,6 @@
 # Ribera · Entre mareas
 
-Simulador de vida HD-2D. Versión activa: v165.
+Simulador de vida HD-2D. Versión activa: v166.
 
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
