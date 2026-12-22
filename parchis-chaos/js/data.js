@@ -79,8 +79,10 @@ export const WEAPON = Object.fromEntries(WEAPONS.map(w => [w.id, w]));
 
 // Coches: dice = dado extra máximo al tirar (1..dice) · armor = reduce daño en duelos
 export const CARS = [
+  { id: 'tiburoneta', name: 'Tiburoneta', rarity: 'comun', dice: 2, armor: 0.1, mesh: 1 },
   { id: 'motofutura', name: 'Moto Futura', rarity: 'rara', dice: 3, armor: 0.06, mesh: 6 },
   { id: 'monster', name: 'Monster Truck', rarity: 'epica', dice: 3, armor: 0.25, mesh: 5 },
+  { id: 'buggy', name: 'Buggy Reactor', rarity: 'epica', dice: 4, armor: 0.1, mesh: 6 },
   { id: 'neon', name: 'Bólido Neón', rarity: 'legendaria', dice: 5, armor: 0.15, mesh: 6 },
 ];
 export const CAR = Object.fromEntries(CARS.map(c => [c.id, c]));

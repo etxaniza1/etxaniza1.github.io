@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonPatch, ensureSmoothN, OUTLINE_MAT } from './bstoon.js';
 import { itemModel } from './items.js';
+import { carPaint, wheelMesh } from './carpaint.js';
 
 // ---- materiales: sombreado de 2 tonos como los personajes + brillo, reflejos y borde de luz según el tipo ----
 // tipos: paint (pintura brillante), metal (cromado con horizonte), plastic, rubber, glass (cristal), glow (luces)
@@ -190,37 +191,10 @@ function finalize(root) {
   }
 }
 // rueda: pivote (dirección / suspensión) → giro (rota en X).
-// Neumático con flancos redondeados y dibujo, llanta honda con radios, tuercas y tapacubos; disco y pinza de freno fijos.
-// o = { tire, rim, spokes, glow, hub, inner, disc:[lados], caliper, tt (grosor del flanco) }
-function tireGeo(r, w, tt) {
-  const t = r * tt, hw = w / 2, V2 = (a, b) => new THREE.Vector2(a, b);
-  const pts = [V2(r - t, hw * 0.78), V2(r - t * 0.5, hw * 0.98), V2(r - t * 0.12, hw * 0.92), V2(r, hw * 0.7), V2(r, -hw * 0.7), V2(r - t * 0.12, -hw * 0.92), V2(r - t * 0.5, -hw * 0.98), V2(r - t, -hw * 0.78)];
-  return new THREE.LatheGeometry(pts, 30).rotateZ(-PI / 2);
-}
+// La malla de la rueda (neumático gordo, llanta, radios y tapacubos) la hace carpaint.js. o = { tire, rim, spokes, glow, hub, tt (grosor del flanco) }
 function wheel(u, parent, x, y, z, r, w, o = {}) {
   const pivot = grp(parent, x, y, z), spin = grp(pivot);
-  const tt = o.tt ?? 0.26, t = r * tt, rr = r - t;   // rr: radio de la llanta
-  const rimC = o.rim ?? 0xd1d5db;
-  P(spin, tireGeo(r, w, tt), o.tire ?? 0x24263a, 0, 0, 0, { k: 'rubber', map: 'tread' });
-  P(spin, G.cylX(rr * 1.01, rr * 1.01, w * 0.24, 24), o.tire ?? 0x24263a, 0, 0, 0, { k: 'rubber', map: 'tread' });   // fondo de la llanta
-  const n = o.spokes ?? 5;
-  for (const sd of [-1, 1]) {
-    const fx = sd * w * 0.3;
-    P(spin, G.tor(rr * 0.97, r * 0.045, 6, 28).rotateY(PI / 2), rimC, fx, 0, 0, { ol: false });   // labio de la llanta
-    for (let k = 0; k < n; k++) {   // radios con volumen, algo hundidos hacia el centro
-      const a = k / n * PI * 2 + (sd > 0 ? 0 : PI / n * 0), L = rr * 0.8;
-      P(spin, G.box(w * 0.14, L, Math.max(0.03, r * 0.15), 0.012), rimC, fx - sd * w * 0.08, Math.cos(a) * (L / 2 + rr * 0.1), Math.sin(a) * (L / 2 + rr * 0.1), { rx: a, ol: false });
-    }
-    P(spin, G.cylX(rr * 0.3, rr * 0.34, w * 0.08, 16), rimC, fx - sd * w * 0.08, 0, 0, { ol: false });   // buje
-    for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; P(spin, G.cylX(r * 0.028, r * 0.028, w * 0.08, 6), rimC, fx - sd * w * 0.04, Math.cos(a) * rr * 0.2, Math.sin(a) * rr * 0.2, { ol: false }); }
-    P(spin, G.cylX(rr * 0.11, rr * 0.11, w * 0.1, 12), o.hub ?? rimC, fx - sd * w * 0.02, 0, 0, { ol: false });   // tapacubos
-    if (o.glow) P(spin, G.tor(rr * 0.9, r * 0.03, 4, 32).rotateY(PI / 2), o.glow, fx - sd * w * 0.03, 0, 0, { glow: true });
-  }
-  // freno (no gira con la rueda): disco perforado y pinza
-  for (const sd of o.disc ?? [1, -1]) {
-    P(pivot, G.cylX(rr * 0.62, rr * 0.62, 0.012, 24), 0xc8ccd6, sd * w * 0.18, 0, 0, { ol: false, k: 'metal', map: 'disc' });
-    P(pivot, G.box(0.04, rr * 0.36, rr * 0.3, 0.012), o.caliper ?? 0xe11d48, sd * w * 0.2, rr * 0.42, -rr * 0.3, { rx: 0.6, ol: false });
-  }
+  spin.add(wheelMesh({ r, w: w * 1.3, tire: o.tire ?? 0x2b2e45, rim: o.rim ?? 0xd1d5db, hub: o.hub ?? 0xffd23f, spokes: o.spokes ?? 5, glow: o.glow, rr: o.tt ? 1 - o.tt : 0.62 }));
   u.wheels.push({ n: spin, r });
   return pivot;
 }
@@ -312,7 +286,7 @@ function pedals(u, B, y, z, x = 0.11) { u.pegs = [mark(B, x, y, z), mark(B, -x, 
 function flame(u, node, x, y, z, r, len, color = 0xff8a00) {
   const g = grp(node, x, y, z);
   P(g, G.cone(r, len, 10).rotateX(-PI / 2).translate(0, 0, -len / 2), color, 0, 0, 0, { glow: true });
-  P(g, G.cone(r * 0.55, len * 0.6, 8).rotateX(-PI / 2).translate(0, 0, -len * 0.3), 0xfff3b0, 0, 0, 0, { glow: true });
+  P(g, G.cone(r * 1.12, len * 0.5, 10).rotateX(-PI / 2).translate(0, 0, -len * 0.25), 0xffe066, 0, 0, 0, { glow: true });
   u.flames.push(g); return g;
 }
 const frontAxle = (u, L, x, y, z, r, w, o) => { for (const s of [1, -1]) { const p = wheel(u, L, s * x, y, z, r, w, o); u.steer.push({ n: p, k: 0.42 }); } };
@@ -555,7 +529,12 @@ function taxi() {
   const YEL = 0xfacc15, YEL2 = 0xeab308, NAV = 0x22263a;
   frontAxle(u, L, 0.48, 0.24, 0.6, 0.24, 0.18, { tire: NAV, rim: 0xd1d5db, spokes: 5 });
   rearAxle(u, L, 0.48, 0.24, -0.6, 0.24, 0.18, { tire: NAV, rim: 0xd1d5db, spokes: 5 });
-  P(B, G.side([[0.95, 0.24], [0.96, 0.5], [0.42, 0.62], [0.3, 0.5], [-0.4, 0.5], [-0.5, 0.64], [-0.94, 0.58], [-0.96, 0.24]], 0.92, 0.08), YEL);
+  P(B, G.box(0.84, 0.26, 1.84, 0.1), YEL, 0, 0.38, 0);
+  P(B, G.box(0.76, 0.2, 0.62, 0.09), YEL, 0, 0.53, 0.58);   // capó
+  P(B, G.box(0.78, 0.2, 0.46, 0.09), YEL, 0, 0.54, -0.68);   // maletero
+  for (const z of [0.93, -0.93]) P(B, G.box(0.94, 0.1, 0.1, 0.045), 0xd1d5db, 0, 0.29, z, { k: 'metal' });   // parachoques
+  P(B, G.box(0.4, 0.12, 0.03, 0.01), 0x9aa0b0, 0, 0.44, 0.92, { map: 'grille', k: 'metal', ol: false });
+  for (const s of [-1, 1]) for (const z of [0.6, -0.6]) P(B, G.tor(0.29, 0.055, 7, 14, PI).rotateY(PI / 2).scale(2.2, 1, 1), YEL2, s * 0.45, 0.24, z);   // guardabarros
   for (const s of [-1, 1]) {
     for (let k = 0; k < 9; k++) P(B, G.box(0.012, 0.06, 0.12, 0.004), k % 2 ? 0x111111 : 0xffffff, s * 0.47, 0.46, -0.5 + k * 0.12, { ol: false });
     P(B, G.cylZ(0.07, 0.07, 0.03, 12), 0xfff3b0, s * 0.3, 0.44, 0.96, { glow: true });
@@ -764,9 +743,8 @@ const EXTRA = {
 const GLB = {
   petardogt: { kind: 'car', wheels: [{ x: 0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: -0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: 0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }, { x: -0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }],
     seat: [0, 0.5, -0.18], wheel: [0, 0.68, 0.18, 0.1], pedals: [0.36, 0.5], pose: { lean: 0.05 } },
-  monster: { kind: 'car', wheels: [{ x: 0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: -0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: 0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }, { x: -0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }],
-    seat: [0, 0.86, -0.14], wheel: [0, 1.12, 0.2, 0.12], pedals: [0.86, 0.35], pose: {} },
   neon: { kind: 'car', wheels: [{ x: 0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: -0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: 0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }, { x: -0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }],
+    newWheels: { tire: 0x25283f, rim: 0x7c3aed, lip: 0x5b21b6, hub: 0xffb81c, spokes: 5, glow: 0x2ee6ff, rr: 0.66 }, flames: [[0.13, 0.3, -0.84, 0.075, 0.5], [-0.13, 0.3, -0.84, 0.075, 0.5]],
     seat: [0, 0.39, -0.09], wheel: [0, 0.56, 0.24, 0.09], pedals: [0.28, 0.55], pose: { lean: 0 } },
 };
 const _v3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _m3 = new THREE.Matrix3();
@@ -795,7 +773,8 @@ function glbVehicle(id) {
     const hw = w.hw ?? w.w / 2;   // cubo más estrecho que el neumático: así el escape o la horquilla no giran
     const inW = c => { const d = Math.hypot(c.y - w.y, c.z - w.z), dx = Math.abs(c.x - w.x); return d < w.r * (w.tol || 1.1) && (dx < hw || (dx < w.w / 2 && d > w.r * 0.6)); };
     // los 3 vértices dentro: los triángulos grandes del guardabarros no giran
-    parts.push({ test: (c, T) => inW(c) && T.every(inW), node: spin, o: new THREE.Vector3(w.x, w.y, w.z) });
+    parts.push({ test: (c, T) => inW(c) && T.every(inW), node: spin, o: new THREE.Vector3(w.x, w.y, w.z), skip: !!cfg.newWheels });
+    if (cfg.newWheels) spin.add(wheelMesh({ r: w.r, w: w.nw || w.w, ...cfg.newWheels }));
   }
   if (cfg.bars) {   // manillar: lo que está arriba y delante, a los lados
     const b = cfg.bars, bar = grp(st); const hp = new THREE.Vector3(...cfg.head);
@@ -827,16 +806,18 @@ function glbVehicle(id) {
     }
   });
   buckets.forEach((bm, pi) => bm.forEach((b, m) => {
-    if (!b.p.length) return;
+    if (!b.p.length || parts[pi].skip) return;   // la rueda pintada del GLB se cambia por la nueva
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
     if (b.n.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); else g.computeVertexNormals();
     if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
     ensureSmoothN(g); g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(g, carPaint(m)); mesh.castShadow = true;
     const ol = new THREE.Mesh(g, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; mesh.add(ol);
     parts[pi].node.add(mesh);
   }));
+  for (const f of cfg.flames || []) flame(u, B, ...f).userData.boostOnly = true;
+  finalize(v);
   // piloto: asiento, manos (manillar o volante que gira) y pies
   u.seatM = mark(B, ...cfg.seat);
   if (cfg.wheel) {   // volante invisible que gira: las manos lo siguen
@@ -895,7 +876,13 @@ function skinMat(map, sp) {
 // Cada nodo se llama <rol>_<n>: w0, w1… = rueda (gira; delante si z > 0), h = manillar, s = horquilla/guardabarros
 // (giran con la dirección), b = carrocería. Lo prepara el script de separación: frente +Z, largo 1,9, suelo y=0.
 const PARTS = {
-  motofutura: { kind: 'bike', seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
+  tiburoneta: { kind: 'car', seat: [0, 0.38, -0.05], wheel: [0, 0.6, 0.25, 0.1], pedals: [0.34, 0.5], pose: { lean: 0 } },
+  buggy: { kind: 'car', seat: [0, 0.5, -0.32], wheel: [0, 0.75, 0.05, 0.12], pedals: [0.45, 0.35], pose: { lean: 0 },
+    boostFlames: true, flames: [[0.27, 1.13, -0.93, 0.1, 0.55], [-0.27, 1.13, -0.93, 0.1, 0.55]] },
+  taxi: { kind: 'car', seat: [0, 0.6, 0] },   // solo tráfico: va cerrado
+  monster: { kind: 'car', seat: [0, 0.78, -0.12], wheel: [0, 0.98, 0.22, 0.13], pedals: [0.74, 0.42], pose: { lean: 0 },
+    boostFlames: true, flames: [[0.22, 0.55, -0.79, 0.08, 0.55], [-0.22, 0.55, -0.79, 0.08, 0.55]] },
+  motofutura: { kind: 'bike', boostFlames: true, flames: [[-0.24, 0.5, -0.44, 0.06, 0.45], [0.24, 0.5, -0.44, 0.06, 0.45]], seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
     pose: { lean: 0.85, knee: [0.6, 0.2, 1], elbow: [1, -0.4, -0.3], lookUp: 0.15 } },
   vespa: { kind: 'bike', skin: 'vespa', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
     pose: { lean: 0.1, knee: [0.4, 0.8, 0.6], elbow: [1, -0.4, -0.3], lookUp: 0 } },
@@ -931,7 +918,7 @@ function glbParts(id) {
   const place = (m, node) => {
     node.updateWorldMatrix(true, false);
     const sk = SKINS[cfg.skin], num = (m.name.match(/_(\d+)/) || [])[1], sp = sk && (sk[num] || sk['*']);
-    const c = new THREE.Mesh(m.geometry, sp ? skinMat(m.material.map, sp) : m.material); c.name = m.name; c.castShadow = true;
+    const c = new THREE.Mesh(m.geometry, sp ? skinMat(m.material.map, sp) : carPaint(m.material)); c.name = m.name; c.castShadow = true;
     _mw.copy(node.matrixWorld).invert().multiply(m.matrixWorld); _mw.decompose(c.position, c.quaternion, c.scale);
     ensureSmoothN(c.geometry);
     const ol = new THREE.Mesh(c.geometry, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; c.add(ol);
@@ -969,7 +956,7 @@ function glbParts(id) {
   }
   if (cfg.pedals) pedals(u, B, cfg.pedals[0], cfg.pedals[1], 0.11);
   if (cfg.pegs) u.pegs = cfg.pegs.map(p => mark(B, ...p));
-  for (const f of cfg.flames || []) flame(u, B, ...f);
+  for (const f of cfg.flames || []) flame(u, B, ...f).userData.boostOnly = !!cfg.boostFlames;
   if (cfg.arms) u.grips = cfg.arms.map(p => mark(B, ...p));   // trono: manos en los reposabrazos
   finalize(v);
   u.pose = { ...CARPOSE, ...cfg.pose }; if (cfg.kind === 'bike') u.leanMax = 0.6;
@@ -996,35 +983,50 @@ const _v = new THREE.Vector3();
 export function animVehicle(car, speed, dt, t = 0, c) {
   const u = car.userData; if (!u.body) return;
   const sc = car.scale.x || 1;
-  for (const w of u.wheels) w.n.rotation.x += speed * dt / (w.r * sc);
+  const bike = u.kind === 'bike', boost = !!(c && c.boost), drift = !!(c && c.drift);
+  for (const w of u.wheels) {
+    if (w.y0 === undefined) { const p = w.n.parent; w.y0 = p.position.y; w.back = p.position.z < 0; w.ph = p.position.x * 3 + p.position.z * 5; }
+    const spin = w.back && (boost || drift) ? 1.35 : 1;   // las de atrás patinan con el turbo y al derrapar
+    w.n.rotation.x = (w.n.rotation.x + speed * spin * dt / (w.r * sc)) % (PI * 2);
+  }
   if (dt > 0) {
+    const h = Math.min(dt, 1 / 30);   // paso de los muelles: estable aunque el móvil pierda fotogramas
+    const spring = (k, to, stiff, damp) => { const v = u[k + 'V'] = (u[k + 'V'] || 0) + ((to - (u[k] || 0)) * stiff - (u[k + 'V'] || 0) * damp) * h; return u[k] = (u[k] || 0) + v * h; };
+    const lim = (x, a) => Math.max(-a, Math.min(a, x));
     const yaw = car.parent ? car.parent.rotation.y : 0;
     let dy = u.prevYaw === undefined ? 0 : yaw - u.prevYaw; dy = ((dy + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI; u.prevYaw = yaw;
-    const turn = dy / dt, sp = Math.abs(speed), f = Math.min(1, sp / 6);
-    const steerT = c && c.steer !== undefined ? c.steer : Math.max(-1, Math.min(1, -turn * 0.6));
+    const turn = lim(dy / dt, 5), sp = Math.abs(speed), f = Math.min(1, sp / 6);
+    let steerT = c && c.steer !== undefined ? c.steer : lim(-turn * 0.6, 1);
+    if (drift) steerT *= -0.7;   // contravolante
     u.st = (u.st || 0) + (steerT - (u.st || 0)) * Math.min(1, dt * 10);
-    const stK = u.kind === 'bike' ? 1 - 0.6 * Math.min(1, sp / 10) : 1;   // en moto a mucha velocidad se gira poco el manillar
+    const stK = bike ? 1 - 0.6 * Math.min(1, sp / 10) : 1;   // en moto a mucha velocidad se gira poco el manillar
     for (const s of u.steer) s.n.rotation.y = -u.st * s.k * stK;
     for (const s of u.wheelRot) s.n.rotation.z = u.st * s.k;
-    // inclinación (moto hacia dentro) y balanceo de la carrocería (coche hacia fuera)
+    // inclinación (moto hacia dentro) y balanceo de la carrocería (coche hacia fuera); con muelle: se pasa un poco y vuelve
     const lat = -turn * sp;   // aceleración lateral (positivo: curva a la derecha)
-    const drift = c && c.drift ? 1 : 0;
-    const leanT = u.kind === 'bike' ? Math.max(-u.leanMax, Math.min(u.leanMax, lat * 0.045)) : 0;
-    u.lv = (u.lv || 0) + (leanT - (u.lv || 0)) * Math.min(1, dt * 6);
-    u.lean.rotation.z = u.lv;
-    const rollT = u.kind === 'bike' ? 0 : Math.max(-0.1, Math.min(0.1, -lat * 0.006)) * (1 + drift * 0.6);
-    u.roll = (u.roll || 0) + (rollT - (u.roll || 0)) * Math.min(1, dt * 7);
-    const acc = (sp - (u.prevSp ?? sp)) / dt; u.prevSp = sp;
-    const pitchT = Math.max(-0.08, Math.min(0.08, (c && c.throttle !== undefined ? -c.throttle * 0.03 * (1 - f * 0.5) : 0) - acc * 0.005));
-    u.pitch = (u.pitch || 0) + (pitchT - (u.pitch || 0)) * Math.min(1, dt * 5);
+    u.lean.rotation.z = u.lv = spring('lv', bike ? lim(lat * (drift ? 0.055 : 0.045), u.leanMax) : 0, 90, 14);
+    spring('roll', bike ? 0 : lim(-lat * 0.009 * (drift ? 1.5 : 1), 0.17), 120, 11);
+    // cabeceo: se sienta atrás al acelerar y clava el morro al frenar
+    u.acc = (u.acc || 0) + (lim((sp - (u.prevSp ?? sp)) / dt, 30) - (u.acc || 0)) * Math.min(1, dt * 12); u.prevSp = sp;
+    const thr0 = c && c.throttle !== undefined ? c.throttle : 0;
+    spring('pitch', lim(-thr0 * 0.025 * (1 - f * 0.5) - u.acc * 0.007 - (boost ? 0.05 : 0), 0.13), 130, 12);
+    if (bike) {   // caballito con el turbo, girando sobre la rueda de atrás
+      const w = spring('wheelie', boost && !drift ? 0.3 : 0, 60, 11), zr = -0.6;
+      u.lean.rotation.x = -w; u.lean.position.set(0, -Math.sin(w) * zr, zr - Math.cos(w) * zr);
+    }
     // suspensión: muelle con golpes al aterrizar y baches al rodar
     const wy = car.getWorldPosition(_v).y, vy = u.prevY === undefined ? 0 : (wy - u.prevY) / dt; u.prevY = wy;
     if (u.prevVy !== undefined && u.prevVy < -3 && vy > u.prevVy + 2.5) u.sv = (u.sv || 0) - Math.min(4, -u.prevVy * 0.45);
     u.prevVy = vy;
-    u.sv = (u.sv || 0) + (-(u.sy || 0) * 260 - (u.sv || 0) * 16) * dt; u.sy = Math.max(-0.12, Math.min(0.08, (u.sy || 0) + u.sv * dt));
-    const bump = sp > 0.5 ? (Math.sin(t * 13 + (u.ph || 0)) * 0.5 + Math.sin(t * 29) * 0.5) * 0.012 * f : Math.sin(t * 30) * 0.003;
+    u.sv = (u.sv || 0) + (-(u.sy || 0) * 220 - (u.sv || 0) * 11) * h; u.sy = Math.max(-0.13, Math.min(0.09, (u.sy || 0) + u.sv * h));
+    // baches: cada rueda sube por su cuenta según lo recorrido y la carrocería las sigue más suave
+    u.dist = ((u.dist || 0) + sp * dt) % 1000;
+    let up = 0;
+    for (const w of u.wheels) { const b = Math.max(0, Math.sin(u.dist * 1.9 + w.ph) * Math.sin(u.dist * 0.73 + w.ph * 2)) * 0.035 * f; up += b / u.wheels.length; if (!(bike && !w.back)) w.n.parent.position.y = w.y0 + b; }
+    const bump = sp > 0.5 ? up * 0.8 : Math.sin(t * 38) * 0.0035 + Math.sin(t * 5) * 0.003;   // parado: ralentí del motor
     u.body.position.y = u.sy + bump;
-    u.body.rotation.set(u.pitch, 0, u.roll);
+    u.body.rotation.set(u.pitch, 0, u.roll + (sp > 0.5 ? 0 : Math.sin(t * 38 + 1) * 0.004));
+    const q = Math.max(-0.07, Math.min(0.07, u.sy * 0.7)); u.body.scale.set(1 - q * 0.5, 1 + q, 1 - q * 0.5);   // aplastar y estirar al caer
     for (const a of u.arms) {   // basculante: apunta al eje de la rueda
       car.updateMatrixWorld(true);
       const p = a.to.getWorldPosition(_v); a.n.parent.worldToLocal(p); p.sub(a.n.position);
@@ -1035,6 +1037,6 @@ export function animVehicle(car, speed, dt, t = 0, c) {
     if (r && r.seatPos && !r.mixer) { r.body.position.set(r.seatPos.x, r.seatPos.y + u.body.position.y, r.seatPos.z); r.body.rotation.set(u.pitch * 0.6, 0, u.lv + u.roll * 1.4); if (r.anim) r.anim.steer = u.st; }
   }
   const thr = c && c.throttle !== undefined ? Math.max(0, c.throttle) : Math.min(1, Math.abs(speed) * 0.15);
-  for (const fl of u.flames) fl.scale.set(1, 1, 0.5 + thr * 1.2 + (c && c.boost ? 1.2 : 0) + Math.sin(t * 40) * 0.15);
+  for (const fl of u.flames) if (fl.userData.boostOnly && !boost) fl.visible = false; else fl.visible = true, fl.scale.set(1, 1, 0.5 + thr * 1.2 + (boost ? 1.2 : 0) + Math.sin(t * 40) * 0.15);
   for (const e of u.fx) e(u, speed, dt, t, c);
 }
