@@ -1150,6 +1150,7 @@ export function runBrawl(view, seats, opts = {}) {
         if (f.car) f.wpn.visible = false;
         if (fps) buildViewModel();
         f.altMax = ALT_CD[f.cls.wk] || 0; f.altCd = 0.5; f.puffT = 0; f.breathT = 0; f.whirlT = 0; f.chargeK = null;
+        if (f.swarm) f.swarm.end = true;
         if (f.hook) { f.hook.dispose(); specials.splice(specials.indexOf(f.hook), 1); }
         const a = $('#btnA'); a.innerHTML = `${f.cls.weaponIcon}<small>${f.cls.weapon}</small>`;
         const e = $('#btnE'); e.innerHTML = f.altMax ? altLabel(f) : ''; e.classList.toggle('hidden', !f.altMax); input.rightAlt = f.cls.wk !== 'sniper';
