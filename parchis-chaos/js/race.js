@@ -2,63 +2,102 @@ import { ico } from './icons.js';
 // Minijuego CARRERA: pista con barridos, huecos, muros móviles y turbos. Gana quien cruce antes la meta.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS } from './data.js';
+import { toon, addOutline } from './toon.js';
+import { Baker, island, blob, canvasTex, paintBricks, rng, farIslets, disposeTree, mergeIslands, hideBoard } from './decor.js';
 import { Character } from './chars.js';
 import { STAGE, Input, BattleHud, kitOf, chance } from './stage.js';
 
-const W = 7, LEN = 78;            // ancho y largo de la pista (eje +x)
+const W = 7, LEN = 150;            // ancho y largo de la pista (eje +x)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const $ = s => document.querySelector(s);
 
+// pista: puente de piedra de colores entre dos islas, con pueblo e islotes a los lados
 function buildTrack(world) {
   const g = new THREE.Group(); g.position.copy(STAGE); world.scene.add(g);
-  const O = new THREE.Vector3(-LEN / 2, 0, 0);
-  const mats = {
-    road: new THREE.MeshPhysicalMaterial({ color: 0x312e81, roughness: 0.35, clearcoat: 0.8 }),
-    stripe: new THREE.MeshBasicMaterial({ color: 0xff4fd8 }),
-    boost: new THREE.MeshBasicMaterial({ color: 0x22d3ee }),
-    bar: new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.5, clearcoat: 1 }),
-    wall: new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.3, clearcoat: 1 }),
-  };
+  const O = new THREE.Vector3(-LEN / 2, 0, 0), R = rng(12);
+  const stripes = (a, b, rx, ry) => canvasTex(64, 64, x => { x.fillStyle = a; x.fillRect(0, 0, 64, 64); x.fillStyle = b; for (let i = -64; i < 128; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 16, 0); x.lineTo(i + 80, 64); x.lineTo(i + 64, 64); x.fill(); } }, [rx, ry]);
+  const ink = toon(0x1b1035), post = toon(0x6c3cff);
   // huecos (en x desde la salida)
-  const gaps = [[22, 25.5], [47, 50.5], [64, 67]];
+  const gaps = [[22, 25.5], [47, 50.5], [64, 67], [86, 89.5], [108, 111.5], [131, 134]];
   const segs = []; let x0 = -4;
   for (const [a, b] of gaps) { segs.push([x0, a]); x0 = b; }
   segs.push([x0, LEN + 6]);
-  for (const [a, b] of segs) {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(b - a, 1, W, 2, 0.15), mats.road);
-    m.position.set(O.x + (a + b) / 2, -0.5, 0); m.receiveShadow = true; m.castShadow = true; g.add(m);
-    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.06, 0.15), mats.stripe); st.position.set(O.x + (a + b) / 2, 0.02, s * (W / 2 - 0.1)); g.add(st); }
-  }
-  // turbos
-  const boosts = [[12, -1.5], [32, 1.5], [40, -1.8], [56, 0], [72, 1.2]].map(([x, z]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.6), mats.boost); m.rotation.x = -Math.PI / 2; m.position.set(O.x + x, 0.03, z); g.add(m);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 3), new THREE.MeshBasicMaterial({ color: 0xffffff })); arrow.rotation.z = -Math.PI / 2; arrow.rotation.y = Math.PI / 2; arrow.rotation.x = -Math.PI / 2; arrow.position.set(O.x + x, 0.05, z); g.add(arrow);
+  const tints = [['#ffdf9e', '#ffd488', '#ffe8b8'], ['#ffc9b0', '#ffb99b', '#ffd8c4'], ['#c8efb0', '#b4e59a', '#d9f6c6'], ['#bfe3ff', '#a6d6fb', '#d4eeff']];
+  const wallT = canvasTex(256, 128, (x, w, h) => paintBricks(x, w, h, ['#e9a97e', '#de986c', '#f2ba90'], 6, 4, 4, '#8a5a5e'));
+  const pierM = toon(0xe8d3e0, { map: wallT }), curbM = [toon(0xff4d6d), toon(0xffffff)];
+  segs.forEach(([a, b], k) => {
+    const curbs = [], curbsR = [], piers = [];   // cada tramo es una malla: los que no se ven no se dibujan
+    const L = b - a, cx = O.x + (a + b) / 2;
+    const top = canvasTex(1024, 256, (x, w, h) => {
+      paintBricks(x, w, h, tints[k % tints.length], Math.round(L / 1.3), 6, 7 + k, 'rgba(120,80,90,.55)');
+      x.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < L / 3; i++) x.fillRect((i + 0.25) * 3 / L * w, h / 2 - 5, 1.4 / L * w, 10);
+      for (const e of [0, 1]) { const gr = x.createLinearGradient(e ? w : 0, 0, e ? w - 40 : 40, 0); gr.addColorStop(0, '#ff3d7f'); gr.addColorStop(1, 'rgba(255,61,127,0)'); if ((e && b < LEN) || (!e && a > 0)) { x.fillStyle = gr; x.fillRect(e ? w - 40 : 0, 0, 40, h); } }   // aviso rosa junto a los huecos
+    });
+    const wt = wallT.clone(); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(L / 4, 0.8); wt.needsUpdate = true;
+    const side = toon(0xffffff, { map: wt }), end = toon(0xffffff, { map: wallT });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(L, 1.1, W), [end, end, toon(0xffffff, { map: top }), side, side, side]);
+    m.position.set(cx, -0.55, 0); m.receiveShadow = true; m.castShadow = true; g.add(m); addOutline(m, 0.04);
+    for (const s of [-1, 1]) for (let q = 0; q < Math.floor(L / 1.2); q++) (q % 2 ? curbs : curbsR).push(new RoundedBoxGeometry(1.14, 0.3, 0.32, 1, 0.06).translate(O.x + a + 0.6 + q * 1.2 + (L % 1.2) / 2, 0.06, s * (W / 2 - 0.06)));
+    for (let q = a + 1.6; q < b; q += Math.max(6, (L - 3.2) / Math.max(1, Math.round((L - 3.2) / 7)))) piers.push(new THREE.BoxGeometry(2, 3.4, W * 0.8).translate(O.x + q, -2.6, 0), new THREE.BoxGeometry(2.6, 0.4, W * 0.9).translate(O.x + q, -1.2, 0));
+    [curbsR, curbs].forEach((l, i) => { const m = new THREE.Mesh(mergeGeometries(l.map(q => q.index ? q.toNonIndexed() : q)), curbM[i]); m.receiveShadow = true; g.add(m); addOutline(m, 0.025); });
+    const pm = new THREE.Mesh(mergeGeometries(piers), pierM); g.add(pm); addOutline(pm, 0.04);
+  });
+  // turbos: flechas que corren hacia delante
+  const chev = canvasTex(128, 128, x => { x.fillStyle = '#19b8e6'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#d8fbff'; for (const o of [0, 64]) { x.beginPath(); x.moveTo(o + 6, 10); x.lineTo(o + 30, 10); x.lineTo(o + 58, 64); x.lineTo(o + 30, 118); x.lineTo(o + 6, 118); x.lineTo(o + 34, 64); x.fill(); } }, [1, 1]);
+  const bm = new THREE.MeshBasicMaterial({ map: chev }), rim = toon(0xffd23f);
+  const boosts = [[12, -1.5], [32, 1.5], [40, -1.8], [56, 0], [73, 1.2], [82, -1.6], [97, 1.8], [104, -0.6], [121, 1.5], [145, 0]].map(([x, z]) => {
+    const f = new THREE.Mesh(new RoundedBoxGeometry(2.25, 0.12, 1.85, 1, 0.05), rim); f.position.set(O.x + x, 0.03, z); g.add(f); addOutline(f, 0.03);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.6), bm); m.rotation.x = -Math.PI / 2; m.position.set(O.x + x, 0.1, z); g.add(m);
     return { x: STAGE.x + O.x + x, z: STAGE.z + z };
   });
   // barridos giratorios
-  const sweepers = [[16, 1.6], [36, -2.0], [58, 2.2]].map(([x, sp]) => {
+  const barM = toon(0xffffff, { map: stripes('#ff3d5e', '#ffffff', 1, 5) });
+  const sweepers = [[16, 1.6], [36, -2.0], [58, 2.2], [78, -1.8], [100, 2.1], [116, -2.3], [139, 2.4]].map(([x, sp]) => {
     const p = new THREE.Group(); p.position.set(O.x + x, 0, 0); g.add(p);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.4, 16), mats.wall); post.position.y = 0.7; p.add(post);
-    const bar = new THREE.Mesh(new RoundedBoxGeometry(W - 0.4, 0.4, 0.4, 2, 0.12), mats.bar); bar.position.y = 0.55; bar.castShadow = true; p.add(bar);
+    const po = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.62, 0], [0.62, 0.18], [0.4, 0.3], [0.36, 0.95], [0.52, 1.02], [0.5, 1.2], [0, 1.45]].map(q => new THREE.Vector2(...q)), 20), post); po.castShadow = true; p.add(po); addOutline(po, 0.035);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, W - 0.4, 14).rotateZ(Math.PI / 2), barM); bar.position.y = 0.6; bar.castShadow = true; p.add(bar); addOutline(bar, 0.035);
+    for (const s of [-1, 1]) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10), rim); ball.position.set(s * (W / 2 - 0.2), 0.6, 0); p.add(ball); addOutline(ball, 0.035); }
     return { p, bar, x: STAGE.x + O.x + x, z: STAGE.z, sp, ang: Math.random() * Math.PI };
   });
   // muros que se deslizan
-  const walls = [[28, 0], [44, 1.5], [70, 0.7]].map(([x, ph]) => {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(0.8, 1.4, 2.6, 2, 0.15), mats.wall); m.position.set(O.x + x, 0.7, 0); m.castShadow = true; g.add(m);
+  const wallM = toon(0xffffff, { map: stripes('#ffd23f', '#1b1035', 2, 1) }), cap = toon(0xff7a2f);
+  const walls = [[28, 0], [44, 1.5], [70, 0.7], [93, 2.4], [125, 1.1]].map(([x, ph]) => {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(0.8, 1.4, 2.6, 2, 0.15), wallM); m.position.set(O.x + x, 0.7, 0); m.castShadow = true; g.add(m); addOutline(m, 0.04);
+    for (const s of [-1, 1]) { const c = new THREE.Mesh(new RoundedBoxGeometry(1, 1.6, 0.34, 1, 0.08), cap); c.position.set(0, 0, s * 1.2); m.add(c); addOutline(c, 0.035); }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, W - 0.8), ink); rail.position.set(O.x + x, 0.02, 0); g.add(rail);
     return { m, x: STAGE.x + O.x + x, ph, z: 0 };
   });
-  // meta
-  const arch = new THREE.Group(); arch.position.set(O.x + LEN, 0, 0); g.add(arch);
-  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 4, 12), mats.wall); p.position.set(0, 2, s * (W / 2 + 0.2)); arch.add(p); }
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.9, W + 0.8), new THREE.MeshBasicMaterial({ color: 0xff4fd8 })); banner.position.y = 4; arch.add(banner);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d');
-  for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 32, j * 32, 32, 32); }
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, W), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); fl.rotation.x = -Math.PI / 2; fl.rotation.z = Math.PI / 2; fl.position.set(O.x + LEN, 0.03, 0); g.add(fl);
-  // lava debajo
-  const lava = new THREE.Mesh(new THREE.PlaneGeometry(LEN + 60, 60), new THREE.MeshBasicMaterial({ color: 0xff4500 })); lava.rotation.x = -Math.PI / 2; lava.position.set(O.x + LEN / 2, -7, 0); g.add(lava);
-  const light = new THREE.PointLight(0xff5a1f, 60, 30); light.position.set(0, -4, 0); g.add(light);
-  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => world.scene.remove(g) };
+  // meta: arco con pancarta
+  const chk = canvasTex(128, 128, x => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#1b1035' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); } });
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, W - 0.5), new THREE.MeshBasicMaterial({ map: (() => { const t = chk.clone(); t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 4); t.needsUpdate = true; return t; })() })); fl.rotation.x = -Math.PI / 2; fl.position.set(O.x + LEN, 0.03, 0); g.add(fl);
+  const B = new Baker('isla'), T = new Baker('castillo', 'arena');
+  for (const [x, txt, col] of [[LEN, 'META', '#ff3d7f']]) {
+    const ban = canvasTex(512, 96, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 0, w, 18); for (const e of [0, w - 72]) for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? '#1b1035' : '#fff'; c.fillRect(e + i * 24, j * 24, 24, 24); } c.font = '66px "Lilita One",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#1b1035'; c.strokeText(txt, w / 2, h / 2 + 4); c.fillStyle = '#fff'; c.fillText(txt, w / 2, h / 2 + 4); });
+    const face = toon(0xffffff, { map: ban }), m = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, W + 1.6), [ink, face, ink, ink, ink, ink]); m.position.set(O.x + x, 4.9, 0); g.add(m); addOutline(m, 0.04);
+    for (const s of [-1, 1]) T.add('pillar_decorated', O.x + x, -0.5, s * (W / 2 + 0.75), -Math.PI / 2, [0.95, 1.5, 0.95]);
+  }
+  // islas de salida y de llegada, con castillo al fondo
+  const isls = [], isl = (x, z, rx, rz, seed, beach = 3) => { const m = island({ Rf: blob(rx, rz, 0.05, seed), y0: -0.75, grass: 0x63cf4b, seg: rx > 6 ? 48 : 26, seed, beach, outline: false }); m.position.set(x, 0, z); isls.push(m); };
+  isl(O.x - 13, 0, 11, 13, 3); isl(O.x + LEN + 18, 0, 15, 19, 4);
+  B.add('building_castle_red', O.x + LEN + 21, -0.8, 0, -Math.PI / 2, 4.2);
+  for (const s of [-1, 1]) { B.add('building_home_B_yellow', O.x + LEN + 10, -0.8, s * 9, -Math.PI / 2, 2.6); B.add('building_tower_A_blue', O.x + LEN + 17, -0.8, s * 12, -Math.PI / 2, 2.8); B.add('building_home_A_red', O.x - 12, -0.8, s * 7, Math.PI / 2, 2.6); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; B.add(i % 2 ? 'tree_single_A' : 'tree_single_B', O.x + LEN + 18 + Math.cos(a) * 13.4, -0.8, Math.sin(a) * 17, a, 3.4); if (Math.cos(a) < 0.5) B.add('tree_single_A', O.x - 13 + Math.cos(a) * 9.6, -0.8, Math.sin(a) * 11.4, a, 3); }
+  // islotes pegados a la pista: dan sensación de velocidad
+  const things = ['building_windmill_red', 'building_church_blue', 'building_tavern_green', 'building_market_yellow', 'building_home_B_red', 'building_tower_A_yellow', 'building_blacksmith_red'];
+  for (let i = 0, x = 4; x < LEN - 2; x += 9.5, i++) for (const s of [-1, 1]) {
+    const px = O.x + x + (s > 0 ? 4.5 : 0) + R.r(-1, 1), z = s * R.r(10.5, 13), r = R.r(3.4, 4.6); isl(px, z, r, r * 0.85, 20 + i * 2 + s, 1.8);
+    if ((i + (s > 0)) % 2) B.add(things[(i * 2 + (s > 0)) % things.length], px, -0.8, z, s > 0 ? Math.PI : 0, 2.2);
+    else B.add(i % 3 ? 'mountain_B_grass_trees' : 'mountain_A_grass_trees', px, -0.9, z, R() * 6, r * 0.72);
+    for (let k = 0; k < 3; k++) { const a = R() * 6.28; B.add(k % 2 ? 'tree_single_A' : 'tree_single_B', px + Math.cos(a) * r * 0.75, -0.8, z + Math.sin(a) * r * 0.62, a, R.r(1.8, 2.8)); }
+    B.add('rock_single_E', px + r * 0.9, -3.1, z - s * r, R() * 6, R.r(5, 8));
+  }
+  g.add(mergeIslands(isls), B.build({ outline: false, cast: false, cell: 24 }), T.build());
+  const far = farIslets(STAGE.x, STAGE.z, 100, 135, 13, 61, a => Math.abs(Math.sin(a)) < 0.3); world.scene.add(far);
+  const showBoard = hideBoard(world);   // la isla del tablero queda detrás de la salida
+  const spin = dt => { chev.offset.x -= dt * 1.6; }; world.updaters.add(spin);
+  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => { showBoard(); world.updaters.delete(spin); disposeTree(g); disposeTree(far); } };
 }
 
 // seats: [{arm, ci, bot, name}] -> orden de llegada (índices)

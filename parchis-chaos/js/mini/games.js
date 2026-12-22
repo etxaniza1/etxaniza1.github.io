@@ -4,6 +4,9 @@ import { THREE, STAGE, toon, addOutline, sfx, islandDisc, rnd, toward, nearestOf
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { carMesh, spinCar, SEAT_Y } from '../cars.js';
 import { CAR } from '../data.js';
+import { surround, mushroom, cones, chests } from '../scenes.js';
+import { disposeTree } from '../decor.js';
+import { tileTexture } from '../board3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PUSH = `${ico('ui_punch')}<small>Empujar</small>`, JUMP = `${ico('ui_jump')}<small>Saltar</small>`;
@@ -21,7 +24,7 @@ export const HUNDIR = (() => {
     scoreText: p => p.out ? `${ico('ui_out')} fuera` : `${ico('ui_check')} en pie`,
     setup(ctx) {
       const geo = new RoundedBoxGeometry(S - 0.1, 0.6, S - 0.1, 2, 0.1);
-      const mesh = new THREE.InstancedMesh(geo, toon(0xffffff), N * N);
+      const mesh = new THREE.InstancedMesh(geo, toon(0xffffff, { map: tileTexture() }), N * N);
       const cols = [0xfff4dc, 0xef4444, 0xfff4dc, 0x3b82f6, 0xfff4dc, 0x22c55e, 0xfff4dc, 0xfacc15];
       ctx.tiles = [];
       const c = new THREE.Color();
@@ -32,6 +35,7 @@ export const HUNDIR = (() => {
       }
       mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
       ctx.add(mesh); addOutline(mesh, 0.05); ctx.mesh = mesh;
+      const sur = surround(ctx.world, STAGE, 8.4, 'puerto'); mesh.userData.dispose = () => { sur.dispose(); disposeTree(mesh); }; ctx.world.shore(0);
       ctx.next = 1.6; ctx.m4 = new THREE.Matrix4();
       ctx.tileAt = (x, z) => { const q = Math.round((x - STAGE.x) / S + (N - 1) / 2), r = Math.round((z - STAGE.z) / S + (N - 1) / 2); return q >= 0 && q < N && r >= 0 && r < N ? ctx.tiles[r * N + q] : null; };
       this.draw(ctx, 0);
@@ -122,7 +126,7 @@ export const DADOS = {
   buttons: { a: PUSH }, time: 30, R: 7, pushForce: 10, finale: true,
   scoreText: p => `${ico('ui_coin')} ` + p.score,
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 7.4, 0x6fd657, { icon: 'ui_dice' }));
+    ctx.add(islandDisc(ctx.world, 7.4, 'prado', 'ui_dice'));
     if (!dieMats) { dieMats = [3, 4, 1, 6, 2, 5].map(n => toon(0xffffff, { map: dieFaceTex(n) })); coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16); coinGeo.rotateX(Math.PI / 2); coinMat = toon(0xffc93c, { emissive: 0x6b4500, emissiveIntensity: 0.35 }); }
     ctx.dice = []; ctx.coins = []; ctx.dieT = 1.0; ctx.coinT = 0;
     ctx.spawnCoin = (x, z, vx = 0, vz = 0, vy = 0) => {
@@ -221,12 +225,10 @@ export const BOMBA = {
   buttons: { a: PUSH }, time: 99, noTimer: true, R: 6.3, lastStanding: true, pushForce: 9,
   scoreText: p => p.out ? `${ico('ui_punch')} fuera` : p.bomb ? `${ico('mini_bomba')} ¡BOMBA!` : `${ico('ui_check')}`,
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 6.6, 0xf2c76b, { icon: 'mini_bomba', curb: 0x111827 }));
+    ctx.add(islandDisc(ctx.world, 6.6, 'desierto', 'mini_bomba'));
     // setas que rebotan
-    ctx.bumpers = [[0, 0], [-3, 2.2], [3, 2.2], [0, -3.2]].map(([x, z], k) => {
-      const g = new THREE.Group(); g.position.set(STAGE.x + x, 0, STAGE.z + z); ctx.add(g);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.8, 12), toon(0xfff1d6)); stem.position.y = 0.4; g.add(stem); addOutline(stem, 0.04);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 10, 0, 6.29, 0, Math.PI / 2), toon([0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7][k])); cap.position.y = 0.75; cap.castShadow = true; g.add(cap); addOutline(cap, 0.04);
+    ctx.bumpers = [[0, 0], [-4, 0], [4, 0], [0, -3.7]].map(([x, z], k) => {
+      const g = mushroom([0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7][k]); g.position.set(STAGE.x + x, 0, STAGE.z + z); ctx.add(g);
       return { g, x: STAGE.x + x, z: STAGE.z + z, r: 0.85, k: 0 };
     });
     const bomb = new THREE.Group();
@@ -302,11 +304,11 @@ export const CORONA = {
   buttons: { a: PUSH }, time: 30, R: 7, pushForce: 11, finale: true,
   scoreText: p => (p.crown ? `${ico('ui_crown')} ` : '') + p.score.toFixed(1) + ' s',
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 7.4, 0x9be15d, { icon: 'ui_crown', curb: 0xffc93c }));
-    ctx.rocks = [[-3.2, -2.4], [3.2, -2.4], [-3.2, 2.6], [3.2, 2.6]].map(([x, z]) => {
-      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), toon(0xb8b2c8)); m.position.set(STAGE.x + x, 0.5, STAGE.z + z); m.castShadow = true; ctx.add(m); addOutline(m, 0.05);
+    ctx.add(islandDisc(ctx.world, 7.4, 'castillo', 'ui_crown'));
+    ctx.rocks = [[-4.2, -0.3], [4.2, -0.3], [0, -4.3], [0, 4.4]].map(([x, z]) => {
       return { x: STAGE.x + x, z: STAGE.z + z, r: 0.85 };
     });
+    const st = ctx.add(chests(ctx.rocks.map(r => [r.x, r.z]))); st.userData.dispose = () => disposeTree(st);
     const crown = new THREE.Group();
     const gold = toon(0xffc93c, { emissive: 0x7a4b00, emissiveIntensity: 0.35 });
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.3, 16, 1, true), gold); band.material.side = THREE.DoubleSide; crown.add(band); addOutline(band, 0.03);
@@ -375,9 +377,8 @@ export const COCHES = {
   scoreText: p => p.out ? `${ico('ui_out')} fuera` : p.carDef.icon + ' ' + p.carDef.name,
   spawn: i => [[-1, -1], [1, -1], [1, 1], [-1, 1]][i].map(v => v * 4.2),
   setup(ctx) {
-    ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 0x9aa7b8, { icon: 'ui_car', curb: 0xffd23f }));
-    // rampas decorativas y conos
-    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), toon(0xff7a00)); c.position.set(STAGE.x + Math.cos(a) * 7.7, 0.3, STAGE.z + Math.sin(a) * 7.7); ctx.add(c); addOutline(c, 0.03); }
+    ctx.isl = ctx.add(islandDisc(ctx.world, 8.4, 'taller', 'ui_car'));
+    const cn = ctx.add(cones(Array.from({ length: 10 }, (_, k) => [STAGE.x + Math.cos(k / 10 * Math.PI * 2) * 7.7, STAGE.z + Math.sin(k / 10 * Math.PI * 2) * 7.7]))); cn.userData.dispose = () => disposeTree(cn);
     ctx.shrinkT = 0; ctx.Rnow = 8.2;
   },
   afterSpawn(ctx) {

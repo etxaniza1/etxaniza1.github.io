@@ -1,4 +1,4 @@
-import { ico, loadIconImage } from '../icons.js';
+import { ico } from '../icons.js';
 // Motor común de los minijuegos: isla-arena, personajes con física sencilla (correr, empujar, saltar,
 // caer al mar), controles, marcador, cámara, cuenta atrás y final. Cada minijuego aporta sus reglas.
 import * as THREE from 'three';
@@ -7,6 +7,8 @@ import { Character } from '../chars.js';
 import { STAGE, Input, kitOf } from '../stage.js';
 import { toon, addOutline } from '../toon.js';
 import { sfx } from '../audio.js';
+import { discIsland, grassIsland, surround } from '../scenes.js';
+import { disposeTree } from '../decor.js';
 import { Extras } from './extras.js';
 
 export { STAGE, toon, addOutline, sfx, TEAMS, THREE };
@@ -14,32 +16,19 @@ export const rnd = (a, b) => a + Math.random() * (b - a);
 const $ = s => document.querySelector(s);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// isla redonda flotante (césped a franjas + bordillo + arbustos) en STAGE
-function floorTex(color, icon) {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-  const base = new THREE.Color(color), dark = base.clone().multiplyScalar(0.86);
-  for (let i = 0; i < 12; i++) { x.fillStyle = '#' + (i % 2 ? base : dark).getHexString(); x.fillRect(i * 512 / 12, 0, 512 / 12 + 1, 512); }
-  x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 8;
-  x.beginPath(); x.arc(256, 256, 70, 0, Math.PI * 2); x.stroke();
-  x.beginPath(); x.arc(256, 256, 236, 0, Math.PI * 2); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  if (icon) loadIconImage(icon).then(img => { if (!img) return; x.globalAlpha = 0.4; x.drawImage(img, 196, 196, 120, 120); x.globalAlpha = 1; t.needsUpdate = true; });
-  return t;
+// isla redonda del minijuego con su tema (prado, desierto, castillo, taller) y los islotes que la rodean
+export function islandDisc(world, R, theme = 'prado', icon) {
+  if (typeof theme !== 'string') { icon = icon?.icon; theme = 'prado'; }   // también acepta la llamada antigua (color, { icon })
+  const g = discIsland(R, theme, icon); g.position.copy(STAGE); world.scene.add(g);
+  const around = surround(world, STAGE, R, theme);
+  g.userData.dispose = () => { around.dispose(); disposeTree(g); };
+  return g;
 }
-export function islandDisc(world, R, color = 0x5ccf4f, opts = {}) {
-  const g = new THREE.Group(); g.position.copy(STAGE); world.scene.add(g);
-  if (!opts.noTop) {
-    const mats = [toon(color), toon(0xffffff, { map: floorTex(color, opts.icon) }), toon(color)];
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.97, 0.8, 48), mats);
-    top.position.y = -0.4; top.receiveShadow = true; g.add(top); addOutline(top, 0.06);
-    // bordillo a franjas
-    const n = 36, curb = new THREE.InstancedMesh(new THREE.BoxGeometry(R * 2 * Math.PI / n * 0.92, 0.22, 0.35), toon(0xffffff), n);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2); m4.compose(new THREE.Vector3(Math.cos(a) * (R - 0.1), 0.08, Math.sin(a) * (R - 0.1)), q, new THREE.Vector3(1, 1, 1)); curb.setMatrixAt(i, m4); curb.setColorAt(i, c.setHex(i % 2 ? 0xffffff : (opts.curb || 0xff4d6d))); }
-    g.add(curb); addOutline(curb, 0.03);
-  }
-  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.97, R * 0.35, 5, 12), toon(0xa86b3c));
-  cliff.position.y = -3.3; g.add(cliff); addOutline(cliff, 0.06);
+// isla ovalada con césped para los juegos que ya tienen su propio suelo (pintura, estatua). R: hasta dónde llegan los islotes
+export function islandUnder(world, rx, rz, theme, R, drop = 0.75) {
+  const g = grassIsland(rx, rz, theme, -drop); g.position.copy(STAGE);
+  const around = surround(world, STAGE, R, theme); world.shore(rx * 0.93, rz * 0.93);
+  g.userData.dispose = () => { around.dispose(); disposeTree(g); };
   return g;
 }
 
@@ -196,7 +185,7 @@ export function runMini(view, seats, def, opts = {}) {
       await showResults(ctx, order);
       await world.wipe(() => {
         for (const p of ctx.players) p.ch.dispose();
-        for (const o of ctx.objs) o.removeFromParent();
+        for (const o of ctx.objs) o.userData.dispose ? o.userData.dispose() : o.removeFromParent();
         def.dispose && def.dispose(ctx);
         world.timeScale = 1;
         world.shot = prevShot; view.boardShot();

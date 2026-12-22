@@ -1,6 +1,6 @@
 import { ico } from '../icons.js';
 // Minijuegos de la segunda tanda: Guerra de pintura, Salta la barra y Un, dos, tres… ¡dado!
-import { THREE, STAGE, toon, addOutline, sfx, islandDisc, rnd, toward, nearestOf, rankBySurvival } from './common.js';
+import { THREE, STAGE, toon, addOutline, sfx, islandDisc, islandUnder, rnd, toward, nearestOf, rankBySurvival } from './common.js';
 import { chance } from '../stage.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -21,6 +21,7 @@ export const PINTA = (() => {
     spawn: i => [[-1, -1], [1, -1], [1, 1], [-1, 1]][i].map(v => v * H * 0.75),
     scoreText: p => `${p.score} <small>casillas</small>`,
     setup(ctx) {
+      ctx.add(islandUnder(ctx.world, H * 1.55, H * 1.5, 'castillo', H * 1.6));
       const base = new THREE.Mesh(new RoundedBoxGeometry(H * 2 + 0.7, 0.9, H * 2 + 0.7, 2, 0.2), toon(0x3b2a78)); base.position.set(STAGE.x, -0.62, STAGE.z); base.receiveShadow = true; ctx.add(base); addOutline(base, 0.07);
       const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(S - 0.07, 0.3, S - 0.07, 2, 0.07), toon(0xffffff), N * N);
       mesh.receiveShadow = true; mesh.frustumCulled = false; ctx.add(mesh); ctx.mesh = mesh;
@@ -78,7 +79,7 @@ export const BARRA = {
   powers: ['gigante', 'hielo', 'onda'], twists: ['luna', 'turbo', 'cajas', 'bestia'],
   scoreText: p => p.out ? `${ico('ui_out')} fuera` : `${ico('ui_check')} en pie`,
   setup(ctx) {
-    ctx.add(islandDisc(ctx.world, 6.5, 0xff8fc7, { icon: 'mini_barra', curb: 0x6c3cff }));
+    ctx.add(islandDisc(ctx.world, 6.5, 'puerto', 'mini_barra'));
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 1.7, 20), toon(0x6c3cff)); hub.position.set(STAGE.x, 0.85, STAGE.z); hub.castShadow = true; ctx.add(hub); addOutline(hub, 0.05);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 12), toon(0xffd23f)); cap.position.set(STAGE.x, 1.9, STAGE.z); ctx.add(cap); addOutline(cap, 0.05);
     ctx.bars = [];
@@ -152,6 +153,7 @@ export const ESTATUA = (() => {
     spawn: i => [-L / 2 + 1, (i - 1.5) * 1.9],
     scoreText: p => p.done ? `${ico('ui_flag')} ¡meta!` : Math.round(p.score) + ' %',
     setup(ctx) {
+      ctx.add(islandUnder(ctx.world, L / 2 + 5.5, HW + 3.2, 'prado', L / 2 + 3, 0.5));
       const g = new THREE.Group(); g.position.copy(STAGE); ctx.add(g);
       const base = new THREE.Mesh(new RoundedBoxGeometry(L + 5, 1, HW * 2 + 1, 2, 0.25), toon(0x5ccf4f)); base.position.set(1.5, -0.5, 0); base.receiveShadow = true; g.add(base); addOutline(base, 0.08);
       const cols = [0x7ee36f, 0x6bd65c]; for (let i = 0; i < 11; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, HW * 2), toon(cols[i % 2])); m.rotation.x = -Math.PI / 2; m.position.set(-L / 2 + 1 + i * 2, 0.012, 0); m.receiveShadow = true; g.add(m); }

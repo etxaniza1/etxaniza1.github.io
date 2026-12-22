@@ -1,98 +1,115 @@
-// Mapa de pelea: plaza cuadrada grande con torres, muros, plataformas a las que se sube saltando y cajas para cubrirse.
+// Mapas de pelea: isla con una plaza cuadrada amurallada. Hay 3 mapas (Castillo, Templo de la selva y Fortaleza de hielo),
+// cada uno con sus colores y su reparto de torres, muros, plataformas y cajas; en las peleas sale uno al azar.
 // Todo choca como cajas (AABB). Las de 1 m o menos se pueden subir de un salto.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { toon, addOutline } from './toon.js';
+import { toon } from './toon.js';
+import { Baker, island, blob, canvasTex, paintGround, paintBricks, softShadow, rng, farIslets, flames, disposeTree, hideBoard } from './decor.js';
 
 export const MAP_H = 20;   // medio lado del mapa grande (40 x 40); el de las peleas se encoge con k
 
-function tileTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-    x.fillStyle = (i + j) % 2 ? '#f3efe6' : '#e6e0d3'; x.fillRect(i * 64, j * 64, 64, 64);
-    x.strokeStyle = 'rgba(120,100,80,0.25)'; x.lineWidth = 3; x.strokeRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.anisotropy = 4;
-  return t;
-}
-function stripeTexture(a, b) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  x.fillStyle = a; x.fillRect(0, 0, 128, 128); x.fillStyle = b;
-  for (let i = -128; i < 256; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 16, 0); x.lineTo(i + 16 + 128, 128); x.lineTo(i + 128, 128); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
+const COLS = ['blue', 'red', 'green', 'yellow'];
+// posiciones para k = 1. T: torres de equipo (2,2 x 2,2) · P: pilares (2 x 2) · W: muros bajos [x, z, largo en x, largo en z] · S: plataformas · B: cajas y barriles
+export const MAPS = [
+  { id: 'castillo', name: 'Castillo', theme: 'arena', grass: 0x63cf4b, floor: 0xffffff, tree: 0xffffff,
+    brick: ['#f2cf94', '#e8bf80', '#f8dba6', '#dfb274'], gap: '#a06a4a',
+    T: [[-10, -10], [10, -10], [-10, 10], [10, 10]], P: [[0, -14], [0, 14]],
+    W: [[-6, 0, 0.8, 6], [6, 0, 0.8, 6], [0, -6, 6, 0.8], [0, 6, 6, 0.8]], S: [[0, 0], [-12, 0], [12, 0]],
+    B: [[-4, -10], [4, -10], [-4, 10], [4, 10], [-12, -4], [12, -4], [-12, 4], [12, 4], [-16, -14], [16, 14], [16, -14], [-16, 14], [-7, -16], [7, 16]] },
+  { id: 'selva', name: 'Templo de la selva', theme: 'selva', grass: 0x3fb95a, floor: 0xffffff, tree: 0xe2ffd0,
+    brick: ['#a9d39a', '#97c58b', '#bfe0a6', '#86b683'], gap: '#3f6f5a',
+    T: [[-9, 0], [9, 0]], P: [[-4.5, -9.5], [4.5, -9.5], [-4.5, 9.5], [4.5, 9.5], [-14.5, -9], [14.5, 9], [14.5, -9], [-14.5, 9]],
+    W: [[-9.5, -6, 5, 0.8], [9.5, 6, 5, 0.8], [9.5, -6, 0.8, 5], [-9.5, 6, 0.8, 5]], S: [[0, 0], [0, -14], [0, 14], [-4.4, 5.2], [4.4, -5.2]],
+    B: [[-4.6, -3], [4.6, 3], [-13, -14.5], [13, 14.5], [13, -14.5], [-13, 14.5], [-16.5, 5.5], [16.5, -5.5], [8, -14], [-8, 14]] },
+  { id: 'hielo', name: 'Fortaleza de hielo', theme: 'hielo', grass: 0xe9f6ff, floor: 0xe6f4ff, tree: 0xd6f0ff, snow: true,
+    brick: ['#a9d4ff', '#94c4f5', '#c4e4ff', '#83b4ea'], gap: '#4a6fb0',
+    T: [[0, -9], [0, 9]], P: [[-9, -9], [9, 9], [9, -9], [-9, 9]],
+    W: [[-8, 0, 0.8, 7], [8, 0, 0.8, 7], [-4, -5, 4.4, 0.8], [4, 5, 4.4, 0.8]], S: [[0, 0], [-13.5, -8.5], [13.5, 8.5], [13.5, -8.5], [-13.5, 8.5]],
+    B: [[-4, 4.6], [4, -4.6], [-4.6, -13.5], [4.6, 13.5], [4.6, -13.5], [-4.6, 13.5], [-16.5, -14.5], [16.5, 14.5], [16.5, -14.5], [-16.5, 14.5], [-12, 4.6], [12, -4.6]] },
+];
 
-// center: Vector3 del centro · k: escala de las distancias (1 = grande, como en Práctica; 0,65 = peleas)
-// devuelve { group, boxes, pillars, H, spawns, dispose }
-export function buildMap(world, center, k = 1) {
-  const H = Math.round(MAP_H * k);
+// center: Vector3 del centro · k: escala de las distancias (1 = grande, como en Práctica; 0,65 = peleas) · id: mapa fijo (o ?mapa=selva para probar)
+// devuelve { group, boxes, pillars, H, spawns, name, dispose }
+export function buildMap(world, center, k = 1, id = new URLSearchParams(location.search).get('mapa')) {
+  const M = MAPS.find(m => m.id === id) || (k === 1 ? MAPS[0] : MAPS[Math.floor(Math.random() * MAPS.length)]);
+  const H = Math.round(MAP_H * k), R = rng(M.id.length * 7 + 3);
   const g = new THREE.Group(); g.position.copy(center); world.scene.add(g);
-  const boxes = [];
-  // suelo de baldosas y un borde de tierra
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(H * 2 + 2, 1, H * 2 + 2), [toon(0xb08a5a), toon(0xb08a5a), toon(0xffffff, { map: tileTexture() }), toon(0xb08a5a), toon(0xb08a5a), toon(0xb08a5a)]);
-  floor.position.y = -0.5; floor.receiveShadow = true; g.add(floor);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(H * 2 + 2, 6, H * 2 + 2), toon(0x8a6a44)); base.position.y = -4; g.add(base);
-  // zonas de color de cada lado (bases)
-  for (const [x, z, col] of [[-H + 3, 0, 0x3b82f6], [H - 3, 0, 0xef4444], [0, -H + 3, 0x22c55e], [0, H - 3, 0xfacc15]]) {
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false }));
-    pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.02, z); g.add(pad);
+  const boxes = [], C = new Baker('castillo', M.theme), O = new Baker('castillo', M.theme), E = new Baker('castillo', M.theme), X = new Baker('isla', M.theme), I = new Baker('isla', M.theme), fire = [], wallH = 3;
+  const solid = (x, z, w, d, top) => { boxes.push({ x0: center.x + x - w / 2, x1: center.x + x + w / 2, z0: center.z + z - d / 2, z1: center.z + z + d / 2, top }); };
+
+  // ---- isla y suelo: losas del pack en las peleas y sombras de contacto pintadas ----
+  const RI = H * 1.62, G = canvasTex(1024, 1024, (x, S) => { const px = S / (RI * 2.1); paintGround(x, S, S, M.grass, px, M.snow ? { seed: 6, flowers: [], tuft: false } : { seed: 6 }); softShadow(x, S / 2, S / 2, H * 1.75 * px, H * 1.75 * px, 0.7); });
+  g.add(island({ Rf: blob(RI, RI, 0.025, 8), y0: -0.12, map: G, grass: M.snow ? 0xffffff : M.grass, rock: M.snow ? 0x8fb2dc : 0xb98a5e, uvR: RI * 1.05, seg: 64, beach: 4 }));
+  world.shore(RI * 0.95);
+  const n = Math.ceil((H * 2 + 1) / 4), t = (H * 2 + 1) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = -H - 0.5 + (i + 0.5) * t, z = -H - 0.5 + (j + 0.5) * t, mid = Math.abs(x) < t * 0.6 && Math.abs(z) < t * 0.6, sh = (i + j) % 2 ? 0xffffff : 0xf0ead8;
+    O.add(!mid && R() < 0.1 ? 'floor_tile_big_grate' : 'floor_tile_large', x, -0.05, z, Math.floor(R() * 4) * Math.PI / 2, [t / 4, 1, t / 4], new THREE.Color(M.floor).multiply(new THREE.Color(sh)));
   }
-  const addBox = (x, z, w, d, h, col, opts = {}) => {
-    if (!opts.abs) { x *= k; z *= k; }
-    const geo = opts.round === false ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 2, Math.min(0.12, h * 0.1, w * 0.1, d * 0.1));
-    const m = new THREE.Mesh(geo, opts.mat || toon(col)); m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; g.add(m);
-    if (opts.outline !== false) addOutline(m, 0.04);
-    boxes.push({ x0: center.x + x - w / 2, x1: center.x + x + w / 2, z0: center.z + z - d / 2, z1: center.z + z + d / 2, top: h, m });
-    return m;
-  };
-  // muro exterior con almenas
-  const wallM = toon(0x9aa6c0);
-  for (const s of [-1, 1]) {
-    addBox(0, s * (H + 0.5), H * 2 + 2, 1, 3, 0, { mat: wallM, abs: true });
-    addBox(s * (H + 0.5), 0, 1, H * 2, 3, 0, { mat: wallM, abs: true });
-  }
-  for (let k = -H; k <= H; k += 4) for (const s of [-1, 1]) {
-    for (const [x, z] of [[k, s * (H + 0.5)], [s * (H + 0.5), k]]) {
-      const t = new THREE.Mesh(new RoundedBoxGeometry(1.2, 0.7, 1.2, 2, 0.1), wallM); t.position.set(x, 3.35, z); g.add(t); addOutline(t, 0.04);
-    }
-  }
-  // torres altas en las esquinas interiores y a los lados (como columnas para cubrirse)
-  const towerCols = [0xff6b6b, 0x4dabf7, 0x51cf66, 0xffd43b];
-  [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([x0, z0], i) => {
-    addBox(x0, z0, 2.2, 2.2, 7, towerCols[i]); const x = x0 * k, z = z0 * k;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.6, 4), toon(0x6c3cff)); roof.rotation.y = Math.PI / 4; roof.position.set(x, 7.8, z); g.add(roof); addOutline(roof, 0.04);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshBasicMaterial({ color: towerCols[i], side: THREE.DoubleSide })); flag.position.set(x + 0.6, 9.1, z); g.add(flag);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), toon(0xffffff)); pole.position.set(x, 8.9, z); g.add(pole);
+  // sombras pintadas junto a lo que hay encima (una sola capa transparente)
+  const shade = canvasTex(1024, 1024, (x, S) => {
+    const px = S / (H * 2 + 1), at = v => S / 2 + v * px; x.clearRect(0, 0, S, S);
+    const blobS = (bx, bz, w, d) => { x.save(); x.shadowColor = 'rgba(40,20,70,.75)'; x.shadowBlur = 0.55 * px; x.fillStyle = 'rgba(40,20,70,.5)'; x.beginPath(); x.roundRect(at(bx - w / 2), at(bz - d / 2), w * px, d * px, 0.2 * px); x.fill(); x.restore(); };
+    for (const [a, b] of M.T) blobS(a * k, b * k, 2.5, 2.5); for (const [a, b] of M.P) blobS(a * k, b * k, 2.2, 2.2); for (const [a, b, w, d] of M.W) blobS(a * k, b * k, w + 0.3, d + 0.3); for (const [a, b] of M.S) blobS(a * k, b * k, 3.4, 3.4); for (const [a, b] of M.B) blobS(a * k, b * k, 1.4, 1.4);
+    for (const s of [-1, 1]) { blobS(0, s * (H + 0.6), H * 2 + 2, 1.4); blobS(s * (H + 0.6), 0, 1.4, H * 2 + 2); }
+    // círculos de equipo en los 4 lados
+    x.lineWidth = 0.16 * px; for (const [a, b, c] of [[-H + 2.6, 0, '#3b82f6'], [H - 2.6, 0, '#ef4444'], [0, -H + 2.6, '#22c55e'], [0, H - 2.6, '#facc15']]) { x.globalAlpha = 0.42; x.fillStyle = c; x.beginPath(); x.arc(at(a), at(b), 1.9 * px, 0, 6.29); x.fill(); x.globalAlpha = 0.95; x.strokeStyle = c; x.beginPath(); x.arc(at(a), at(b), 2.15 * px, 0, 6.29); x.stroke(); }
   });
-  addBox(0, -14, 2, 2, 5, 0xb197fc); addBox(0, 14, 2, 2, 5, 0xb197fc);
-  // muros bajos en cruz alrededor del centro (cobertura)
-  const stripe = toon(0xffffff, { map: stripeTexture('#ffd23f', '#1b1035') });
-  addBox(-6, 0, 0.8, 6, 2.4, 0, { mat: stripe }); addBox(6, 0, 0.8, 6, 2.4, 0, { mat: stripe });
-  addBox(0, -6, 6, 0.8, 2.4, 0, { mat: stripe }); addBox(0, 6, 6, 0.8, 2.4, 0, { mat: stripe });
-  // plataformas a las que se sube saltando (1 m)
-  addBox(0, 0, 3.2, 3.2, 1, 0x8ce99a); addBox(-12, 0, 3, 3, 1, 0x74c0fc); addBox(12, 0, 3, 3, 1, 0xff8787);
-  // cajas
-  const crateM = toon(0xd9a066);
-  for (const [x, z] of [[-4, -10], [4, -10], [-4, 10], [4, 10], [-12, -4], [12, -4], [-12, 4], [12, 4], [-16, -14], [16, 14], [16, -14], [-16, 14], [-7, -16], [7, 16]]) {
-    const m = addBox(x, z, 1.2, 1.2, 1, 0, { mat: crateM });
-    const band = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.24), toon(0x8a5a2b)); band.position.y = 0.2; m.add(band);
+  const sm = new THREE.Mesh(new THREE.PlaneGeometry(H * 2 + 1, H * 2 + 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); sm.position.y = 0.055; sm.renderOrder = 1; g.add(sm);
+
+  // ---- muralla con estandartes, antorchas y torres en las esquinas ----
+  const wn = Math.round((H * 2 + 2) / 4), wl = (H * 2 + 2) / wn, sy = wallH / 4 * 1.1;
+  for (let s = 0; s < 4; s++) {
+    const a = s * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), at = (u, out) => [u * ca + out * sa, -u * sa + out * ca];
+    for (let i = 0; i < wn; i++) {
+      const u = -H - 1 + (i + 0.5) * wl, [x, z] = at(u, H + 0.5), mid = i === (wn >> 1);
+      E.add(mid ? 'wall_archedwindow_gated' : i % 3 === 1 ? 'wall_arched' : i % 3 === 2 && R() < 0.5 ? 'wall_pillar' : 'wall', x, 0, z, a, [wl / 4, sy, 1]);
+      if (!mid && i % 2 === 1) { const [bx, bz] = at(u, H + 0.5); E.add('banner_patternA_' + COLS[(s + i) % 4], bx, 0.1, bz, a + Math.PI, [0.95, 0.76, 0.95]); }
+      if (i) { const [tx, tz] = at(u - wl / 2, H - 0.02); E.add('torch_mounted', tx, 1.9, tz, a + Math.PI, 1.1); const [fx, fz] = at(u - wl / 2, H - 0.42); fire.push([fx, 2.4, fz, 0.8]); }
+    }
+    const [tx, tz] = at(H + 1.1, H + 1.1); X.add('building_tower_A_' + COLS[s], tx, -0.1, tz, a + Math.PI * 1.25, 2.7);
+    boxes.push({ x0: center.x + (s % 2 ? (s === 1 ? H : -H - 1) : -H - 1), x1: center.x + (s % 2 ? (s === 1 ? H + 1 : -H) : H + 1), z0: center.z + (s % 2 ? -H : s === 0 ? H : -H - 1), z1: center.z + (s % 2 ? H : s === 0 ? H + 1 : -H), top: wallH });
   }
-  // barriles y árboles por fuera del muro (decoración)
-  for (let k = 0; k < 18; k++) {
-    const a = k / 18 * Math.PI * 2, r = H + 4 + (k % 3);
-    const tr = new THREE.Group(); tr.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8), toon(0x8a5a2b)); trunk.position.y = 1.1; tr.add(trunk);
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), toon(k % 2 ? 0x2f9e44 : 0x40c057)); crown.position.y = 3; tr.add(crown); addOutline(crown, 0.05);
-    g.add(tr);
+  // ---- obstáculos ----
+  M.T.forEach(([x, z], i) => { x *= k; z *= k; I.add('building_tower_A_' + COLS[(i + 1) % 4], x, 0, z, Math.atan2(-x, -z), [2.35, 2.9, 2.05]); solid(x, z, 2.2, 2.2, 6.4); });
+  M.P.forEach(([x, z], i) => { x *= k; z *= k; C.add('pillar_decorated', x, 0, z, Math.round(Math.atan2(-x, -z) / (Math.PI / 2)) * Math.PI / 2, [1.32, 1.2, 1.32]); C.add('torch_lit', x, 5.1, z, 0, 1.5); fire.push([x, 5.5, z, 1.5]); solid(x, z, 2, 2, 4.8); });
+  M.W.forEach(([x, z, w, d], i) => {
+    x *= k; z *= k; const L = Math.max(w, d), al = w > d, m = Math.max(1, Math.round(L / 3)), l = L / m;
+    for (let j = 0; j < m; j++) { const o = -L / 2 + (j + 0.5) * l; C.add(j % 2 ? 'wall_arched' : 'wall', x + (al ? o : 0), 0, z + (al ? 0 : o), al ? 0 : Math.PI / 2, [l / 4, 0.6, 0.8]); }
+    for (const s of [0, Math.PI]) C.add('banner_shield_' + COLS[(i + (s ? 2 : 0)) % 4], x, -0.02, z, (al ? 0 : Math.PI / 2) + s, [0.7, 0.62, 0.8]);
+    solid(x, z, w, d, 2.4);
+  });
+  // plataformas: ladrillo con losa encima
+  const brick = canvasTex(256, 128, (x, w, h) => paintBricks(x, w, h, M.brick, 4, 3, 5, M.gap)), bm = toon(0xffffff, { map: brick });
+  if (M.S.length) {
+    const P = new THREE.InstancedMesh(new RoundedBoxGeometry(3.1, 0.9, 3.1, 2, 0.06), bm, M.S.length), m4 = new THREE.Matrix4();
+    M.S.forEach(([x, z], i) => { x *= k; z *= k; P.setMatrixAt(i, m4.makeTranslation(x, 0.45, z)); C.add('floor_tile_large', x, 0.94, z, 0, [0.84, 0.9, 0.84]); solid(x, z, 3.2, 3.2, 1); });
+    P.castShadow = P.receiveShadow = true; g.add(P);
   }
+  M.B.forEach(([x, z], i) => {
+    x *= k; z *= k; const f = R();
+    if (f < 0.6) C.add('box_small', x, 0, z, 0, [1.2, 1, 1.2]); else C.add('barrel_small', x, 0, z, R() * 6, [1.22, 1, 1.22]);
+    solid(x, z, 1.2, 1.2, 1);
+  });
+  const fl = flames(fire), burn = (dt, t) => fl.userData.update(t); g.add(fl); world.updaters.add(burn);
+  // ---- fuera de la muralla: bosque, casas y montañas a lo lejos ----
+  const Rf = blob(RI, RI, 0.025, 8);
+  for (let i = 0; i < 46; i++) {
+    const a = i / 46 * Math.PI * 2 + R.r(-0.05, 0.05), r = Rf(a) * R.r(0.9, 0.955), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.max(Math.abs(x), Math.abs(z)) < H + 2.4) continue;
+    if (i % 9 === 4) X.add('building_home_B_' + COLS[i % 4], x * 0.97, -0.12, z * 0.97, Math.atan2(-x, -z), 2.4); else X.add(i % 2 ? 'tree_single_A' : 'tree_single_B', x, -0.12, z, R() * 6, R.r(3, 4.6), M.tree);
+  }
+  // solo lo de dentro lleva contorno y da sombra (lo de fuera casi no se ve de cerca)
+  g.add(C.build(), I.build()); for (const b of [O, E, X]) g.add(b.build({ outline: false, cast: false }));
+  const showBoard = hideBoard(world), far = farIslets(center.x, center.z, RI + 26, RI + 46, 8, 40 + M.id.length); world.scene.add(far);
+
   const sk = ([x, z]) => [x * k, z * k];
   const spawns = {
     duel: [[-15.8, 0], [15.8, 0]].map(sk),
     ffa: [[-17, -17], [17, 17], [17, -17], [-17, 17]].map(sk),
     practice: [[0, -12.2], [-6, -7.8], [0, -7.6], [6, -7.8]],
   };
-  return { group: g, boxes, pillars: [], H, spawns, dispose: () => world.scene.remove(g) };
+  return { group: g, boxes, pillars: [], H, spawns, name: M.name, dispose: () => { showBoard(); world.updaters.delete(burn); world.shore(0); disposeTree(g); disposeTree(far); } };
 }
 
 // altura del suelo en (x, z) para alguien a altura y (se sube a lo que tenga debajo si va por encima)
