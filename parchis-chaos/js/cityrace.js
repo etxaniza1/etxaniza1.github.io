@@ -9,6 +9,7 @@ import { toon, addOutline } from './toon.js';
 import { Baker, canvasTex, paintBricks, paintGround, rng, disposeTree, hideBoard } from './decor.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
+import { CarFx } from './carfx.js';
 import { isMobile } from './world.js';
 import { STAGE, Input, BattleHud, kitOf, chance } from './stage.js';
 
@@ -20,23 +21,24 @@ const PTS = [[-42, -30], [42, -30], [42, 2], [12, 2], [12, 34], [-42, 34]];
 // conducción: velocidad máx., aceleración, freno, marcha atrás, giro, agarre normal y derrapando
 const DRV = { max: 21, acc: 13, brake: 30, rev: 7, turn: 2.3, grip: 9, slide: 1.6 };
 
-// coche de tráfico: todo junto en pocas mallas (una por material); no necesita ruedas que giren
+// coche de tráfico: carrocería unida en pocas mallas (una por material); las ruedas quedan sueltas para que giren
 function flatten(obj) {
   obj.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), by = new Map(), M = new THREE.Matrix4();
+  const wheels = (obj.userData.wheels || []).map(w => ({ w, o: w.n })), isWheel = o => { for (let p = o; p; p = p.parent) if (wheels.some(q => q.o === p)) return true; return false; };
   obj.traverse(o => {
-    if (!o.isMesh || !o.visible) return;
+    if (!o.isMesh || !o.visible || isWheel(o)) return;
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'oNormal'].includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'oNormal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.oNormal) g.setAttribute('oNormal', g.attributes.normal.clone());
     g.clearGroups(); g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (mat.map) return;   // las piezas con textura (pocas) se quedan fuera
     if (!by.has(mat)) by.set(mat, []); by.get(mat).push(g);
   });
   const out = new THREE.Group();
-  for (const [mat, list] of by) { const g = mergeGeometries(list, false); if (!g) continue; const m = new THREE.Mesh(g, mat); out.add(m); }
+  for (const [mat, list] of by) { const g = mergeGeometries(list, false); if (!g) continue; const m = new THREE.Mesh(g, mat); m.castShadow = !mat.userData.outline; out.add(m); }
+  out.userData.wheels = wheels.map(({ w, o }) => { const p = new THREE.Vector3(); o.getWorldPosition(p); obj.worldToLocal(p); out.add(o); o.position.copy(p); return w; });
   return out;
 }
 
@@ -188,10 +190,11 @@ export function runCityRace(view, seats, opts = {}) {
     });
     const me = racers.find(r => !r.s.bot);
     // tráfico: coches que van despacio por su carril (como en la ciudad de verdad)
-    const traffic = ['taxi', 'golf', 'tiburoneta', 'taxi'].map((id, k) => {
+    const traffic = ['taxi', 'taxi', 'taxi', 'taxi'].map((id, k) => {
       const m = flatten(carMesh(id)); m.scale.setScalar(1.05); world.scene.add(m);
       return { m, s: 40 + k * path.L / 4, lane: k % 2 ? 2.8 : -2.8, sp: rnd(6, 8.5), x: 0, z: 0, face: 0 };
     });
+    const cfx = new CarFx(world.scene);
     // HUD
     const hud = new BattleHud(view, racers, opts.title || 'CARRERA CALLEJERA');
     $('#bBars').innerHTML = racers.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.cls.name}${r.s.bot ? '' : ' (tú)'}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
@@ -255,7 +258,7 @@ export function runCityRace(view, seats, opts = {}) {
         $('#battleUI').classList.remove('drive');
         for (const r of racers) r.ch.dispose();
         for (const t of traffic) t.m.removeFromParent();
-        city.dispose();
+        city.dispose(); cfx.dispose();
         world.baseFov = prevFov; world.fovKick = 0; world.shot = prevShot; world.cut(); view.boardShot();
         resolve(order);
       };
@@ -263,12 +266,13 @@ export function runCityRace(view, seats, opts = {}) {
     };
     const tick = (dt0) => {
       const dt = Math.min(dt0, 0.05);
+      cfx.update(dt);
       // tráfico
       for (const t of traffic) {
         t.s += t.sp * dt; const p = path.at(t.s), want = Math.atan2(p.dx, p.dz);
         t.face = lerpA(t.face || want, want, Math.min(1, dt * 3));
         t.x = p.x + p.dz * t.lane; t.z = p.z - p.dx * t.lane;
-        t.m.position.set(t.x, 0, t.z); t.m.rotation.y = t.face;
+        t.m.position.set(t.x, 0, t.z); t.m.rotation.y = t.face; for (const w of t.m.userData.wheels) w.n.rotation.x = (w.n.rotation.x + t.sp * dt / w.r) % (Math.PI * 2);
       }
       if (outro >= 0) { outro -= dt0; for (const r of racers) { r.vx *= 0.96; r.vz *= 0.96; r.x += r.vx * dt; r.z += r.vz * dt; r.ch.root.position.set(r.x, 0, r.z); spinCar(r.car, r.vf * 0.96, dt, world.t, { steer: 0, throttle: 0 }); r.ch.update(dt); } hud.update(time); if (outro < 0) finish(); return; }
       if (intro > 0) {
@@ -337,8 +341,18 @@ export function runCityRace(view, seats, opts = {}) {
         }
         if (r === me && !r.finished) { const lapNow = Math.floor(r.prog / path.L); if (lapNow > (r.shownLap ?? 0) && lapNow < LAPS) { r.shownLap = lapNow; hud.banner('¡ÚLTIMA VUELTA!', 1200); sfx('fanfare'); } }
         // marcas y humo al derrapar
-        if (r.drift && Math.random() < 0.6) world.fx.dust(fxAt(r.x - Math.sin(r.face) * 0.9, r.z - Math.cos(r.face) * 0.9, 0.15), 1, 0xf1f5f9);
-        if (r.boost > 0 && Math.random() < 0.7) world.fx.trail(fxAt(r.x - Math.sin(r.face) * 1.1, r.z - Math.cos(r.face) * 1.1, 0.5), 0xff8a00, 0.18);
+        const fx = Math.sin(r.face), fz = Math.cos(r.face), hardBrake = r.thr < -0.3 && r.vf > 7, launch = r.thr > 0.5 && r.vf > 0.2 && r.vf < 5;
+        if (r.drift || hardBrake || launch) {
+          const bike = r.car.userData.kind === 'bike';
+          r.skidD = (r.skidD || 0) + Math.hypot(r.vx, r.vz) * dt;
+          for (const sd of bike ? [0] : [-1, 1]) {
+            const wx = r.x - fx * 0.55 + fz * 0.42 * sd, wz = r.z - fz * 0.55 - fx * 0.42 * sd;
+            if (r.skidD > 0.5) cfx.skid(wx, 0.075, wz, Math.atan2(r.vx, r.vz), Math.min(2, r.skidD * 1.15));
+            if (Math.random() < dt * (r.drift ? 16 : 9)) cfx.puff(wx, 0.2, wz, r.drift ? 0.42 : 0.28, r.charge > 1.5 ? 0xffc4ee : r.charge > 0.7 ? 0xbdf4ff : 0xf4f1ff, r.vx * 0.25, r.vz * 0.25);   // el humo se tiñe al cargar el mini turbo
+          }
+          if (r.skidD > 0.5) r.skidD = 0;
+        }
+        if (r.boost > 0 && Math.random() < 0.7) world.fx.trail(fxAt(r.x - fx * 1.1, r.z - fz * 1.1, 0.5), 0xff8a00, 0.18);
         r.ch.root.position.set(r.x, 0, r.z); r.ch.root.rotation.y = r.face;
         spinCar(r.car, r.vf, dt, world.t, { steer: r.steer, throttle: r.thr, drift: r.drift, boost: r.boost > 0 });
         r.ch.update(dt);
