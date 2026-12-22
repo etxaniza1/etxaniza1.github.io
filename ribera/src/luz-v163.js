@@ -58,7 +58,7 @@ function haloSprite(color){
 }
 class Noche extends Phaser.Scene{
  constructor(){super('Noche')}
- preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});MotionNPC.preload(this);}
+ preload(){this.load.image('zen-casual-v5',asset('zen-atlas'));this.load.spritesheet('people','assets/detalle/personas.png?v=125',{frameWidth:96,frameHeight:160});MotionNPC.preload(this);TrioCasual.preload(this);}
  create(){
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   blocks=city;this.inside=false;const [x,y]=start;this.player={x,y};
@@ -299,11 +299,11 @@ class Noche extends Phaser.Scene{
   }
   const motion=this.motionCast?.[a.label];
   const w=Math.round(k*42),h=Math.round(k*69);
-  if(a.sit&&motion){a.animPhase=motion.phase;const f=MotionNPC.frame({...a,walk:false},this.t),top=-Math.round(h*.8),torso=Math.round(h*.64);c.save();c.translate(x,y);if(f.mirror)c.scale(-1,1);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,102,-(w>>1),top,w,torso);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160+102,96,58,-(w>>1),top+torso,w,-top-torso);c.restore();return}
+  if(a.sit&&motion){a.animPhase=motion.phase;const f=TrioCasual.frame({...a,walk:false},this.t),top=-Math.round(h*.8),torso=Math.round(h*.64);c.save();c.translate(x,y);if(f.mirror)c.scale(-1,1);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,102,-(w>>1),top,w,torso);c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160+102,96,58,-(w>>1),top+torso,w,-top-torso);c.restore();return}
   c.save();c.translate(x,y);
   c.fillStyle='#090c2094';c.beginPath();c.ellipse(0,0,15*k,4*k,0,0,7);c.fill();
   if(motion){
-   a.animPhase=motion.phase;const f=MotionNPC.frame(a,this.t);
+   a.animPhase=motion.phase;const f=TrioCasual.frame(a,this.t);
    if(f.mirror)c.scale(-1,1);
    c.drawImage(motion.source,f.frame*96,motion.offset+f.row*160,96,160,-(w>>1),-h,w,h+2);
   }else{
@@ -384,7 +384,7 @@ class Noche extends Phaser.Scene{
  }
  setup(){
   this.atlas=atlas();this.cast={};this.worlds={centro:{things:this.things,actions:this.actions,surface:this.surface,blocks:city}};
-  const wardrobes=MotionNPC.assemble(this);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
+  const wardrobes=MotionNPC.assemble(this);TrioCasual.attach(this,wardrobes);this.cast=wardrobes.cast;this.schoolCast=wardrobes.cast;this.motionCast=wardrobes.motion;
   for(const k of ['panel','couch','table','radio','camera','net','shell','parasol','palm','goal'])this.props[k]=Tinta.nueva(k);
   coastProps(this.props);
   this.views={playa:Tinta.vista('playa'),afueras:Tinta.vista('afueras'),parque:Tinta.vista('parque'),instituto:Tinta.vista('instituto')};
@@ -426,6 +426,7 @@ class Noche extends Phaser.Scene{
   who('playa','Asha',500,60,62);
   who('cine','Mina',0,40,58);
   who('cocina','Mara',-262,62,20);who('casa','Nara',72,52,24);
+  TrioCasual.spawn(who);
   for(let x of [-777,-567,-316,-187,193,282,560,740])add('afueras',x,x%2?-60:-244,'sakura');
   for(let x of [-290,289])add('afueras',x,11,'bench','Sentarse');
   for(let x of [-1499,-828,-710,-336,332,742,870,1450])for(let y of [-101,120])add('instituto',x,y,'sakura');

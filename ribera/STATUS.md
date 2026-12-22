@@ -38,3 +38,8 @@
 
 ## Cómo actualizar este documento
 Cada cambio integrado debe registrar fecha, versión, resumen, archivos modificados, pruebas reales y pendientes. No copiar toda la conversación: conservar solo hechos relevantes para que cualquier colaborador retome el estado real de `main`.
+
+## Rama ribera/tres-npc-casual sobre v163 · 2026-12-22
+- Lía, Rina y Violeta. Atlas independiente en assets/motion160/trio-casual-v1.webp, sin la rubia. Registro en src/trio-casual.js, cargado desde index.html antes de src/luz-v163.js.
+- Al integrar con una versión posterior, conservar el motor nuevo. Trasladar las llamadas TrioCasual de precarga, montaje, aparición y selección de fotogramas (de pie y en asiento). Mantener los IDs de contacto y los guardados.
+- Pruebas aisladas con Node y Canvas sobre v163. Alta de 28 personajes, horarios de las tres durante siete días, diálogo inicial, cuatro direcciones, boca y delegación de animación de los 25 anteriores. Pendiente probar la partida completa en móvil tras integrar. Sin publicación desde esta rama.
