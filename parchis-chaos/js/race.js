@@ -9,7 +9,7 @@ import { Baker, island, blob, canvasTex, paintBricks, rng, farIslets, disposeTre
 import { Character } from './chars.js';
 import { STAGE, Input, BattleHud, kitOf } from './stage.js';
 
-const W = 7, LEN = 78;            // ancho y largo de la pista (eje +x)
+const W = 7, LEN = 150;            // ancho y largo de la pista (eje +x)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const $ = s => document.querySelector(s);
 
@@ -20,17 +20,17 @@ function buildTrack(world) {
   const stripes = (a, b, rx, ry) => canvasTex(64, 64, x => { x.fillStyle = a; x.fillRect(0, 0, 64, 64); x.fillStyle = b; for (let i = -64; i < 128; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 16, 0); x.lineTo(i + 80, 64); x.lineTo(i + 64, 64); x.fill(); } }, [rx, ry]);
   const ink = toon(0x1b1035), post = toon(0x6c3cff);
   // huecos (en x desde la salida)
-  const gaps = [[22, 25.5], [47, 50.5], [64, 67]];
+  const gaps = [[22, 25.5], [47, 50.5], [64, 67], [86, 89.5], [108, 111.5], [131, 134]];
   const segs = []; let x0 = -4;
   for (const [a, b] of gaps) { segs.push([x0, a]); x0 = b; }
   segs.push([x0, LEN + 6]);
-  const pave = ['#ffdf9e', '#ffd488', '#ffe8b8'], tints = [['#ffdf9e', '#ffd488', '#ffe8b8'], ['#ffc9b0', '#ffb99b', '#ffd8c4'], ['#c8efb0', '#b4e59a', '#d9f6c6'], ['#bfe3ff', '#a6d6fb', '#d4eeff']];
+  const tints = [['#ffdf9e', '#ffd488', '#ffe8b8'], ['#ffc9b0', '#ffb99b', '#ffd8c4'], ['#c8efb0', '#b4e59a', '#d9f6c6'], ['#bfe3ff', '#a6d6fb', '#d4eeff']];
   const wallT = canvasTex(256, 128, (x, w, h) => paintBricks(x, w, h, ['#e9a97e', '#de986c', '#f2ba90'], 6, 4, 4, '#8a5a5e'));
   const curbs = [], curbsR = [], piers = [];
   segs.forEach(([a, b], k) => {
     const L = b - a, cx = O.x + (a + b) / 2;
     const top = canvasTex(1024, 256, (x, w, h) => {
-      paintBricks(x, w, h, tints[k] || pave, Math.round(L / 1.3), 6, 7 + k, 'rgba(120,80,90,.55)');
+      paintBricks(x, w, h, tints[k % tints.length], Math.round(L / 1.3), 6, 7 + k, 'rgba(120,80,90,.55)');
       x.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < L / 3; i++) x.fillRect((i + 0.25) * 3 / L * w, h / 2 - 5, 1.4 / L * w, 10);
       for (const e of [0, 1]) { const gr = x.createLinearGradient(e ? w : 0, 0, e ? w - 40 : 40, 0); gr.addColorStop(0, '#ff3d7f'); gr.addColorStop(1, 'rgba(255,61,127,0)'); if ((e && b < LEN) || (!e && a > 0)) { x.fillStyle = gr; x.fillRect(e ? w - 40 : 0, 0, 40, h); } }   // aviso rosa junto a los huecos
     });
@@ -46,14 +46,14 @@ function buildTrack(world) {
   // turbos: flechas que corren hacia delante
   const chev = canvasTex(128, 128, x => { x.fillStyle = '#19b8e6'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#d8fbff'; for (const o of [0, 64]) { x.beginPath(); x.moveTo(o + 6, 10); x.lineTo(o + 30, 10); x.lineTo(o + 58, 64); x.lineTo(o + 30, 118); x.lineTo(o + 6, 118); x.lineTo(o + 34, 64); x.fill(); } }, [1, 1]);
   const bm = new THREE.MeshBasicMaterial({ map: chev }), rim = toon(0xffd23f);
-  const boosts = [[12, -1.5], [32, 1.5], [40, -1.8], [56, 0], [72, 1.2]].map(([x, z]) => {
+  const boosts = [[12, -1.5], [32, 1.5], [40, -1.8], [56, 0], [73, 1.2], [82, -1.6], [97, 1.8], [104, -0.6], [121, 1.5], [145, 0]].map(([x, z]) => {
     const f = new THREE.Mesh(new RoundedBoxGeometry(2.25, 0.12, 1.85, 1, 0.05), rim); f.position.set(O.x + x, 0.03, z); g.add(f); addOutline(f, 0.03);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.6), bm); m.rotation.x = -Math.PI / 2; m.position.set(O.x + x, 0.1, z); g.add(m);
     return { x: STAGE.x + O.x + x, z: STAGE.z + z };
   });
   // barridos giratorios
   const barM = toon(0xffffff, { map: stripes('#ff3d5e', '#ffffff', 1, 5) });
-  const sweepers = [[16, 1.6], [36, -2.0], [58, 2.2]].map(([x, sp]) => {
+  const sweepers = [[16, 1.6], [36, -2.0], [58, 2.2], [78, -1.8], [100, 2.1], [116, -2.3], [139, 2.4]].map(([x, sp]) => {
     const p = new THREE.Group(); p.position.set(O.x + x, 0, 0); g.add(p);
     const po = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.62, 0], [0.62, 0.18], [0.4, 0.3], [0.36, 0.95], [0.52, 1.02], [0.5, 1.2], [0, 1.45]].map(q => new THREE.Vector2(...q)), 20), post); po.castShadow = true; p.add(po); addOutline(po, 0.035);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, W - 0.4, 14).rotateZ(Math.PI / 2), barM); bar.position.y = 0.6; bar.castShadow = true; p.add(bar); addOutline(bar, 0.035);
@@ -62,7 +62,7 @@ function buildTrack(world) {
   });
   // muros que se deslizan
   const wallM = toon(0xffffff, { map: stripes('#ffd23f', '#1b1035', 2, 1) }), cap = toon(0xff7a2f);
-  const walls = [[28, 0], [44, 1.5], [70, 0.7]].map(([x, ph]) => {
+  const walls = [[28, 0], [44, 1.5], [70, 0.7], [93, 2.4], [125, 1.1]].map(([x, ph]) => {
     const m = new THREE.Mesh(new RoundedBoxGeometry(0.8, 1.4, 2.6, 2, 0.15), wallM); m.position.set(O.x + x, 0.7, 0); m.castShadow = true; g.add(m); addOutline(m, 0.04);
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new RoundedBoxGeometry(1, 1.6, 0.34, 1, 0.08), cap); c.position.set(0, 0, s * 1.2); m.add(c); addOutline(c, 0.035); }
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, W - 0.8), ink); rail.position.set(O.x + x, 0.02, 0); g.add(rail);
@@ -93,9 +93,10 @@ function buildTrack(world) {
     B.add('rock_single_E', px + r * 0.9, -3.1, z - s * r, R() * 6, R.r(5, 8));
   }
   g.add(B.build({ outline: false, cast: false }), T.build());
-  const far = farIslets(STAGE.x, STAGE.z, 58, 84, 9, 61, a => Math.abs(Math.sin(a)) < 0.25); world.scene.add(far);
+  const far = farIslets(STAGE.x, STAGE.z, 100, 135, 13, 61, a => Math.abs(Math.sin(a)) < 0.3); world.scene.add(far);
+  const board = world.scene.getObjectByName('isla'); if (board) board.visible = false;   // la isla del tablero queda detrás de la salida
   const spin = dt => { chev.offset.x -= dt * 1.6; }; world.updaters.add(spin);
-  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => { world.updaters.delete(spin); disposeTree(g); disposeTree(far); } };
+  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => { if (board) board.visible = true; world.updaters.delete(spin); disposeTree(g); disposeTree(far); } };
 }
 
 // seats: [{arm, ci, bot, name}] -> orden de llegada (índices)

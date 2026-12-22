@@ -17,6 +17,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // isla redonda del minijuego con su tema (prado, desierto, castillo, taller) y los islotes que la rodean
 export function islandDisc(world, R, theme = 'prado', icon) {
+  if (typeof theme !== 'string') { icon = icon?.icon; theme = 'prado'; }   // también acepta la llamada antigua (color, { icon })
   const g = discIsland(R, theme, icon); g.position.copy(STAGE); world.scene.add(g);
   const around = surround(world, STAGE, R, theme);
   g.userData.dispose = () => { around.dispose(); disposeTree(g); };
