@@ -24,31 +24,44 @@ export function ensureSmoothN(g) {
 }
 const SMOOTH_NORMAL_VS = 'vec3 objectNormal = oNormal;\n#ifdef USE_TANGENT\n\tvec3 objectTangent = vec3( tangent.xyz );\n#endif';
 
-export function toonPatch(m) {
+export function toonPatch(m, look = {}) {
   m.toneMapped = false; m.userData.toon = true;
-  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uFlash: { value: 0 } };
+  const u = m.userData.toonU = { uToonShadow: { value: TOON.shadow }, uFlash: { value: 0 }, uNeon: { value: look.neon || 0 }, uGloss: { value: look.gloss ?? 0.05 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec3 oNormal;\nvarying vec3 vToonN;\nvoid main() {')
       .replace('#include <beginnormal_vertex>', SMOOTH_NORMAL_VS)
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_SKINNING\n\tvToonN = normalize( transformedNormal );\n#else\n\tvToonN = normalize( normalMatrix * oNormal );\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uFlash;\nvoid main() {')
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vToonN;\nuniform float uToonShadow;\nuniform float uFlash;\nuniform float uNeon;\nuniform float uGloss;\nvoid main() {')
       .replace('vec3 outgoingLight = reflectedLight.indirectDiffuse;', `vec3 outgoingLight = reflectedLight.indirectDiffuse;
 	vec3 tn = normalize( vToonN );
 	float nl = dot( tn, normalize( vec3( -0.45, 0.62, 0.64 ) ) );
 	float fw = max( fwidth( nl ), 0.02 );
 	float lit = smoothstep( 0.08 - fw, 0.08 + fw, nl );
 	float rim = smoothstep( 0.0, 0.35, tn.z );
-	outgoingLight *= mix( uToonShadow, 1.0, lit ) * mix( 0.9, 1.0, rim );
+	// el neón y los ojos encendidos no reciben sombra
+	float mx = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ), glow = uNeon * smoothstep( 0.25, 0.5, mx - outgoingLight.r );
+	// sombra teñida de azul (no gris), con un medio tono suave antes del corte
+	float half1 = smoothstep( 0.05, 0.75, nl );
+	vec3 shade = mix( uToonShadow * vec3( 0.9, 0.95, 1.12 ), vec3( 0.93 ), lit ) + 0.13 * lit * half1;
+	// luz del cielo por arriba y rebote del suelo por abajo
+	shade *= mix( vec3( 0.9, 0.92, 0.9 ), vec3( 1.03, 1.04, 1.07 ), tn.y * 0.5 + 0.5 );
+	outgoingLight *= mix( shade * mix( 0.9, 1.0, rim ), vec3( 1.12 ), glow );
+	// contraluz: filo claro por el lado de la luz, para recortar la silueta (sobre todo en los oscuros)
+	float fres = pow( 1.0 - clamp( tn.z, 0.0, 1.0 ), 2.2 ), edge = smoothstep( 0.32, 0.46, fres * smoothstep( -0.25, 0.7, tn.y + abs( tn.x ) * 0.35 ) );
+	outgoingLight += edge * ( 0.045 + 0.16 * outgoingLight ) * vec3( 0.95, 1.0, 1.1 ) * ( 1.0 - glow );
+	// brillo suave de juguete
+	float sp = smoothstep( 0.955, 0.985, dot( tn, normalize( vec3( -0.32, 0.5, 0.86 ) ) ) );
+	outgoingLight += sp * uGloss * ( 0.35 + 0.65 * mx );
 	outgoingLight = mix( outgoingLight, vec3( 1.0 ), uFlash );`);
   };
-  m.customProgramCacheKey = () => 'paToonChar1';
+  m.customProgramCacheKey = () => 'paToonChar2';
   return m;
 }
-export function makeCharToonMat(src) {
+export function makeCharToonMat(src, look) {
   const m = new THREE.MeshBasicMaterial({ map: src.map || null, color: 0xffffff, side: src.side, transparent: false });
   if (m.map) m.map.anisotropy = 4;
-  m.name = src.name; return toonPatch(m);
+  m.name = src.name; return toonPatch(m, look);
 }
 
 export const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x101116, side: THREE.BackSide, toneMapped: false });
@@ -79,12 +92,12 @@ const _v = new THREE.Vector2();
 export function syncOutline(renderer) { renderer.getDrawingBufferSize(_v); setOutlinePx(_v.x, _v.y, TOON.px * Math.max(1, renderer.getPixelRatio() * 0.85)); }
 
 // pone el toon y el contorno a un modelo con esqueleto
-export function applyToon(model) {
+export function applyToon(model, look) {
   const skinned = []; model.traverse((o) => { if (o.isSkinnedMesh && !o.userData.outline) skinned.push(o); });
   const meshes = [];
   for (const o of skinned) {
     ensureSmoothN(o.geometry);
-    o.material = Array.isArray(o.material) ? o.material.map(makeCharToonMat) : makeCharToonMat(o.material);
+    o.material = Array.isArray(o.material) ? o.material.map(m => makeCharToonMat(m, look)) : makeCharToonMat(o.material, look);
     const ol = new THREE.SkinnedMesh(o.geometry, OUTLINE_MAT);
     ol.bind(o.skeleton, o.bindMatrix); ol.bindMode = o.bindMode; ol.frustumCulled = false; ol.castShadow = false; ol.receiveShadow = false;
     ol.userData.outline = true; ol.position.copy(o.position); ol.quaternion.copy(o.quaternion); ol.scale.copy(o.scale);
