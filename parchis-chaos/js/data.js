@@ -14,7 +14,7 @@ export const TEAMS = [
 // ventajas pasivas (perk) de los personajes
 const PERKS = {
   mecha: { perkName: 'Mecha corta', perkDesc: '+20 % de daño con armas explosivas.' },
-  piernas: { perkName: 'Piernas turbo', perkDesc: 'Avanza +1 casilla en cada tirada.' },
+  piernas: { perkName: 'Piernas turbo', perkDesc: 'Avanza +1 casilla en cada tirada si va a pie.' },
   furia: { perkName: 'Furia', perkDesc: '+30 % de daño con menos de la mitad de vida.' },
   mordisco: { perkName: 'Mordisco', perkDesc: 'Al ganar un duelo roba el doble de monedas.' },
   blindaje: { perkName: 'Blindaje', perkDesc: 'Recibe un 20 % menos de daño.' },
@@ -100,21 +100,21 @@ export const CELLS = {
   coins: { name: 'Monedas', color: 0xffd23f, desc: '+4 a +8 monedas.' },
   box: { name: 'Caja', color: 0xff9f1c, desc: 'Arma o coche al azar según rareza.' },
   upgrade: { name: 'Mejora', color: 0x2ee6ff, desc: 'Sube de nivel tu arma o tu coche.' },
-  xp: { name: 'Estrella', color: 0xfff27a, desc: '+35 XP.' },
+  xp: { name: 'Estrella', color: 0xfff27a, desc: '+35 XP y un truco.' },
   trap: { name: 'Trampa', color: 0x5b5b6b, desc: 'Pierdes monedas o retrocedes.' },
   shop: { name: 'Tienda', color: 0x8cf03c, desc: 'Compra cajas, mejoras o turbo con monedas.' },
   forge: { name: 'Armería', color: 0xff6b6b, desc: 'Mejora tu arma gratis (+1 nivel).' },
   garage: { name: 'Taller', color: 0x7c8cff, desc: 'Te dan un coche o mejoran el tuyo.' },
-  tele: { name: 'Portal', color: 0xb45cff, desc: 'Te teletransporta al otro portal.' },
+  tele: { name: 'Portal', color: 0xb45cff, desc: 'Te lleva al siguiente portal.' },
   duel: { name: 'Duelo', color: 0xff3d7f, desc: 'Retas al rival más cercano.' },
   event: { name: 'Evento', color: 0xff3d9a, desc: 'Lluvia de armas, Gran Premio, Mercado negro o Torneo.' },
 };
 // circuito: 40 casillas
 export const TRACK = [
-  'start', 'coins', 'box', 'trap', 'xp', 'coins', 'duel', 'shop', 'coins', 'event',
-  'box', 'tele', 'coins', 'trap', 'upgrade', 'xp', 'forge', 'coins', 'box', 'duel',
-  'event', 'coins', 'trap', 'box', 'xp', 'garage', 'coins', 'tele', 'upgrade', 'trap',
-  'event', 'coins', 'box', 'duel', 'shop', 'xp', 'coins', 'trap', 'upgrade', 'event',
+  'start', 'coins', 'box', 'trap', 'xp', 'coins', 'duel', 'tele', 'coins', 'event',
+  'box', 'shop', 'coins', 'trap', 'upgrade', 'xp', 'forge', 'coins', 'box', 'duel',
+  'tele', 'coins', 'trap', 'event', 'box', 'garage', 'coins', 'xp', 'upgrade', 'trap',
+  'event', 'coins', 'box', 'tele', 'shop', 'xp', 'coins', 'trap', 'upgrade', 'event',
 ];
 
 export const EVENTS = {
@@ -124,16 +124,36 @@ export const EVENTS = {
   torneo: { name: 'Torneo del Caos', desc: 'Todos contra todos. El ganador se lleva un arma legendaria.' },
 };
 
+// Dados del turno: caras posibles, precio en monedas y si el coche añade el suyo
+export const DICE = [
+  { id: 'normal', name: 'Normal', faces: [1, 2, 3, 4, 5, 6], cost: 0, car: true, desc: 'Del 1 al 6' },
+  { id: 'preciso', name: 'Preciso', faces: [3, 4], cost: 4, car: false, desc: '3 o 4, sin coche' },
+  { id: 'loco', name: 'Loco', faces: [1, 8], cost: 4, car: true, desc: 'Un 1 o un 8' },
+];
+export const DIE = Object.fromEntries(DICE.map(d => [d.id, d]));
+// Trucos: se guardan (máx. 2) y se usa uno por turno, antes de tirar
+export const TRICKS = [
+  { id: 'platano', name: 'Plátano', desc: 'Lo dejas en tu casilla: el primer rival que pase resbala y se para ahí.' },
+  { id: 'misil', name: 'Misil', desc: 'El rival que va primero retrocede 4 casillas.' },
+  { id: 'iman', name: 'Imán', desc: 'Robas 3 monedas a cada rival.' },
+  { id: 'cambio', name: 'Cambiazo', desc: 'Cambias tu sitio con el rival que llevas justo delante.' },
+  { id: 'cohete', name: 'Cohete', desc: '+4 casillas en esta tirada.' },
+];
+export const TRICK = Object.fromEntries(TRICKS.map(t => [t.id, t]));
+export const MAX_TRICKS = 2, BET = 5;   // BET: monedas de la apuesta antes de un minijuego
+export const WIND_GAP = 10, WIND = 2;   // viento a favor: a esta distancia (o más) del primero, avanzas de más
+
 // Niveles: XP total necesaria para cada nivel (1..10)
 export const LEVEL_XP = [0, 60, 140, 240, 360, 500, 660, 840, 1040, 1260];
 export const levelOf = xp => { let l = 1; for (let i = 0; i < LEVEL_XP.length; i++) if (xp >= LEVEL_XP[i]) l = i + 1; return l; };
-export const MINI_EVERY = 3;
+export const MINI_EVERY = 2;
 
 // icono de cada cosa (HTML): imagen de assets/ui/ o SVG propio (js/icons.js)
 const withIcon = (list, prefix, keyOf = o => o.id) => list.forEach(o => Object.defineProperty(o, 'icon', { get: () => ico(prefix + keyOf(o)), enumerable: false }));
 withIcon(CHARACTERS, 'char_', o => o.key);
 withIcon(WEAPONS, 'weapon_');
 withIcon(CARS, 'car_');
+withIcon(TRICKS, 'truco_');
 withIcon(Object.entries(CELLS).map(([k, v]) => (v.key = k, v)), 'cell_', o => o.key);
 withIcon(Object.entries(EVENTS).map(([k, v]) => (v.key = k, v)), 'event_', o => o.key);
 withIcon(Object.entries(ABILITIES).map(([k, v]) => (v.key = k, v)), 'ability_', o => o.key);

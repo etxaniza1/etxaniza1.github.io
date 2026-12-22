@@ -10,7 +10,7 @@ import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { CarFx } from './carfx.js';
 import { isMobile } from './world.js';
-import { STAGE, Input, BattleHud, kitOf } from './stage.js';
+import { STAGE, Input, BattleHud, kitOf, chance } from './stage.js';
 
 const $ = s => document.querySelector(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -190,25 +190,26 @@ export function runCityRace(view, seats, opts = {}) {
     const cfx = new CarFx(world.scene);
     // HUD
     const hud = new BattleHud(view, racers, opts.title || 'CARRERA CALLEJERA');
-    $('#bBars').innerHTML = racers.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.s.name} · ${r.cls.name}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
+    $('#bBars').innerHTML = racers.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.cls.name}${r.s.bot ? '' : ' (tú)'}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
     for (const h of hud.heads) h.remove(); hud.heads = racers.map(() => document.createElement('div')); hud.noHeads = true;
     const info = document.createElement('div'); info.id = 'raceInfo'; $('#battleUI').append(info);
     const spd = document.createElement('div'); spd.id = 'raceSpeed'; $('#battleUI').append(spd);
     const input = human ? new Input({ a: `${ico('ui_shield')}<small>Frenar</small>`, b: `${ico('ui_dodge')}<small>Derrape</small>`, c: '' }) : null;
-    if (input) { input.spaceJ = true; $('#btnJ').innerHTML = `${ico('ui_turbo')}<small>Turbo</small>`; }
+    if (input) { input.spaceJ = true; $('#btnJ').innerHTML = `${ico('ui_turbo')}<small>Turbo</small>`; $('#btnJ').classList.remove('hidden'); }
     $('#battleUI').classList.add('drive'); $('#battleUI').classList.toggle('watch', !human);
     $('#bHelp').innerHTML = human ? (isMobile ? 'Joystick: girar (acelera solo; hacia abajo, marcha atrás) · Frenar · Derrape: suelta para mini turbo · Turbo' : 'W: acelerar · S o X: frenar / atrás · A/D: girar · Shift: derrapar (suelta para mini turbo) · Espacio: turbo') : 'Carrera entre bots…';
     // cámara de persecución detrás del coche
     world.cut(); world.baseFov = 58;
     const cam = { x: 0, y: 6, z: 0, lx: 0, lz: 0, yaw: 0, init: false };
-    world.shot = () => {
+    world.shot = t => {
+      const cdt = Math.min(0.1, Math.max(0, t - (cam.t ?? t))); cam.t = t;   // suavizado por tiempo, no por fotograma (igual a 60 que a 120 Hz)
       const f = me || racers.reduce((a, b) => (b.prog > a.prog ? b : a), racers[0]);
       const sp = Math.hypot(f.vx, f.vz);
-      cam.yaw = cam.init ? lerpA(cam.yaw, f.face, 0.09) : f.face;
+      cam.yaw = cam.init ? lerpA(cam.yaw, f.face, 1 - Math.exp(-cdt * 5.7)) : f.face;
       const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), back = 7.2 + sp * 0.06, h = 3.3 + sp * 0.03;
       const px = f.x - fx * back, pz = f.z - fz * back;
       if (!cam.init) { cam.x = px; cam.z = pz; cam.init = true; }
-      cam.x += (px - cam.x) * 0.25; cam.z += (pz - cam.z) * 0.25;
+      const ck = 1 - Math.exp(-cdt * 17); cam.x += (px - cam.x) * ck; cam.z += (pz - cam.z) * ck;
       world.snap = true; world.fovKick = -Math.min(14, sp * 0.45);   // más ángulo con la velocidad
       return { pos: new THREE.Vector3(cam.x, f.y + h, cam.z), look: new THREE.Vector3(f.x + fx * 6, f.y + 1.1, f.z + fz * 6) };
     };
@@ -301,7 +302,7 @@ export function runCityRace(view, seats, opts = {}) {
             // atascado: marcha atrás un momento
             if (r.revT > 0) { r.revT -= dt; thr = -1; steer = -steer; hb = false; }
             else if (Math.abs(r.vf) < 1.5) { r.stuck += dt; if (r.stuck > 0.8) { r.revT = 0.9; r.stuck = 0; } } else r.stuck = 0;
-            nitro = r.nitro >= 1 && !corner && Math.random() < 0.01;
+            nitro = r.nitro >= 1 && !corner && chance(0.01, dt);
             // los de atrás van un poco más rápido para que la carrera esté reñida
             const lead = Math.max(...racers.map(o => o.prog));
             r.top = Math.min(1.08, 0.97 + Math.max(0, lead - r.prog) * 0.002);
