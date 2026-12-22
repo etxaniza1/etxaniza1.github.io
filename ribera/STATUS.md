@@ -1,9 +1,18 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v163, código consolidado en `ribera/src/`.
+- v164, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v164 · 2026-12-22 · Exteriores rehechos y luz por hora
+- Las cinco zonas (afueras, parque, instituto, playa, ciudad) se han rehecho en `herramientas/salas/calle.py` y `zonas.py`, con versión de día y de noche. Motor: `src/exteriores-v164.js`; datos: `src/calles-datos.js`; imágenes: `assets/calles` (carga por tramos).
+- Cielo común según la hora, amanecer y atardecer, noche con ventanas y farolas encendidas, lluvia los días 3, 7, 11..., tráfico en ciudad y afueras que frena ante las personas.
+- Los 35 interiores tienen imagen nocturna.
+- La ciudad pasa a una sola avenida con plazas, mercado, jardín y canal. Se conservan cine, Mika, LUMEN, faro, torres y demás accesos; se retiran cafés duplicados del barrio de las torres.
+- Retirado el dibujo antiguo de fachadas y suelos (`luz`, `barrio`, `hogar`, `world` pasan a v164).
+- Pruebas (Chromium): acceso a todas las acciones de las cinco zonas con paso de 12, 27 franjas horarias sin NPC mal colocados, capítulo 1 completo, dibujo de la ciudad de unos 15 ms a unos 6,5 ms de día en el equipo de pruebas.
+- Pendiente: Android físico; los coches son de un solo modelo; muchos portales no se abren.
 
 ## v163 · 2026-12-22 · Interiores nuevos, interfaz nueva y sin galería
 - Los 35 interiores se han rehecho a escala humana, con planta propia, luz horneada y oclusión por objeto. Motor: `src/interiores-v163.js`; datos: `src/salas-datos.js`; origen: `herramientas/salas/`. Se retiran `floorplan`, `hd-art`, `room-volume` y `room-architecture`.

@@ -215,6 +215,13 @@ class Room:
         sc.view_settings.view_transform='Khronos PBR Neutral'; sc.view_settings.look='None'; sc.view_settings.exposure=.0
         sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'
         sc.render.filepath=f'{out}/{name}_c.png'; bpy.ops.render.render(write_still=True)
+        # Pase nocturno: sin sol, cielo oscuro y solo las lamparas de la sala.
+        for o in s.col.objects:
+            if o.type=='LIGHT' and o.data.type=='SUN': o.data.energy=0
+            if o.type=='LIGHT' and o.data.type=='AREA': o.data.energy*=(.30 if s.sun else .8); o.data.color=rgb('#ffd7a3')
+        q=_m.get((s.out,'emit',None,.95))
+        if q: p=next(n for n in q.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); p.inputs['Emission Color'].default_value=(*rgb('#26346e'),1); p.inputs['Base Color'].default_value=(*rgb('#141c3e'),1); p.inputs['Emission Strength'].default_value=.6
+        bg.inputs[0].default_value=(*rgb('#5a6fc0'),1); bg.inputs[1].default_value=.2 if s.sun else .36; sc.render.filepath=f'{out}/{name}_n.png'; bpy.ops.render.render(write_still=True)
         # Pase de identificadores (un color plano por objeto)
         ids={}
         for o in s.col.objects:

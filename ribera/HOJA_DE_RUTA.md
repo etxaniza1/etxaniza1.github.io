@@ -1,13 +1,13 @@
 # Ribera: revisión general y hoja de ruta
-Revisión del 22-12-2026 sobre v163. Sirve de guía común para Claude, ChatGPT y cualquier colaborador: se trabaja una fase cada vez y no se abre la siguiente hasta cumplir su criterio de salida.
+Revisión del 22-12-2026 (actualizada con v164). Sirve de guía común para Claude, ChatGPT y cualquier colaborador: se trabaja una fase cada vez y no se abre la siguiente hasta cumplir su criterio de salida.
 
 ## Valoración actual (0 a 10)
 | Área | Nota | Motivo |
 |---|---|---|
-| Interiores | 8 | Rehechos en v163 a escala real. Falta variedad entre edificios y versión nocturna horneada. |
+| Interiores | 8 | Rehechos en v163 a escala real. Con versión nocturna desde v164. Falta variedad entre edificios. |
 | Interfaz | 7,5 | Rediseñada en v163. Falta inventario y mejorar los mensajes largos. |
 | Personajes | 7 | 25 diseños distintos y buenas animaciones de andar. No hay gestos: sentarse, comer, estudiar, reír. |
-| Exteriores | 6 | Buena fachada, pero usan otra perspectiva que los interiores, la ciudad es siempre de noche y casi todos los edificios son decorado. |
+| Exteriores | 8 | Rehechos en v164 con la misma cámara, escala y luz que los interiores. Muchos portales siguen cerrados. |
 | Vida de los NPC | 5 | Tienen horario y rutas. No reaccionan a lo que ocurre ni se relacionan entre ellos. |
 | Diálogos | 3 | Plantillas iguales para todos, con narrador en lugar de voz propia. Es lo que más resta a un simulador de personas. |
 | Sistemas | 2 | La energía no tiene consecuencias; no hay dinero, trabajo, notas, inventario ni compras. |
@@ -27,8 +27,8 @@ Se añadían cosas a lo ancho (más zonas, más NPC, más plantas) sin cerrar ni
 - Salida: jugar 5 días seguidos sin repetir una conversación ni quedarse sin nada que hacer.
 
 ## Fase 2. Un mundo creíble
-- Exteriores con la misma cámara, escala y luz que los interiores (mismo motor de `herramientas/salas`).
-- Ciclo de día y noche real en todas las zonas, lluvia y estaciones.
+- [x] Exteriores con la misma cámara, escala y luz que los interiores (v164).
+- [x] Ciclo de día y noche en todas las zonas, lluvia algunos días y tráfico (v164). Quedan las estaciones.
 - Gestos de personaje: sentarse, comer, leer, hablar, tocar un instrumento.
 - NPC que hablan entre ellos, quedan y se enfadan.
 - Música por zona, pasos y efectos.
@@ -48,5 +48,4 @@ Guardado con copia y migraciones, rendimiento en Android físico, tutorial, logr
 ## Deuda técnica
 - Partir `luz` (escena) en cámara, dibujo, entrada y acciones.
 - Dejar en el repositorio las pruebas de rutas, historia y accesos.
-- La ciudad cuesta unas 10 veces más de dibujar que un interior: hornear las fachadas laterales.
 - El editor sigue usando la casa antigua (v156). Los interiores se editan ahora en `herramientas/salas/salas.py`.

@@ -5,7 +5,7 @@ OUT=os.path.join(HERE,'../../assets/salas'); TMP=os.environ.get('SALAS_TMP','/tm
 only=sys.argv[1:] or list(S); dj=TMP
 for k in only:
     title,f=S[k]; r=f(); meta=r.render(TMP,k,int(os.environ.get('SPP','40'))); img,ids=post(TMP,k)
-    cv2.imwrite(f'{OUT}/{k}.webp',img,[cv2.IMWRITE_WEBP_QUALITY,92]); cv2.imwrite(f'{OUT}/{k}-id.png',ids,[cv2.IMWRITE_PNG_COMPRESSION,9])
+    cv2.imwrite(f'{OUT}/{k}.webp',img,[cv2.IMWRITE_WEBP_QUALITY,92]); cv2.imwrite(f'{OUT}/{k}-n.webp',post(TMP,k,'n')[0],[cv2.IMWRITE_WEBP_QUALITY,90]); cv2.imwrite(f'{OUT}/{k}-id.png',ids,[cv2.IMWRITE_PNG_COMPRESSION,9])
     st=getattr(r,'stairs',None)
     d=dict(id=k,title=title,**{a:round(b,2) for a,b in meta.items()},poly=[[round(x*U,1),round(y*U,1)] for x,y in r.poly],items=r.items,links=r.links,lamps=[[round(x*U),round(y*U),round(z*U),c] for x,y,z,c in r.lamps])
     if st: d['stairs']=[round(st[0]*U),round(st[1]*U),st[2],st[3]]

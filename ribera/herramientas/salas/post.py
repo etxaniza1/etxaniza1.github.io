@@ -1,7 +1,7 @@
 """Postproceso: reduce a pixel de arte, contornea cada objeto y ajusta el color."""
 import numpy as np, cv2
-def post(src,name,night=None):
-    c=cv2.imread(f'{src}/{name}_c.png',cv2.IMREAD_UNCHANGED); ids=cv2.imread(f'{src}/{name}_i.png',cv2.IMREAD_UNCHANGED)[:,:,2].astype(np.int32)
+def post(src,name,pase='c'):
+    c=cv2.imread(f'{src}/{name}_{pase}.png',cv2.IMREAD_UNCHANGED); ids=cv2.imread(f'{src}/{name}_i.png',cv2.IMREAD_UNCHANGED)[:,:,2].astype(np.int32)
     h,w=ids.shape; a=cv2.resize(c,(w,h),interpolation=cv2.INTER_AREA).astype(np.float32)
     rgb=a[:,:,:3]; al=a[:,:,3]
     blur=cv2.GaussianBlur(rgb,(0,0),1.1); rgb=np.clip(rgb+(rgb-blur)*.55,0,255)
