@@ -13,6 +13,7 @@
 - Pantalla: las franjas laterales tras girar el móvil se corrigen solas.
 - Prueba de personaje (Vera) en `herramientas/personajes`, fuera del juego: 168 fotogramas, cuatro direcciones, andar, correr, reposo y saludo.
 - Archivos con nombre v166 y caché 167. Pruebas: 85 puertas, accesos, atajos, NPC y capítulo 1.
+- En la web publicada: v167 vista en 3D en un PC con RTX 3060 Ti; aceras correctas y 0,4 ms de procesador por imagen.
 - Pendiente: opinión del autor sobre Vera; rendimiento en Android físico.
 
 ## v166 · 2026-12-22 · Todos los exteriores en HD-2D
