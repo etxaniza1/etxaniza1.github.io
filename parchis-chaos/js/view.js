@@ -146,9 +146,9 @@ export class View {
     const cell = game.players[pi].cell, here = game.players.map((q, i) => i).filter(i => game.players[i].cell === cell);
     const [x, z] = this.cellPos(cell);
     if (here.length < 2) return [x, z];
-    // repartidos en dos filas a lo largo del circuito, para que no se tapen entre ellos
-    const k = here.indexOf(pi), a = CELL_POS[cell].ang, two = here.length > 2;
-    const u = ((k % 2) - 0.5) * 0.95, w = two ? (k < 2 ? -0.42 : 0.42) : 0;
+    // en zigzag a lo largo del circuito: cada uno asoma por un hueco y ninguno queda detrás de otro
+    const k = here.indexOf(pi), n = here.length, a = CELL_POS[cell].ang;
+    const u = (k - (n - 1) / 2) * (n > 2 ? 0.98 : 1.2), w = n > 2 ? (k % 2 ? 0.42 : -0.42) : 0;
     return [x + Math.sin(a) * u + Math.cos(a) * w, z + Math.cos(a) * u - Math.sin(a) * w];
   }
   // aros sobre las casillas donde puedes caer con el dado elegido (más vivos cuanto más probable). null = quitar
@@ -184,6 +184,7 @@ export class View {
     for (const f of this.pieces) {
       if (!f.obj.visible) continue;
       f.ch.update(dt);
+      if (f.crowd) f.obj.scale.setScalar(lerp(f.obj.scale.x, f.busy ? 1 : f.crowd, Math.min(1, dt * 8)));
       if (!f.busy) f.obj.rotation.y = lerpAngle(f.obj.rotation.y, Math.atan2(camLocal.x - f.obj.position.x, camLocal.z - f.obj.position.z), Math.min(1, dt * 5));
       if (f.car && !f.busy) spinCar(f.car, 0, dt, t);
     }
@@ -202,7 +203,8 @@ export class View {
       setLabelSprite(f.tag, 'Nv ' + p.level);
       if (f.busy) return;
       const [x, z] = this.slot(game, pi);
-      if (!this.placedOnce) { f.obj.position.set(x, TOP, z); return; }
+      f.crowd = game.players.filter(q => q.cell === p.cell).length > 2 ? 0.82 : 1;   // algo más pequeños si comparten casilla
+      if (!this.placedOnce) { f.obj.position.set(x, TOP, z); f.obj.scale.setScalar(f.crowd); return; }
       if (Math.hypot(f.obj.position.x - x, f.obj.position.z - z) > 0.02) this.slide(f, x, TOP, z);
     });
     this.placedOnce = true;

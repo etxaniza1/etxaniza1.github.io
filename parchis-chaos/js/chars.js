@@ -10,12 +10,9 @@ import { toToon, toon, addOutline } from './toon.js';
 import { SEAT_Y } from './cars.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { applyToon, ensureSmoothN } from './bstoon.js';
-import { buildMago } from './mago.js';
-import { Motion, makeRef } from './motion.js';
-// personajes sin esqueleto a los que se lo ponemos en código (assets/bs/<clave>.glb)
+import { Motion, makeRef, loadClips } from './motion.js';
 // acabado: neon = los colores fríos y vivos brillan solos (rayos, ojos) · gloss = brillo de la superficie
-const LOOK = { dado: { gloss: 0.16 }, axo: { gloss: 0.1 }, cosmo: { gloss: 0.08 }, pato: { gloss: 0.08 }, pantera: { neon: 1, gloss: 0.03 }, zora: { neon: 1, gloss: 0.03 }, tubi: { gloss: 0.22 }, tiburon: { gloss: 0.12 }, gecko: { gloss: 0.1 }, pepi: { gloss: 0.1 }, frogetto: { gloss: 0.06 }, conejo: { gloss: 0.03 }, carnero: { gloss: 0 }, calcetrol: { gloss: 0 }, ladri: { gloss: 0.02 } };
-const RIGGED = { mago: buildMago };
+const LOOK = {};   // por defecto, brillo suave de juguete (bstoon.js)
 
 const rigs = {};
 // personajes de Beast Strikers: GLB con esqueleto y animaciones reales (assets/bs/<clave>_anim.glb)
@@ -23,17 +20,30 @@ const BS = {};
 export const hasBS = key => !!BS[key];
 async function loadBS(loader, keys, onProgress) {
   let done = 0;
-  await Promise.all(keys.map(k => new Promise(res => {
-    loader.load('assets/bs/' + k + (RIGGED[k] ? '.glb' : '_anim.glb') + '?v=' + (window.__APP_V || 1) + 'm', g0 => {
-      const g = RIGGED[k] ? RIGGED[k](g0) : g0;
+  await Promise.all([loadClips('assets/anim/tripo.json?v=' + (window.__APP_V || 1)), ...keys.map(k => new Promise(res => {
+    loader.load('assets/bs/' + k + '_anim.glb?v=' + (window.__APP_V || 1) + 's', g => {
       const sc = g.scene; sc.updateWorldMatrix(true, true);
       const box = new THREE.Box3();
       sc.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); const bb = o.boundingBox.clone(); bb.applyMatrix4(o.matrixWorld); box.union(bb); ensureSmoothN(o.geometry); } });   // caja con el esqueleto aplicado
       const height = box.max.y - box.min.y, ref = makeRef(sc, g.animations.find(a => a.name === 'Idle'), height, box.min.y);
+      medidas(sc, ref, height, box.min.y);
       BS[k] = { gltf: g, height, minY: box.min.y, hipsY: ref.hipH * height, ref, back: backOf(sc, ref, height, box.min.y) };
       done++; onProgress && onProgress(done / keys.length); res();
     }, undefined, err => { console.warn('GLB no cargado', k, err); done++; res(); });
-  })));
+  }))]);
+}
+// tamaño de la cabeza y del tronco (en alturas), con sitio para la mano, para que los brazos no los atraviesen
+function medidas(sc, ref, height, minY) {
+  let np = 0; const v = new THREE.Vector3(), Hd = [[], [], []], To = [[], []], Ha = [], pm = new THREE.Vector3(), hy = ref.b.hips.P.y, sy = ref.b.head.P.y;
+  sc.traverse(o => {
+    if (!o.isSkinnedMesh) return; const J = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight, nm = o.skeleton.bones.map(b => b.name);
+    for (let i = 0; i < W.count; i += 3) { const n = nm[J.getX(i)], w = W.getX(i); if (w < 0.6) continue; if (n === 'hand_R') { pm.add(v.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.bindMatrix).applyMatrix4(o.skeleton.boneInverses[J.getX(i)])); np++; continue; } o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); v.y -= minY; v.divideScalar(height); if (n === 'hand_L') Ha.push(v.distanceTo(ref.b.hand_L.P)); else if (n === 'head') v.toArray().forEach((x, a) => Hd[a].push(x)); else if ((n === 'spine' || n === 'hips') && v.y > hy - 0.05 && v.y < sy) { To[0].push(Math.abs(v.x)); To[1].push(Math.abs(v.z)); } }
+  });
+  if (np) ref.palm = pm.multiplyScalar(0.75 / np);   // centro de la palma, en ejes del hueso de la mano: ahí va el arma
+  const q = (a, k) => a[Math.min(a.length - 1, Math.floor(a.length * k))]; [...Hd, ...To, Ha].forEach(a => a.sort((x, y) => x - y)); if (!Hd[0].length || !To[0].length) return;
+  const lo = Hd.map(a => q(a, 0.06)), hi = Hd.map(a => q(a, 0.94)), hand = Ha.length ? Math.min(0.15, Math.max(0.075, q(Ha, 0.8) * 0.85)) : 0.075;
+  ref.head = { c: new THREE.Vector3(...lo.map((x, a) => (x + hi[a]) / 2)), r: new THREE.Vector3(...lo.map((x, a) => (hi[a] - x) / 2 * 1.08 + hand)) };
+  ref.torso = { x: q(To[0], 0.92) + hand, z: q(To[1], 0.92) + hand };
 }
 // grosor de la espalda (en alturas del personaje), para que al tumbarse no se hunda en el suelo
 function backOf(sc, ref, height, minY) {
@@ -187,7 +197,7 @@ export class Character {
     const v = this._hv || (this._hv = new THREE.Vector3());
     if (this.bones && this.bones.hand_R) {
       this.root.updateMatrixWorld(true);
-      this.bones.hand_R.getWorldPosition(v); this.root.worldToLocal(v);
+      const pm = this.motion && this.motion.ref.palm; if (pm) v.copy(pm).applyMatrix4(this.bones.hand_R.matrixWorld); else this.bones.hand_R.getWorldPosition(v); this.root.worldToLocal(v);
     } else if (this.handOff && this.inst.bones.elbowR) {
       this.root.updateMatrixWorld(true);
       v.copy(this.handOff); this.inst.bones.elbowR.localToWorld(v); this.root.worldToLocal(v);
