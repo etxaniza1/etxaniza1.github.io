@@ -31,7 +31,7 @@ const $ = s => document.querySelector(s);
 export const chance = (p, dt) => Math.random() < 1 - Math.pow(1 - p, dt * 60);
 const rnd = (a, b) => a + Math.random() * (b - a);
 // munición de las armas a distancia: [cargas, segundos por carga]. Las de golpe no gastan munición pero tienen preparación.
-const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 2.2], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9], ...NEW_AMMO };
+const AMMO = { blaster: [4, 1.2], shotgun: [2, 1.6], minigun: [3, 1.4], sniper: [1, 3.1], rocket: [3, 1.5], spread: [3, 1.7], bomb: [2, 2.0], dice: [2, 2.4], laser: [2, 2.6], zap: [3, 1.5], flame: [3, 1.3], harpoon: [3, 1.5], plasma: [3, 1.3], dragon: [2, 1.9], ...NEW_AMMO };
 // habilidad secundaria de cada arma (botón E / clic derecho): segundos de recarga
 export const ALT_CD = { shotgun: 7, scythe: 8, harpoon: 8, axe: 6, plasma: 9, runic: 6, sniper: 8, dragon: 10, ...NEW_ALT_CD };
 export const GUNS = ['rocket', 'spread', 'laser', 'flame', 'shotgun', 'sniper', 'minigun', 'blaster', 'bomb', 'zap', 'harpoon', 'plasma', 'dragon', ...NEW_GUNS];   // se llevan apuntando
@@ -495,7 +495,7 @@ export function runBrawl(view, seats, opts = {}) {
       } else if (id === 'minigun') {    // ametralladora: ráfaga continua
         f.atkCd = 0.08; shoot(f, t, rnd(-0.07, 0.07), 3.2, 20, 0.09); const b = bullets[bullets.length - 1]; const c = [0xff3d7f, 0x2ee6ff, 0xffd23f, 0x8cf03c][Math.floor(Math.random() * 4)]; b.m.material.color.setHex(c); b.col = c; sfx('shoot', 0.03);
       } else if (id === 'sniper') {     // rifle: un disparo muy rápido y fuerte
-        f.atkCd = 1.0; shoot(f, t, 0, 34, 55, 0.1); const b = bullets[bullets.length - 1]; b.life = 0.9; b.kb = 9; sfx('bigHit'); world.punch(0.5);
+        f.atkCd = 1.0; shoot(f, t, 0, 20, 55, 0.1); const b = bullets[bullets.length - 1]; b.life = 0.9; b.kb = 9; sfx('bigHit'); world.punch(0.5);
       } else if (id === 'flame') {      // chorro de fuego en cono corto
         f.atkCd = 0.14; f.ch.set('shoot'); f.actT = 0.2; sfx('dash', 0.12);
         for (let k = 0; k < 4; k++) { const a = f.face + rnd(-0.35, 0.35), sp = rnd(7, 10); world.fx.add('glow', { x: f.x + Math.sin(f.face) * 0.7, y: 0.9 + Y0, z: f.z + Math.cos(f.face) * 0.7, vx: Math.sin(a) * sp, vy: rnd(0, 1), vz: Math.cos(a) * sp, g: 2, life: 0.32, max: 0.32, size: rnd(0.15, 0.28), color: [0xff6a00, 0xffb020, 0xff3d00][k % 3], drag: 2 }); }
@@ -751,7 +751,7 @@ export function runBrawl(view, seats, opts = {}) {
           if (!f.alive || f.falling) return;
           const a = f.face, ex = f.x + Math.sin(a) * L, ez = f.z + Math.cos(a) * L;
           zap(f.x, f.z, ex, ez, 0xffd23f, true); f.recoil = 1.8; sfx('bigHit'); world.shake = Math.max(world.shake, 0.3); if (!f.s.bot) world.punch(0.6);
-          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), perp = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < L && perp < 0.65) hurt(o, 30 * pw(f), f.x, f.z, 10, f); }
+          for (const o of enemies(f)) { const dx = o.x - f.x, dz = o.z - f.z, along = dx * Math.sin(a) + dz * Math.cos(a), perp = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); if (along > 0 && along < L && perp < 0.65) hurt(o, 24 * pw(f), f.x, f.z, 10, f); }
         });
       }
     };

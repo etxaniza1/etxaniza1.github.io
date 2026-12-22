@@ -5,15 +5,15 @@ import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
 
 // [cargas, segundos por carga]; las que no salen aquí no gastan munición
-export const NEW_AMMO = { balloon: [3, 1.5], bees: [3, 2.2], ufo: [3, 2.2] };
+export const NEW_AMMO = { balloon: [3, 1.5], bees: [3, 2.2], ufo: [3, 2.8] };
 export const NEW_ALT_CD = { balloon: 9, punch: 6, bees: 10, guitar: 11, ufo: 12 };
 export const NEW_GUNS = ['balloon', 'punch', 'bees', 'ufo'];   // se llevan apuntando (la guitarra se blande)
 export const NEW_COST = { ufo: 0.12 };                         // munición por disparo (el resto gasta 1)
 // a qué distancia ataca y usa la habilidad cada bot [mín, máx]
-export const REACH = { balloon: [2, 9], punch: [0, 3.8], bees: [0, 9], guitar: [0, 4.6], ufo: [0, 6.5] };
+export const REACH = { balloon: [2, 9], punch: [0, 3.8], bees: [0, 9], guitar: [0, 4.6], ufo: [0, 5.6] };
 export const ALT_REACH = { balloon: [2, 9], punch: [2, 5.5], bees: [0, 5], guitar: [0, 3.4], ufo: [2, 8] };
 
-const PUNCH_LEN = 4.2, BEAM_LEN = 7.5;
+const PUNCH_LEN = 4.2, BEAM_LEN = 6.5;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export function createWeapons({ world, view, layer, boxes, fighters, bullets, enemies, hurt, aimAt, target, dirOf, muzzle, fxAt, tele, after, addSpecial, glowMat, pw, hitsBox, groundAt, viewModel, Y0, ts }) {
@@ -192,7 +192,7 @@ export function createWeapons({ world, view, layer, boxes, fighters, bullets, en
         core.scale.set(0.03 * w, 0.03 * w, L); glow.scale.set(0.085 * w, 0.085 * w, L);
         rings.forEach((r, i) => { const k = (world.t * 1.8 + i / 4) % 1; r.position.z = k * L; r.scale.setScalar(w * (f.fpsHide ? 0.3 + k * 0.9 : 0.8)); });
         if (Math.random() < 0.6) world.fx.trail(to, Math.random() < 0.5 ? 0x7dff3c : 0xc58bff, 0.16);
-        if (o && tick <= 0) { tick = 0.2; hurt(o, (2 + 2.6 * f.beamK) * pw(f), f.x, f.z, 0, f, true); }
+        if (o && tick <= 0) { tick = 0.2; hurt(o, (2 + 2 * f.beamK) * pw(f), f.x, f.z, 0, f, true); }
         return true;
       }, dispose() { g.removeFromParent(); free(g); f.beam = null; f.prey = null; } });
     },
