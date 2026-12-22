@@ -14,7 +14,7 @@ import { buildMago } from './mago.js';
 import { Motion, makeRef } from './motion.js';
 // personajes sin esqueleto a los que se lo ponemos en código (assets/bs/<clave>.glb)
 // acabado: neon = los colores fríos y vivos brillan solos (rayos, ojos) · gloss = brillo de la superficie
-const LOOK = { pantera: { neon: 1, gloss: 0.03 }, zora: { neon: 1, gloss: 0.03 }, tubi: { gloss: 0.22 }, tiburon: { gloss: 0.12 }, gecko: { gloss: 0.1 }, pepi: { gloss: 0.1 }, frogetto: { gloss: 0.06 }, conejo: { gloss: 0.03 }, carnero: { gloss: 0 }, calcetrol: { gloss: 0 }, ladri: { gloss: 0.02 } };
+const LOOK = { dado: { gloss: 0.16 }, axo: { gloss: 0.1 }, cosmo: { gloss: 0.08 }, pato: { gloss: 0.08 }, pantera: { neon: 1, gloss: 0.03 }, zora: { neon: 1, gloss: 0.03 }, tubi: { gloss: 0.22 }, tiburon: { gloss: 0.12 }, gecko: { gloss: 0.1 }, pepi: { gloss: 0.1 }, frogetto: { gloss: 0.06 }, conejo: { gloss: 0.03 }, carnero: { gloss: 0 }, calcetrol: { gloss: 0 }, ladri: { gloss: 0.02 } };
 const RIGGED = { mago: buildMago };
 
 const rigs = {};

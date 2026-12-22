@@ -246,8 +246,9 @@ const STYLE = {
   ladri: { arms: 0.6, breath: 3.9, sway: 1.35, bounce: 0.8, swing: 0.75, heavy: 1.4 }, cacutu: { arms: 0.75, breath: 3.6, sway: 1.5, bounce: 0.85, swing: 0.8, heavy: 1.2 }, tiburon: { arms: 0.55, breath: 3.5, sway: 1.6, swing: 0.85, heavy: 1.25 },
   pantera: { arms: 0.8, breath: 3.1, sway: 0.8, bounce: 0.85, swing: 1.1 }, zora: { breath: 2.7, sway: 0.8, bounce: 0.95, swing: 1.1 }, conejo: { breath: 2.3, bounce: 1.35, swing: 1.1 }, calcetrol: { breath: 2.2, sway: 1.5, bounce: 1.3 },
   pepi: { breath: 2.5, sway: 1.2, bounce: 1.15 }, murcielago: { arms: 0.75, breath: 2.8, sway: 0.9 }, carnero: { breath: 2.4, sway: 1.4, bounce: 1.15 }, tubi: { breath: 3.3, sway: 1.3 }, mago: { breath: 3.4, sway: 0.8, bounce: 0.85, swing: 0.8 }, frogetto: { breath: 3.6, swing: 0.8 },
+  dado: { breath: 3.0, sway: 1.1, bounce: 1.1 }, axo: { breath: 2.4, sway: 0.9, bounce: 1.1, swing: 1.15 }, cosmo: { breath: 3.2, sway: 0.9, bounce: 1.35, swing: 0.9 }, pato: { breath: 2.6, sway: 1.8, bounce: 1.1, swing: 0.9, heavy: 1.1 },
 };
-const VICTORY = { carnero: 1, tubi: 1, cacutu: 1, calcetrol: 1, mushom: 1, pantera: 2, zora: 2, mago: 2, ladri: 2, tiburon: 2 };
+const VICTORY = { carnero: 1, tubi: 1, cacutu: 1, calcetrol: 1, mushom: 1, pantera: 2, zora: 2, mago: 2, ladri: 2, tiburon: 2, axo: 2, pato: 1 };
 
 const ACTIONS = /^(hit|punch|cast|shoot|charge|roll|getup|tumble|sad|victory)$/;
 const BLEND = { ground: 0.085, air: 0.055, hit: 0.03, punch: 0.028, cast: 0.05, shoot: 0.035, charge: 0.03, roll: 0.03, tumble: 0.045, getup: 0.05, victory: 0.09, sad: 0.16 };   // vida media de la inercia al entrar
@@ -465,6 +466,7 @@ export class Motion {
       if (s.kind === 0) {   // cola: se mece sola, se queda atrás al girar y sube al caer
         const wag = Math.sin(this.t * 2.2 - s.i * 0.8) * 0.12 + Math.sin(TAU * this.g.ph - s.i * 0.7) * 0.16 * sm(0.3, 2, this.g.v);
         tx = clamp(this.v.y * 0.1 + this.acc.z * 0.01 + ay * 0.012, -0.5, 0.5) * m; tz = wag + clamp(this.yawRate * 0.05 - this.acc.x * 0.008, -0.45, 0.45); ty = 1;
+        if (s.i < 3) tx -= 0.75 * sm(0.5, 1.2, -p.hp);   // tumbado de espaldas: la cola se dobla hacia los pies, no atraviesa el suelo
       } else if (s.kind === 3) {   // alas: aletean despacio, y deprisa en el aire o corriendo
         const f = airborne ? 24 : 3.2 + 8 * sm(0.8, 3, this.g.v), am = airborne ? 0.55 : 0.12 + 0.12 * sm(0.8, 3, this.g.v);
         this.wp = (this.wp || 0) + f * dt * 0.5; tx = 0; tz = Math.sin(this.wp) * am * s.side; ty = 2;

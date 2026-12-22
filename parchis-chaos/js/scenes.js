@@ -53,6 +53,12 @@ export function discIsland(R, theme, icon) {
   return g;
 }
 
+// isla ovalada de césped con matas y flores
+export function grassIsland(rx, rz, theme, y0) {
+  const uv = Math.max(rx, rz) * 1.1, t = T[theme], map = canvasTex(1024, 1024, x => paintGround(x, 1024, 1024, t.grass, 512 / uv, { seed: 12 }));
+  return island({ Rf: blob(rx, rz, 0.03, 14), y0, map, grass: t.grass, rock: t.rock || 0xb98a5e, uvR: uv, seg: 60, taper: 0.88, beach: 2.2, seed: 9 });
+}
+
 // islotes alrededor (nunca delante de la cámara, que mira desde +z) y fondo lejano
 export function surround(world, center, R, theme) {
   const g = new THREE.Group(), t = T[theme], q = rng(theme.length * 11), B = { isla: new Baker('isla'), ciudad: new Baker('ciudad', 'ciudad') };

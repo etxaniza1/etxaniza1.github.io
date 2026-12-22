@@ -7,7 +7,7 @@ import { TEAMS } from './data.js';
 import { toon, addOutline } from './toon.js';
 import { Baker, island, blob, canvasTex, paintBricks, rng, farIslets, disposeTree, mergeIslands, hideBoard } from './decor.js';
 import { Character } from './chars.js';
-import { STAGE, Input, BattleHud, kitOf } from './stage.js';
+import { STAGE, Input, BattleHud, kitOf, chance } from './stage.js';
 
 const W = 7, LEN = 150;            // ancho y largo de la pista (eje +x)
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -115,13 +115,14 @@ export function runRace(view, seats, opts = {}) {
       return { i, s, cls, ch, x: T.startX, y: 0, z: STAGE.z + z, vz: 0, vy: 0, speed: s.bot ? rnd(7.2, 7.8) : 7.6, boost: 0, stun: 0, dashCd: 0, grounded: true, falling: false, checkpoint: T.startX, finished: false, finishT: 0, hp: 1, maxHp: 1, alive: true, aiLane: z, aiT: 0 };
     });
     const humanR = runners.find(r => !r.s.bot);
-    const hud = new BattleHud(view, runners, 'CARRERA CHAOS');
-    $('#bBars').innerHTML = runners.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.s.name} · ${r.cls.name}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
+    const hud = new BattleHud(view, runners, 'CARRERA LOCA');
+    $('#bBars').innerHTML = runners.map((r, i) => `<div class="bb" style="--pc:${TEAMS[r.s.arm].css}"><b>${r.cls.name}${r.s.bot ? '' : ' (tú)'}</b><div class="hp"><i id="hp${i}"></i></div></div>`).join('');
     for (const h of hud.heads) h.remove(); hud.heads = runners.map(() => document.createElement('div')); hud.noHeads = true;
     const input = human ? new Input({ a: `${ico('ui_jump')}<small>Saltar</small>`, b: `${ico('ui_dodge')}<small>Turbo</small>`, c: '' }) : null;
     $('#battleUI').classList.toggle('watch', !human);
     $('#bHelp').innerHTML = human ? `Corres solo: muévete a los lados para esquivar (A/D). ${ico('ui_jump')} Saltar los huecos (J/Espacio). ${ico('ui_dodge')} Turbo (L/Shift).` : 'Carrera entre bots…';
-    let time = 32, intro = 1.6, outro = -1, place = 0;
+    const LIMIT = Math.max(32, (T.finishX - T.startX) / 2.6);   // con cualquier largo de pista
+    let time = LIMIT, intro = 1.6, outro = -1, place = 0;
     hud.banner('¡CARRERA!<small>3… 2… 1…</small>', 1400);
     world.cut(); world.shotK = 6; if (!opts.wipe) world.flash('#fff', 400);
     world.shadowAt(T.startX + 10, STAGE.z, 18);
@@ -166,9 +167,9 @@ export function runRace(view, seats, opts = {}) {
           for (const w of T.walls) if (w.x - r.x > 0 && w.x - r.x < 4 && Math.abs(w.z - (r.z - STAGE.z)) < 1.8) r.aiLane = w.z > 0 ? -W / 2 + 0.9 : W / 2 - 0.9;
           lat = Math.max(-1, Math.min(1, (STAGE.z + r.aiLane - r.z) * 1.5));
           const nextGap = T.gaps.find(([a]) => a - r.x > 0 && a - r.x < 1.6);
-          if (nextGap && Math.random() < 0.85) wantJump = true;
-          for (const s of T.sweepers) { const d = s.x - r.x; if (d > 0.4 && d < 1.4 && Math.random() < 0.25) wantJump = true; }
-          if (r.dashCd <= 0 && Math.random() < 0.01) wantDash = true;
+          if (nextGap && chance(0.85, dt)) wantJump = true;
+          for (const s of T.sweepers) { const d = s.x - r.x; if (d > 0.4 && d < 1.4 && chance(0.25, dt)) wantJump = true; }
+          if (r.dashCd <= 0 && chance(0.01, dt)) wantDash = true;
         }
         if (r.falling) {
           r.vy -= 25 * dt; r.y += r.vy * dt;
@@ -182,7 +183,7 @@ export function runRace(view, seats, opts = {}) {
           r.vy -= 25 * dt; r.y += r.vy * dt;
           if (r.y <= 0) {
             if (overGap(r.x)) { if (r.y < -0.3) { r.falling = true; r.ch.set('tumble'); } }
-            else { r.y = 0; r.vy = 0; if (!r.grounded) world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 4); r.grounded = true; }
+            else { r.y = 0; r.vy = 0; if (!r.grounded) { world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 4); world.particles.dust(new THREE.Vector3(r.x, 0.05, r.z), 0.8); } r.grounded = true; }
           }
           // checkpoint antes de cada hueco
           for (const [a, b] of T.gaps) if (r.x > b + 0.5 && r.checkpoint < b + 0.5) r.checkpoint = b + 0.8;
@@ -206,7 +207,7 @@ export function runRace(view, seats, opts = {}) {
           if (r.grounded && Math.random() < 0.4) world.fx.dust(new THREE.Vector3(r.x, 0.05, r.z), 1);
           if (r.boost > 0) world.fx.trail(new THREE.Vector3(r.x - 0.3, 0.6, r.z), TEAMS[r.s.arm].hex, 0.2);
           if (r.x >= T.finishX) {
-            r.finished = true; r.finishT = 32 - time; place++;
+            r.finished = true; r.finishT = LIMIT - time; place++;
             world.fx.confetti(new THREE.Vector3(r.x, 2, r.z), 50); world.cheerUp(1);
             if (place === 1) hud.banner(`¡${r.cls.name} gana!<small>${r.s.name}</small>`, 1400);
           }
@@ -217,7 +218,7 @@ export function runRace(view, seats, opts = {}) {
         r.hp = Math.min(1, (r.x - T.startX) / (T.finishX - T.startX)); // la barra muestra el progreso
       }
       hud.update(time);
-      if (runners.every(r => r.finished) || time <= 0 || (humanR && humanR.finished && place >= 2) || (!human && place >= 1 && time < 24)) { outro = 1.6; hud.banner(time <= 0 ? '¡Tiempo!' : '¡Meta!', 1200); }
+      if (runners.every(r => r.finished) || time <= 0 || (humanR && humanR.finished && place >= 2) || (!human && place >= 1 && time < LIMIT - 8)) { outro = 1.6; hud.banner(time <= 0 ? '¡Tiempo!' : '¡Meta!', 1200); }
     };
     world.updaters.add(tick);
   });

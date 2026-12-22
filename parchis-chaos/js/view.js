@@ -146,8 +146,36 @@ export class View {
     const cell = game.players[pi].cell, here = game.players.map((q, i) => i).filter(i => game.players[i].cell === cell);
     const [x, z] = this.cellPos(cell);
     if (here.length < 2) return [x, z];
-    const k = here.indexOf(pi), a = CELL_POS[cell].ang + Math.PI / 2, off = (k - (here.length - 1) / 2) * 0.5;
-    return [x + Math.sin(a) * off, z + Math.cos(a) * off];
+    // repartidos en dos filas a lo largo del circuito, para que no se tapen entre ellos
+    const k = here.indexOf(pi), a = CELL_POS[cell].ang, two = here.length > 2;
+    const u = ((k % 2) - 0.5) * 0.95, w = two ? (k < 2 ? -0.42 : 0.42) : 0;
+    return [x + Math.sin(a) * u + Math.cos(a) * w, z + Math.cos(a) * u - Math.sin(a) * w];
+  }
+  // aros sobre las casillas donde puedes caer con el dado elegido (más vivos cuanto más probable). null = quitar
+  showTargets(list) {
+    if (this.targets) { this.targets.removeFromParent(); this.targets = null; }
+    if (!list) return;
+    const g = this.targets = new THREE.Group(), max = Math.max(...list.map(o => o.k));
+    this.targetGeo ||= new THREE.RingGeometry(0.62, 0.86, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);
+    for (const o of list) {
+      const m = new THREE.Mesh(this.targetGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 + 0.65 * o.k / max, depthWrite: false }));
+      const p = CELL_POS[o.cell]; m.position.set(p.x, TOP + 0.03, p.z); m.rotation.y = p.ang; g.add(m);
+    }
+    this.boardRoot.add(g);
+  }
+
+  // plátanos en el circuito (Map casilla -> jugador)
+  setPeels(map) {
+    if (this.peelG) this.peelG.removeFromParent();
+    const g = this.peelG = new THREE.Group();
+    this.peelGeo ||= new THREE.TorusGeometry(0.34, 0.11, 8, 14, Math.PI * 0.95);
+    for (const [c, pi] of map) {
+      const p = CELL_POS[c], o = new THREE.Group(); o.position.set(p.x, TOP + 0.12, p.z); o.userData.spin = true;
+      for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(this.peelGeo, toon(0xffe14d)); m.rotation.y = k * Math.PI * 2 / 3; m.position.y = 0.1; m.castShadow = true; addOutline(m, 0.03); o.add(m); }
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), new THREE.MeshBasicMaterial({ color: TEAMS[this.pieces[pi].ch.arm ?? 0]?.hex ?? 0xffffff })); r.rotation.x = -Math.PI / 2; r.position.y = -0.1; o.add(r);
+      g.add(o);
+    }
+    this.boardRoot.add(g);
   }
 
   // ---------- bucle ----------
@@ -159,6 +187,7 @@ export class View {
       if (!f.busy) f.obj.rotation.y = lerpAngle(f.obj.rotation.y, Math.atan2(camLocal.x - f.obj.position.x, camLocal.z - f.obj.position.z), Math.min(1, dt * 5));
       if (f.car && !f.busy) spinCar(f.car, 0, dt, t);
     }
+    if (this.targets) this.targets.children.forEach((m, i) => m.scale.setScalar(1.05 + Math.sin(t * 6 - i * 0.6) * 0.08));
     if (this.trophy) this.trophy.rotation.y += dt * 0.6;
     this.island?.userData.update?.(dt, t);
     for (const r of this.portals || []) { r.rotation.x += dt * 2; r.scale.setScalar(1 + Math.sin(t * 4) * 0.08); }
@@ -212,7 +241,7 @@ export class View {
     const f = this.pieces[pi], o = f.obj; f.busy = true; f.ch.set('tumble'); sfx('ko');
     const s = o.position.clone(), [x, z] = this.cellPos(c), to = new THREE.Vector3(x, TOP, z);
     await this.tween(800, (e, t) => { o.position.lerpVectors(s, to, t); o.position.y += Math.sin(t * Math.PI) * 4; o.rotation.x = t * Math.PI * 4; }, true);
-    o.rotation.x = 0; f.ch.set('sad'); f.ch.squash(0.5); sfx('land'); this.world.fx.dust(this.localToWorld(o.position), 10);
+    o.rotation.x = 0; f.ch.set('sad'); f.ch.squash(0.5); sfx('land'); this.world.fx.dust(this.localToWorld(o.position), 10); this.world.particles.dust(this.localToWorld(o.position.clone()), 1.3);
     await sleep(500); f.ch.set('idle'); f.busy = false;
   }
   async teleport(pi, c) {
@@ -262,7 +291,7 @@ export class View {
   burst(x, z, color = 0xf97316, n = 24) { this.world.fx.burst(this.lw(x, z, TOP + 0.5), color, n); }
   boom(x, z, color = 0xf97316) {
     const p = this.lw(x, z, TOP + 0.3);
-    this.world.fx.burst(p, color, 40, 8, 0.16); this.world.fx.ring(p, color, 3); this.world.punch(0.8); sfx('boom', 0.1);
+    this.world.fx.burst(p, color, 40, 8, 0.16); this.world.fx.ring(p, color, 3); this.world.punch(0.8); sfx('boom', 0.1); this.world.particles.explosion(p);
   }
   floatText(x, z, text, color = '#fff', big = false) { this.floatWorld(this.lw(x, z, TOP + 1.8), text, color, big); }
   floatWorld(wp, text, color = '#fff', big = false) {
@@ -293,7 +322,10 @@ export class View {
     const d = this.die; d.visible = true;
     if (d.parent !== this.boardRoot) this.boardRoot.add(d);
     d.material.forEach(m => m.color.set(0xffffff).lerp(new THREE.Color(teamHex), 0.18));
-    const faceRot = { 1: [0, 0, 0], 6: [Math.PI, 0, 0], 2: [-Math.PI / 2, 0, 0], 5: [Math.PI / 2, 0, 0], 3: [0, 0, Math.PI / 2], 4: [0, 0, -Math.PI / 2] }[value];
+    const faceRot = { 1: [0, 0, 0], 6: [Math.PI, 0, 0], 2: [-Math.PI / 2, 0, 0], 5: [Math.PI / 2, 0, 0], 3: [0, 0, Math.PI / 2], 4: [0, 0, -Math.PI / 2] }[Math.min(6, value)];
+    // el dado Loco saca un 8: se pinta en la cara del 6
+    this.faces ||= { 6: d.material[3].map, 8: dieFace(8) };
+    d.material[3].map = this.faces[value === 8 ? 8 : 6];
     const qEnd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - 0.5) * 0.6)
       .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...faceRot)));
     const spin = new THREE.Vector3(Math.random() * 16 + 10, Math.random() * 10, Math.random() * 16 + 10);
@@ -315,7 +347,7 @@ function dieFace(n) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128);
-  const P = { 1: [[64, 64]], 2: [[34, 34], [94, 94]], 3: [[30, 30], [64, 64], [98, 98]], 4: [[34, 34], [94, 34], [34, 94], [94, 94]], 5: [[32, 32], [96, 32], [64, 64], [32, 96], [96, 96]], 6: [[36, 28], [92, 28], [36, 64], [92, 64], [36, 100], [92, 100]] }[n];
+  const P = { 1: [[64, 64]], 2: [[34, 34], [94, 94]], 3: [[30, 30], [64, 64], [98, 98]], 4: [[34, 34], [94, 34], [34, 94], [94, 94]], 5: [[32, 32], [96, 32], [64, 64], [32, 96], [96, 96]], 6: [[36, 28], [92, 28], [36, 64], [92, 64], [36, 100], [92, 100]], 8: [[30, 26], [64, 26], [98, 26], [30, 64], [98, 64], [30, 102], [64, 102], [98, 102]] }[n];
   x.fillStyle = n === 1 ? '#dc2626' : '#1e1b4b';
   for (const [a, b] of P) { x.beginPath(); x.arc(a, b, n === 1 ? 17 : 12, 0, Math.PI * 2); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
