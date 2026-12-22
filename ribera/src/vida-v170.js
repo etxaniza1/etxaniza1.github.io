@@ -6,6 +6,10 @@ const GLYPHS={
  menu:'............|.##########.|.##########.|............|............|.##########.|.##########.|............|............|.##########.|.##########.|............',
  diario:'.##########.|.#..#.....#.|.#..#.....#.|.#..#.###.#.|.#..#.....#.|.#..#.###.#.|.#..#.....#.|.#..#.....#.|.#..#.....#.|.#..#.....#.|.##########.|............',
  gente:'...###......|..#####.##..|..#####.###.|..#####.###.|...###..##..|............|.#######.##.|#########.##|#########.##|#########.##|#########.##|............',
+ mano:'.....##.....|..##.##.##..|..##.##.##..|..##.##.##..|..##.##.####|..##########|#.##########|###########.|.##########.|..########..|...#######..|...#######..',
+ balon:'....####....|..###..###..|.###.##.###.|.##.####.##.|###.####.###|#..######..#|###.####.###|###..##..###|.##.####.##.|.##.####.##.|..########..|....####....',
+ rayo:'......###...|.....###....|....###.....|...###......|..###.......|..########..|......###...|.....###....|....###.....|...###......|..###.......|..#.........',
+ equipo:'............|............|.##########.|############|############|####..######|####.####...|.##..##.....|###.........|###.........|###.........|............',
  ajustes:'............|..#.........|.###########|..#.........|............|.......#....|###########.|.......#....|............|....#.......|.###########|....#.......',
  cerrar:'............|.##......##.|.###....###.|..###..###..|...######...|....####....|....####....|...######...|..###..###..|.###....###.|.##......##.|............',
  volver:'............|....##......|...###......|..###.......|.##########.|###########.|.##########.|..###.......|...###......|....##......|............|............',
@@ -91,6 +95,7 @@ class Interface{
  constructor(g){
   this.g=g;this.o=el('overlay');this.cover=titleArt(g);
   for(const [k,i,n] of [['phone','gente','Gente'],['zoom','mapa','Mapa'],['pause','menu','Menú'],['run','correr','Correr']]){el(k).innerHTML=icon(i);el(k).setAttribute('aria-label',n);el(k).title=n}
+  for(const k of ['journal','mobile','world']){const f=this[k].bind(this);this[k]=(...a)=>Modos.activo?Modos.pausa():f(...a)}
   el('pause').onclick=()=>this.journal();el('phone').onclick=()=>this.mobile();el('zoom').onclick=()=>this.world();el('leave').onclick=()=>g.salir();el('goal').onclick=()=>this.journal();el('dial').onclick=()=>this.journal();
   el('dialog').addEventListener('click',e=>{if(!e.target.closest('button'))this.finishType()});
   window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'){g.blocked?this.title||this.close():this.journal()}if(!g.blocked&&!g.dialog&&!g.challenge){if(e.code==='KeyM')this.world();if(e.code==='KeyP')this.mobile();if(e.code==='KeyJ')this.journal()}});
@@ -117,7 +122,7 @@ class Interface{
  show(html){release();this.title=false;this.g.blocked=true;this.o.hidden=false;this.o.innerHTML=html;document.body.classList.add('paused')}
  close(){this.g.blocked=false;this.title=false;this.o.hidden=true;this.o.replaceChildren();document.body.classList.remove('paused');release()}
  panel(title,html,{tab='',sub='',back=null}={}){
-  const tabs=[['mapa','Mapa',()=>this.world()],['diario','Diario',()=>this.journal()],['gente','Gente',()=>this.mobile()],['ajustes','Ajustes',()=>this.options()]];
+  const tabs=[['mapa','Mapa',()=>this.world()],['diario','Diario',()=>this.journal()],['gente','Gente',()=>this.mobile()],['equipo','Equipo',()=>Juego.equipo(this)],['ajustes','Ajustes',()=>this.options()]];
   this.show('<div class="sheet'+(tab?'':' small')+'">'+(tab?'<nav>'+tabs.map(([k,n])=>'<button data-tab="'+k+'"'+(k===tab?' aria-current="page"':'')+'>'+icon(k)+'<span>'+n+'</span></button>').join('')+'<button data-tab="titulo" class="low">'+icon('volver')+'<span>Portada</span></button></nav>':'')+'<section class="content"><div class="head"><div><h2>'+title+'</h2>'+(sub?'<p>'+sub+'</p>':'')+'</div><button id="close" class="sq" aria-label="Cerrar">'+icon('cerrar')+'</button></div><div class="body">'+html+'</div></section></div>');
   el('close').onclick=()=>back?back():this.close();this.o.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>b.dataset.tab==='titulo'?this.menu():tabs.find(t=>t[0]===b.dataset.tab)[2]())
  }
@@ -144,7 +149,7 @@ class Interface{
  }
  journal(){
   const target=objetivoActual(),n=(k,v)=>'<li><b>'+v+'</b>'+k+'</li>',next=siguienteHorario(),opts=[[Math.min(1439,record.time+15),'15 minutos'],[Math.min(1439,record.time+60),'1 hora']];if(next)opts.push([next,'Hasta las '+hora(next)]);
-  this.panel('Diario','<div class="diary"><div><div class="quest"><h3>'+(target?'Ahora':'Capítulo terminado')+'</h3><p>'+(target?target[2]:'La luz del muelle vuelve a brillar. Explora Ribera a tu ritmo.')+'</p>'+(target?'<button id="route" class="main">Ir al objetivo</button>':'')+'</div><h3>Dejar pasar el tiempo</h3><div class="btns">'+opts.map(([t,l],i)=>'<button data-wait="'+i+'">'+l+'</button>').join('')+'</div></div><div><h3>Energía</h3><div class="bar"><i style="width:'+record.energy+'%"></i><b>'+record.energy+'</b></div><p class="bag">Mochila: '+(record.lunch||'vacía')+'</p><h3>Marcas personales</h3><ul class="stats">'+n('canastas',record.baskets)+n('goles',record.goles)+n('saques',record.voley)+n('carpas',record.carp)+n('arcade',record.arcade)+n('de 3 conchas',record.shells.length)+'</ul></div></div>',{tab:'diario',sub:'Día '+record.day+', '+hora()+'. '+faseTexto[periodo()]});
+  this.panel('Diario','<div class="diary"><div><div class="quest"><h3>'+(target?'Ahora':'Capítulo terminado')+'</h3><p>'+(target?target[2]:'La luz del muelle vuelve a brillar. Explora Ribera a tu ritmo.')+'</p>'+(target?'<button id="route" class="main">Ir al objetivo</button>':'')+'</div><h3>Dejar pasar el tiempo</h3><div class="btns">'+opts.map(([t,l],i)=>'<button data-wait="'+i+'">'+l+'</button>').join('')+'</div></div><div><h3>Energía</h3><div class="bar"><i style="width:'+record.energy+'%"></i><b>'+record.energy+'</b></div><p class="bag">Mochila: '+(record.lunch||'vacía')+'</p><h3>Marcas personales</h3><ul class="stats">'+n('canastas',record.baskets)+n('goles',record.goles)+n('monedas',Juego.datos().monedas)+n('victorias en la arena',Juego.datos().marcas.arena||0)+n('carreras ganadas',Juego.datos().marcas.carreras||0)+n('saques',record.voley)+n('carpas',record.carp)+n('arcade',record.arcade)+n('de 3 conchas',record.shells.length)+'</ul></div></div>',{tab:'diario',sub:'Día '+record.day+', '+hora()+'. '+faseTexto[periodo()]});
   if(target)el('route').onclick=()=>{this.close();let [z,id]=target;const g=this.g;if(contacts[id]){z=g.routines[id]?.zone;if(!z){g.say(id+' está en casa. Espera al siguiente horario.');return}}g.via(z);const a=g.actions.find(a=>a.label===id||a.k===id||id==='receptor'&&a.k==='radio');if(a)g.walk(a.x,a.y,a)};
   this.o.querySelectorAll('[data-wait]').forEach(b=>b.onclick=()=>{this.close();this.g.advanceTo(opts[Number(b.dataset.wait)][0])})
  }

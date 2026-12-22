@@ -592,4 +592,28 @@ def lancha(s):
 @P
 def noray(s): i=s.deco(.5,.4,0,0); d=xm('iron',('#26303a','#38444f'),4); i.cyl(0,0,0,.2,.1,d,n=10); i.cyl(0,0,.1,.11,.35,d,n=10); i.cyl(0,0,.42,.2,.1,d,n=10); return .5,.6
 
-for g_ in(-90,-67,-45,-22,22,45,67,90): MOD[f'coche_{g_}'.replace('-','m')]=(coche,'gran',44,g_)
+MOD['porteria_o']=(porteria,'cosas',30,90); MOD['porteria_e']=(porteria,'cosas',30,-90)
+# ---- arena laser: parapetos hinchables, muros y focos
+Q_=lambda f:modelo('arena',34)(f)
+LC,LR='#45d9e8','#ff7a5c'
+def _tira(i,x,y,z,w,h,c): i.box(x,y,z,w,.02,h,lit(c,.75,3.2,c),0)
+def _acol(c): return xm('ac'+c,(c,motor_dark(c,.84),motor_dark(c,.6)),3)
+@Q_
+def ar_bajo(s): i=s.deco(3,.7,0,0); g=_acol('#4a4f66'); i.box(0,0,0,3,.62,.16,xm('gm',('#23262c','#2c3036'),4),0); o=i.box(0,0,.14,2.92,.56,.86,g,.12); o['bisel']=1; [i.box(q*.98,.0,.13,.07,.6,.9,'#2b2e3d',0) for q in(-1,0,1)]; _tira(i,0,.305,.78,2.6,.06,LC); i.box(0,0,1.0,2.6,.3,.03,'#6b7190',0); return 3,1.05
+@Q_
+def ar_bajo_r(s): i=s.deco(3,.7,0,0); g=_acol('#5d4552'); i.box(0,0,0,3,.62,.16,xm('gm',('#23262c','#2c3036'),4),0); o=i.box(0,0,.14,2.92,.56,.86,g,.12); o['bisel']=1; [i.box(q*.98,.0,.13,.07,.6,.9,'#382a33',0) for q in(-1,0,1)]; _tira(i,0,.305,.78,2.6,.06,LR); i.box(0,0,1.0,2.6,.3,.03,'#8a6a78',0); return 3,1.05
+@Q_
+def ar_pilar(s): i=s.deco(1.6,1.4,0,0); g=_acol('#3f4560'); o=i.box(0,0,0,1.5,1.3,2.3,g,.1); o['bisel']=1; i.box(0,0,2.28,1.3,1.1,.12,'#262a3a',0); [i.box(q*.62,.655,.1,.1,.03,2.1,'#262a3a',0) for q in(-1,1)]; _tira(i,0,.665,.5,.06,1.4,LC); _tira(i,.25,.665,.8,.06,.8,LR); _tira(i,-.25,.665,.8,.06,.8,LC); [i.box(q*.755,0,.5,.02,.9,.06,lit(LC,.75,3.2,LC),0) for q in(-1,1)]; return 1.6,2.4
+@Q_
+def ar_cilindro(s): i=s.deco(1.2,1.2,0,0); i.cyl(0,0,0,.6,1.35,_acol('#c98a3e'),n=20); [i.cyl(0,0,z,.625,.1,'#2b2e3d',n=20) for z in(.05,.62,1.2)]; i.cyl(0,0,1.35,.52,.06,'#e0a860',n=20); return 1.25,1.45
+@Q_
+def ar_cajas(s): i=s.deco(2.4,1.2,0,0); m=xm('caj',('#5a6a72','#4c5a62','#37434a'),2); [(i.box(x,y,z,1.05,1.0,.98,m,.03),[i.box(x+q*.5,y+.5,z+.02,.08,.05,.94,'#2f3a40',0) for q in(-1,1)],[i.box(x,y+.5,z+k,1.0,.05,.08,'#2f3a40',0) for k in(.02,.88)],_tira(i,x,y+.515,z+.44,.5,.08,c)) for x,y,z,c in((-.56,0,0,LC),(.56,.04,0,LR),(-.02,-.05,.98,'#ffd36b'))]; return 2.4,2.0
+@Q_
+def ar_rampa(s): i=s.deco(2.2,.9,0,0); me=bpy.data.meshes.new('r'); P=[(-1.05,0),(1.05,0),(.45,1.25),(-.45,1.25)]; me.from_pydata([(a,q*.4,z) for q in(-1,1) for a,z in P],[],[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]); X,Y=i.at(0,0); s.ob(me,X,Y,0,m=_acol('#6a5a8a'),n=i.n); _tira(i,0,.42,.3,1.3,.06,'#c79bff'); _tira(i,0,.42,.8,.8,.06,'#c79bff'); return 2.2,1.3
+@Q_
+def ar_muro(s): i=s.deco(4,.4,0,0); m=xm('arm',('#39405a','#323850','#22263a'),1.2,'slab'); i.box(0,0,0,4,.36,3.0,m,0); i.box(0,.02,3.0,4.06,.46,.16,'#1f2233',0); i.box(0,.03,0,4,.4,.3,'#1f2233',0); _tira(i,0,.24,.36,3.9,.06,LC); _tira(i,0,.255,2.86,3.9,.05,LR); [i.box(q*1.96,.05,0,.14,.42,3.05,'#2a2e44',0) for q in(-1,1)]; return 4,3.2
+@Q_
+def ar_foco(s): i=s.deco(.8,.6,0,0); [i.box(q*.2,0,0,.07,.4,5.6,F.ST,0) for q in(-1,1)]; [i.box(0,.0,.5+.7*j,.4,.36,.05,F.ST,0) for j in range(8)]; i.box(0,0,5.5,1.9,.3,.12,F.ST,0); [i.box(-.6+.6*j,.2,5.62,.46,.2,.4,lit('#eaf6ff',.8,5,'#f6fbff'),0) for j in range(3)]; s.glow(i,0,1.2,5.4,260,'#cfe6ff'); return 2,6.1
+@Q_
+def ar_meta(s): i=s.deco(5.2,.5,0,0); [i.box(q*2.4,0,0,.36,.4,3.4,'#2a2e44',0) for q in(-1,1)]; i.box(0,0,3.1,5.3,.44,.8,'#1f2233',0); [i.box(q*2.4,.21,.2,.08,.02,2.8,lit('#ffd36b',.75,3.2,'#ffd36b'),0) for q in(-1,1)]; return 5.3,3.9
+for k_ in('coche','furgo','bus','moto'): del MOD[k_] # la flota esta en vehiculos.py

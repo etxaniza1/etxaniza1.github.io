@@ -24,7 +24,7 @@ const objetivos=[
  ['casa','receptor','Escucha el mensaje de mamá'],
  ['casa','receptor','Pon la cinta del faro en el receptor']
 ];
-const zonasTitulo={gym:'Gimnasio',comedor:'Comedor',vestibulo:'Vestíbulo',casa:'Casa de Zen',afueras:'Las afueras',centro:'Ciudad',instituto:'Instituto',aula:'Aula 2º B',radio:'Radio escolar',playa:'Playa',parque:'Parque',cine:'Cine Vela'};
+const zonasTitulo={gym:'Gimnasio',arena:'Arena Orbit',comedor:'Comedor',vestibulo:'Vestíbulo',casa:'Casa de Zen',afueras:'Las afueras',centro:'Ciudad',instituto:'Instituto',aula:'Aula 2º B',radio:'Radio escolar',playa:'Playa',parque:'Parque',cine:'Cine Vela'};
 const relatos=[
  ['Mensaje de mamá','Zen, he salido temprano. Nara ha dejado una cinta en el bolsillo de su peluche. Escúchala antes de ir a clase.'],
  ['Nota de Nara','A las 7:12 alguien ha dicho nuestros nombres. He grabado el final. Busca el horario de la radio en tu pupitre.'],
@@ -38,10 +38,10 @@ const relatos=[
 ];
 const saludos={};
 const limites={centro:[-2400,2400,-482,259],afueras:[-820,820,-440,228],instituto:[-1640,1640,-476,244],playa:[-1210,1210,-325,240],parque:[-795,795,-444,245]};
-const puntos={gym:[0,115],comedor:[0,115],vestibulo:[0,112],
+const puntos={arena:[-800,-172],gym:[0,115],comedor:[0,115],vestibulo:[0,112],
  casa:[0,98],afueras:[0,68],instituto:[0,62],aula:[80,163],radio:[0,99],playa:[0,78],centro:[86,56],parque:[0,80],cine:[0,98]
 };
-const saltos={gym:[['Patio','instituto']],comedor:[['Patio','instituto']],vestibulo:[['Aula 2º B','aula'],['Comedor','comedor'],['Radio','radio'],['Gimnasio','gym']],
+const saltos={arena:[['Ciudad','centro']],gym:[['Patio','instituto']],comedor:[['Patio','instituto']],vestibulo:[['Aula 2º B','aula'],['Comedor','comedor'],['Radio','radio'],['Gimnasio','gym']],
  casa:[['Afueras','afueras']],afueras:[['Casa','casa'],['Dormitorio','zen'],['Cocina','cocina'],['Horno','horno']],
  instituto:[['Aula 2º B','aula'],['Radio','radio'],['Baloncesto','instituto',-1170,45],['Fútbol','instituto',1140,45],['Vestíbulo','vestibulo']],
  centro:[['Gran Vía','centro'],['Arcade','arcade'],['Neón','centro',2150,55],['Mercado','centro',-1310,27],['Muelle','centro',1470,42]],

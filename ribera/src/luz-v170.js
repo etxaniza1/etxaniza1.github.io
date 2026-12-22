@@ -19,7 +19,7 @@ class Noche extends Phaser.Scene{
   release();this.placeName=null;this.path=[];this.goal=null;this.seat=null;this.turn=0;this.flip=false;this.travel=0;this.plan=false;this.hits=[];
   this.inside=false;const [x,y]=start;this.player={x,y};
   if(!this.cast)this.setup();
-  this.via(this.worlds[record.area]?record.area:'zen',...(this.started?start:[]));this.started=true;
+  if(record.area==='arena')record.area='centro';this.via(this.worlds[record.area]?record.area:'zen',...(this.started?start:[]));this.started=true;
 
   if(!this.textures.exists('pantalla'))this.textures.createCanvas('pantalla',VIEW.w*RENDER_SCALE,432*RENDER_SCALE);
   this.c=this.textures.get('pantalla').context;this.c.imageSmoothingEnabled=false;this.c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
@@ -33,7 +33,7 @@ class Noche extends Phaser.Scene{
 
   el('use').onclick=()=>this.use();
   this.input.on('pointerdown',p=>{
-    if(this.blocked||this.dialog)return;
+    if(this.blocked||this.dialog||Modos.activo)return;
     if(this.seat||this.challenge){this.use();return}
     const px=p.x/RENDER_SCALE,py=p.y/RENDER_SCALE;
     const q=this.hits.slice().reverse().find(a=>px>=a.x&&px<=a.r&&py>=a.y&&py<=a.b);
@@ -74,7 +74,7 @@ class Noche extends Phaser.Scene{
  }
  close(){const h=this.player,far=a=>Math.hypot((a.ux??a.x)-h.x,(a.uy??a.y)-h.y);let best,min=Infinity;for(const a of this.actions){if(this.roomPlan&&a.room&&a.room!==this.zone)continue;const d=far(a);if(d<(a.k==='bench'?52:this.roomPlan?44:43)&&d<min){best=a;min=d}}return best}
  use(a=this.close()){
-  if(this.blocked)return;
+  if(this.blocked||Modos.activo)return;
   if(this.dialog){if(el('dialog').classList.contains('typing')){this.ui.finishType();return}if(el('choices').children.length===1)el('choices').firstChild.click();return}
 
   if(this.challenge)return this.finish();
@@ -88,6 +88,7 @@ class Noche extends Phaser.Scene{
   if(this.roomPlan&&a.k==='coffee'){a={...a,k:'table'}}
   if(a.k==="tower"){record.returnTo={zone:this.zone,x:a.x,y:a.y+12,dest:"torre"};record.tower=a.house.sign;this.via("torre");return}
   if(FloorPlan.seats.includes(a.k)){const s=FloorPlan.seat(a,this.player.x);if(this.things.some(b=>b.skin&&Math.hypot(b.x-s.x,b.y-s.y)<14)){this.say('Ese sitio está ocupado');return}this.seat=this.player;this.player={x:s.x,y:s.y};this.turn=s.turn;this.flip=s.flip;this.lift=s.lift;return}
+  if(a.k==='animal')return Fauna.acaricia(this,a);if(a.k==='arena')return Arena.abre(this);if(a.k==='garaje')return Carreras.abre(this);
   if(a.dice){this.say(a.dice);return}
   if(!this.roomPlan&&a.house?.sign){const s=a.house.sign,t=s.charAt(0)+s.slice(1).toLowerCase();if(a.k==='cafe'&&!['HORNO','LUMEN'].includes(s))zonasTitulo.cafe=t;if(a.k==='mika')zonasTitulo.mika=s==='SUPER'?'Supermercado':'Mika 24/7';if(a.k==='club')zonasTitulo.club=s==='MÚSICA'?'Club de música':t}
   if(a.label&&contacts[a.label])bond(a.label,'visit');
@@ -100,7 +101,8 @@ class Noche extends Phaser.Scene{
  }
  update(t,dt){
   if(this.blocked)return;
-  this.t=t;if(!this.dialog&&!this.challenge)record.time=Math.min(1439,record.time+Math.min(dt,100)/2500);
+  this.t=t;if(Modos.activo){this.ui?.hud();Modos.update(this,dt);if(Modos.activo&&!this.blocked){if(this.ext)Mundo3D.traffic(this,Math.min(dt,60));this.draw(dt)}return}
+  if(!this.dialog&&!this.challenge)record.time=Math.min(1439,record.time+Math.min(dt,100)/2500);
   this.syncRoutines();
   this.ui?.hud();
   const h=this.player;
@@ -250,6 +252,7 @@ class Noche extends Phaser.Scene{
  }
 
  via(z,x,y){
+  if(Modos.activo&&Modos.activo.puesto&&z!==this.zone)Modos.cierra(false);
   World161.enter(z);this.syncRoutines();this.zone=z;const w=this.worlds[z];this.ext=w.ext||null;this.extView=null;
   this.roomPlan=w.plan||null;this.floorView=null;this.inside=!!w.plan;
   this.refreshPeople();
@@ -322,6 +325,7 @@ class Noche extends Phaser.Scene{
  }
  patrol(dt){Living161.patrol(this,dt)}
  special(a){
+  if(a.k==='hoop'&&Mundo3D.supported&&!record.flatCity){Deportes.basket(this);return true}if(a.k==='goal'&&Mundo3D.supported&&!record.flatCity){Deportes.futbol(this);return true}
   if(!['hoop','goal','net','rod'].includes(a.k))return false;
   this.source=a;this.challenge=a.k;this.since=this.t;this.say('Pulsa en la zona dorada');return true
  }
