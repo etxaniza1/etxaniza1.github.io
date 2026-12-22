@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS, CARS } from './data.js';
 import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
+import { Baker, canvasTex, paintBricks, paintGround, rng, disposeTree } from './decor.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { isMobile } from './world.js';
@@ -68,15 +69,6 @@ function makePath(O) {
   return { segs, L, project, at };
 }
 
-function windowTex() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) {
-    x.fillStyle = Math.random() < 0.25 ? '#ffe9a8' : '#5b6b8c'; x.fillRect(10 + i * 29, 10 + j * 30, 20, 20);
-    x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(10 + i * 29, 10 + j * 30, 20, 5);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
 function roadTex() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#3d4250'; x.fillRect(0, 0, 256, 256);
@@ -88,7 +80,8 @@ function buildCity(world, path) {
   const g = new THREE.Group(); world.scene.add(g);
   const O = STAGE;
   // acera (todo el suelo) y calzada encima
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(220, 1, 200), toon(0xc9c2b6)); ground.position.set(O.x, -0.5, O.z + 2); ground.receiveShadow = true; g.add(ground);
+  const pav = canvasTex(256, 256, x => { paintBricks(x, 256, 256, ['#e9dcc6', '#e2d3bb', '#f0e5d2', '#dccbb2'], 4, 4, 2, '#c3b096'); }, [55, 50]);
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(220, 1, 200), toon(0xffffff, { map: pav })); ground.position.set(O.x, -0.5, O.z + 2); ground.receiveShadow = true; g.add(ground);
   const rt = roadTex(), roadM = toon(0xffffff, { map: rt }), lineW = new THREE.MeshBasicMaterial({ color: 0xf8fafc }), lineY = new THREE.MeshBasicMaterial({ color: 0xffd23f });
   const curbM = toon(0xe2ddd3), curbR = toon(0xef4444);
   const dash = [], edge = [], curbs = [], curbsR = [];
@@ -115,28 +108,40 @@ function buildCity(world, path) {
   fin.rotation.x = -Math.PI / 2; fin.rotation.z = Math.atan2(st.dx, st.dz) + Math.PI / 2; fin.position.set(st.x, 0.08, st.z); g.add(fin);
   const arch = new THREE.Group(); arch.position.set(st.x, 0, st.z); arch.rotation.y = Math.atan2(st.dx, st.dz); g.add(arch);
   for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), toon(0x1b1035)); p.position.set(sd * (W / 2 + 0.6), 3, 0); arch.add(p); addOutline(p, 0.04); }
-  const ban = new THREE.Mesh(new THREE.BoxGeometry(W + 1.8, 1.4, 0.4), toon(0xff3d7f)); ban.position.y = 6; arch.add(ban); addOutline(ban, 0.04);
-  // edificios: en las manzanas, lejos de la calzada; juntos por color para pocos dibujados
-  const cols = [0x7aa2ff, 0xff9f7a, 0x9be3b0, 0xf6d06f, 0xc7a6ff, 0x8fd6e8, 0xf28fb3];
-  const byCol = cols.map(() => []), roofs = [], wt = windowTex();
-  for (let bx = -78; bx <= 78; bx += 11) for (let bz = -64; bz <= 70; bz += 11) {
-    const x0 = O.x + bx + rnd(-1, 1), z0 = O.z + bz + rnd(-1, 1), w = rnd(7, 9.5), d = rnd(7, 9.5);
-    if (path.project(x0, z0).dist < W / 2 + Math.max(w, d) / 2 + 3) continue;
-    const far = Math.hypot(bx, bz) > 70;
-    const h = far ? rnd(14, 34) : rnd(7, 24);
-    byCol[Math.floor(Math.random() * cols.length)].push(new THREE.BoxGeometry(w, h, d).translate(x0, h / 2, z0));
-    roofs.push(new THREE.BoxGeometry(w * 0.4, 1.4, d * 0.35).translate(x0 + rnd(-1, 1), h + 0.7, z0 + rnd(-1, 1)));
+const bt = canvasTex(1024, 128, (q, w, h) => { q.fillStyle = '#ff3d7f'; q.fillRect(0, 0, w, h); q.fillStyle = 'rgba(255,255,255,.18)'; q.fillRect(0, 0, w, 24); for (const e of [0, w - 160]) for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { q.fillStyle = (i + j) % 2 ? '#1b1035' : '#fff'; q.fillRect(e + i * 32, j * 32, 32, 32); } q.font = '92px "Lilita One",sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineWidth = 16; q.strokeStyle = '#1b1035'; q.strokeText('PARCHÍS ARENA', w / 2, h / 2 + 6); q.fillStyle = '#fff'; q.fillText('PARCHÍS ARENA', w / 2, h / 2 + 6); });
+  const bi = toon(0x1b1035), bf = toon(0xffffff, { map: bt }), ban = new THREE.Mesh(new THREE.BoxGeometry(W + 1.8, 1.6, 0.4), [bi, bi, bi, bi, bf, bf]); ban.position.y = 6; arch.add(ban); addOutline(ban, 0.04);
+  // edificios: una fila mirando a la calle a cada lado y detrás otra más alta que hace de horizonte. Cada grupo es una sola malla
+  const R = rng(31), NAMES = 'ABCDEFGH'.split('').map(q => `building_${q}_withoutBase`), used = [], parks = [];
+  const fits = (px, pz, r, road) => path.project(px, pz).dist > W / 2 + road && !used.some(u => Math.hypot(px - u[0], pz - u[1]) < r + u[2]);
+  let last = -1; const next = () => { let i; do i = Math.floor(R() * 8); while (i === last); last = i; return NAMES[i]; };
+  for (const s of path.segs) {
+    const B = new Baker('ciudad', 'ciudad'), P = new Baker('ciudad', 'ciudad');
+    for (const sd of [-1, 1]) {
+      const nx = s.d.y * sd, nz = -s.d.x * sd, face = Math.atan2(-nx, -nz), at = (t, o) => [s.a.x + s.d.x * t + nx * (W / 2 + o), s.a.y + s.d.y * t + nz * (W / 2 + o)];
+      for (let t = -14, i = 0; t < s.len + 14; t += 9.4, i++) {
+        const [px, pz] = at(t, 8.2);
+        if (!fits(px, pz, 4.2, 6.6)) continue;
+        used.push([px, pz, 4.2]);
+        if (i % 5 === 3) { parks.push([px, pz]); continue; }
+        B.add(next(), px, 0, pz, face, [4.9, R.r(4.6, 5.8), 4.9]);
+      }
+      for (let t = -20; t < s.len + 20; t += 12) { const [px, pz] = at(t, 19); if (fits(px, pz, 5, 13)) { used.push([px, pz, 5]); P.add(next(), px, 0, pz, face, [6.4, R.r(7, 11), 6.4], R.pick([0xffffff, 0xffe9d6, 0xe4ecff])); } }
+      // acera: farolas, árboles en macetas, bancos, bocas de riego, cajas y coches aparcados
+      for (let t = 5, i = 0; t < s.len - 3; t += 7, i++) {
+        const put = (n, o, dt, rot, sc) => { const [px, pz] = at(t + dt, o); if (path.project(px, pz).dist > W / 2 + 0.7) B.add(n, px, 0, pz, face + rot, sc); };
+        if (i % 2 === 0) put('streetlight', 1.1, 0, Math.PI / 2, 5); else put('bush', 1.4, 0, 0, 4.6);
+        const k = R(); if (k < 0.25) put('bench', 2.5, 2.2, 0, 4.6); else if (k < 0.45) put('firehydrant', 1.2, 2.6, 0, 4.4); else if (k < 0.58) put('dumpster', 2.9, 3, 0, 4); else if (k < 0.72) put('box_A', 2.6, 2.4, 0.5, 4.4); else if (k < 0.8) put('trash_A', 1.6, 2, 0.8, 4.4);
+      }
+      for (const [t, n] of [[s.len * 0.3, 'trafficlight_A'], [s.len * 0.72, 'trafficlight_A']]) { const [px, pz] = at(t, 0.9); if (path.project(px, pz).dist > W / 2 + 0.6) B.add(n, px, 0, pz, Math.atan2(-s.d.x, -s.d.y), 5.4); }
+    }
+    g.add(B.build({ outline: false, cast: false }), P.build({ outline: false, cast: false }));
   }
-  byCol.forEach((list, i) => { const m = mm(list, toon(cols[i], { map: wt })); if (m) { m.castShadow = true; m.receiveShadow = true; addOutline(m, 0.05); } });
-  mm(roofs, toon(0x6b7280));
-  // farolas y conos en los bordes
-  const poles = [], heads = [];
-  for (const s of path.segs) for (let t = 6; t < s.len - 4; t += 14) for (const sd of [-1, 1]) {
-    const nx = s.d.y * sd, nz = -s.d.x * sd, px = s.a.x + s.d.x * t + nx * (W / 2 + 1.4), pz = s.a.y + s.d.y * t + nz * (W / 2 + 1.4);
-    poles.push(new THREE.CylinderGeometry(0.09, 0.12, 4.2, 6).translate(px, 2.1, pz));
-    heads.push(new THREE.BoxGeometry(0.5, 0.18, 0.5).translate(px - nx * 0.5, 4.2, pz - nz * 0.5));
-  }
-  mm(poles, toon(0x334155)); mm(heads, new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+  // parques en los huecos entre edificios
+  const T = new Baker('isla'), lawn = canvasTex(256, 256, x => paintGround(x, 256, 256, 0x63cf4b, 30, { seed: 8 })), lawnM = toon(0xffffff, { map: lawn });
+  const lawns = parks.map(([px, pz]) => new THREE.BoxGeometry(8, 0.24, 8).translate(px, 0.12, pz)); mm(lawns, lawnM);
+  for (const [px, pz] of parks) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + R(), q = R.r(1.8, 3.3); T.add(k % 2 ? 'tree_single_A' : 'tree_single_B', px + Math.cos(a) * q, 0.2, pz + Math.sin(a) * q, a, R.r(3, 4.6)); }
+  for (const [px, pz] of parks) T.add('building_well_blue', px, 0.2, pz, 0, 2.4);
+  g.add(T.build({ outline: false, cast: false }));
   // carteles de curva (galones) en el lado de fuera de cada esquina
   const chevC = document.createElement('canvas'); chevC.width = 128; chevC.height = 64; const cx2 = chevC.getContext('2d');
   cx2.fillStyle = '#ffd23f'; cx2.fillRect(0, 0, 128, 64); cx2.fillStyle = '#1b1035';
@@ -149,7 +154,9 @@ function buildCity(world, path) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(5, 1.6, 0.25), [toon(0x1b1035), toon(0x1b1035), toon(0x1b1035), toon(0x1b1035), toon(0xffffff, { map: chevT }), toon(0x1b1035)]);
     b.position.set(bx, 1.4, bz); b.rotation.y = Math.atan2(-s.d.x, -s.d.y); if (!turnR) b.scale.x = -1; g.add(b); addOutline(b, 0.04);
   }
-  return { g, dispose: () => world.scene.remove(g) };
+  // los edificios del fondo tapan el mar; las montañas del tablero no deben asomar entre ellos
+  const board = world.scene.getObjectByName('isla'); if (board) board.visible = false;
+  return { g, dispose: () => { if (board) board.visible = true; disposeTree(g); } };
 }
 
 // seats: [{arm, key, bot, name, car}] -> orden de llegada (índices)

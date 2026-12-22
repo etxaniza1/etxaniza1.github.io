@@ -7,6 +7,7 @@ import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { iconTexture } from './icons.js';
+import { buildIsland, buildPlaza, buildRoad, buildTrophy, tileTexture } from './board3d.js';
 
 export const TOP = 0.42;     // altura de la cara superior de las casillas
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -55,39 +56,33 @@ export class View {
   boardShot() {
     const w = this.world;
     w.shotK = 3;
-    w.shadowAt(0, 0, 15);
+    w.shadowAt(0, 0, 19);
     w.shot = t => {
       const portrait = w.portrait;
-      const tilt = portrait ? 64 : 52;
-      let d = w.fitDist(portrait ? 12.5 : 12.2, tilt);
-      let cx = 0, cz = portrait ? 0.6 : 1.2, yaw = Math.sin(t * 0.12) * 0.05;
+      const tilt = portrait ? 64 : this.following ? 42 : 47;
+      let d = w.fitDist(portrait ? 12.5 : 16.6, tilt);   // deja libre la franja de arriba para las fichas de los jugadores
+      let cx = 0, cz = portrait ? 0.6 : -2.6, yaw = Math.sin(t * 0.12) * 0.05;
       if (this.following) {
         const p = this.following.getWorldPosition(new THREE.Vector3());
-        cx = p.x * 0.75; cz = cz * 0.3 + p.z * 0.75; d *= 0.52;
+        cx = p.x * 0.75; cz = p.z * 0.75; d *= 0.4;
         yaw = Math.atan2(p.x, 18) * 0.35;
         w.shadowAt(p.x, p.z, 9);
       }
       return w.orbitShot(cx, cz, d, tilt, yaw);
     };
   }
-  follow(obj) { this.following = obj; if (!obj) this.world.shadowAt(0, 0, 15); }
+  follow(obj) { this.following = obj; if (!obj) this.world.shadowAt(0, 0, 19); }
 
   // ---------- montaje ----------
   buildBoard(players) {
     const root = this.boardRoot;
     root.clear();
     for (const p of this.pieces) p.ch.dispose();
-    if (!this.island) this.island = buildIsland(this.scene);
-    // plaza central
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.4, 0.5, 40), toon(0xfff1d6));
-    plaza.position.y = -0.05; plaza.receiveShadow = true; root.add(plaza); addOutline(plaza, 0.06);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.12, 8, 64), toon(0xffd23f)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.22; root.add(ring);
-    // carretera bajo las casillas
-    const road = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(CELL_POS.map(p => new THREE.Vector3(p.x, 0, p.z)), true), 200, 1.15, 4, true), toon(0x6b5b8a));
-    road.scale.y = 0.2; road.position.y = 0.05; root.add(road);
+    if (!this.island) this.island = buildIsland(this.scene, CELL_POS);
+    root.add(buildPlaza(), buildRoad(CELL_POS));
     // casillas
     const tileGeo = new RoundedBoxGeometry(1.42, 0.3, 1.42, 2, 0.08);
-    const tiles = new THREE.InstancedMesh(tileGeo, toon(0xffffff), N_CELLS);
+    const tiles = new THREE.InstancedMesh(tileGeo, toon(0xffffff, { map: tileTexture() }), N_CELLS);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     this.cellIcons = [];
     CELL_POS.forEach((p, i) => {
@@ -118,12 +113,7 @@ export class View {
     lbl.position.set(s0.x, TOP + 1.7, s0.z - 1.6);
     this.startDeco = [arch, lbl];
     // trofeo gigante en el centro
-    const cup = new THREE.Group(); const gold = toon(0xffc93c, { emissive: 0x6b4500, emissiveIntensity: 0.25, side: THREE.DoubleSide });
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.4, 1.4, 24, 1, true), gold); bowl.position.y = 2.2; cup.add(bowl); addOutline(bowl, 0.05);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.9, 12), gold); stem.position.y = 1.1; cup.add(stem);
-    const base = new THREE.Mesh(new RoundedBoxGeometry(1.6, 0.5, 1.6, 2, 0.1), toon(0x6c3cff)); base.position.y = 0.45; cup.add(base); addOutline(base, 0.05);
-    for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.09, 8, 16, Math.PI), gold); h.position.set(sx * 1.1, 2.3, 0); h.rotation.z = -sx * Math.PI / 2; cup.add(h); }
-    cup.position.y = 0.2; cup.traverse(o => o.castShadow = true); root.add(cup); this.trophy = cup;
+    const cup = buildTrophy(); cup.position.y = 0.2; root.add(cup); this.trophy = cup;
     // portales: aros giratorios sobre las casillas portal
     this.portals = [];
     TRACK.forEach((t, i) => { if (t !== 'tele') return; const p = CELL_POS[i]; const r = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 8, 30), new THREE.MeshBasicMaterial({ color: 0xb45cff })); r.position.set(p.x, TOP + 0.8, p.z); r.rotation.y = p.ang + Math.PI / 2; root.add(r); this.portals.push(r); });
@@ -170,6 +160,7 @@ export class View {
       if (f.car && !f.busy) spinCar(f.car, 0, dt, t);
     }
     if (this.trophy) this.trophy.rotation.y += dt * 0.6;
+    this.island?.userData.update?.(dt, t);
     for (const r of this.portals || []) { r.rotation.x += dt * 2; r.scale.setScalar(1 + Math.sin(t * 4) * 0.08); }
     for (const ic of this.cellIcons || []) if (ic.userData.pulse) { ic.userData.pulse -= dt; ic.scale.setScalar(1 + Math.max(0, ic.userData.pulse) * 0.6); }
   }
@@ -354,39 +345,4 @@ export function setLabelSprite(s, text) {
     }
   }
   s.material.map.needsUpdate = true;
-}
-
-// isla de hierba con arena, rocas, árboles y faro de colores bajo el tablero
-function buildIsland(scene) {
-  const g = new THREE.Group(); scene.add(g);
-  const grass = new THREE.Mesh(new THREE.CylinderGeometry(17, 15.5, 1.4, 40), toon(0x5ccf4f));
-  grass.position.y = -1.25; grass.receiveShadow = true; g.add(grass); addOutline(grass, 0.08);
-  const cliff = new THREE.Mesh(new THREE.CylinderGeometry(15.5, 7, 7, 14, 2), toon(0xa86b3c, { flatShading: true }));
-  const pa = cliff.geometry.attributes.position;
-  for (let i = 0; i < pa.count; i++) if (pa.getY(i) < 3.4) { const k = 1 + (Math.random() - 0.5) * 0.18; pa.setX(i, pa.getX(i) * k); pa.setZ(i, pa.getZ(i) * k); }
-  cliff.geometry.computeVertexNormals();
-  cliff.position.y = -5.4; g.add(cliff); addOutline(cliff, 0.08);
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(19.5, 19.5, 0.3, 40), toon(0xffe3a3));
-  sand.position.y = -3.15; g.add(sand);
-  // árboles (instanciados): tronco + copa redonda
-  const N = 22, trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 7), toon(0x8b5a2b), N);
-  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), toon(0x2fb344, { flatShading: true }), N);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  const cols = [0x2fb344, 0x3ccf5a, 0x22a04a, 0x7ad94f], c = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2 + Math.random() * 0.12, r = 14.6 + Math.random() * 1.8, s = 0.8 + Math.random() * 0.6;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    m4.compose(v.set(x, -0.55 + 0.8 * s, z), q, sc.set(s, s, s)); trunk.setMatrixAt(i, m4);
-    m4.compose(v.set(x, -0.55 + 2.2 * s, z), q.setFromAxisAngle(sc.set(0, 1, 0), Math.random() * 3), sc.set(s * 1.3, s * 1.2, s * 1.3)); crown.setMatrixAt(i, m4);
-    crown.setColorAt(i, c.setHex(cols[i % cols.length])); q.identity();
-  }
-  trunk.castShadow = crown.castShadow = true; g.add(trunk, crown); addOutline(crown, 0.06); addOutline(trunk, 0.05);
-  // rocas y flores
-  const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), toon(0xb8b2c8, { flatShading: true }), 14);
-  for (let i = 0; i < 14; i++) {
-    const a = Math.random() * Math.PI * 2, r = 16 + Math.random() * 3, s = 0.5 + Math.random() * 1.1;
-    m4.compose(v.set(Math.cos(a) * r, -2.9, Math.sin(a) * r), q.setFromEuler(new THREE.Euler(Math.random(), Math.random(), Math.random())), sc.set(s, s * 0.8, s)); rock.setMatrixAt(i, m4);
-  }
-  g.add(rock); addOutline(rock, 0.05);
-  return g;
 }

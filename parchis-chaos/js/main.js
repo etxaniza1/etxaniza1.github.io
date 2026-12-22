@@ -6,6 +6,7 @@ import { Hud } from './hud.js';
 import { Game } from './game.js';
 import { loadModels } from './chars.js';
 import { loadItems } from './items.js';
+import { loadDecor } from './decor.js';
 import { runBrawl, vsSplash, weaponMesh, enterArena, GUNS } from './stage.js';
 import { playMinigame } from './mini/index.js';
 import { unlockAudio, music, setMuted, isMuted, sfx } from './audio.js';
@@ -64,7 +65,7 @@ function watchOrientation() {
 async function boot() {
   const fill = $('#bootFill');
   await loadIcons();
-  await Promise.all([loadModels(p => { fill.style.width = (10 + p * 80) + '%'; }), loadItems()]);
+  await Promise.all([loadModels(p => { fill.style.width = (10 + p * 80) + '%'; }), loadItems(), loadDecor()]);
   fill.style.width = '95%';
   world = new World($('#c'), cfg.quality);
   view = new View(world);

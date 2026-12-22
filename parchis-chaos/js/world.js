@@ -4,6 +4,7 @@ import { syncOutline } from './bstoon.js';
 import { FX } from './fx.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
+import { Baker, setDecorLevel } from './decor.js';
 
 export const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 900);
 
@@ -20,7 +21,7 @@ export class World {
     this.canvas = canvas;
     this.auto = quality === 'auto';
     this.level = this.auto ? (isMobile ? 'media' : 'alta') : (LEVELS[quality] ? quality : 'media');
-    const L = LEVELS[this.level];
+    const L = LEVELS[this.level]; setDecorLevel(this.level);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: L.aa, powerPreference: 'high-performance' });
     this.maxDpr = Math.min(devicePixelRatio || 1, L.dpr);
     this.dpr = this.maxDpr;
@@ -79,43 +80,47 @@ export class World {
       fragmentShader: 'uniform vec3 top; uniform vec3 hor; varying vec3 vp; void main(){ float h = clamp(vp.y, 0.0, 1.0); gl_FragColor = vec4(mix(hor, top, pow(h, 0.6)), 1.0); }',
     });
     this.sky = new THREE.Mesh(geo, mat); this.scene.add(this.sky);
-    // nubes cartoon
+    // nubes, todas en una malla
     this.clouds = new THREE.Group(); this.scene.add(this.clouds);
-    const cm = toon(0xffffff, { emissive: 0x9fbfff, emissiveIntensity: 0.25 });
-    const puff = new THREE.IcosahedronGeometry(1, 2);
-    for (let i = 0; i < 16; i++) {
-      const c = new THREE.Group();
-      const n = 3 + (i % 3);
-      for (let k = 0; k < n; k++) {
-        const m = new THREE.Mesh(puff, cm); const s = 2.2 + Math.random() * 2;
-        m.scale.set(s * 1.3, s, s); m.position.set((k - n / 2) * 2.6, Math.random() * 1.2, (Math.random() - 0.5) * 2); c.add(m);
-      }
-      const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3, r = 130 + Math.random() * 40;
-      c.position.set(Math.cos(a) * r + 70, 12 + Math.random() * 18, Math.sin(a) * r);
-      c.rotation.y = Math.random() * 3;
-      this.clouds.add(c);
+    const B = new Baker('isla');
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + Math.random() * 0.25, r = 150 + Math.random() * 50, s = 7 + Math.random() * 6;
+      B.add(i % 3 ? 'cloud_big' : 'cloud_small', Math.cos(a) * r + 70, 22 + Math.random() * 34, Math.sin(a) * r, Math.random() * 6, [s, s * 0.8, s]);
     }
+    this.clouds.add(B.build({ outline: false, cast: false, receive: false }));
+    this.clouds.traverse(o => { if (o.isMesh) { o.material = toon(0xffffff, { emissive: 0xa8c8ff, emissiveIntensity: 0.35, fog: false }); o.frustumCulled = false; } });
   }
   buildSea() {
     const mat = new THREE.ShaderMaterial({
       fog: true,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, deep: { value: new THREE.Color(0x1e88e5) }, shal: { value: new THREE.Color(0x4fd1ff) } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, deep: { value: new THREE.Color(0x1e88e5) }, shal: { value: new THREE.Color(0x4fd1ff) }, isl: { value: [new THREE.Vector4(0, 0, 21.5, 18), new THREE.Vector4(140, 0, 0, 0)] } }]),
       vertexShader: [
         'varying vec2 wp;', '#include <fog_pars_vertex>',
         'void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;', '#include <fog_vertex>', '}'].join('\n'),
       fragmentShader: [
-        'uniform float t; uniform vec3 deep; uniform vec3 shal; varying vec2 wp;', '#include <common>', '#include <fog_pars_fragment>',
+        'uniform float t; uniform vec3 deep; uniform vec3 shal; uniform vec4 isl[2]; varying vec2 wp;',
+        // distancia (en metros) a la orilla de una isla ovalada
+        'float shore(vec4 i){ if (i.z <= 0.0) return 99.0; vec2 p = wp - i.xy; float a = atan(p.y, p.x); float k = length(p / i.zw); return (k - 1.0) * min(i.z, i.w) + sin(a*5.0 + t*0.3)*0.35 + sin(a*13.0 - t*0.5)*0.18; }', '#include <common>', '#include <fog_pars_fragment>',
         'void main(){',
         '  float w = sin(wp.x*0.35 + t*1.2)*sin(wp.y*0.3 - t*0.9) + sin((wp.x+wp.y)*0.6 + t*1.7)*0.5;',
         '  vec3 c = mix(deep, shal, 0.45 + 0.25*w);',
         '  float foam = smoothstep(0.92, 1.0, sin(wp.x*0.8 + wp.y*0.5 + t*2.0 + w*2.0));',
-        '  c = mix(c, vec3(1.0), foam*0.35);',
+        '  c = mix(c, vec3(1.0), foam*0.28);',
+        // cerca de la orilla: agua turquesa clara y olas de espuma que llegan a la arena
+        '  float d = min(shore(isl[0]), shore(isl[1]));',
+        '  c = mix(c, vec3(0.38,0.93,0.88), 0.85*(1.0 - smoothstep(0.0, 9.0, d)));',
+        '  float ola = sin(d*1.5 + t*1.4);',
+        '  c = mix(c, vec3(1.0), smoothstep(0.86, 0.95, ola) * (1.0 - smoothstep(1.0, 6.5, d)) * 0.75);',
+        '  c = mix(c, vec3(1.0), (1.0 - smoothstep(0.25, 0.5, d)) * 0.9);',
         '  gl_FragColor = vec4(c, 1.0);', '#include <fog_fragment>', '}'].join('\n'),
     });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat);
     sea.rotation.x = -Math.PI / 2; sea.position.set(70, -3.2, 0);
     this.scene.add(sea); this.sea = sea;
   }
+
+  // orilla del escenario de batalla: radios de la isla (0 = sin isla)
+  shore(rx = 0, rz = rx) { this.sea.material.uniforms.isl.value[1].set(140, 0, rx, rz); }
 
   resize() {
     const w = innerWidth, h = innerHeight;
