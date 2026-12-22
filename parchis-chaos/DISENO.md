@@ -27,7 +27,8 @@ Si una idea no refuerza al menos uno de los tres, probablemente sobra.
 - Eventos: Lluvia de armas, Gran Premio, Mercado negro, Torneo del Caos.
 - **Minijuego cada 3 rondas** (`MINI_EVERY`): Hundir, Lluvia de dados, Bomba caliente, Atrapa la corona, Choque de coches, Carrera loca, Carrera callejera, Todos contra todos. Unos 30 s cada uno.
 - Caer donde hay un rival = **duelo en directo** en un campo aparte; el ganador roba monedas y el perdedor retrocede 3.
-- Nivel 1-10 dentro de la partida (XP). Armas (8) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
+- Nivel 1-10 dentro de la partida (XP). Armas (13) y coches (3) con rarezas Común, Rara, Épica, Legendaria y Exclusiva (las exclusivas solo en eventos).
+- Cada arma se maneja distinto y tiene habilidad propia (botón E). Las cinco últimas (Lanzaglobos, Puño muelle, Lanzacolmenas, Guitarra trueno y Rayo ovni) están en `js/armas.js`; las demás, en `js/stage.js`.
 - Recta final: cuando el líder entra en la última vuelta, monedas x2 y el último recibe ayuda.
 - Entre partidas: colección, trofeos, Camino de trofeos y 3 misiones diarias (PR 142).
 

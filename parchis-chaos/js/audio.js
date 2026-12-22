@@ -110,6 +110,12 @@ const SFX = {
   fall: t => { tone(t, { f: 900, f2: 150, dur: 0.7, vol: 0.15, type: 'triangle' }); },
   levelup: t => { [523, 784, 1047, 1568].forEach((f, i) => tone(t + i * 0.07, { f, dur: 0.22, vol: 0.14, type: 'triangle' })); tone(t, { f: 200, f2: 900, dur: 0.35, vol: 0.12, type: 'sawtooth', curve: 'lin' }); },
   box: t => { noise(t, { dur: 0.15, vol: 0.35, type: 'bandpass', f: 900, f2: 300, q: 2 }); tone(t + 0.1, { f: 400, f2: 1600, dur: 0.4, vol: 0.14, type: 'triangle' }); },
+  boing: t => { tone(t, { f: 180, f2: 620, dur: 0.1, vol: 0.25, type: 'triangle' }); tone(t + 0.09, { f: 560, f2: 240, dur: 0.16, vol: 0.18, type: 'triangle' }); },
+  bees: t => { for (let i = 0; i < 4; i++) tone(t + i * 0.07, { f: 210 + (i % 2) * 34, f2: 250, dur: 0.11, vol: 0.09, type: 'sawtooth' }); },
+  riff: t => { [165, 247, 330].forEach(f => tone(t, { f, f2: f * 0.98, dur: 0.24, vol: 0.09, type: 'sawtooth' })); noise(t, { dur: 0.05, vol: 0.12, f: 3500 }); },
+  chord: t => { [110, 165, 220, 330].forEach(f => tone(t, { f, f2: f * 0.97, dur: 0.6, vol: 0.1, type: 'sawtooth' })); tone(t, { f: 440, f2: 660, dur: 0.4, vol: 0.06, type: 'square' }); },
+  beam: t => { tone(t, { f: 720, f2: 980, dur: 0.13, vol: 0.06, type: 'triangle' }); tone(t, { f: 120, f2: 140, dur: 0.13, vol: 0.08, type: 'sawtooth' }); },
+  hole: t => { tone(t, { f: 70, f2: 160, dur: 1.8, vol: 0.35, type: 'sine' }); noise(t, { dur: 1.8, vol: 0.2, type: 'bandpass', f: 250, f2: 1800, q: 2, a: 1.2 }); },
   rumble: t => { noise(t, { dur: 0.5, vol: 0.25, f: 200, f2: 80 }); },
 };
 export function sfx(name, minGap = 0.03) {

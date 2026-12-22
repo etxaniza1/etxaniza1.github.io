@@ -55,5 +55,25 @@
   "weapon_runica": {
     "file": "weapons/runica.glb",
     "auto": false
+  },
+  "weapon_globos": {
+    "file": "weapons/globos.glb",
+    "auto": false
+  },
+  "weapon_puno": {
+    "file": "weapons/puno.glb",
+    "auto": false
+  },
+  "weapon_colmena": {
+    "file": "weapons/colmena.glb",
+    "auto": false
+  },
+  "weapon_guitarra": {
+    "file": "weapons/guitarra.glb",
+    "auto": false
+  },
+  "weapon_ovni": {
+    "file": "weapons/ovni.glb",
+    "auto": false
   }
 }
