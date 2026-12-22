@@ -1,13 +1,14 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Ribera · Entre mareas</title><link rel="stylesheet" href="src/vida-v162.css?v=162">
+<title>Ribera · Entre mareas</title><link rel="stylesheet" href="src/vida-v163.css?v=163">
 <link rel="canonical" href="https://etxaniza1.github.io/ribera/"><script>/* Keep the public game link clean; preserve game parameters and hash. */try{const u=new URL(location.href);let changed=false;for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)){u.searchParams.delete(k);changed=true}if(changed)history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch{}</script>
 <body class="paused">
 <button id="full" hidden></button><main id="scene"></main>
-<header><button id="pause" aria-label="Menú"></button><div id="loc"><strong id="task">Ribera</strong><small id="clock"></small></div><div class="grow"></div><button id="leave">Volver</button><button id="guide" aria-label="Diario"></button><button id="phone" aria-label="Móvil"></button><button id="gallery" aria-label="Galería">Galería</button><button id="zoom" aria-label="Plano de la ciudad">Mapa</button></header>
-<footer><div id="pad"><div id="dot"></div></div><div class="action-stack"><button id="run" aria-pressed="false" title="Correr (Mayús)">Correr</button><button id="use">Acción</button></div></footer>
+<header><button id="dial"></button><div id="loc"><strong id="task">Ribera</strong><span id="clock"></span></div><div class="grow"></div><button id="leave" hidden></button><button id="phone" class="sq"></button><button id="zoom" class="sq"></button><button id="pause" class="sq"></button></header>
+<button id="goal" hidden><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 0h2v12H2zM4 1h7v2H9v2h2v2H4z"/></svg><span></span></button>
+<div id="pad"><div id="dot"></div></div><div class="act"><button id="run" aria-pressed="false"></button><button id="use" disabled></button></div>
 <div id="msg" role="status"></div>
-<section hidden id="dialog"><strong id="speaker"></strong><p id="line"></p><div id="choices"></div></section>
-<div id="overlay"><div class="loading">RIBERA</div></div>
-<div id="rotate">Gira el móvil o toca dos veces para ampliar</div>
-<script src="lib/phaser.min.js"></script><script src="src/mandos.js?v=136"></script><script src="src/room-architecture.js?v=151"></script><script src="src/tinta-v151.js?v=151"></script><script src="src/costa.js?v=136"></script><script src="src/barrio.js?v=136"></script><script src="src/reparto.js?v=136"></script><script src="src/rutinas-v161.js?v=161"></script><script src="src/mapa.js?v=136"></script><script src="src/hogar-v158.js?v=158"></script><script src="src/vida-v162.js?v=162"></script><script src="src/motion-v160.js?v=160"></script><script src="src/zen-atlas.js?v=1"></script><script src="src/room-volume-v158.js?v=158"></script><script src="src/hd-art-v161.js?v=161"></script><script src="src/floorplan-v162.js?v=162"></script><script src="src/world-v162.js?v=162"></script><script src="src/living-v161.js?v=161"></script><script src="src/social-v161.js?v=161"></script><script src="src/luz-v162.js?v=162"></script>
+<section hidden id="dialog"><div id="portrait" hidden></div><div id="choices"></div><strong id="speaker"></strong><p id="line" class="say"></p></section>
+<div id="overlay"><div class="loading">Ribera</div></div>
+<div id="rotate">Gira el móvil para jugar</div>
+<script src="lib/phaser.min.js"></script><script src="src/mandos.js?v=136"></script><script src="src/tinta-v151.js?v=151"></script><script src="src/costa.js?v=136"></script><script src="src/barrio.js?v=136"></script><script src="src/reparto.js?v=136"></script><script src="src/rutinas-v161.js?v=161"></script><script src="src/mapa.js?v=136"></script><script src="src/hogar-v163.js?v=163"></script><script src="src/vida-v163.js?v=163"></script><script src="src/motion-v160.js?v=160"></script><script src="src/zen-atlas.js?v=1"></script><script src="src/salas-datos.js?v=163"></script><script src="src/interiores-v163.js?v=163"></script><script src="src/world-v163.js?v=163"></script><script src="src/living-v163.js?v=163"></script><script src="src/social-v163.js?v=163"></script><script src="src/luz-v163.js?v=163"></script>
 </body></html>

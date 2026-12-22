@@ -1,9 +1,18 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v162, código consolidado en `ribera/src/`.
+- v163, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v163 · 2026-12-22 · Interiores nuevos, interfaz nueva y sin galería
+- Los 35 interiores se han rehecho a escala humana, con planta propia, luz horneada y oclusión por objeto. Motor: `src/interiores-v163.js`; datos: `src/salas-datos.js`; origen: `herramientas/salas/`. Se retiran `floorplan`, `hd-art`, `room-volume` y `room-architecture`.
+- Los NPC se sientan en clase, comedor, cafetería y biblioteca. Noche en interiores y exteriores (salvo la ciudad, que ya es nocturna).
+- El juego ocupa todo el ancho de la pantalla (`VIEW.w`, entre 640 y 1000); ya no se usa 768 fijo.
+- Interfaz rehecha: marcador, objetivo visible, diálogos con retrato y texto progresivo, cuaderno con Mapa, Diario, Gente y Ajustes. Fuentes locales en `assets/fuentes`.
+- Galería eliminada: código, botón y 29 imágenes. `album161` de partidas antiguas se ignora. Clave `riberaVida1` intacta.
+- Pruebas (Chromium): acceso a las acciones de las 35 salas con paso de 12, historia completa, 16 franjas horarias sin NPC mal colocados, recorrido con toques reales del dormitorio a la calle, ascensor, y tamaños 740x360, 915x412 y 1180x820.
+- Pendiente: Android físico, versión nocturna horneada, ventanas claras de noche. Ver `HOJA_DE_RUTA.md`.
 
 ## v162 · 2026-12-22 · Torres por plantas y rendimiento
 - Torres: el ascensor abre un panel con todas las plantas reales de cada edificio (24, 28, 27 y 30). Cada planta tiene rellano y tres espacios comunes: vivienda de muestra, sala de vecinos y estudio. El mobiliario es común a todas las plantas; cambian título y acabado. Zonas nuevas: `planta`, `vivienda`, `vecinos`, `estudio`. Campo de guardado nuevo y opcional: `towerFloor` (clave `riberaVida1` intacta, sin migración).
@@ -25,7 +34,7 @@
 ## Validación y límites conocidos
 - Pruebas locales de rutas, galería, editor y referencias de archivos pasaron; juego y editor cargaron en GitHub Pages; se comprobó recuperación de partida existente.
 - Movimiento simulado en la zona activa, cambios de zona mediante rutinas. Conversaciones por reglas, no por un modelo generativo en tiempo real.
-- Pendiente: los NPC aún no visitan las plantas de las torres; quedan árboles decorativos ocultos dentro de edificios en parque, afueras, playa y ciudad (sin efecto en el juego); el dibujo de la ciudad sigue siendo el más costoso. Mara aún no tiene ilustración, el editor usa una vista previa aislada de v156, rendimiento en Android físico pendiente.
+- Pendiente: los NPC aún no visitan las plantas de las torres; quedan árboles decorativos ocultos dentro de edificios en parque, afueras, playa y ciudad (sin efecto en el juego); el dibujo de la ciudad sigue siendo el más costoso. el editor usa una vista previa aislada de v156, rendimiento en Android físico pendiente.
 
 ## Cómo actualizar este documento
 Cada cambio integrado debe registrar fecha, versión, resumen, archivos modificados, pruebas reales y pendientes. No copiar toda la conversación: conservar solo hechos relevantes para que cualquier colaborador retome el estado real de `main`.
