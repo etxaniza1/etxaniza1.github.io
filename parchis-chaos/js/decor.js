@@ -94,32 +94,67 @@ export class Baker {
     this.list.push({ g, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(...S)), tint });
     return this;
   }
-  build({ outline = true, cast = true, receive = true } = {}) {
-    let nv = 0, ni = 0; for (const e of this.list) { nv += e.g.attributes.position.count; ni += e.g.index.count; }
-    const root = new THREE.Group(); if (!nv) return root;
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), O = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Uint8Array(nv * 3), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
-    let b = 0, j = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
-    for (const { g, m, tint } of this.list) {
-      const a = g.attributes, n = a.position.count; nm.getNormalMatrix(m); c.set(tint);
-      for (let i = 0; i < n; i++) {
-        const q = (b + i) * 3;
-        v.fromBufferAttribute(a.position, i).applyMatrix4(m).toArray(P, q);
-        v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize().toArray(N, q);
-        v.fromBufferAttribute(a.oNormal, i).applyMatrix3(nm).normalize().toArray(O, q);
-        C[q] = c.r * 255; C[q + 1] = c.g * 255; C[q + 2] = c.b * 255;
-      }
-      U.set(a.uv.array, b * 2);
-      const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[j++] = ix[i] + b;
-      b += n;
+  // las piezas se juntan por zonas de "cell" metros: lo que queda fuera de la cámara (o de la sombra) no se dibuja
+  build({ outline = true, cast = true, receive = true, cell = 14 } = {}) {
+    const root = new THREE.Group(), zones = new Map();
+    for (const e of this.list) { const k = Math.floor(e.m.elements[12] / cell) + '_' + Math.floor(e.m.elements[14] / cell); if (!zones.has(k)) zones.set(k, []); zones.get(k).push(e); }
+    for (const list of zones.values()) {
+      const mesh = new THREE.Mesh(bake(list), kitMat(this.name, this.theme)); mesh.castShadow = cast; mesh.receiveShadow = receive;
+      if (outline && !lowDetail) smoothOutline(mesh);
+      root.add(mesh);
     }
-    const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('oNormal', new THREE.BufferAttribute(O, 3));
-    G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); G.setIndex(new THREE.BufferAttribute(I, 1));
-    const mesh = new THREE.Mesh(G, kitMat(this.name, this.theme)); mesh.castShadow = cast; mesh.receiveShadow = receive;
-    if (outline && !lowDetail) smoothOutline(mesh);
-    root.add(mesh); return root;
+    return root;
   }
 }
+function bake(list) {
+  let nv = 0, ni = 0; for (const e of list) { nv += e.g.attributes.position.count; ni += e.g.index.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), O = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = new Uint8Array(nv * 3), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  let b = 0, j = 0; const v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
+  for (const { g, m, tint } of list) {
+    const a = g.attributes, n = a.position.count; nm.getNormalMatrix(m); c.set(tint);
+    for (let i = 0; i < n; i++) {
+      const q = (b + i) * 3;
+      v.fromBufferAttribute(a.position, i).applyMatrix4(m).toArray(P, q);
+      v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize().toArray(N, q);
+      v.fromBufferAttribute(a.oNormal, i).applyMatrix3(nm).normalize().toArray(O, q);
+      C[q] = c.r * 255; C[q + 1] = c.g * 255; C[q + 2] = c.b * 255;
+    }
+    U.set(a.uv.array, b * 2);
+    const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[j++] = ix[i] + b;
+    b += n;
+  }
+  const G = new THREE.BufferGeometry();
+  G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('oNormal', new THREE.BufferAttribute(O, 3));
+  G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); G.setIndex(new THREE.BufferAttribute(I, 1));
+  return G;
+}
+// junta varias islas lisas (sin dibujo ni contorno) en pocas mallas, también por zonas
+export function mergeIslands(list, cell = 30) {
+  const zones = new Map(), root = new THREE.Group(), c = new THREE.Color();
+  for (const il of list) {
+    const k = Math.floor(il.position.x / cell) + '_' + Math.floor(il.position.z / cell); if (!zones.has(k)) zones.set(k, []);
+    il.updateMatrixWorld(true);
+    il.traverse(o => {
+      if (!o.isMesh) return;
+      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), n = g.attributes.position.count;
+      g.deleteAttribute('uv'); if (g.attributes.oNormal) g.deleteAttribute('oNormal');
+      if (!g.attributes.color) { c.copy(o.material.color); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+      zones.get(k).push(g);
+    });
+    disposeTree(il);
+  }
+  const m = toon(0xffffff, { vertexColors: true });
+  for (const gs of zones.values()) { root.add(new THREE.Mesh(mergeGeometries(gs), m)); gs.forEach(g => g.dispose()); }
+  return root;
+}
+// durante una batalla el tablero queda lejos y no se ve: no se dibuja. Devuelve la función que lo vuelve a mostrar
+export function hideBoard(world) {
+  const list = ['isla', 'tablero'].map(n => world.scene.getObjectByName(n)).filter(o => o && o.visible);
+  for (const o of list) o.visible = false;
+  return () => { for (const o of list) o.visible = true; };
+}
+// si el móvil va justo, el decorado pierde el contorno (los personajes lo conservan)
+export const decorOutlines = on => { outlineMat().visible = on; };
 const UP = new THREE.Vector3(0, 1, 0);
 
 // libera la memoria de un mapa al salir (las piezas compartidas se quedan)
@@ -231,16 +266,16 @@ export function island({ Rf, y0 = 0, sea = -3.2, map = null, grass = 0x58c84a, r
 }
 // islotes con montañas, pinos y casas alrededor de un punto (fondo del mapa, sin sombras). skip(a): deja libre ese ángulo
 export function farIslets(cx, cz, r0, r1, n, seed, skip) {
-  const g = new THREE.Group(), R = rng(seed), B = new Baker('isla');
+  const g = new THREE.Group(), R = rng(seed), B = new Baker('isla'), isls = [];
   for (let i = 0; i < n; i++) {
     const a = (i + R.r(-0.2, 0.2)) / n * Math.PI * 2; if (skip && skip(a)) continue;
     const r = R.r(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, s = R.r(6, 11), y = -2;
-    const il = island({ Rf: blob(s, s * R.r(0.7, 1), 0.08, seed + i), y0: y, beach: 2.2, seg: 28, seed: seed + i, grass: 0x6fce52, outline: false }); il.position.set(x, 0, z); g.add(il);
+    const il = island({ Rf: blob(s, s * R.r(0.7, 1), 0.08, seed + i), y0: y, beach: 2.2, seg: 28, seed: seed + i, grass: 0x6fce52, outline: false }); il.position.set(x, 0, z); isls.push(il);
     B.add(R.pick(['mountain_A_grass_trees', 'mountain_B_grass_trees', 'mountain_C_grass']), x - s * 0.15, y - 0.1, z - s * 0.1, R() * 6, s * R.r(0.62, 0.85));
     B.add(R.pick(['hills_A_trees', 'hills_B_trees']), x + s * 0.45, y - 0.1, z + s * 0.25, R() * 6, s * 0.36);
     if (i % 2 === 0) B.add(R.pick(['building_tower_A_red', 'building_tower_A_blue', 'building_home_B_yellow', 'building_castle_green']), x - s * 0.45, y, z + s * 0.42, R() * 6, s * 0.3);
     B.add(R.pick(['trees_A_medium', 'trees_B_medium']), x + s * 0.1, y, z + s * 0.55, R() * 6, s * 0.24);
   }
-  g.add(B.build({ outline: false, cast: false, receive: false }));
+  g.add(mergeIslands(isls), B.build({ outline: false, cast: false, receive: false, cell: 30 }));
   return g;
 }

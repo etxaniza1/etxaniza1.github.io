@@ -4,7 +4,7 @@ import { syncOutline } from './bstoon.js';
 import { FX } from './fx.js';
 import { toon, addOutline } from './toon.js';
 import { sfx } from './audio.js';
-import { Baker, setDecorLevel } from './decor.js';
+import { Baker, setDecorLevel, decorOutlines } from './decor.js';
 
 export const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 900);
 
@@ -79,7 +79,7 @@ export class World {
       vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform vec3 top; uniform vec3 hor; varying vec3 vp; void main(){ float h = clamp(vp.y, 0.0, 1.0); gl_FragColor = vec4(mix(hor, top, pow(h, 0.6)), 1.0); }',
     });
-    this.sky = new THREE.Mesh(geo, mat); this.scene.add(this.sky);
+    this.sky = new THREE.Mesh(geo, mat); this.sky.renderOrder = 2; this.scene.add(this.sky);
     // nubes, todas en una malla
     this.clouds = new THREE.Group(); this.scene.add(this.clouds);
     const B = new Baker('isla');
@@ -87,8 +87,8 @@ export class World {
       const a = (i / 20) * Math.PI * 2 + Math.random() * 0.25, r = 150 + Math.random() * 50, s = 7 + Math.random() * 6;
       B.add(i % 3 ? 'cloud_big' : 'cloud_small', Math.cos(a) * r + 70, 22 + Math.random() * 34, Math.sin(a) * r, Math.random() * 6, [s, s * 0.8, s]);
     }
-    this.clouds.add(B.build({ outline: false, cast: false, receive: false }));
-    this.clouds.traverse(o => { if (o.isMesh) { o.material = toon(0xffffff, { emissive: 0xa8c8ff, emissiveIntensity: 0.35, fog: false }); o.frustumCulled = false; } });
+    this.clouds.add(B.build({ outline: false, cast: false, receive: false, cell: 110 }));
+    this.clouds.traverse(o => { if (o.isMesh) { o.material = toon(0xffffff, { emissive: 0xa8c8ff, emissiveIntensity: 0.35, fog: false }); } });
   }
   buildSea() {
     const mat = new THREE.ShaderMaterial({
@@ -100,7 +100,7 @@ export class World {
       fragmentShader: [
         'uniform float t; uniform vec3 deep; uniform vec3 shal; uniform vec4 isl[2]; varying vec2 wp;',
         // distancia (en metros) a la orilla de una isla ovalada
-        'float shore(vec4 i){ if (i.z <= 0.0) return 99.0; vec2 p = wp - i.xy; float a = atan(p.y, p.x); float k = length(p / i.zw); return (k - 1.0) * min(i.z, i.w) + sin(a*5.0 + t*0.3)*0.35 + sin(a*13.0 - t*0.5)*0.18; }', '#include <common>', '#include <fog_pars_fragment>',
+        'float shore(vec4 i){ if (i.z <= 0.0) return 99.0; vec2 p = wp - i.xy; float k = length(p / i.zw); return (k - 1.0) * min(i.z, i.w) + sin((p.x - p.y)*0.42 + t*0.3)*0.35 + sin((p.x + p.y)*0.9 - t*0.5)*0.18; }', '#include <common>', '#include <fog_pars_fragment>',
         'void main(){',
         '  float w = sin(wp.x*0.35 + t*1.2)*sin(wp.y*0.3 - t*0.9) + sin((wp.x+wp.y)*0.6 + t*1.7)*0.5;',
         '  vec3 c = mix(deep, shal, 0.45 + 0.25*w);',
@@ -116,7 +116,7 @@ export class World {
     });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), mat);
     sea.rotation.x = -Math.PI / 2; sea.position.set(70, -3.2, 0);
-    this.scene.add(sea); this.sea = sea;
+    sea.renderOrder = 1; this.scene.add(sea); this.sea = sea;   // el mar y el cielo, al final: así no se pintan donde los tapa el mapa
   }
 
   // orilla del escenario de batalla: radios de la isla (0 = sin isla)
@@ -140,7 +140,8 @@ export class World {
     const fps = p.n / p.acc; p.acc = 0; p.n = 0;
     if (fps < 48) {
       p.good = 0;
-      if (this.dpr > 0.7) { this.dpr = Math.max(0.7, +(this.dpr - (fps < 30 ? 0.3 : 0.15)).toFixed(2)); this.resize(); }
+      if (this.dpr <= 1 && !this.plain) { this.plain = true; decorOutlines(false); }   // primero se quita el contorno del decorado
+      else if (this.dpr > 0.7) { this.dpr = Math.max(0.7, +(this.dpr - (fps < 30 ? 0.3 : 0.15)).toFixed(2)); this.resize(); }
       else if (this.renderer.shadowMap.enabled) { this.renderer.shadowMap.enabled = false; this.sun.castShadow = false; this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
     } else if (fps > 58) {
       if (++p.good >= 3 && this.dpr < this.maxDpr) { p.good = 0; this.dpr = Math.min(this.maxDpr, +(this.dpr + 0.1).toFixed(2)); this.resize(); }

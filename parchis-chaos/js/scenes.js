@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { toon, addOutline } from './toon.js';
 import { loadIconImage } from './icons.js';
-import { Baker, island, blob, canvasTex, paintGround, paintBricks, softShadow, rng, farIslets, disposeTree } from './decor.js';
+import { Baker, island, blob, canvasTex, paintGround, paintBricks, softShadow, rng, farIslets, disposeTree, hideBoard } from './decor.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const TAU = Math.PI * 2;
@@ -66,9 +66,9 @@ export function surround(world, center, R, theme) {
   });
   for (const a of [0.5, 2.6, 3.9, 5.5]) B.isla.add('rock_single_C', Math.cos(a) * (R + 2.6), -3.2, Math.sin(a) * (R + 2.6), a, 5);
   g.add(B.isla.build({ cast: false }), B.ciudad.build({ cast: false })); g.position.copy(center);
-  const far = farIslets(center.x, center.z, 44, 66, 8, 71, a => Math.sin(a) > 0.4);
+  const showBoard = hideBoard(world), far = farIslets(center.x, center.z, 44, 66, 8, 71, a => Math.sin(a) > 0.4);
   world.scene.add(g, far); world.shore(R * 0.93);
-  return { group: g, dispose() { world.shore(0); disposeTree(g); disposeTree(far); } };
+  return { group: g, dispose() { showBoard(); world.shore(0); disposeTree(g); disposeTree(far); } };
 }
 
 // seta que rebota

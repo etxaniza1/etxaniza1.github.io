@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { toon } from './toon.js';
-import { Baker, island, blob, canvasTex, paintGround, paintBricks, softShadow, rng, farIslets, flames, disposeTree } from './decor.js';
+import { Baker, island, blob, canvasTex, paintGround, paintBricks, softShadow, rng, farIslets, flames, disposeTree, hideBoard } from './decor.js';
 
 export const MAP_H = 20;   // medio lado del mapa grande (40 x 40); el de las peleas se encoge con k
 
@@ -101,7 +101,7 @@ export function buildMap(world, center, k = 1, id = new URLSearchParams(location
   }
   // solo lo de dentro lleva contorno y da sombra (lo de fuera casi no se ve de cerca)
   g.add(C.build(), I.build()); for (const b of [O, E, X]) g.add(b.build({ outline: false, cast: false }));
-  const far = farIslets(center.x, center.z, RI + 26, RI + 46, 8, 40 + M.id.length); world.scene.add(far);
+  const showBoard = hideBoard(world), far = farIslets(center.x, center.z, RI + 26, RI + 46, 8, 40 + M.id.length); world.scene.add(far);
 
   const sk = ([x, z]) => [x * k, z * k];
   const spawns = {
@@ -109,7 +109,7 @@ export function buildMap(world, center, k = 1, id = new URLSearchParams(location
     ffa: [[-17, -17], [17, 17], [17, -17], [-17, 17]].map(sk),
     practice: [[0, -12.2], [-6, -7.8], [0, -7.6], [6, -7.8]],
   };
-  return { group: g, boxes, pillars: [], H, spawns, name: M.name, dispose: () => { world.updaters.delete(burn); world.shore(0); disposeTree(g); disposeTree(far); } };
+  return { group: g, boxes, pillars: [], H, spawns, name: M.name, dispose: () => { showBoard(); world.updaters.delete(burn); world.shore(0); disposeTree(g); disposeTree(far); } };
 }
 
 // altura del suelo en (x, z) para alguien a altura y (se sube a lo que tenga debajo si va por encima)

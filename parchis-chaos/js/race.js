@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS } from './data.js';
 import { toon, addOutline } from './toon.js';
-import { Baker, island, blob, canvasTex, paintBricks, rng, farIslets, disposeTree } from './decor.js';
+import { Baker, island, blob, canvasTex, paintBricks, rng, farIslets, disposeTree, mergeIslands, hideBoard } from './decor.js';
 import { Character } from './chars.js';
 import { STAGE, Input, BattleHud, kitOf } from './stage.js';
 
@@ -26,8 +26,9 @@ function buildTrack(world) {
   segs.push([x0, LEN + 6]);
   const tints = [['#ffdf9e', '#ffd488', '#ffe8b8'], ['#ffc9b0', '#ffb99b', '#ffd8c4'], ['#c8efb0', '#b4e59a', '#d9f6c6'], ['#bfe3ff', '#a6d6fb', '#d4eeff']];
   const wallT = canvasTex(256, 128, (x, w, h) => paintBricks(x, w, h, ['#e9a97e', '#de986c', '#f2ba90'], 6, 4, 4, '#8a5a5e'));
-  const curbs = [], curbsR = [], piers = [];
+  const pierM = toon(0xe8d3e0, { map: wallT }), curbM = [toon(0xff4d6d), toon(0xffffff)];
   segs.forEach(([a, b], k) => {
+    const curbs = [], curbsR = [], piers = [];   // cada tramo es una malla: los que no se ven no se dibujan
     const L = b - a, cx = O.x + (a + b) / 2;
     const top = canvasTex(1024, 256, (x, w, h) => {
       paintBricks(x, w, h, tints[k % tints.length], Math.round(L / 1.3), 6, 7 + k, 'rgba(120,80,90,.55)');
@@ -40,9 +41,9 @@ function buildTrack(world) {
     m.position.set(cx, -0.55, 0); m.receiveShadow = true; m.castShadow = true; g.add(m); addOutline(m, 0.04);
     for (const s of [-1, 1]) for (let q = 0; q < Math.floor(L / 1.2); q++) (q % 2 ? curbs : curbsR).push(new RoundedBoxGeometry(1.14, 0.3, 0.32, 1, 0.06).translate(O.x + a + 0.6 + q * 1.2 + (L % 1.2) / 2, 0.06, s * (W / 2 - 0.06)));
     for (let q = a + 1.6; q < b; q += Math.max(6, (L - 3.2) / Math.max(1, Math.round((L - 3.2) / 7)))) piers.push(new THREE.BoxGeometry(2, 3.4, W * 0.8).translate(O.x + q, -2.6, 0), new THREE.BoxGeometry(2.6, 0.4, W * 0.9).translate(O.x + q, -1.2, 0));
+    [curbsR, curbs].forEach((l, i) => { const m = new THREE.Mesh(mergeGeometries(l.map(q => q.index ? q.toNonIndexed() : q)), curbM[i]); m.receiveShadow = true; g.add(m); addOutline(m, 0.025); });
+    const pm = new THREE.Mesh(mergeGeometries(piers), pierM); g.add(pm); addOutline(pm, 0.04);
   });
-  for (const [l, c] of [[curbs, 0xffffff], [curbsR, 0xff4d6d]]) { const m = new THREE.Mesh(mergeGeometries(l.map(q => q.index ? q.toNonIndexed() : q)), toon(c)); m.receiveShadow = true; g.add(m); addOutline(m, 0.025); }
-  const pm = new THREE.Mesh(mergeGeometries(piers), toon(0xe8d3e0, { map: wallT })); g.add(pm); addOutline(pm, 0.04);
   // turbos: flechas que corren hacia delante
   const chev = canvasTex(128, 128, x => { x.fillStyle = '#19b8e6'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#d8fbff'; for (const o of [0, 64]) { x.beginPath(); x.moveTo(o + 6, 10); x.lineTo(o + 30, 10); x.lineTo(o + 58, 64); x.lineTo(o + 30, 118); x.lineTo(o + 6, 118); x.lineTo(o + 34, 64); x.fill(); } }, [1, 1]);
   const bm = new THREE.MeshBasicMaterial({ map: chev }), rim = toon(0xffd23f);
@@ -78,7 +79,7 @@ function buildTrack(world) {
     for (const s of [-1, 1]) T.add('pillar_decorated', O.x + x, -0.5, s * (W / 2 + 0.75), -Math.PI / 2, [0.95, 1.5, 0.95]);
   }
   // islas de salida y de llegada, con castillo al fondo
-  const isl = (x, z, rx, rz, seed, beach = 3) => { const m = island({ Rf: blob(rx, rz, 0.05, seed), y0: -0.75, grass: 0x63cf4b, seg: rx > 6 ? 48 : 26, seed, beach, outline: false }); m.position.set(x, 0, z); g.add(m); };
+  const isls = [], isl = (x, z, rx, rz, seed, beach = 3) => { const m = island({ Rf: blob(rx, rz, 0.05, seed), y0: -0.75, grass: 0x63cf4b, seg: rx > 6 ? 48 : 26, seed, beach, outline: false }); m.position.set(x, 0, z); isls.push(m); };
   isl(O.x - 13, 0, 11, 13, 3); isl(O.x + LEN + 18, 0, 15, 19, 4);
   B.add('building_castle_red', O.x + LEN + 21, -0.8, 0, -Math.PI / 2, 4.2);
   for (const s of [-1, 1]) { B.add('building_home_B_yellow', O.x + LEN + 10, -0.8, s * 9, -Math.PI / 2, 2.6); B.add('building_tower_A_blue', O.x + LEN + 17, -0.8, s * 12, -Math.PI / 2, 2.8); B.add('building_home_A_red', O.x - 12, -0.8, s * 7, Math.PI / 2, 2.6); }
@@ -92,11 +93,11 @@ function buildTrack(world) {
     for (let k = 0; k < 3; k++) { const a = R() * 6.28; B.add(k % 2 ? 'tree_single_A' : 'tree_single_B', px + Math.cos(a) * r * 0.75, -0.8, z + Math.sin(a) * r * 0.62, a, R.r(1.8, 2.8)); }
     B.add('rock_single_E', px + r * 0.9, -3.1, z - s * r, R() * 6, R.r(5, 8));
   }
-  g.add(B.build({ outline: false, cast: false }), T.build());
+  g.add(mergeIslands(isls), B.build({ outline: false, cast: false, cell: 24 }), T.build());
   const far = farIslets(STAGE.x, STAGE.z, 100, 135, 13, 61, a => Math.abs(Math.sin(a)) < 0.3); world.scene.add(far);
-  const board = world.scene.getObjectByName('isla'); if (board) board.visible = false;   // la isla del tablero queda detrás de la salida
+  const showBoard = hideBoard(world);   // la isla del tablero queda detrás de la salida
   const spin = dt => { chev.offset.x -= dt * 1.6; }; world.updaters.add(spin);
-  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => { if (board) board.visible = true; world.updaters.delete(spin); disposeTree(g); disposeTree(far); } };
+  return { g, gaps: gaps.map(([a, b]) => [STAGE.x + O.x + a, STAGE.x + O.x + b]), boosts, sweepers, walls, startX: STAGE.x + O.x, finishX: STAGE.x + O.x + LEN, dispose: () => { showBoard(); world.updaters.delete(spin); disposeTree(g); disposeTree(far); } };
 }
 
 // seats: [{arm, ci, bot, name}] -> orden de llegada (índices)

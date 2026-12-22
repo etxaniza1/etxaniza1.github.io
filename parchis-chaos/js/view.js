@@ -41,7 +41,7 @@ export class View {
   constructor(world) {
     this.world = world;
     this.scene = world.scene;
-    this.boardRoot = new THREE.Group();
+    this.boardRoot = new THREE.Group(); this.boardRoot.name = 'tablero';
     this.scene.add(this.boardRoot);
     this.labels = document.getElementById('labels');
     this.floaters = [];

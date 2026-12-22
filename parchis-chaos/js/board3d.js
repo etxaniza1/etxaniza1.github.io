@@ -51,7 +51,8 @@ function boardGround(cells) {
 export function buildIsland(scene, cells) {
   const g = new THREE.Group(); g.name = 'isla'; scene.add(g);
   const Rf = blob(RX, RZ, 0.03, 21);
-  g.add(island({ Rf, y0: GROUND, map: boardGround(cells), grass: 0x4fbb42, uvR: UV, seg: 84, beach: 4, taper: 0.9 }));
+  const ground = boardGround(cells); ground.anisotropy = 2;
+  g.add(island({ Rf, y0: GROUND, map: ground, grass: 0x4fbb42, uvR: UV, seg: 84, beach: 4, taper: 0.9 }));
   const B = new Baker('isla'), D = new Baker('isla'), R = rng(77);
   for (const [n, x, z, r, s] of VILLAGE) B.add(n, x, GROUND, z, r, s);
   for (const [n, x, z, r, s] of PROPS) B.add(n, x, GROUND, z, r, s);
@@ -72,7 +73,7 @@ export function buildIsland(scene, cells) {
   }
   // rocas y plantas en la orilla
   for (let i = 0; i < 34; i++) { const a = R() * TAU, r = Rf(a) * 0.9 + R.r(1.6, 4.4), x = Math.cos(a) * r, z = Math.sin(a) * r; if (R() < 0.6) D.add(R.pick(['rock_single_E', 'rock_single_C']), x, -3.15, z, R() * 6, R.r(3, 7)); else D.add('waterplant_C', x, -3.1, z, R() * 6, R.r(5, 8)); }
-  g.add(B.build(), D.build({ outline: true }));
+  g.add(B.build(), D.build({ outline: false }));
   // banderas de equipo en las 4 entradas de la plaza y barcas en el agua
   g.add(farIslets(0, 0, 46, 74, 9, 5, a => Math.sin(a) > 0.55));
   const boats = [[-27, 7, 0.5, 0xff5d5d], [28, -4, -0.8, 0x4d9bff], [13, -27, 1.9, 0xffd23f]].map(([x, z, r, c], i) => { const b = boat(c); b.position.set(x, -3.1, z); b.rotation.y = r; g.add(b); return { b, i }; });

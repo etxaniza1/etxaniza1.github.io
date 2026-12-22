@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TEAMS, CARS } from './data.js';
 import { Character } from './chars.js';
 import { toon, addOutline } from './toon.js';
-import { Baker, canvasTex, paintBricks, paintGround, rng, disposeTree } from './decor.js';
+import { Baker, canvasTex, paintBricks, paintGround, rng, disposeTree, hideBoard } from './decor.js';
 import { sfx } from './audio.js';
 import { carMesh, spinCar, CAR_SCALE } from './cars.js';
 import { isMobile } from './world.js';
@@ -155,8 +155,8 @@ const bt = canvasTex(1024, 128, (q, w, h) => { q.fillStyle = '#ff3d7f'; q.fillRe
     b.position.set(bx, 1.4, bz); b.rotation.y = Math.atan2(-s.d.x, -s.d.y); if (!turnR) b.scale.x = -1; g.add(b); addOutline(b, 0.04);
   }
   // los edificios del fondo tapan el mar; las montañas del tablero no deben asomar entre ellos
-  const board = world.scene.getObjectByName('isla'); if (board) board.visible = false;
-  return { g, dispose: () => { if (board) board.visible = true; disposeTree(g); } };
+  const showBoard = hideBoard(world);
+  return { g, dispose: () => { showBoard(); disposeTree(g); } };
 }
 
 // seats: [{arm, key, bot, name, car}] -> orden de llegada (índices)
