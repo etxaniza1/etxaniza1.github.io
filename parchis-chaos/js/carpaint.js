@@ -49,7 +49,7 @@ export function carPaint(src) {
   }
   return paints.get(k);
 }
-export const PART_MAT = patch(new THREE.MeshBasicMaterial({ vertexColors: true }));
+const PART_MAT = patch(new THREE.MeshBasicMaterial({ vertexColors: true }));
 
 // pinta una geometría de un color y la deja lista para unir
 const _c = new THREE.Color();
@@ -59,10 +59,6 @@ function tint(g, color) {
   const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(color);
   for (let i = 0; i < n; i++) a.set([_c.r, _c.g, _c.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
-}
-export function partMesh(list, outline = true) {   // [[geometría, color]…] → una malla
-  const g = mergeGeometries(list.map(([x, c]) => tint(x, c)), false);
-  return meshOf(g, outline);
 }
 function meshOf(g, outline) {
   ensureSmoothN(g); g.computeBoundingSphere();

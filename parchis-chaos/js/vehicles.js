@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonPatch, ensureSmoothN, OUTLINE_MAT } from './bstoon.js';
 import { itemModel } from './items.js';
-import { carPaint, partMesh, wheelMesh } from './carpaint.js';
+import { carPaint, wheelMesh } from './carpaint.js';
 
 // ---- materiales: sombreado de 2 tonos como los personajes + brillo, reflejos y borde de luz según el tipo ----
 // tipos: paint (pintura brillante), metal (cromado con horizonte), plastic, rubber, glass (cristal), glow (luces)
@@ -743,35 +743,10 @@ const EXTRA = {
 const GLB = {
   petardogt: { kind: 'car', wheels: [{ x: 0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: -0.39, y: 0.18, z: 0.4, r: 0.18, w: 0.26, tol: 1.06, front: true }, { x: 0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }, { x: -0.38, y: 0.25, z: -0.43, r: 0.25, w: 0.5, tol: 1.06 }],
     seat: [0, 0.5, -0.18], wheel: [0, 0.68, 0.18, 0.1], pedals: [0.36, 0.5], pose: { lean: 0.05 } },
-  monster: { kind: 'car', wheels: [{ x: 0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: -0.52, y: 0.32, z: 0.54, r: 0.32, w: 0.4, front: true }, { x: 0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }, { x: -0.52, y: 0.32, z: -0.63, r: 0.32, w: 0.4 }],
-    newWheels: { tire: 0x2b2e4a, rim: 0x9b3df0, lip: 0xff3d7f, hub: 0xffd23f, spokes: 6, lugs: 11, rr: 0.56 }, eyes: true,
-    seat: [0, 0.86, -0.14], wheel: [0, 1.12, 0.2, 0.12], pedals: [0.86, 0.35], pose: {} },
   neon: { kind: 'car', wheels: [{ x: 0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: -0.435, y: 0.16, z: 0.47, r: 0.16, w: 0.3, tol: 1.0, front: true }, { x: 0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }, { x: -0.44, y: 0.17, z: -0.56, r: 0.17, w: 0.32, tol: 1.0 }],
     newWheels: { tire: 0x25283f, rim: 0x7c3aed, lip: 0x5b21b6, hub: 0xffb81c, spokes: 5, glow: 0x2ee6ff, rr: 0.66 }, flames: [[0.13, 0.3, -0.84, 0.075, 0.5], [-0.13, 0.3, -0.84, 0.075, 0.5]],
     seat: [0, 0.39, -0.09], wheel: [0, 0.56, 0.24, 0.09], pedals: [0.28, 0.55], pose: { lean: 0 } },
 };
-// ojos con volumen del Monster Truck: miran hacia donde gira, parpadean y se abren con el turbo
-function eyes(u, B) {
-  const list = [];
-  B.add(partMesh([-1, 1].map(s => [new THREE.SphereGeometry(0.15, 18, 12).translate(s * 0.385, 0.985, 0.77), 0xffffff])));
-  for (const s of [-1, 1]) {
-    const e = grp(B, s * 0.385, 0.985, 0.77);
-    const look = grp(e); look.add(partMesh([[new THREE.SphereGeometry(0.078, 14, 8).scale(1, 1, 0.4).translate(0, 0, 0.135), 0x14131f], [new THREE.SphereGeometry(0.023, 6, 5).translate(0.028, 0.032, 0.164), 0xffffff]], false));
-    const lid = grp(e); lid.add(partMesh([[new THREE.SphereGeometry(0.163, 18, 6, 0, PI * 2, 0, PI / 2), 0xff1f66]]));
-    list.push({ look, lid, s });
-  }
-  let next = 2, blink = 0;
-  u.fx.push((u, sp, dt, t, c) => {
-    next -= dt; if (next <= 0) { blink = 1; next = 1.8 + Math.random() * 3; }
-    blink = Math.max(0, blink - dt * 7);
-    const open = c && c.boost ? -1.15 : -0.62, shut = Math.sin(blink * PI);
-    for (const e of list) {
-      e.look.rotation.y += (-(u.st || 0) * 0.55 - e.look.rotation.y) * Math.min(1, dt * 9);
-      e.look.rotation.x = Math.max(-0.25, Math.min(0.3, (u.sy || 0) * 3));
-      e.lid.rotation.x += (open + shut * 1.7 - e.lid.rotation.x) * Math.min(1, dt * 30); e.lid.rotation.z = -e.s * 0.28 * (1 - shut);   // ceño de malote
-    }
-  });
-}
 const _v3 = new THREE.Vector3(), _n3 = new THREE.Vector3(), _m3 = new THREE.Matrix3();
 function glbVehicle(id) {
   const cfg = GLB[id], src = cfg && itemModel('car_' + id);
@@ -841,7 +816,6 @@ function glbVehicle(id) {
     const ol = new THREE.Mesh(g, OUTLINE_MAT); ol.raycast = () => {}; ol.userData.outline = true; mesh.add(ol);
     parts[pi].node.add(mesh);
   }));
-  if (cfg.eyes) eyes(u, B);
   for (const f of cfg.flames || []) flame(u, B, ...f).userData.boostOnly = true;
   finalize(v);
   // piloto: asiento, manos (manillar o volante que gira) y pies
@@ -902,6 +876,8 @@ function skinMat(map, sp) {
 // Cada nodo se llama <rol>_<n>: w0, w1… = rueda (gira; delante si z > 0), h = manillar, s = horquilla/guardabarros
 // (giran con la dirección), b = carrocería. Lo prepara el script de separación: frente +Z, largo 1,9, suelo y=0.
 const PARTS = {
+  monster: { kind: 'car', seat: [0, 0.78, -0.12], wheel: [0, 0.98, 0.22, 0.13], pedals: [0.74, 0.42], pose: { lean: 0 },
+    boostFlames: true, flames: [[0.22, 0.55, -0.79, 0.08, 0.55], [-0.22, 0.55, -0.79, 0.08, 0.55]] },
   motofutura: { kind: 'bike', boostFlames: true, flames: [[-0.24, 0.5, -0.44, 0.06, 0.45], [0.24, 0.5, -0.44, 0.06, 0.45]], seat: [0, 0.8, -0.32], pegs: [[0.22, 0.46, -0.36], [-0.22, 0.46, -0.36]],
     pose: { lean: 0.85, knee: [0.6, 0.2, 1], elbow: [1, -0.4, -0.3], lookUp: 0.15 } },
   vespa: { kind: 'bike', skin: 'vespa', seat: [0, 0.92, -0.36], pegs: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]],
