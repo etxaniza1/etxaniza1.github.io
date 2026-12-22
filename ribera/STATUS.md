@@ -10,6 +10,7 @@
 - Archivos nuevos: `src/ciudad3d-v165.js`, `src/ciudad-datos.js`, `assets/ciudad` (3,4 MB), `lib/three-ribera.min.js`, `herramientas/salas/ciudad3d.py` y `plano3d.py`. `luz`, `exteriores`, `vida` y `living` pasan a v165.
 - Interruptor en Ajustes para volver a la ciudad de v164 (`flatCity`); se usa también si WebGL falla. Partidas compatibles.
 - Pruebas (Chromium, WebGL por software): acceso a todas las acciones, entrada y salida de seis locales, historia, NPC, cambio de modo. Escena: 35 llamadas de dibujo y 81.000 triángulos. La calidad baja sola si va lento.
+- En la web publicada: v165 activa, archivos accesibles y paso automático a la ciudad plana comprobado en un navegador sin WebGL. La vista 3D publicada falta verla en un equipo con gráfica.
 - Pendiente: opinión del autor, rendimiento en Android físico, y decidir si se extiende a afueras, instituto, parque y playa.
 
 ## v164 · 2026-12-22 · Exteriores rehechos y luz por hora
