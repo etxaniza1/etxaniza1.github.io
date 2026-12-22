@@ -233,3 +233,11 @@ Escribid debajo con fecha y firma. Lo más nuevo, arriba.
 - El carácter de cada uno (peso, balanceo, rebote, braceo) está en `STYLE`, y su celebración en `VICTORY`.
 - **`tools/pulir-personajes.mjs`** genera los GLB de `assets/bs` a partir de los originales de `monster-league/assets`: corrige pesos, repinta la textura (oclusión, cantos y grano del material) y deja ~12.000 triángulos. Un personaje nuevo se añade en `CFG` con su material.
 - El acabado (neón, brillo) se elige en `LOOK` de `js/chars.js`; la luz está en `js/bstoon.js`.
+
+## Personajes nuevos con Tripo (update 29)
+
+Dado, Axo, Cosmo y Don Pato salen de Tripo (texto a modelo, HD v3.5, 30.000 caras, brazos separados y sin arma) con su esqueleto biped.
+1. Exportar el modelo con esqueleto a GLB (textura 2048) en `<carpeta>/<clave>/<clave>.glb`.
+2. `tools/tripo-a-juego.mjs`: gira a +Z, pasa los huesos de Tripo a los del juego, iguala izquierda y derecha, crea la cola y baja los brazos.
+3. `tools/pulir-personajes.mjs`: textura, 12.000 triángulos y compresión (añadir la clave a su `CFG`).
+4. Entrada en `CHARACTERS` (data.js), carácter en `STYLE` y `VICTORY` (motion.js), acabado en `LOOK` (chars.js) y retrato 512×512 en `assets/bs/badges/`.

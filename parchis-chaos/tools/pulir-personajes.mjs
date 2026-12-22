@@ -22,6 +22,8 @@ const CFG = {
   calcetrol: { mat: 'punto', pierna: 0.10 }, gecko: { mat: 'escama', hd: 'gecko_base' }, conejo: { mat: 'pelo' }, carnero: { mat: 'lana' }, pepi: { mat: 'planta', pierna: 0.07 },
   pantera: { mat: 'pelo', hd: 'pantera_base' }, murcielago: { mat: 'pelo' }, ladri: { mat: 'ladrillo' }, tubi: { mat: 'goma' }, frogetto: { mat: 'escama' },
   zora: { mat: 'pelo', hd: 'zora_base' }, tiburon: { mat: 'piel', pierna: 0.095 }, mushom: { mat: 'tela' }, cacutu: { mat: 'planta', pierna: 0.10 },
+  // de Tripo: antes pasan por tripo-a-juego.mjs
+  dado: { mat: 'goma' }, axo: { mat: 'piel' }, cosmo: { mat: 'goma' }, pato: { mat: 'goma' },
 };
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
