@@ -11,32 +11,38 @@ import { SEAT_Y } from './cars.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { applyToon, ensureSmoothN } from './bstoon.js';
 import { buildMago } from './mago.js';
+import { Motion, makeRef } from './motion.js';
 // personajes sin esqueleto a los que se lo ponemos en código (assets/bs/<clave>.glb)
+// acabado: neon = los colores fríos y vivos brillan solos (rayos, ojos) · gloss = brillo de la superficie
+const LOOK = { pantera: { neon: 1, gloss: 0.03 }, zora: { neon: 1, gloss: 0.03 }, tubi: { gloss: 0.22 }, tiburon: { gloss: 0.12 }, gecko: { gloss: 0.1 }, pepi: { gloss: 0.1 }, frogetto: { gloss: 0.06 }, conejo: { gloss: 0.03 }, carnero: { gloss: 0 }, calcetrol: { gloss: 0 }, ladri: { gloss: 0.02 } };
 const RIGGED = { mago: buildMago };
 
 const rigs = {};
 // personajes de Beast Strikers: GLB con esqueleto y animaciones reales (assets/bs/<clave>_anim.glb)
 const BS = {};
 export const hasBS = key => !!BS[key];
-const LOOPS = /^(Idle|Walk|Run|Dribble|GK_Idle|Celebrate)$/;
-// estado del juego -> animación del GLB (null = se queda la que hay y se mueve el brazo por código)
-const CLIP = { idle: 'Idle', run: 'Run', jump: null, dash: null, cast: 'Header', victory: 'Celebrate', tumble: 'GK_Dive_L', sad: 'Idle', shoot: null, punch: null, hit: null };
 async function loadBS(loader, keys, onProgress) {
   let done = 0;
   await Promise.all(keys.map(k => new Promise(res => {
-    loader.load('assets/bs/' + k + (RIGGED[k] ? '.glb' : '_anim.glb') + '?v=' + (window.__APP_V || 1), g0 => {
+    loader.load('assets/bs/' + k + (RIGGED[k] ? '.glb' : '_anim.glb') + '?v=' + (window.__APP_V || 1) + 'm', g0 => {
       const g = RIGGED[k] ? RIGGED[k](g0) : g0;
       const sc = g.scene; sc.updateWorldMatrix(true, true);
       const box = new THREE.Box3();
       sc.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); const bb = o.boundingBox.clone(); bb.applyMatrix4(o.matrixWorld); box.union(bb); ensureSmoothN(o.geometry); } });   // caja con el esqueleto aplicado
-      let hipsY = (box.max.y - box.min.y) * 0.45;
-      sc.traverse(o => { if (o.isBone && o.name === 'hips') hipsY = o.getWorldPosition(new THREE.Vector3()).y - box.min.y; });
-      BS[k] = { gltf: g, height: box.max.y - box.min.y, minY: box.min.y, hipsY };
+      const height = box.max.y - box.min.y, ref = makeRef(sc, g.animations.find(a => a.name === 'Idle'), height, box.min.y);
+      BS[k] = { gltf: g, height, minY: box.min.y, hipsY: ref.hipH * height, ref, back: backOf(sc, ref, height, box.min.y) };
       done++; onProgress && onProgress(done / keys.length); res();
     }, undefined, err => { console.warn('GLB no cargado', k, err); done++; res(); });
   })));
 }
+// grosor de la espalda (en alturas del personaje), para que al tumbarse no se hunda en el suelo
+function backOf(sc, ref, height, minY) {
+  const zs = [], v = new THREE.Vector3(), h0 = ref.b.hips.P, y0 = ref.b.spine.P.y, y1 = ref.b.head.P.y;
+  sc.traverse(o => { if (o.isSkinnedMesh) for (let i = 0; i < o.geometry.attributes.position.count; i += 7) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); const y = (v.y - minY) / height; if (y > y0 && y < y1 && Math.abs(v.x / height - h0.x) < 0.12) zs.push(h0.z - v.z / height); } });
+  zs.sort((a, b) => a - b); return Math.min(0.24, Math.max(0.12, zs[Math.floor(zs.length * 0.9)] || 0.12));
+}
 // --- ayudas de huesos (de Beast Riders): girar un hueso para que su hijo apunte a un sitio, e IK de 2 huesos
+const UP = new THREE.Vector3(0, 1, 0);
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const wpos = (o, out) => o.getWorldPosition(out);
 function aim(bone, child, target) {
@@ -138,102 +144,27 @@ export class Character {
     const base = BS[key];
     const model = SkeletonUtils.clone(base.gltf.scene);
     const s = height / base.height; model.scale.setScalar(s); model.position.y = -base.minY * s;
-    this.meshes = applyToon(model);
+    this.meshes = applyToon(model, LOOK[key]);
     this.body.add(model);
     const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; });
     this.bones = bones; this.model = model; this.hipsH = base.hipsY * s;
-    this.mixer = new THREE.AnimationMixer(model); this.actions = {};
-    for (const clip of base.gltf.animations) {
-      const a = this.mixer.clipAction(clip);
-      if (!LOOPS.test(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
-      this.actions[clip.name] = a;
-    }
     this.anim = { sitting: false, aim: false, steer: 0 };   // banderas que usan coches y armas
-    this.cur = null; this.play('Idle', 0);
-    this.mixer.update(Math.random() * 2);
-    this.swingT = 0; this.hitT = 0;
-  }
-  play(name, fade = 0.15, restart = false, ts = 1) {
-    const next = this.actions && this.actions[name]; if (!next) return;
-    next.setEffectiveTimeScale(ts);
-    if (this.cur === name && !restart) return;
-    const prev = this.cur ? this.actions[this.cur] : null;
-    next.reset(); next.setEffectiveTimeScale(ts); next.setEffectiveWeight(1);
-    if (prev && prev !== next && fade > 0) { next.fadeIn(fade); prev.fadeOut(fade); } else if (prev && prev !== next) prev.stop();
-    next.play(); this.cur = name;
+    this.mixer = this.motion = new Motion(key, base.ref, bones, height, base.back);   // `mixer` = tiene esqueleto de verdad (lo miran coches y armas)
   }
   set(state, speed = 1) {
     const changed = state !== this.state; this.state = state;
-    if (this.mixer) {
-      if (state === 'punch' && changed) this.swingT = 0.32;
-      if (state === 'hit' && changed) this.hitT = 0.3;
-      if (state === 'dash' && changed && !this.anim.sitting) { this.rollT = 0.34; this.rollA = this.rollDir || 0; }
-      if ((state === 'dash' || state === 'jump') && this.cur !== 'Run' && this.cur !== 'Idle') this.play('Idle', 0.1);
-      if (this.anim.sitting) { this.play('Idle', 0.2); return; }
-      const c = CLIP[state];
-      if (c === null) { if (this.cur !== 'Run' && this.cur !== 'Idle') this.play('Idle', 0.12); return; }
-
-      this.play(c, state === 'run' ? 0.18 : 0.12, changed && !LOOPS.test(c), state === 'sad' ? 0.45 : state === 'run' ? (speed < 0 ? Math.min(-0.7, speed) : Math.max(0.7, speed)) : 1);
-      return;
-    }
+    if (this.motion) { this.runBack = speed < 0; if (changed) this.motion.set(state, this); return; }
     if (this.anim) this.anim.set(state, speed);
   }
-  // por encima de la animación: brazo con el arma, golpe, sentado al volante
-  poseBS(dt) {
-    const b = this.bones; if (!b.hips) return;
-    this.root.updateMatrixWorld(true);
-    const q = this.root.getWorldQuaternion(new THREE.Quaternion());
-    const W = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q);
-    const st = this.state, busy = st === 'victory' || st === 'tumble';
-    const h = this.height;
-    if (this.hitT > 0 && b.spine) { this.hitT -= dt; const k = Math.max(0, this.hitT / 0.3); b.spine.rotateX(-0.5 * k); }
-    if (this.anim.sitting) { this.poseRide(h, busy); return; }
-    // voltereta al esquivar: el cuerpo gira entero hacia donde esquivas, alrededor de su centro
-    const roll = this.rollT > 0;
-    if (roll) {
-      this.rollT -= dt; const k = 1 - Math.max(0, this.rollT) / 0.34, ang = k * Math.PI * 2, a = this.rollA || 0;
-      const axis = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));   // perpendicular a la dirección (sin(a), cos(a))
-      const c = new THREE.Vector3(0, h * 0.45, 0), qq = new THREE.Quaternion().setFromAxisAngle(axis, ang);
-      this.body.quaternion.copy(qq); this.body.position.copy(c).sub(c.clone().applyQuaternion(qq)); this.body.position.y += Math.sin(k * Math.PI) * h * 0.12;
-      if (this.rollT <= 0) { this.body.quaternion.identity(); this.body.position.set(0, 0, 0); }
-      this.root.updateMatrixWorld(true);
-    }
-    // en el aire (salto o voltereta): rodillas recogidas
-    if ((this.air || roll) && b.thigh_L) {
-      for (const [sd, sx] of [['L', 1], ['R', -1]]) {
-        const th = b['thigh_' + sd], sh = b['shin_' + sd], ft = b['foot_' + sd];
-        if (!th || !sh || !ft) continue;
-        const tp = wpos(th, new THREE.Vector3());
-        const tuck = roll ? 0.22 : 0.12 + (sx > 0 ? 0.03 : -0.02);
-        ik2(th, sh, ft, tp.add(W(sx * h * 0.05, -h * tuck, h * (roll ? 0.16 : 0.1))), W(0, 0.3, 1));
-      }
-      if (!this.held || roll) for (const [sd, sx] of [['L', 1], ['R', -1]]) {   // brazos abiertos para equilibrarse
-        const u = b['upperarm_' + sd], f = b['forearm_' + sd], hh = b['hand_' + sd];
-        if (u && f && hh && !(sd === 'R' && this.held)) { const d = W(sx * 0.9, 0.35, 0.1); aimDir(u, f, d); aimDir(f, hh, d); }
-      }
-    }
-    const ua = b.upperarm_R, fa = b.forearm_R, hd = b.hand_R;
-    if (!ua || !fa || !hd || busy || roll) return;
-    const pitch = this.aimPitch || 0;
-    this.recoil = Math.max(0, (this.recoil || 0) - dt * 7);
-    if (this.swingT > 0) {   // golpe con el arma: de arriba atrás a abajo delante
-      this.swingT -= dt; const k = 1 - Math.max(0, this.swingT) / 0.32, a = -1.9 + k * 3.2;
-      const d = W(-0.25, Math.cos(a) * 0.9, Math.sin(a) + 0.4);
-      if (b.spine) b.spine.rotateY(-0.5 + k * 1.0);
-      aimDir(ua, fa, d); aimDir(fa, hd, d);
-    } else if (this.anim.aim) {   // arma de fuego: brazo estirado hacia donde apuntas, la otra mano sujeta el arma y retroceso al disparar
-      const r = this.recoil, py = Math.sin(pitch) + r * 0.35;
-      if (b.spine) { b.spine.rotateY(-0.25); b.spine.rotateX(-r * 0.12); }
-      const d = W(-0.1, py - 0.05, 1); aimDir(ua, fa, d); aimDir(fa, hd, d);
-      const ul = b.upperarm_L, fl = b.forearm_L, hl = b.hand_L;
-      if (ul && fl && hl) {
-        const hp = wpos(hd, new THREE.Vector3());
-        const grip = hp.add(W(0.06 * h, -0.03 * h, -0.07 * h + 0.05 * h));
-        ik2(ul, fl, hl, grip, W(0.8, -0.8, -0.3));
-      }
-    } else if (this.held && st !== 'cast') {   // arma de golpe en guardia, delante del cuerpo
-      const d = W(0.15, -0.55, 0.75); aimDir(ua, fa, d); aimDir(fa, hd, W(0.05, 0.2, 1));
-    }
+  // voltereta al esquivar: el cuerpo gira entero hacia donde esquivas, alrededor de su centro
+  spin() {
+    const m = this.motion, on = m.act === 'roll' && !this.anim.sitting;
+    if (!on) { if (this.rolling) { this.rolling = false; this.body.quaternion.identity(); this.body.position.set(0, 0, 0); } return; }
+    this.rolling = true;
+    const h = this.height, k = Math.min(1, m.at / 0.34), e = k * k * (3 - 2 * k) * 0.6 + k * 0.4, a = this.rollDir || 0;
+    const c = (this._c || (this._c = new THREE.Vector3())).set(0, h * 0.36, 0);
+    this.body.quaternion.setFromAxisAngle((this._ax || (this._ax = new THREE.Vector3())).set(Math.cos(a), 0, -Math.sin(a)), e * Math.PI * 2);   // perpendicular a (sin a, cos a)
+    this.body.position.copy(c).sub(c.clone().applyQuaternion(this.body.quaternion)); this.body.position.y += Math.sin(k * Math.PI) * h * 0.17;
   }
   kick() { this.recoil = 1; }
   // coge un objeto (arma) con la mano derecha: sigue a la mano en cada animación
@@ -262,6 +193,8 @@ export class Character {
       v.copy(this.handOff); this.inst.bones.elbowR.localToWorld(v); this.root.worldToLocal(v);
     } else v.set(0.34, 0.5, 0.12).multiplyScalar(this.height);   // sin brazos: a un lado del cuerpo
     o.position.copy(v).add(this.holdOff);
+    // arma de golpe: apunta hacia donde la lleva el brazo (con su giro sobre sí misma)
+    if (this.motion && this.motion.melee) o.quaternion.setFromUnitVectors(UP, this.motion.wdir);
   }
   // montado en un vehículo (vehicles.js): el cuerpo va con la carrocería, manos al manillar/volante y pies a las estriberas/pedales
   poseRide(h, busy) {
@@ -307,19 +240,21 @@ export class Character {
     if (car) car.userData.rider = this;
     this.car = car;
     if (this.anim) this.anim.sitting = true;
-    if (this.mixer) this.play('Idle', 0.1);
   }
-  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; this.car = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } if (this.mixer) this.play('Idle', 0.15); }
+  stand() { this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.seatPos = null; this.car = null; if (this.anim) { this.anim.sitting = false; this.anim.steer = 0; } }
   // estirón/aplastón elástico (k>0 aplasta, k<0 estira)
-  squash(k = 0.35) { this.sqv -= k * 14; }
+  squash(k = 0.35) { this.sqv -= k * 14; if (this.motion && !this.anim.sitting) this.motion.crouch.v -= k * 5; }
   update(dt) {
-    if (this.mixer) { this.mixer.update(dt); this.poseBS(dt); }
+    if (this.motion) {
+      this.motion.update(dt, this); this.spin();
+      if (this.anim.sitting) this.poseRide(this.height, this.state === 'victory');
+    }
     else if (this.anim) this.anim.update(dt);
     if (this.sq !== 0 || this.sqv !== 0) {
       this.sqv += (-this.sq * 260 - this.sqv * 14) * Math.min(dt, 0.033); this.sq += this.sqv * Math.min(dt, 0.033);
       if (Math.abs(this.sq) < 0.002 && Math.abs(this.sqv) < 0.02) { this.sq = 0; this.sqv = 0; }
-      const k = Math.max(-0.5, Math.min(0.5, this.sq));
-      this.body.scale.set(1 - k * 0.6, 1 + k, 1 - k * 0.6);
+      const k = this.motion ? Math.max(-0.14, Math.min(0.14, this.sq * 0.4)) : Math.max(-0.5, Math.min(0.5, this.sq));   // con esqueleto casi todo lo amortiguan las rodillas
+      const w = this.motion ? 1 / Math.sqrt(1 + k) : 1 - k * 0.6; this.body.scale.set(w, 1 + k, w);
     }
     else if (this.proc) this.proc(dt, this.state);
     this.placeHeld();
@@ -339,7 +274,7 @@ export class Character {
   }
   dispose() {
     this.root.removeFromParent();
-    if (this.mixer) { this.mixer.stopAllAction(); for (const m of this.meshes) m.material.dispose(); }
+    if (this.motion) { for (const m of this.meshes) m.material.dispose(); }
     if (this.ownMat) for (const m of this.meshes) m.material.dispose();
   }
 }
