@@ -13,6 +13,7 @@
 - Fallos de assets corregidos: caras negras por piezas a ras, un 20 % de polígonos ocultos dentro de otras piezas, coches con cristales y ruedas teñidos del color de la pintura, rocas con líneas de puntos, plantas con forma de bola en jardineras, pérgolas y torres, y panel vacío en las paradas. Todos los modelos se han vuelto a hornear.
 - Herramientas: `z.nivel`, `z.esc` y `z.anillo` en `planos3d.py`; `auditar.py` busca superficies negras visibles.
 - Pruebas (Chromium, WebGL por software): 87 puertas con ida y vuelta y captura de las 50 de la ciudad, accesos, atajos, horarios de los 28 personajes, capítulo 1, minijuegos, modo plano, 611 toques en terreno con desnivel sin error, y subida y bajada a pie de las escaleras. Hasta 80 llamadas de dibujo y unos 320.000 triángulos por imagen en la vista más cargada, el doble que antes; en móviles con 4 GB o menos los atlas grandes se reducen al cargar.
+- En la web publicada: v169 vista en 3D en PC, Gran Plaza con tráfico correcta.
 - Pendiente: probar en Android físico; opinión sobre Vera.
 
 ## v168 · 2026-12-22 · Lía, Rina y Violeta
