@@ -20,7 +20,7 @@ const PERKS = {
   blindaje: { perkName: 'Blindaje', perkDesc: 'Recibe un 20 % menos de daño.' },
   tanque: { perkName: 'Tanque', perkDesc: 'Mucha vida, pero lento.' },
   pinchos: { perkName: 'Pinchos', perkDesc: 'Las trampas no le afectan.' },
-  suerte: { perkName: 'Suerte de lagarto', perkDesc: 'Las cajas le dan mejores rarezas.' },
+  suerte: { perkName: 'Buena suerte', perkDesc: 'Las cajas le dan mejores rarezas.' },
   magia: { perkName: 'Magia', perkDesc: 'Empieza la partida con un arma Rara.' },
 };
 // Personajes: los de Beast Strikers (GLB con esqueleto y animaciones en assets/bs/<clave>_anim.glb, bs: true)
@@ -40,6 +40,11 @@ export const CHARACTERS = [
   ['mushom', 'Mushom', 95, 1.0, 'zarza', 'magia'],
   ['cacutu', 'Cacutu', 100, 0.95, 'zarza', 'pinchos'],
   ['mago', 'Mago Azul', 90, 1.1, 'nube', 'magia'],
+  // creados con Tripo (tools/tripo-a-juego.mjs)
+  ['dado', 'Dado', 105, 1.0, 'toro', 'suerte'],
+  ['axo', 'Axo', 90, 1.15, 'nube', 'furia'],
+  ['cosmo', 'Cosmo', 95, 1.05, 'tirador', 'blindaje'],
+  ['pato', 'Don Pato', 110, 0.95, 'zarza', 'mecha'],
 ].map(([key, name, hp, spd, ability, perk]) => ({ key, name, hp, spd, ability, perk, bs: true, ...PERKS[perk] }));
 export const CHAR = Object.fromEntries(CHARACTERS.map(c => [c.key, c]));
 export const ABILITIES = {
