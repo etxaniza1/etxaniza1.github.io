@@ -1,9 +1,19 @@
 # Estado compartido de Ribera
 
 ## Versión activa
-- v168, código consolidado en `ribera/src/`.
+- v169, código consolidado en `ribera/src/`.
 - Juego: https://etxaniza1.github.io/ribera/
 - Editor: https://etxaniza1.github.io/ribera/editor/
+
+## v169 · 2026-12-22 · Gran Plaza, Gran Vía peatonal y ciudad con relieve
+- Gran Plaza: rotonda ovalada con fuente, parterres, conos de tejo y cuatro pasos de cebra; coches en un sentido que ceden el paso. Alrededor, edificios señoriales nuevos y ayuntamiento.
+- Gran Vía: la calle central pasa a paseo con arbolado, parterres, terrazas y quiosco. Solo circulan coches por el muelle y la rotonda.
+- Relieve real: barrio alto a 2,7 m con cuatro escalinatas, balaustrada, plaza de la estación y casas de colores; muelle bajo a -1,5 m con cuatro bajadas; ladera con casas e iglesia al fondo; bordillos en todas las calles, también en las otras zonas. Personas, toques en pantalla, cámara, coches y objetos siguen la altura.
+- Locales reubicados con el mismo nombre y función (LUMEN sigue siendo el arcade). Nuevos: vinilos, moda, colmenar, bicis, radio comercial, ayuntamiento, metro. Atajos: «Gran Plaza» y «Barrio alto»; «Muelle» lleva al muelle bajo.
+- Fallos de assets corregidos: caras negras por piezas a ras, un 20 % de polígonos ocultos dentro de otras piezas, coches con cristales y ruedas teñidos del color de la pintura, rocas con líneas de puntos, plantas con forma de bola en jardineras, pérgolas y torres, y panel vacío en las paradas. Todos los modelos se han vuelto a hornear.
+- Herramientas: `z.nivel`, `z.esc` y `z.anillo` en `planos3d.py`; `auditar.py` busca superficies negras visibles.
+- Pruebas (Chromium, WebGL por software): 87 puertas con ida y vuelta y captura de las 50 de la ciudad, accesos, atajos, horarios de los 28 personajes, capítulo 1, minijuegos, modo plano, 611 toques en terreno con desnivel sin error, y subida y bajada a pie de las escaleras. Hasta 80 llamadas de dibujo y unos 320.000 triángulos por imagen en la vista más cargada, el doble que antes; en móviles con 4 GB o menos los atlas grandes se reducen al cargar.
+- Pendiente: probar en Android físico; opinión sobre Vera.
 
 ## v168 · 2026-12-22 · Lía, Rina y Violeta
 - Integrada la rama `ribera/tres-npc-casual` (preparada sobre v163) en el motor 3D actual. El reparto pasa a 28 personajes.

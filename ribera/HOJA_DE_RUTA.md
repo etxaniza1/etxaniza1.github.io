@@ -29,6 +29,7 @@ Se añadían cosas a lo ancho (más zonas, más NPC, más plantas) sin cerrar ni
 ## Fase 2. Un mundo creíble
 - [x] Exteriores con la misma cámara, escala y luz que los interiores (v164).
 - [x] Las cinco zonas en HD-2D, con profundidad real (v165 y v166).
+- [x] Ciudad con relieve, Gran Plaza y paseo peatonal (v169).
 - [x] Ciclo de día y noche en todas las zonas, lluvia algunos días y tráfico (v164). Quedan las estaciones.
 - Gestos de personaje: sentarse, comer, leer, hablar, tocar un instrumento.
 - NPC que hablan entre ellos, quedan y se enfadan.

@@ -4,18 +4,24 @@ Z[zona]: B edificios, O objetos, G suelo pintado por orden, area paseable, exten
 import random,math
 AN=dict(ladrillo=5.6,azul=6.2,piedra=5.0,verde=4.6,ocre=5.8,malva=5.2,tienda=6.0,cine=7.4,torre_a=7.0,torre_b=7.4,bloque=8.4,oficina=9.0,pisos=7.6,pisos2=6.8,hotel=8.4,banco_ed=8.4,super_=8.4,estacion=14,
  zen=7.6,c_salvia=6.4,c_ladrillo=6.3,c_malva=5.8,c_crema=7.0,c_gris=6.0,c_madera=8.0,horno=6.6,deposito=4.2,ermita=6,cobertizo=3,ala=12.4,principal=14,gimnasio=14,ciencias=18,quiosco=4.6,quiosco2=4.6,casa_te=9.4,club_p=6,invernadero=12,templete=6,
+ gv_crema=9.2,gv_esq=10.6,gv_blanco=9.4,gv_piedra=8.6,ayunta=15.4,casco_a=5.4,casco_b=5.2,casco_c=4.8,casco_d=5.0,iglesia=9,
  p_blanca=5.0,p_azul=4.6,p_rosa=5.2,p_amar=4.8,k_menta=5.4,k_arena=5.4,k_coral=5.6,faro=4.4,noria=9,socorrista=2.2,viaducto=10,antena_tv=9)
 DP=dict(zen=6.4,c_salvia=6.2,c_ladrillo=6.2,c_malva=6.4,c_crema=6,c_gris=6.2,c_madera=6.4,horno=6.2,deposito=4,ermita=9,cobertizo=2.4,ala=9,principal=10,gimnasio=10,ciencias=8,quiosco=5,quiosco2=5,casa_te=6.6,club_p=6.5,invernadero=6,templete=5.4,p_blanca=6,p_azul=6,p_rosa=6,p_amar=6,k_menta=5.5,k_arena=5.5,k_coral=5.5,faro=4.4,noria=3,socorrista=2,viaducto=3.4,antena_tv=1)
-ALTO=dict(ladrillo=7.6,azul=10.6,piedra=8.6,verde=7.2,ocre=10.8,malva=9.2,tienda=7,cine=10.4,torre_a=24,torre_b=30,bloque=16.5,oficina=21,pisos=16.6,pisos2=13.8,hotel=18,banco_ed=9.6,super_=6.4,estacion=7,zen=7,c_salvia=6.6,c_ladrillo=6.8,c_malva=6.6,c_crema=4.2,c_gris=6.6,c_madera=4.2,horno=5.2,deposito=11,ermita=6,cobertizo=2.5,ala=7.2,principal=12,gimnasio=6,ciencias=9.6,quiosco=4.6,quiosco2=4.8,casa_te=5,club_p=6.6,invernadero=5,templete=5,p_blanca=6.6,p_azul=6.6,p_rosa=6.6,p_amar=6.6,k_menta=4.7,k_arena=4.7,k_coral=4.9,faro=11,noria=2,socorrista=3.2,viaducto=7,antena_tv=9)
-CAJA=dict(farola=(.3,.26),farol=(.3,.26),banco=(1.7,.42),papelera=(.42,.36),jardinera=(1.4,.5),puesto_y=(2.6,1.1),puesto_m=(2.6,1.1),puesto_s=(2.6,1.1),bocata=(2.6,1.1),puesto_te=(2.6,1.1),zumos=(2.6,1.1),helado=(2.6,1.1),fuentecita=(3,2.7),mesa=(1.9,.9),maquina=(.95,.75),bici=(1.6,.3),valla_b=(3,.12),valla_m=(3,.12),muro_v=(3,.2),muro_i=(3,.36),panel=(1.9,.24),canasta=(.4,.3),semaforo=(.26,.24),parada=(3.2,.8),arbol=(.4,.34),moto=(1.7,.5),buzon=(.42,.36),poste=(.26,.24),hidrante=(.4,.3),contenedor=(1.5,.85),camara=(.5,.5),roca=(1.4,.8),
+ALTO=dict(ladrillo=7.6,azul=10.6,piedra=8.6,verde=7.2,ocre=10.8,malva=9.2,tienda=7,cine=10.4,torre_a=24,torre_b=30,bloque=16.5,oficina=21,pisos=16.6,pisos2=13.8,hotel=18,banco_ed=9.6,super_=6.4,estacion=7,zen=7,c_salvia=6.6,c_ladrillo=6.8,c_malva=6.6,c_crema=4.2,c_gris=6.6,c_madera=4.2,horno=5.2,deposito=11,ermita=6,cobertizo=2.5,ala=7.2,principal=12,gimnasio=6,ciencias=9.6,quiosco=4.6,quiosco2=4.8,casa_te=5,club_p=6.6,invernadero=5,templete=5,p_blanca=6.6,p_azul=6.6,p_rosa=6.6,p_amar=6.6,k_menta=4.7,k_arena=4.7,k_coral=4.9,faro=11,noria=2,gv_crema=18,gv_esq=21,gv_blanco=18,gv_piedra=18,ayunta=13,casco_a=11,casco_b=10.4,casco_c=11.8,casco_d=9.6,iglesia=9,socorrista=3.2,viaducto=7,antena_tv=9)
+CAJA=dict(farola=(.3,.26),farol=(.3,.26),banco=(1.7,.42),papelera=(.42,.36),jardinera=(1.5,.55),puesto_y=(2.6,1.1),puesto_m=(2.6,1.1),puesto_s=(2.6,1.1),bocata=(2.6,1.1),puesto_te=(2.6,1.1),zumos=(2.6,1.1),helado=(2.6,1.1),fuentecita=(3,2.7),mesa=(1.9,.9),maquina=(.95,.75),bici=(1.6,.3),valla_b=(3,.12),valla_m=(3,.12),muro_v=(3,.2),muro_i=(3,.36),panel=(1.9,.24),canasta=(.4,.3),semaforo=(.26,.24),parada=(3.2,.8),arbol=(.4,.34),moto=(1.7,.5),buzon=(.42,.36),poste=(.26,.24),hidrante=(.4,.3),contenedor=(1.5,.85),camara=(.5,.5),roca=(1.4,.8),
  tendedero=(2.6,.3),huerto=(3,1.2),pergola=None,gradas=(6,2.4),porteria=(3.6,1),marcador=(4,.4),mastil=(.4,.4),aparcabicis=(2.4,.5),porton=None,cenador=(4.4,4.4),baranda_r=(.14,3),columpio=(3.6,1.2),tobogan=(2.6,1),picnic=(1.7,.8),farolillo=(.7,.6),reloj_p=(1.5,1.4),cartel_m=(1.5,.24),
- sombra_r=(.3,.26),sombra_a=(.3,.26),sombra_m=(.3,.26),tumbona=(.8,1.7),barca=(3.2,1.2),pesquero=None,velero=None,rocas_a=(5,2),rocas_b=(3.4,1.8),bolardo=(.4,.3),baranda_c=(3,.14),baranda_l=(.14,3),tablas=(2.2,.4),red=(4.6,.2),cana=(.9,.3),castillo=(1.4,.8),cajas=(2.4,1.1),seto=(3,.5),mata=None,hortensia=None,rosal=None,juncos=None)
+ sombra_r=(.3,.26),sombra_a=(.3,.26),sombra_m=(.3,.26),tumbona=(.8,1.7),barca=(3.2,1.2),pesquero=None,velero=None,rocas_a=(5,2),rocas_b=(3.4,1.8),bolardo=(.4,.3),baranda_c=(3,.14),baranda_l=(.14,3),tablas=(2.2,.4),red=(4.6,.2),cana=(.9,.3),castillo=(1.4,.8),balaustre=(3,.3),fuente_g=(6.4,5.6),farola_g=(.4,.36),kiosko_p=(2.8,2.4),terraza=(2.2,1.1),metro_=(5.4,2.6),lancha=None,noray=(.4,.3),cajas=(2.4,1.1),seto=(3,.5),mata=None,hortensia=None,rosal=None,juncos=None)
 Z={}
 class Plano:
-    def __init__(s,id,area,suelo,atlas,**k): s.id=id;s.area=area;s.suelo=suelo;s.atlas=atlas;s.B=[];s.O=[];s.G=[];s.calles=[];s.cruces=[];s.trafico=[];s.slots=[];s.cables=[];s.flota=[];s.prop=k; Z[id]=s
+    def __init__(s,id,area,suelo,atlas,**k): s.id=id;s.area=area;s.suelo=suelo;s.atlas=atlas;s.B=[];s.O=[];s.G=[];s.calles=[];s.cruces=[];s.trafico=[];s.slots=[];s.cables=[];s.flota=[];s.N=[];s.prop=k; Z[id]=s
+    # --- relieve: rectangulos, elipses y escaleras (ys es el pie, al sur)
+    def nivel(s,t,*a): s.N.append((t,*a))
+    def esc(s,x0,x1,ys,yn,h0,h1):
+        n=round((ys-yn)/.4)
+        for k in range(n): s.N.append(('r',x0,round(ys-.4*(k+1),3),x1,round(ys-.4*k,3),round(h0+(k+1)*(h1-h0)/n if h1>h0 else h0,3)))
     # --- edificios
     def e(s,m,x,y,sx=1,sy=1,t=None,puertas=(),rot=(),**k):
-        q=dict(m=m,x=round(x,2),y=round(y,2),sx=round(sx,3),t=t or [1,1,1],w=round(AN[m]*sx,2),d=DP.get(m,8.0),**k)
+        q=dict(m=m,x=round(x,2),y=round(y,2),sx=round(sx,3),t=t or [1,1,1],w=round(AN[m]*abs(sx),2),d=DP.get(m,8.0),**k)
         if sy!=1: q['sy']=sy
         if puertas: q['puertas']=list(puertas)
         if rot: q['rot']=list(rot)
@@ -62,88 +68,159 @@ P=lambda dx,k,label,sign='',dice=None,ey=0:{kk:v for kk,v in dict(dx=dx,k=k,labe
 R=lambda t,dx,y,dz,w,c='#ffe9c4',ty='placa',h=None:{k:v for k,v in dict(t=t,dx=dx,y=y,dz=dz,w=w,c=c,ty=ty,h=h).items() if v is not None}
 # ============================================================ CIUDAD
 def ciudad():
-    z=Plano('centro',(-79.5,79.5,-42.2,12.6),(-84,84,-54.6,13.6),['bajos','altos','cosas'],cielo=0,agua_sur=1)
-    CR=z.cruces=[-62,-12,14,34,61]
+    """Gran Via peatonal, Gran Plaza con anillo, barrio alto a 2,7 m con escalinatas y muelle bajo a -1,5 m."""
+    z=Plano('centro',(-79.5,79.5,-48.6,17.3),(-84,84,-66,18.4),['bajos','altos','gran','cosas'],cielo=0,agua_sur=-2.15); o=z.o
+    ALTA=2.7; MB=-1.5; EO=-35.0; EE=-39.8; F3=-49.0; PX,PY=38,-11; CR=z.cruces=[-62,-12]
     S=lambda n,c,v=0,k='cafe',dice=None,label='Entrar':dict(sign=n,neon=c,vert=v,puertas=[P(0,k,label,n,dice)])
     T=lambda n,k='tower',dice=None,label='Entrar':dict(rot=[R(n,0,3.28,1.29,None,'#ffe3ae','marq',.5)],puertas=[P(0,k,label,n,dice,.9)])
     por=dict(puertas=[P(0,'casa','Portal')])
+    def G(*l): # locales de los edificios señoriales: (dx, rotulo, color, accion, etiqueta, texto)
+        return dict(rot=[R(n,dx,3.56,.42,max(1.9,len(n)*.36+.5),c,'neon',.66) for dx,n,c,*_ in l],puertas=[P(dx,k,lb,n,di,.35) for dx,n,c,k,lb,di in l])
+    DU=dict(casco_a=-1.3,casco_b=1.25,casco_c=-1.15,casco_d=1.2)
+    def A(m,n,c,k,lb,di=None): d=DU[m]; return dict(rot=[R(n,-d,2.72,.24,2.1,c,'madera',.5)] if n else [],puertas=[P(d,k,lb,n,di)])
+    # --- primera linea, junto al rio
     z.fila(-80,-65.2,0,['torre_a','torre_b'],[T('TORRE ALBA'),T('TORRE LUZ')])
     z.fila(-58.8,-42.4,0,['azul','malva','verde'],[S('ORBIT','#7fe3ff',1),S('LIBROS','#c79bff',1,'visita','Librería Éter. En el escaparate, un atlas de faros abierto por la página de Ribera.','Librería'),S('FARMACIA','#7fe0a0',0,'visita','Farmacia Nova. Un cartel recuerda el horario: de 9:00 a 21:00.','Farmacia')])
     z.fila(-24.6,-15.2,0,['piedra','verde'],[S('CAFÉ','#ffd694'),S('PENSIÓN','#ffb25c',1,'visita','Pensión Luna. Habitaciones con vistas al muelle. Hoy está completa.','Pensión')])
     q=S('CINE VELA','#ffd36b',0,'cine',None,'Cine'); q['cine']=1
     z.fila(-8.8,10.8,0,['cine','malva','tienda'],[q,S('FLORA','#ffb0c8',0,'visita','Flora prepara un ramo de hortensias y te saluda desde el mostrador.','Floristería'),S('MIKA 24/7','#8ff0ff',1,'mika',None,'Tienda')])
-    z.fila(37.4,48.0,0,['ladrillo','piedra'],[S('SAKURA','#ffb0c8',1),S('BARBERO','#8fd0ff',0,'visita','Barbería Azul. Hay dos clientes esperando y suena la radio del puerto.','Barbería')])
-    z.fila(48.0,57.8,0,['malva','verde'],[S('LUMEN','#ff7fd0',1,'cafe',None,'Arcade'),S('KARAOKE','#ff8a6b',0,'visita','Karaoke. Todas las salas están ocupadas y alguien desafina a pleno pulmón.','Karaoke')])
-    z.fila(64.4,80,0,['torre_a','torre_b'],[T('TORRE MAR'),T('TORRE CIELO')])
+    z.fila(64.6,80,0,['torre_a','torre_b'],[T('TORRE MAR'),T('TORRE CIELO')])
+    # --- Gran Via peatonal
     z.fila(-80,-65.2,-21.6,['pisos2','pisos'],[S('TABERNA','#ffb25c'),S('PAPELERÍA','#9fdcff',0,'visita','Cuadernos, tintas y maquetas de barcos. Reabre después de comer.','Papelería')])
-    z.fila(-58.8,-37.6,-21.6,['pisos2','azul','hotel'],[S('SUSHI','#ff9d7a',1),S('VINILOS','#c79bff',1,'visita','Una caja de discos lleva escrito «Estrella del Norte». El dueño no recuerda quién la trajo.','Discos'),T('HOTEL RIBERA','visita','Hotel Ribera. El recepcionista te indica que las visitas son solo para huéspedes.','Hotel')])
-    z.fila(-34.2,-15.2,-21.6,['ocre','ladrillo','pisos'],[por,S('BENTO','#ffe08a',1),S('MODA','#ffb0c8',0,'visita','La nueva temporada: chubasqueros y botas de agua. Muy de Ribera.','Tienda de ropa')])
+    z.fila(-58.8,-15.2,-21.6,['gv_piedra','gv_blanco','hotel','gv_crema','pisos'],[G((0,'VINILOS','#c79bff','visita','Discos','Una caja de discos lleva escrito «Estrella del Norte». El dueño no recuerda quién la trajo.')),G((-2.35,'SUSHI','#ff9d7a','cafe','Entrar',None),(2.35,'MODA','#ffb0c8','visita','Tienda de ropa','La nueva temporada: chubasqueros y botas de agua. Muy de Ribera.')),T('HOTEL RIBERA','visita','Hotel Ribera. El recepcionista te indica que las visitas son solo para huéspedes.','Hotel'),G((-2.3,'BENTO','#ffe08a','cafe','Entrar',None),(2.3,'BARBERÍA','#8fd0ff','visita','Barbería','Barbería Azul. Hay dos clientes esperando y suena la radio del puerto.')),S('KARAOKE','#ff8a6b',0,'visita','Karaoke. Todas las salas están ocupadas y alguien desafina a pleno pulmón.','Karaoke')])
     z.fila(-8.8,10.8,-21.6,['piedra','banco_ed','malva'],[S('RAMEN','#ffb25c',1),dict(rot=[R('BANCO DEL PUERTO',0,6.42,1.0,5.6,'#4a3f2c','grabado',.6)],puertas=[P(0,'visita','Banco','BANCO','Banco del Puerto. Las oficinas atienden por las mañanas, de lunes a viernes.',1.1)]),S('TATAMI','#8fd0ff',1)])
-    z.fila(17.2,30.8,-21.6,['azul','pisos2'],[S('TEATRO','#ff9db5',1,'visita','Teatro del Puerto. Ensayan una obra sobre un barco que nunca volvió. Estreno el viernes.','Teatro'),S('BAZAR','#ffe08a',0,'visita','El bazar vende de todo: linternas, cometas y una brújula que siempre apunta al faro.','Bazar')])
-    z.fila(37.4,57.8,-21.6,['pisos','ladrillo','pisos2'],[S('LAVADO','#5fe0ff',1,'visita','Lavandería automática. Las máquinas giran en silencio.','Lavandería'),S('CURRY','#ffb25c'),S('SENTO','#8ff0ff',1,'visita','Baños públicos Sento. El vapor empaña los cristales. Abren al atardecer.','Baños')])
-    z.fila(64.4,80,-21.6,['super_','azul'],[dict(rot=[R('SUPER RIBERA',0,3.62,.26,5.4,'#fff6e4','limpio',.9)],puertas=[P(0,'visita','Supermercado','SUPER','Super Ribera. Fruta de temporada en la puerta. Hoy hacen inventario.')]),S('TALLER','#ff8a6b',0,'visita','Taller de motos y bicis. Una moto roja espera su turno en el elevador.','Taller')])
-    z.fila(-80,-65.2,-42.6,['torre_b','pisos2'],[T('RESIDENCIA NORTE','casa',None,'Portal'),S('IMPRENTA','#ffd694',0,'visita','La imprenta tira los carteles de la fiesta del muelle. Huele a tinta.','Imprenta')])
-    z.fila(-58.8,-15.2,-42.6,['oficina','torre_a','estacion','bloque'],[T('OFICINAS RIBERA','visita','Las oficinas del puerto. La portera anota tu nombre, pero hoy no hay visitas.','Oficinas'),T('CORREOS','visita','Correos. Hay una postal sin remitente en el tablón: un faro y una fecha.','Correos'),dict(rot=[R('ESTACIÓN RIBERA',0,4.93,.52,4.6,'#fff0cf','placa',.5)],puertas=[P(0,'visita','Estación','ESTACIÓN','El próximo tren de cercanías pasa en unos minutos por el viaducto.',.9)]),T('PASEO NORTE 12','casa',None,'Portal')])
-    z.fila(-8.8,10.8,-42.6,['torre_b','oficina'],[T('TORRE NORTE','casa',None,'Portal'),T('CLÍNICA DEL PUERTO','visita','Clínica del Puerto. En la sala de espera, un acuario y revistas de hace años.','Clínica')])
-    z.fila(17.2,30.8,-42.6,['pisos2','piedra'],[por,S('TÉ Y PAN','#ffd694')]); z.fila(37.4,57.8,-42.6,['oficina','torre_a'],[T('RADIO RIBERA','visita','La emisora comercial. Aquí nadie sabe nada de la frecuencia 71.2.','Emisora'),T('ACADEMIA','visita','Academia de idiomas y música. Se oye un piano en la segunda planta.','Academia')]); z.fila(64.4,80,-42.6,['bloque','pisos'],[T('PASEO NORTE 40','casa',None,'Portal'),por])
-    # Horizonte: viaducto con trenes, calles que siguen y torres con sentido
-    for x in range(-120,121,10): z.e('viaducto',x,-55.8,fondo=1)
-    r=random.Random(5); x=-122; j=0
-    while x<122:
-        for c in CR:
-            if abs(x+4.6-c)<7.5: x=c+3.4
-        m=['oficina','torre_b','bloque','torre_a','pisos','hotel'][j%6]; w=AN[m]; k=r.uniform(.9,1.03); z.e(m,x+w/2,-66-(j%3)*2.4,1,round(r.uniform(1.0,1.5),2),[round(.95*k,2),round(.97*k,2),k and round(1.02*k,2)],fondo=1); x+=w+r.uniform(.1,1.2); j+=1
-    x=-118; j=0
-    while x<118: m=['torre_b','torre_a','oficina'][j%3]; z.e(m,x,-92-(j*7%9),1.25,round(1.3+.25*(j*5%4),2),[.9,.96,1.05],fondo=1); x+=13+(j*5%6); j+=1
-    z.e('antena_tv',14,-118,1.7,1.5,fondo=1)
-    z.flota=[dict(m='tren',x=-60,y=-55.1,z=6.5,v=11,l=170,p=36),]
-    puertas=[(b['x']+p['dx'],b['y']) for b in z.B for p in b.get('puertas',[])]; libre=lambda x,y,m=1.5:all(abs(x-a)>m or abs(y-b)>5 for a,b in puertas)
-    cerca=lambda x,m=4.2:any(abs(x-c)<m for c in CR); o=z.o
-    for y,h in((3.45,1),(-17.95,1),(-12.45,2),(-38.75,1),(-33.25,2)):
-        for x in range(-76,80,10):
-            x+=(h==2)*5
-            x=next((x+d for d in(0,1.4,-1.4,2.4,-2.4) if not cerca(x+d,3.2) and libre(x+d,y)),None)
-            if x is not None: o('farola',x,y)
-    for x in range(-75,80,10): o('farol',x,12.2) if not cerca(x,1) else None
-    A=['verde','oscuro','cerezo','olivo','otono']
-    def ar(x,y,i,h=4.6):
-        if y>5: return z.arbol(x,y,A[i%5],h)
-        # entre edificio y edificio, para no tapar puertas ni rotulos
-        juntas=[b['x']+k*b['w']/2 for b in z.B if not b.get('fondo') and 0<y-b['y']<5 for k in(-1,1)]; c=sorted((abs(q-x),q) for q in juntas if libre(q,y) and not cerca(q,3.4) and not any(o_['m']=='arbol' and abs(o_['x']-q)<3 and abs(o_['y']-y)<1 for o_ in z.O))
-        if c and c[0][0]<5: return z.arbol(c[0][1],y,A[i%5],h)
-    for j,x in enumerate(range(-71,80,10)):
-        if not cerca(x): ar(x,3.2,j if j%3 else 2,4.2); ar(x+1,-18.2,j+1,4.4); ar(x,-39,j+3,4.6)
-    for j,x in enumerate(range(-78,80,7)): ar(x+(j*31%3),12.3,j*2,4.0) if j%4==1 else o('jardinera',x,12.2) if j%2==0 else z.planta('hortensia',x,12.3,1.0)
+    # --- Gran Plaza
+    e=G((-2.3,'LUMEN','#ff7fd0','cafe','Arcade',None),(2.3,'SAKURA','#ffb0c8','cafe','Entrar',None)); z.e('gv_crema',18.4,-29.5,**e)
+    e=G((-2.2,'TEATRO','#ff9db5','visita','Teatro','Teatro del Puerto. Ensayan una obra sobre un barco que nunca volvió. Estreno el viernes.')); z.e('gv_esq',28.4,-29.5,**e)
+    e=G((2.2,'BAZAR','#ffe08a','visita','Bazar','El bazar vende de todo: linternas, cometas y una brújula que siempre apunta al faro.')); q=z.e('gv_esq',47.6,-29.5,-1,**e)
+    e=G((-2.35,'CURRY','#ffb25c','cafe','Entrar',None),(2.35,'SENTO','#8ff0ff','visita','Baños','Baños públicos Sento. El vapor empaña los cristales. Abren al atardecer.')); z.e('gv_blanco',57.7,-29.5,**e)
+    z.e('ayunta',72.4,-21.6,puertas=[P(0,'visita','Ayuntamiento','AYUNTAMIENTO','Ayuntamiento de Ribera. En el tablón piden voluntarios para la fiesta del muelle.',2.6)],rot=[R('AYUNTAMIENTO',0,4.76,2.24,4.6,'#4a3f2c','grabado',.5)])
+    # --- barrio alto
+    alto=dict(z=ALTA)
+    def fila3(x0,x1,m,s): n=len(z.B); z.fila(x0,x1,F3,m,s); [b.update(z=ALTA) for b in z.B[n:]]
+    fila3(-80,-65.2,['casco_a','casco_d','casco_c'],[A('casco_a','IMPRENTA','#ffd694','visita','Imprenta','La imprenta tira los carteles de la fiesta del muelle. Huele a tinta.'),A('casco_d','','','casa','Portal'),A('casco_c','TALLER','#ff9d7a','visita','Taller','Taller de motos y bicis. Una moto roja espera su turno en el elevador.')])
+    fila3(-58.8,-15.2,['casco_b','casco_c','casco_a','estacion','casco_d','casco_b','casco_a'][:7] if 0 else ['casco_b','casco_c','casco_a','estacion','casco_d','casco_b'],[A('casco_b','TÉ Y PAN','#ffd694','cafe','Entrar'),A('casco_c','','','casa','Portal'),A('casco_a','CORREOS','#ffd694','visita','Correos','Correos. Hay una postal sin remitente en el tablón: un faro y una fecha.'),dict(rot=[R('ESTACIÓN RIBERA',0,4.93,.52,4.6,'#fff0cf','placa',.5)],puertas=[P(0,'visita','Estación','ESTACIÓN','El próximo tren de cercanías pasa en unos minutos por el viaducto.',.9)]),A('casco_d','LAVADO','#8ff0ff','visita','Lavandería','Lavandería automática. Las máquinas giran en silencio.'),A('casco_b','ACADEMIA','#ffd694','visita','Academia','Academia de idiomas y música. Se oye un piano en la segunda planta.')])
+    fila3(-8.8,10.8,['casco_a','casco_d','casco_b','casco_c'],[A('casco_a','BICIS','#ffd694','visita','Tienda de bicis','Bicis de segunda mano. Una tiene una pegatina del Estrella del Norte.'),A('casco_d','','','casa','Portal'),A('casco_b','MIEL','#ffd36b','visita','Colmenar','Miel de las colinas y velas de cera. La dueña te deja probar un poco.'),A('casco_c','','','casa','Portal')])
+    fila3(15,33,['bloque','oficina'],[T('PASEO NORTE 12','casa',None,'Portal'),T('RADIO RIBERA','visita','La emisora comercial. Aquí nadie sabe nada de la frecuencia 71.2.','Emisora')])
+    fila3(43,61,['oficina','bloque'],[T('CLÍNICA DEL PUERTO','visita','Clínica del Puerto. En la sala de espera, un acuario y revistas de hace años.','Clínica'),T('PASEO NORTE 40','casa',None,'Portal')])
+    fila3(64.4,80,['torre_b','pisos'],[T('TORRE NORTE','casa',None,'Portal'),por])
+    # --- ladera y horizonte
+    for x in range(-120,121,10): z.e('viaducto',x,-60.4,fondo=1,z=.4)
+    r=random.Random(7); CA=['casco_a','casco_b','casco_c','casco_d']
+    for j,(y,h) in enumerate(((-72,4.6),(-81,8.2),(-91,12.0),(-102,15.6))):
+        x=-124+j*2.3
+        while x<(6 if j else 4): m=CA[r.randrange(4)]; k=r.uniform(.92,1.04); z.e(m,x+AN[m]/2,y-r.uniform(0,2.4),1,1,[round(k*v,2) for v in(1,r.uniform(.94,1),r.uniform(.9,1))],fondo=1,z=round(h+r.uniform(-.5,.5),2)); x+=AN[m]+r.choice([.1,.2,1.6,3.4])
+    z.e('iglesia',-37,-112,1.3,1.3,fondo=1,z=18.5); z.laderas=[[-69,-130,14,.4,4.4],[-78,-130,13,4.4,8.0],[-88,-130,12,8,11.8],[-99,-130,11,11.8,15.4],[-109,-130,6,15.4,18.5]]
+    x=12; j=0
+    while x<124: m=['oficina','torre_b','bloque','torre_a','hotel'][j%5]; w=AN[m]; x=43.5 if 25.5<x<43.5 and x+w>33.5 else x; z.e(m,x+w/2,-70-(j%3)*2.4,1,round(r.uniform(1,1.4),2),fondo=1,z=1); x+=w+r.uniform(.2,2); j+=1
+    x=8; j=0
+    while x<122: m=['torre_b','torre_a','oficina'][j%3]; z.e(m,x,-96-(j*7%9),1.25,round(1.2+.2*(j*5%4),2),[.9,.96,1.05],fondo=1); x+=13+(j*5%6); j+=1
+    z.e('antena_tv',38,-122,1.6,1.4,fondo=1,z=1)
+    z.flota=[dict(m='tren',x=-60,y=-59.7,z=6.9,v=11,l=170,p=36),dict(m='lancha',x=-30,y=20.4,z=-2.1,b=1),dict(m='lancha',x=14,y=20.2,z=-2.1,b=1,t=[.62,1.0,1.3]),dict(m='lancha',x=50,y=20.5,z=-2.1,b=1,t=[1.1,1.25,.7]),dict(m='lancha',x=-66,y=20.3,z=-2.1,b=1,t=[.8,1.2,.8])]
+    # --- relieve (metros). El orden manda.
+    n=z.nivel
+    n('r',-84,3.8,84,8.4,-.14); n('e',PX,PY,24,14.7,-.14); n('e',PX,PY,19.9,10.5,0); [n('e',PX,PY,a,b,h) for a,b,h in((7.9,5.0,.16),(7.3,4.5,.32),(6.7,4.0,.48))]
+    n('r',-84,-200,12.2,EO,ALTA); n('r',12.2,-200,84,EE,ALTA); n('r',-84,12.6,84,40,MB)
+    ESC=[(-64.5,-59.5,EO),(-41,-32,EO),(-14.5,-9.5,EO),(34,42,EE)]
+    for a,b,y in ESC: z.esc(a,b,y,y-6,0,ALTA)
+    BAJ=[(-48,-44),(-6,-2),(35,41),(70,74)]
+    for a,b in BAJ: z.esc(a,b,16.2,12.6,MB,0)
+    n('r',-30.5,-16.0,-26.5,-13.6,.36) if 0 else None
+    # --- suelo pintado
+    g=z.r; g(-84,-66,84,18.4,'acera'); g(-84,-35,84,-8,'gran'); [g(c-2.6,-36,c+2.6,3.8,'gran') for c in CR]; g(10.8,-40,64.6,3.8,'gran')
+    for x in range(-82,13,6): g(x,-21.0,x+.35,-8.6,'banda')
+    for y in(-20.6,-9.2): g(-84,y,12,y+.3,'banda')
+    z.calle(3.8,8.4); z.G+=[('e',PX,PY,24.16,14.86,'bordillo'),('e',PX,PY,24,14.7,'asfalto'),('e',PX,PY,20.06,10.66,'bordillo'),('e',PX,PY,19.9,10.5,'gran')]; g(16,3.8,60,8.4,'asfalto'); 
+    for x in range(17,60,4): g(x,6.05,x+1.6,6.17,'linea') if abs(x+.8-38)>3.2 else None
+    for k in range(44): t=k*math.pi/22; z.el(PX+21.95*math.cos(t),PY+12.6*math.sin(t),.42,.1,'linea') if k%2 and min(abs(math.sin(t)),abs(math.cos(t)))>.16 else None
+    z.paso_v(PX,-.5,3.7,3.6); z.paso_v(PX,3.8,8.4,3.6); z.paso_v(PX,-25.7,-21.5,3.6); [[g(a,PY-1.7+.62*j,a+3.9,PY-1.4+.62*j,'linea') for j in range(6)] for a in(14.1,58.0)]; [z.paso_v(c,3.8,8.4,3.4) for c in CR+[-46,72]]
+    # parterres radiales
+    import numpy as np
+    def sector(a,b,r0,r1,m,mg=0):
+        def f(X,Y): x,y=(X-PX)/19.9,(Y-PY)/10.5; q=np.hypot(x,y); t=np.degrees(np.arctan2(-y,x))%360; d=np.minimum((t-a)%360,(b-t)%360)*np.pi/180*q*13; return ((t-a)%360<(b-a))&(q>r0+mg*.07)&(q<r1-mg*.055)&(d>mg*.5)
+        z.fn(f,m)
+    BED=[(12,40,'flor_r'),(50,78,'flor_b'),(102,130,'flor_r'),(140,168,'cesped'),(192,220,'flor_b'),(230,258,'flor_r'),(282,310,'flor_r'),(320,348,'cesped')]
+    for a,b,m in BED: sector(a,b,.50,.90,'bordillo2',0); sector(a,b,.50,.90,'cesped',.35); (sector(a,b,.50,.90,m,1.3),sector(a+5,b-5,.60,.80,'flor_v' if m=='flor_r' else 'flor_r',1.6)) if m!='cesped' else None
+    z.el(PX,PY,8.4,5.4,'banda'); z.el(PX,PY,7.9,5.0,'patio')
+    # Gran Via: arriates centrales
+    ARR=[(-78,-68),(-56,-49),(-46.5,-39.5),(-33,-26),(-23,-16),(-7,0),(2.5,9.5)]
+    for a,b in ARR: g(a-.2,-16.2,b+.2,-13.4,'bordillo2'); g(a,-16,b,-13.6,'cesped'); g(a+.6,-15.5,b-.6,-14.1,['flor_r','flor_b','flor_v'][int(abs(a))%3])
+    g(-42.2,-10.6,-24.8,.2,'adoquin'); g(-30.2,-7.2,-25.0,-1.2,'pista'); [g(*q,'linea') for q in((-30.0,-7.0,-25.2,-6.93),(-30.0,-1.4,-25.2,-1.33),(-30.0,-7,-29.93,-1.4),(-25.27,-7,-25.2,-1.4),(-28.6,-4.6,-26.6,-4.53),(-28.6,-7,-28.53,-4.6),(-26.67,-7,-26.6,-4.6))]
+    # jardines al pie del muro, paseo del mirador y plaza del ayuntamiento
+    PIE=[(-80,-66.5),(-57.5,-43),(-30,-16.5),(-7.5,10)]; ALT=[(-80,-67,-38.8),(-57,-43.5,-38.8),(-29.5,-17,-38.8),(-7,9,-38.8),(16,31,-43.2),(45,60,-43.2),(65.5,80,-43.2)]; AY=[(65.4,69.6,-13.2),(75.2,79.4,-13.2),(65.4,69.6,-10.2),(75.2,79.4,-10.2)]
+    # barrio alto, muelle bajo y peldaños
+    g(-84,-66,12.2,EO,'adoquin2'); g(12.2,-66,84,EE,'adoquin2'); g(-84,EO-.5,12.2,EO,'banda'); g(12.2,EE-.5,84,EE,'banda'); g(-50,-47,-20,-42.4,'patio'); g(-84,12.6,84,18.4,'muelle2'); g(-84,17.7,84,18.4,'muelle'); g(-84,12.2,84,12.6,'muelle')
+    for a,b,y in ESC: g(a,y-6,b,y,'peldano'); [g(a,y-6+.4*k+.32,b,y-6+.4*k+.4,'canto') for k in range(15)]
+    for a,b in BAJ: g(a,12.6,b,16.2,'peldano'); [g(a,12.6+.4*k+.32,b,12.6+.4*k+.4,'canto') for k in range(9)]
+    for a,b in PIE: g(a-.2,-34.9,b+.2,-33.2,'bordillo2'); g(a,-34.9,b,-33.4,'cesped'); g(a+.8,-34.0,b-.8,-33.55,'flor_b')
+    for j,(a,b,y) in enumerate(ALT+AY): h=.9 if j<7 else .75; g(a-.2,y-h-.2,b+.2,y+h+.2,'bordillo2'); g(a,y-h,b,y+h,'cesped'); g(a+.5,y-h+.4,b-.5,y+h-.4,['flor_r','flor_v','flor_b'][j%3])
+    # --- objetos
+    puertas=[(b['x']+p['dx'],b['y']) for b in z.B for p in b.get('puertas',[])]; libre=lambda x,y,m=1.6:all(abs(x-a)>m or not 0<y-b<6 for a,b in puertas)
+    hueco=lambda x,l,m=.6:any(a-m<x<b+m for a,b,*_ in l)
+    def bal(x0,x1,y,cortes,rz):
+        q=[x0]+[v for a,b in sorted(c[:2] for c in cortes) for v in(a-.1,b+.1)]+[x1]
+        for a,b in zip(q[::2],q[1::2]):
+            n=math.ceil((b-a)/3); [o('balaustre',round(a+1.5+(b-a-3)*k/max(1,n-1),2),y) for k in range(n)]
+    bal(-84,12,EO-.15,[c[:2] for c in ESC[:3]],0); bal(12.6,84,EE-.15,[ESC[3][:2]],0); bal(-84,84,12.55,BAJ,0)
+    for x in range(-76,84,10):
+        for d in(0,1.4,-1.4,2.4,-2.4):
+            if 12<x+d<64 or any(abs(x+d-c)<3 for c in CR): continue
+            if libre(x+d,3.45): o('farola',x+d,3.45); break
+    for x in range(-78,84,12): o('farola_g',x,11.9) if not hueco(x,BAJ,1) else None
+    for x in range(-74,84,16): o('farol',x,17.4)
+    for x in range(-80,10,10): o('farola_g',x+1.4,-12.4); o('farola_g',x+6.4,-17.4)
+    A5=['verde','oscuro','cerezo','olivo','otono']
+    for j,(a,b) in enumerate(ARR):
+        for k,x in enumerate((a+1.6,(a+b)/2,b-1.6)): z.arbol(x,-14.6,['cerezo','verde','cerezo','otono'][(j+k)%4],5.2) if k!=1 else z.planta(['cono','hortensia'][j%2],x,-14.5,1.3)
+        o('banco',a+1.8,-12.7,'Sentarse','bench'); o('banco',b-1.8,-12.7,'Sentarse','bench')
+    def ar(x,y,i,h=4.4):
+        juntas=[b['x']+k*b['w']/2 for b in z.B if not b.get('fondo') and 0<y-b['y']<6 for k in(-1,1)]; c=sorted((abs(q-x),q) for q in juntas if libre(q,y) and not any(abs(q-k)<3 for k in CR) and not any(p['m']=='arbol' and abs(p['x']-q)<3.4 and abs(p['y']-y)<1.5 for p in z.O))
+        if c and c[0][0]<6: z.arbol(c[0][1],y,A5[i%5],h)
+    for j,x in enumerate((-72,-52,-47,-20,-1,4,72)): ar(x,3.2,j,4.2)
+    for j,x in enumerate((-72,-50,-40,-30,-22,-3,5)): ar(x,-19.6,j+2,4.4)
+    for j,x in enumerate((-75,-70,-54,-49,-22,-3,2,7,24,52,72)): ar(x,-46.2,j,4.4)
+    for j,(a,b) in enumerate(PIE):
+        n=round((b-a)/4.4); [z.arbol(a+1.4+(b-a-2.8)*k/(n-1),-34.1,['olivo','oscuro','olivo','verde'][(j+k)%4],4.0) for k in range(n)]; o('banco',(a+b)/2-2.6,-32.6,'Sentarse','bench'); o('banco',(a+b)/2+2.6,-32.6,'Sentarse','bench'); o('farola_g',(a+b)/2,-32.4); o('farola_g',a+.6,-32.4)
+    for j,(a,b,y) in enumerate(ALT):
+        n=round((b-a)/4.6); [z.arbol(a+1.5+(b-a-3)*k/(n-1),y+.1,['cerezo','verde','otono','cerezo','olivo'][(j+k)%5],4.8) if k%2==0 or n<4 else z.planta(['cono','hortensia','rosal'][(j+k)%3],a+1.5+(b-a-3)*k/(n-1),y+.1,1.2) for k in range(n)]; o('banco',a+3.6,y+1.75,'Sentarse','bench'); o('banco',b-3.6,y+1.75,'Sentarse','bench'); o('farola_g',(a+b)/2,y-1.6); o('farola_g',a-.9,y+1.5)
+    for j,(a,b,y) in enumerate(AY): z.arbol((a+b)/2,y+.1,['cerezo','oscuro'][j//2],4.6) if j<2 else z.planta('cono',(a+b)/2,y+.1,1.2); z.planta('hortensia',a+.7,y+.2,.9); z.planta('rosal',b-.7,y+.2,.9)
+    for x in(67.5,77.3): o('farola_g',x,-15.6); o('banco',x,-8.3,'Sentarse','bench')
+    for x,y in((67,-33.5),(72.4,-34.6),(78,-33.5),(13.2,-34.5)): z.arbol(x,y,'verde',5)
+    # terrazas, quioscos y bancos
+    for x,y in((-51.5,-18.6),(-45.4,-18.4),(-27.5,-18.4),(-3.4,-18.5),(-73.4,-18.5),(4.6,-18.7),(18.4,-26.6),(57.7,-26.6),(-57.4,-45.6)): o('terraza',x,y)
+    o('kiosko_p',-37.4,-12.4,'Prensa','visita',dice='Quiosco de prensa. En portada: «Una luz extraña en el faro».'); o('kiosko_p',12.9,-26.2,'Helados','stand') if 0 else None; o('metro_',60.4,1.6,'Metro','visita',dice='Metro de Ribera. La línea al puerto sigue en obras hasta primavera.')['rot']=[R('METRO',0,2.7,.09,2.4,'#ffd36b','placa',.42)]
     for m,x in(('puesto_y',-38.9),('puesto_m',-35.4),('puesto_s',-31.9)): o(m,x,-6.4,{'y':'Yuzu','m':'Momo','s':'Soba'}[m[-1]],'stand')
     for x,y in((-39.5,-3.6),(-35.6,-4.0),(-31.6,-3.5)): o('mesa',x,y)
-    o('canasta',-27.6,-6.6,'Lanzar','hoop'); z.arbol(-41.3,-2.0,'cerezo',5); z.arbol(-41.2,-8.8,'otono',5.2); z.arbol(-25.6,-9.6,'cerezo',5); z.setos(-41,-32,-10.2,.8)
-    o('fuentecita',24,-3.2,'Fuente','fuente'); [z.arbol(x,y,A[i],5.0) for i,(x,y) in enumerate(((18.2,-1.2),(29.8,-1.4),(18.6,-6.6),(29.4,-6.8)))]; [o('banco',x,y,'Sentarse','bench') for x,y in((20.6,-1.0),(27.4,-1.0),(21,-6.0),(27,-6.0))]; z.setos(17.6,23,-.1,.8); z.setos(25,30.4,-.1,.8); z.setos(17.6,23,-10.4,.9); z.setos(25,30.4,-10.4,.9); [z.planta(a,x,y) for a,x,y in(('rosal',19.6,-7.6),('hortensia',28.4,-7.8),('rosal',20.2,-2.6),('hortensia',28.0,-2.8),('hortensia',19.2,-8.6),('rosal',26.6,-9.0))]
-    q=o('panel',-78.3,1.6,'Camino al parque','panel',to='parque'); q['rot']=[R('PARQUE',0,1.42,.12,1.6,'#fff0cf','placa',.52),R('> > >',0,1.0,.12,1.6,'#ffc857','placa',.4)]; q=o('panel',78.4,1.6,'Paseo a la playa','panel',to='playa'); q['rot']=[R('PLAYA',0,1.42,.12,1.6,'#fff0cf','placa',.52),R('> > >',0,1.0,.12,1.6,'#ffc857','placa',.4)]
-    o('banco',36.0,12.4,'Pescar','rod')
-    for x in(-54.6,-29,-8.2,4.3,42.6,54.8,65): o('banco',x,2.9,'Sentarse','bench')
-    for x in(-46,-18,4,24.0,51,70): o('banco',x,11.8,'Sentarse','bench')
-    for x in(-50.2,-23.2,5.9,-6.6,38.8,53.4): o('papelera',x,3.1)
-    for x,y in((-53.6,.5),(4.2,.5),(43.2,.5),(-20.8,-21.1),(39.0,-21.1),(-66.2,-42.1)): o('maquina',x,y,'Bebida','vending')
-    for x in(-57,-18.6,9.6,52.6): o('jardinera',x,.55)
-    o('parada',20.5,3.2); o('parada',-36.0,-18.2); o('parada',21.4,-39)
-    for x,y in((-19.9,.7),(56.9,.7),(10.2,-20.9),(-33.6,-20.9),(-29.4,-41.9)): o('bici',x,y)
-    for x,y in((77.6,-18.4),(76.2,-18.4),(-47.6,3.1),(27.8,-39.2)): o('moto',x,y)
-    for x,y in((-65.0,-20.4),(11.2,-41.4),(-9.4,-41.4)): o('contenedor',x,y)
-    for x,y in((-41,3.4),(9.9,-38.9),(31.5,-12.4)): o('hidrante',x,y)
-    o('buzon',-49.4,-39)
-    for c in CR: o('semaforo',c-3.3,3.45); o('semaforo',c+3.3,-17.95)
-    # suelo
-    for c in CR: z.r(c-1.96,-60,c-1.8,3.8,'bordillo'); z.r(c+1.8,-60,c+1.96,3.8,'bordillo')
-    z.G.insert(0,('r',-84,-54.6,84,13.6,'acera')); 
-    for a,b in((3.8,8.4),(-17.6,-12.8),(-38.4,-33.6)): z.calle(a,b,cr=CR)
-    for c in CR: z.r(c-1.8,-54.6,c+1.8,3.9,'asfalto')
-    for a,b in z.calles: 
-        for c in CR: z.r(c-1.8,a,c+1.8,b,'asfalto'); z.paso_h(c-3.9,a,b); z.paso_h(c+2.3,a,b)
-    for c in CR: z.paso_v(c,1.5,3.5,3.0); z.paso_v(c,-20.4,-18.2,3.0); z.paso_v(c,-41.4,-39.2,3.0)
-    z.r(-42.2,-10.6,-24.8,.2,'adoquin'); z.r(-30.2,-7.2,-25.0,-1.2,'pista')
-    for q in((-30.0,-7.0,-25.2,-6.93),(-30.0,-1.4,-25.2,-1.33),(-30.0,-7,-29.93,-1.4),(-25.27,-7,-25.2,-1.4),(-28.6,-4.6,-26.6,-4.53),(-28.6,-7,-28.53,-4.6),(-26.67,-7,-26.6,-4.6)): z.r(*q,'linea')
-    z.r(17.2,-10.8,30.8,0,'cesped'); z.r(17.2,-5.6,30.8,-4.2,'camino'); z.r(23.2,-10.8,24.8,0,'camino'); z.el(24,-4.4,2.6,2.4,'camino'); z.r(-84,12.9,84,13.6,'muelle')
-    z.trafico=[dict(c=0,n=4),dict(c=1,n=3),dict(c=2,n=2)]; z.slots=[44,90,400,-470,-800,-1260,-1620]; z.guirnaldas=[[-41,-25.5,-7.6,4.5],[-41,-25.5,-5,4.5],[-41,-25.5,-2.2,4.5]]; z.relleno=(-40,-12.0,-34,-10.8); z.dens=0
+    o('canasta',-27.6,-6.6,'Lanzar','hoop'); z.arbol(-41.3,-2.0,'cerezo',5); z.setos(-41,-39.6,-10.2,.8); z.arbol(-25.6,-9.6,'cerezo',5)
+    # Gran Plaza: fuente, conos, arboles y farolas
+    o('fuente_g',PX,PY+2.8,'Fuente','fuente')
+    for a,b,m in BED:
+        for t,q in((a+2.5,.86),(b-2.5,.86)): t=math.radians(t); z.planta('cono',PX+19.9*q*math.cos(t),PY-10.5*q*math.sin(t),1.15)
+        t=math.radians((a+b)/2)
+        if m=='cesped': z.arbol(PX+19.9*.72*math.cos(t),PY-10.5*.72*math.sin(t),'verde' if a<200 else 'cerezo',5.2); z.planta('hortensia',PX+19.9*.8*math.cos(t-.12),PY-10.5*.8*math.sin(t-.12)); z.planta('rosal',PX+19.9*.62*math.cos(t+.12),PY-10.5*.62*math.sin(t+.12))
+    for t in(45,135,225,315): t=math.radians(t); o('farola_g',PX+19.9*.72*math.cos(t),PY-10.5*.72*math.sin(t))
+    for x,y in((-9.6,2.6),(9.6,2.6),(-9.6,-1.6),(9.6,-1.6)): o('banco',PX+x,PY+y,'Sentarse','bench')
+    for x,y,a in((13.0,-23.4,'verde'),(23.4,-26.2,'cerezo'),(52.6,-26.2,'cerezo'),(62.4,-22.6,'verde'),(13.6,1.6,'olivo'),(63.6,-5.4,'olivo'),(35,-32,'cerezo'),(41,-32,'cerezo'),(35,-36.6,'cerezo'),(41,-36.6,'cerezo')): z.arbol(x,y,a,5)
+    for x,y in((32.4,-27.6),(43.6,-27.6),(16.6,-20.4),(60.2,-19.8),(17.6,.6),(55.8,2.4)): o('farola_g',x,y)
+    # resto de mobiliario
+    q=o('panel',-78.3,1.6,'Camino al parque','panel',to='parque'); q['rot']=[R('PARQUE',0,1.42,.12,1.6,'#fff0cf','placa',.52),R('> > >',0,1.0,.12,1.6,'#ffc857','placa',.4)]; q=o('panel',78.6,1.6,'Paseo a la playa','panel',to='playa'); q['rot']=[R('PLAYA',0,1.42,.12,1.6,'#fff0cf','placa',.52),R('> > >',0,1.0,.12,1.6,'#ffc857','placa',.4)]
+    o('banco',29.0,17.4,'Pescar','rod')
+    for x in(-54.6,-29,-8.2,4.3,66.6): o('banco',x,2.9,'Sentarse','bench')
+    for x in(-54,-38,-18,10,24,52,64): o('banco',x,11.4,'Sentarse','bench')
+    for x in(-60,-20,18,60): o('banco',x,14.4,'Sentarse','bench')
+    for x in(-30.4,5): o('banco',x,-45.8,'Sentarse','bench')
+    o('fuentecita',-46.6,-42.6,'Fuente','fuente') if 0 else o('fuentecita',-36.5,-44.6,'Fuente','fuente')
+    J=[(-57,.55),(9.6,.55),(-70,11.8),(-32,11.8),(-12,11.8),(16,11.8),(46,11.8),(58,11.8),(-53,-45.8),(-43.6,-45.8),(-5,-46),(52,-45.8)]
+    for j,(x,y) in enumerate(J): o('jardinera',x,y); z.planta(['hortensia','rosal','mata0'][j%3],x,y-.18,.95,z=.36)
+    for b in z.B: # plantas de los portales de torres y oficinas
+        if b['m'] in('torre_a','torre_b','bloque','oficina','hotel') and not b.get('fondo'): [z.planta('cono' if k else 'cono',b['x']+k*(b['w']/2-1.1*b['sx']),b['y']+.72,.95,z=.42) for k in(-1,1)]
+    for x in(-52.0,-23.2,5.9,-6.6): o('papelera',x,3.1)
+    for x,y in((-58.2,-12.6),(-13.8,-12.6),(12.6,-19.6),(63.2,-19.4)): o('papelera',x,y)
+    for x,y in((-53.6,.5),(4.2,.5),(-65.9,-21.1),(-15.9,-21.1),(-14.6,-48.5)): o('maquina',x,y,'Bebida','vending')
+    o('parada',-31.6,3.2); o('parada',72.3,3.2); [o('bici',x,y) for x,y in((-19.9,.7),(-59.6,-20.9),(-9.6,-48.2))]; [o('moto',x,y) for x,y in((-47.6,3.1),(-66.4,-47.6))]; o('contenedor',-64.6,-28.6); o('contenedor',11.8,-28.0); [o('hidrante',x,y) for x,y in((-41,3.4),(-10.4,-19.8))]; o('buzon',-43.6,-47.6)
+    for c in CR: o('semaforo',c-3.3,3.45)
+    for x in range(-70,84,9): o('noray',x,17.55) if x!=29 else None
+    z.trafico=[dict(c=0,n=4)]; z.anillo=dict(cx=PX,cy=PY,rx=21.95,ry=12.6,n=5,v=4.4,R=[24,14.7],r=[19.9,10.5]); z.slots=[44,90,420,600,-470,-720,-770,-1280,-1700,-1870]; z.guirnaldas=[[-41,-25.5,-7.6,4.5],[-41,-25.5,-5,4.5],[-41,-25.5,-2.2,4.5],[33.8,42.2,-30.5,5.2],[33.8,42.2,-34,5.2]]; z.dens=0
 # ============================================================ LAS AFUERAS
 def afueras():
     z=Plano('afueras',(-46,46,-24.2,9.0),(-52,52,-42,17),['casas','cosas'],cielo=0); o=z.o; CR=z.cruces=[-24.6,24.6]

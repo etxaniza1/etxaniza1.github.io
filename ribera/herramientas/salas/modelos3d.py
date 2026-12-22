@@ -5,7 +5,7 @@ import bpy
 from calle import *; from zonas import edif,puesto,fuente,cartel,sombrilla
 D=8.0; MOD={}; G0=3.5
 def modelo(atlas,dens):
-    def d(f): MOD[f.__name__]=(f,atlas,dens); return f
+    def d(f): MOD[f.__name__]=(f,atlas,dens,0); return f
     return d
 def lados(s,w,h,d,trim,seed,z0=1.2,base=None):
     """Ventanas y molduras en las fachadas laterales, para que las bocacalles tengan vida."""
@@ -68,7 +68,7 @@ def rasca(s,w,h,c,gl,seed,est='cristal',luz_='#ffe2ae'):
         q.box(0,g+.08,top,W+.2,.3,1.0,band,0); q.box(0,g+.1,3.3,W+.1,.24,.36,dk,0)
         if rot: # planta baja lateral con escaparates, para que las bocacalles tengan vida
             q.box(0,g+.05,0,W,.12,.45,dk,0); [q.box(-W/2+(j+.5)*W/3,g+.02,.55,W/3-.45,.05,2.5,lit(luz_,.05,1.7,'#5a7382') if j!=1 else xm('persi',('#8d959a','#7b8388','#5f666b'),1.,'siding',wall=True),0) for j in range(3)]; [q.box(-W/2+W*j/3,g+.06,.4,.2,.14,2.9,dk,0) for j in range(4)]
-    i.box(0,f+.5,3.3,w+.6,1.5,.35,dk,0); planta_calle(i,w,f,dk,n=max(5,round(w/1.4))); [i.cyl(q*(w/2-.1),f+1.0,0,.14,3.3,band,n=10) for q in(-1,1)]; [i.box(q*(w/2-1.1),f+.75,0,1.1,.5,.45,band,0) for q in(-1,1)]; [i.ball(q*(w/2-1.1)+a,f+.75,.62,.27,xm('hj',('#3d6f3b','#5d8f46'),6),lvl=1) for q in(-1,1) for a in(-.35,0,.35)]; s.glow(i,0,f+1.5,2.9,80)
+    i.box(0,f+.5,3.3,w+.6,1.5,.35,dk,0); planta_calle(i,w,f,dk,n=max(5,round(w/1.4))); [i.cyl(q*(w/2-.1),f+1.0,0,.14,3.3,band,n=10) for q in(-1,1)]; [i.box(q*(w/2-1.1),f+.75,0,1.1,.5,.45,band,0) for q in(-1,1)]; [i.box(q*(w/2-1.1),f+.75,.42,1.0,.4,.05,xm('tie',('#4a3527','#5d4433'),5),0) for q in(-1,1)]; s.glow(i,0,f+1.5,2.9,80)
     i.box(0,-.2,h,w-.4,D-1.2,.05,xm('grava',('#77736d','#8a857d'),5)); i.box(w*.12,-.6,h,w*.42,D*.4,2.2,m,0); i.box(w*.12,-.6,h+2.2,w*.46,D*.44,.16,band,0); [i.box(-w*.26+.9*j,.4,h+.05,.7,.7,.8,xm('ac',('#d9d6cc','#c4c1b7'),3),0) for j in range(2)]; i.cyl(-w*.32,-.4,h,.05,4.5,F.ST,n=6); i.ball(-w*.32,-.4,h+4.5,.14,lit('#ff4a3a',.6,8,'#c23a30'),lvl=1)
     return w,h
 @modelo('altos',18)
@@ -129,7 +129,7 @@ def banco(s): F.bench(s,0,0,1.7); return 1.7,.5
 @P
 def papelera(s): s.bin(0,0); return .4,.8
 @P
-def jardinera(s): i=s.item('p',1.4,.5,0,0); i.box(0,0,0,1.4,.5,.42,xm('pl',('#a77d58','#8f6847','#5d422f'),.8,'plank',wall=True)); r=random.Random(3); [i.ball(r.uniform(-.55,.55),r.uniform(-.1,.14),r.uniform(.42,.6),r.uniform(.12,.2),xm('hj',('#3d6f3b','#5d8f46'),6),lvl=1) for _ in range(16)]; [i.ball(r.uniform(-.6,.6),.2,r.uniform(.5,.68),.045,r.choice(['#e8705a','#f0c65f','#f7e9e4']),lvl=1) for _ in range(14)]; return 1.4,.6
+def jardinera(s): i=s.item('p',1.5,.55,0,0); i.box(0,0,0,1.5,.55,.42,xm('pl',('#a77d58','#8f6847','#5d422f'),.8,'plank',wall=True),0); [i.box(q*.72,0,0,.1,.6,.48,F.wood(F.W2),0) for q in(-1,1)]; i.box(0,0,.4,1.36,.42,.05,xm('tie',('#4a3527','#5d4433'),5),0); return 1.5,.5
 @P
 def puesto_y(s): puesto(s,0,0,'YUZU','#c9a14e','x'); return 2.6,3
 @P
@@ -150,9 +150,9 @@ def canasta(s): i=s.item('h',.5,.4,0,0); i.cyl(0,-.1,0,.09,3.0,F.ST,n=8); i.box(
 def semaforo(s): i=s.item('s',.3,.3,0,0); i.cyl(0,0,0,.06,3.0,F.INK,n=8); i.box(0,.05,2.5,.34,.26,.95,F.INK); [i.cyl(0,.2,2.65+.28*j,.1,.03,lit(c,.4 if j==0 else .08,6 if j==0 else .3,c),ax='y',n=10) for j,c in enumerate(('#4fd08a','#f0c65f','#e8503f'))]; return .4,3.5
 @P
 def parada(s):
-    i=s.item('b',3.2,1.2,0,0); d=xm('mq',('#2b333d','#38424e'),2); [i.box(q*1.5,-.5,0,.1,.1,2.5,d) for q in(-1,1)]; i.box(0,0,2.5,3.4,1.4,.12,d); i.box(0,-.52,.5,2.9,.04,1.7,lit('#cfe6ff',.1,1.2,'#8fb0bd'),0); i.box(0,-.2,.45,2.2,.4,.06,F.wood(F.W1)); i.box(1.25,-.1,.3,.12,1.0,1.9,lit('#ff9d7a',.5,3,'#e8705a')); s.glow(i,0,.2,2.3,40,'#e6f0ff'); return 3.4,2.6
+    i=s.item('b',3.2,1.2,0,0); d=xm('mq',('#2b333d','#38424e'),2); [i.box(q*1.5,-.5,0,.1,.1,2.5,d) for q in(-1,1)]; i.box(0,0,2.5,3.4,1.4,.12,d); i.box(0,-.52,.5,2.9,.04,1.7,lit('#cfe6ff',.1,1.2,'#8fb0bd'),0); i.box(0,-.2,.45,2.2,.4,.06,F.wood(F.W1)); i.box(1.32,-.1,.3,.14,1.0,1.95,d,0); i.box(-1.0,-.47,.75,.9,.03,1.25,'#f2e6cc',0); i.box(-1.0,-.45,1.45,.8,.02,.5,lit('#5fb3b3',.15,1.2,'#4f98a0'),0); i.cyl(-.8,-.44,1.72,.13,.02,'#f0c65f',ax='y',n=12); i.box(-1.0,-.45,1.38,.8,.025,.1,'#e8705a',0); [i.box(-1.0,-.45,.9+.14*j,.66-.12*j,.02,.05,'#3a4a5a',0) for j in range(3)]; i.box(.55,-.47,1.55,1.1,.03,.5,'#2f5f86',0); [i.box(.55,-.45,1.62+.13*j,.9,.02,.05,'#e9efec',0) for j in range(3)]; s.glow(i,0,.2,2.3,40,'#e6f0ff'); return 3.4,2.6
 
-@P
+@modelo('cosas',52)
 def coche(s):
     """Turismo de formas redondeadas; el color lo pone el juego (tinte)."""
     i=s.item('car',4.1,1.7,0,0); p=mat('#e9e4da','gloss'); g=lit('#33485c',0,0,'#2a3e52'); dk=xm('gm',('#23262c','#2c3036'),4)
@@ -162,7 +162,7 @@ def coche(s):
     [i.box(u,.735,.94,.08,.05,.46,p,0) for u in(-.98,-.2)]; i.box(0,.0,.26,3.7,1.62,.14,dk,0); i.box(0,.86,.62,3.5,.02,.05,'#b9b4a8',0); [i.box(u,.86,.78,.2,.03,.04,F.ST,0) for u in(-.75,.12)]; [i.box(u,.855,.45,.015,.012,.46,dk,0) for u in(-1.0,-.18,.85)]
     for u in(-1.25,1.3): i.cyl(u,.80,.34,.42,.06,dk,ax='y',n=16); i.cyl(u,.86,.33,.33,.1,F.INK,ax='y',n=16); i.cyl(u,.9,.33,.2,.06,F.ST,ax='y',n=12); i.cyl(u,-.5,.33,.33,.2,F.INK,ax='y',n=10)
     i.box(2.02,.55,.58,.08,.36,.17,lit('#fff2cf',.3,8,'#f4efe2'),0); i.box(-2.03,.58,.66,.08,.3,.18,lit('#ff4a3a',.25,4,'#a8332b'),0); i.box(1.96,.72,.6,.16,.18,.14,lit('#fff2cf',.3,6,'#f4efe2'),0); i.box(-1.98,.76,.68,.16,.12,.15,lit('#ff4a3a',.25,4,'#a8332b'),0); i.box(1.0,.9,.98,.16,.16,.12,p,0); return 4.1,1.5
-@P
+@modelo('cosas',46)
 def furgo(s):
     i=s.item('f',5.0,1.9,0,0); p=mat('#e9e4da','gloss'); g=lit('#33485c',0,0,'#2a3e52'); dk=xm('gm',('#23262c','#2c3036'),4)
     P=[(-2.4,.36),(2.3,.36),(2.42,.62),(2.36,1.02),(1.98,1.18),(1.3,2.0),(1.1,2.12),(-2.3,2.14),(-2.42,2.0)]; k=len(P); me=bpy.data.meshes.new('cp'); me.from_pydata([(a,q*.92,z) for q in(-1,1) for a,z in P],[],[tuple(range(k)),tuple(range(2*k-1,k-1,-1))]+[(e,k+e,k+(e+1)%k,(e+1)%k) for e in range(k)]); X,Y=i.at(0,0); o=s.ob(me,X,Y,0,m=p,n=i.n); b=o.modifiers.new('b','BEVEL'); b.width=.08; b.segments=2; b.limit_method='ANGLE'; o['bisel']=1
@@ -338,7 +338,7 @@ def porton(s):
 @I_(30)
 def muro_i(s): i=s.deco(3,.3,0,0); ro=ladr(); st=pza(); d=xm('iron',('#26303a','#38444f'),4); i.box(0,0,0,3,.26,.6,ro,0); i.box(0,0,.6,3,.36,.1,st,0); [i.box(-1.5+.2*j,0,.7,.04,.04,.75,d,0) for j in range(16)]; [i.box(0,0,z,3,.05,.05,d,0) for z in(.85,1.35)]; i.box(-1.42,0,0,.32,.36,1.55,ro,0); i.box(-1.42,0,1.55,.4,.44,.1,st,0); return 3,1.7
 @I_(28)
-def pergola(s): i=s.deco(3.4,2.4,0,0); t=F.wood('#b98a5e'); [i.box(a*1.5,b*1.0,0,.18,.18,2.7,t,0) for a in(-1,1) for b in(-1,1)]; [i.box(0,b*1.0,2.6,3.7,.14,.2,t,0) for b in(-1,1)]; [i.box(-1.6+.4*j,0,2.8,.1,2.7,.14,t,0) for j in range(9)]; r=random.Random(3); [i.ball(r.uniform(-1.6,1.6),r.uniform(-.9,1.2),2.95+r.uniform(-.1,.12),r.uniform(.2,.34),xm('hj',('#3d6f3b','#5d8f46'),6),lvl=1) for _ in range(22)]; [i.ball(r.uniform(-1.6,1.6),1.25,r.uniform(2.35,2.9),.1,'#c9a0dc',lvl=1) for _ in range(26)]; return 3.7,3.2
+def pergola(s): i=s.deco(3.4,2.4,0,0); t=F.wood('#b98a5e'); [i.box(a*1.5,b*1.0,0,.18,.18,2.7,t,0) for a in(-1,1) for b in(-1,1)]; [i.box(0,b*1.0,2.6,3.7,.14,.2,t,0) for b in(-1,1)]; [i.box(-1.6+.4*j,0,2.8,.1,2.7,.14,t,0) for j in range(9)]; r=random.Random(3); me=crown('glic',[(-1.4+.4*j,.7,0,.3) for j in range(8)]+[(-1.2+.6*j,-.3,.05,.32) for j in range(5)],700,.055,31); s.ob(me,0,-1.2,2.95,m=xm('leaf',LEAF['verde'],kind='leaf')); me=crown('glif',[(-1.5+.38*j,-1.3+.0*j,-.35-.12*(j%3),.17) for j in range(9)],1500,.04,32); s.ob(me,0,-1.2,2.95,m=xm('glf',('#8a6cc0','#b697dd','#dccbf0'),kind='leaf')); return 3.7,3.2
 @I_(28)
 def gradas(s): i=s.deco(6,2.4,0,0); [(i.box(0,1.0-.55*j,0,6,.55,.4*(j+1),xm('gr',('#a7a39b','#97938b'),3),0),i.box(0,1.02-.55*j,.4*(j+1),5.9,.42,.06,F.wood('#d29a5b') if j%2 else xm('gz',('#3f7d9a','#356c86'),3),0)) for j in range(4)]; [i.box(q*2.96,0,0,.08,2.4,1.9,F.INK,0) for q in(-1,1)]; return 6,2
 @I_(34)
@@ -460,9 +460,9 @@ def rocas(s,seed,w,n):
     i=s.deco(w,2.4,0,0); m=xm('rk',('#8f8a80','#a39d92','#756f66'),1.3); r=random.Random(seed); random.seed(seed)
     for _ in range(n): z=r.uniform(.35,.95); i.ball(r.uniform(-w/2+.6,w/2-.6),r.uniform(-.8,.5),z*.35,z,m,1.25,1,.85,2,.22)
     return w+1,1.5
-@K(24)
+@K(34)
 def rocas_a(s): return rocas(s,3,5,13)
-@K(24)
+@K(34)
 def rocas_b(s): return rocas(s,8,3.4,9)
 @K(34)
 def bolardo(s): i=s.deco(.4,.4,0,0); i.cyl(0,0,0,.13,1.15,F.wood(F.W2),n=10); i.cyl(0,0,1.15,.15,.08,'#efe7d8',n=10); [i.cyl(0,0,.7+.07*j,.15,.06,'#d9c9a4',n=10) for j in range(3)]; return .4,1.3
@@ -480,3 +480,116 @@ def cana(s): i=s.item('rod',.9,.4,0,0); i.cyl(.3,0,0,.04,.7,F.ST,n=8); o=i.cyl(.
 def castillo(s): i=s.deco(1.4,1,0,0); a=xm('are',('#d9b783','#c9a570'),6); [i.cyl(x,y,0,.2,.45,a,.15,n=10) for x,y in((-.4,0),(.4,0),(0,-.25))]; i.cyl(0,.05,0,.34,.3,a,.3,n=12); i.cyl(0,-.25,.45,.17,.2,a,.02,n=10); i.box(.1,-.25,.7,.18,.01,.12,'#e8705a',0); i.cyl(.65,.3,0,.12,.22,mat('#3f7d9a','gloss'),.15,n=10); return 1.6,.9
 @K(26)
 def cajas(s): i=s.deco(2.4,1.2,0,0); w=F.wood(F.W1); [i.box(x,y,z,.9,.6,.45,w,0) for x,y,z in((-.6,0,0),(.45,.1,0),(-.5,0,.45))]; [i.box(x,y+.31,z+.12,.8,.02,.07,F.wood(F.W2),0) for x,y,z in((-.6,0,0),(.45,.1,0),(-.5,0,.45))]; i.cyl(1.2,.2,0,.3,.7,xm('barr',('#8a5f46','#7a523b'),1,'board',wall=True),n=14); n_=xm('red_',('#5f9ba5','#4f8a94'),8); i.ball(.4,.1,.6,.4,n_,1.3,.9,.5,2,.2); return 2.7,1
+
+# ===== Gran Plaza y barrio alto
+GP=lambda d=19:modelo('gran',d)
+def follaje(s,x,y,z,w=1.,kind='verde',seed=1): me=crown('bush1',[(0,0,0,.34),(-.25,.02,-.04,.26),(.26,-.02,-.05,.27),(.05,.05,.12,.24)],900,.04,21); s.ob(me,x,y,z,sc=(w,.6,.8),m=xm('leaf',LEAF[kind],kind='leaf'))
+def reja(q,u,g,z,w,p=.75):
+    """Balcon con losa, barandilla de hierro y mensulas."""
+    ir=xm('hie',('#2a2f38','#3a414c'),4); q.box(u,g+p/2,z-.14,w,p,.14,xm('cor',('#e6ddc9','#d6ccb6'),2),0); [q.box(u+k*(w/2-.2),g+.22,z-.42,.16,.4,.3,xm('cor',('#e6ddc9','#d6ccb6'),2),0) for k in(-1,1)]; n=max(4,round(w/.17)); [q.box(u-w/2+.03+(w-.06)*j/n,g+p-.03,z,.03,.03,.85,ir,0) for j in range(n+1)]; [q.box(u,g+p-.03,z+h,w,.05,.05,ir,0) for h in(.05,.83)]
+def senorial(s,w,h,muro,tej,est,seed,puertas=(0,),torre=0,tr=('#efe7d6','#ddd3be'),bajo=('#cfc4ae','#beb39c','#8d836f'),tex='slab2'):
+    """Edificio de ensanche: bajo de piedra con arcos, balcones o miradores, cornisa y mansarda con buhardillas."""
+    i=s.deco(w,D,0,0); f=D/2; r=random.Random(seed); m=xm('se'+muro[0],muro,1.2,tex,wall=True); t=xm('set'+tr[0],tr,2); b=xm('seb'+bajo[0],bajo,1.5,'stone',wall=True); gl=['#3f6079','#4a6d84','#5a8096','#6b93a4']; dk=xm('mq',('#2b333d','#38424e'),2)
+    i.box(0,0,0,w,D,h,m,0); fl=3.35; z1=4.9; nf=int((h-z1-.3)/fl)
+    for rot,W,g in((0,w,f),(90,D,w/2),(270,D,w/2)):
+        q=Item(s,0,W,1,0,0,rot); q.cx=0; q.cy=-D/2; n=max(3,round(W/2.35)); bw=W/n; q.box(0,g+.04,0,W+.1,.14,4.35,b,0); q.box(0,g+.12,4.3,W+.3,.36,.34,t,0); q.box(0,g+.08,0,W+.14,.2,.55,dk,0)
+        for j in range(n):
+            u=-W/2+(j+.5)*bw; ww=min(1.75,bw-.6); puerta=rot==0 and any(abs(u-p)<bw/2 for p in puertas)
+            if not puerta: on=r.random()<.7; g_=lit(WARM if on else '#1d2a44',.04,1.7 if on else .3,r.choice(gl)); q.box(u,g+.1,.6,ww,.08,2.35,g_,0); q.cyl(u,g+.02,2.95,ww/2,.14,g_,ax='y',n=20); [q.box(u+k,g+.15,.6,.06,.06,2.35,dk,0) for k in(-ww/2+.03,0,ww/2-.03)]; q.box(u,g+.15,2.9,ww,.06,.09,dk,0)
+            a=8; [setattr(q.box(u+math.cos((k+.5)*math.pi/a)*(ww/2+.13),g+.14,2.95+math.sin((k+.5)*math.pi/a)*(ww/2+.13)-.13,.4,.1,.26,t,0),'rotation_euler',(0,(math.pi/2-(k+.5)*math.pi/a),math.radians(rot))) for k in range(a)]; q.box(u,g+.2,2.95+ww/2+.02,.3,.18,.42,t,0)
+        for k in range(nf):
+            z=z1+.55+k*fl; q.box(0,g+.05,z-.62,W+.06,.14,.16,t,0)
+            for j in range(n):
+                u=-W/2+(j+.5)*bw; on=r.random()<.42; g_=lit(r.choice([WARM,'#ffd694','#ffe2b8']) if on else '#1d2a44',0,1.7 if on else .3,r.choice(gl)); mir=est=='mirador' and (j%2==(0 if n%2 else 1) or n<4 and j==1) and k<nf-0
+                if mir:
+                    mw=min(1.95,bw-.25); q.box(u,g+.42,z-.62,mw+.16,.95,.22,t,0); q.box(u,g+.4,z-.4,mw,.8,.7,t,0); q.box(u,g+.42,z+.3,mw-.06,.78,2.0,g_,0); [q.box(u-mw/2+.04+(mw-.08)*c/4,g+.82,z+.3,.08,.07,2.0,t,0) for c in range(5)]; [q.box(u,g+.82,z+y,mw,.07,.08,t,0) for y in(.3,1.55,2.24)]; [q.box(u+e*mw/2,g+.42,z+.3,.06,.8,2.0,t,0) for e in(-1,1)]; continue
+                q.box(u,g+.02,z,1.12,.06,2.15,g_,0); [q.box(u+e*.62,g+.06,z-.05,.14,.12,2.3,t,0) for e in(-1,1)]; q.box(u,g+.07,z,.07,.06,2.15,t,0); q.box(u,g+.07,z+1.5,1.1,.06,.07,t,0); q.box(u,g+.12,z+2.2,1.55,.26,.18,t,0)
+                if k%2==0: q.box(u,g+.1,z+2.38,1.0,.2,.16,t,0)
+                if r.random()<.5: [q.box(u+e*.38,g+.055,z,.3,.02,2.1,xm('cu',('#e9ddc6','#d9c9ab'),5),0) for e in(-1,1)]
+                if not(k==0 or k==nf-1) and (j+k)%2==0: reja(q,u,g,z-.02,1.6,.55)
+            if k in(0,nf-1): reja(q,0,g,z-.02,W-.6,.7)
+        q.box(0,g+.2,h-.45,W+.55,.6,.3,t,0); q.box(0,g+.1,h-.75,W+.3,.36,.3,t,0); [q.box(-W/2+.3+(W-.6)*j/(2*n),g+.22,h-.68,.2,.4,.24,t,0) for j in range(2*n+1)]
+        # mansarda
+        L=2.75; o=q.box(0,g-.52,h+1.05-L/2+.28,W-.2,.14,L,xm('tj'+tej[0],tej,1,'tile'),0,rx=-.38); 
+        for j in range(n): u=-W/2+(j+.5)*bw; q.box(u,g-.42,h+.25,1.3,1.1,1.75,t,0); q.box(u,g+.14,h+.45,.86,.04,1.3,lit(WARM if j%3 else '#1d2a44',0,1.5 if j%3 else .3,'#4a6d84'),0); q.box(u,g+.16,h+.45,.06,.04,1.3,t,0); q.cyl(u,g-.98,h+2.0,.68,1.18,xm('tj'+tej[0],tej,1,'tile'),ax='y',n=14)
+    i.box(0,0,h,w-2.2,D-2.2,2.62,m,0); i.box(0,0,h+2.6,w-1.7,D-1.7,.16,t,0); [i.box(-w*.32+w*.32*j,-1.2,h+2.7,.7,1.1,1.3,xm('ch',('#9a5a47','#84493a','#c9b8a2'),1,'brick',wall=True),0) for j in range(3)]
+    for p in puertas: puerta_doble(i,p,f+.12,'#3b2a24' if est!='mirador' else '#2f4a44',1.7,2.75); i.box(p,f+.9,3.35,2.6,1.4,.14,dk,0); s.lantern(i,p+1.3,f+.14,2.7)
+    if torre:
+        x=torre*(w/2-2.0); c=s.deco(4.6,4.6,x,.9); R0=2.5; c.cyl(0,0,0,R0+.12,4.4,b,n=24); c.cyl(0,0,4.3,R0+.3,.35,t,n=24); c.cyl(0,0,4.6,R0,h-2.4,m,n=24); [c.cyl(0,0,z,R0+.16,.16,t,n=24) for z in [z1-.05+k*fl for k in range(nf+1)]]
+        for k in range(nf+1):
+            z=z1+.55+k*fl
+            for a in range(-2,3): e=a*.62; X,Y=math.sin(e),math.cos(e); o=c.box(X*(R0+.02),Y*(R0+.02),z if k<nf else z-.35,.92,.1,2.1 if k<nf else 1.5,lit(WARM if (a+k)%3 else '#1d2a44',0,1.7 if (a+k)%3 else .3,gl[(a+k)%4]),0); o.rotation_euler[2]=e; o=c.box(X*(R0+.05),Y*(R0+.05),(z if k<nf else z-.35)+(2.1 if k<nf else 1.5),1.2,.16,.14,t,0); o.rotation_euler[2]=e
+        c.cyl(0,0,h+1.9,R0+.4,.4,t,n=24); cu=xm('cob',('#5f9a8a','#4e8878','#7db3a2'),2); c.ball(0,0,h+2.2,R0+.05,cu,1,1,1.05,3); [setattr(c.box(math.sin(a*.7854)*(R0*.52),math.cos(a*.7854)*(R0*.52),h+2.3,.12,.12,2.4,t,0),'rotation_euler',(0,0,a*.7854)) for a in()]; c.cyl(0,0,h+4.7,.6,1.0,t,n=12); c.ball(0,0,h+5.75,.62,cu,1,1,.9,2); c.cyl(0,0,h+6.1,.06,1.5,F.BR,n=6)
+    for p in puertas: s.glow(i,p,f+1.6,3.0,70)
+    return w,h+3
+@GP()
+def gv_crema(s): return senorial(s,9.2,15.6,('#e8bf86','#dbb078','#b98e5a'),('#a3503c','#b8664a','#6d342a'),'mirador',3,(-2.3,2.3))
+@GP()
+def gv_esq(s): return senorial(s,10.6,18.8,('#d9cdb6','#cbbfa7','#a3977f'),('#56626e','#66737f','#3a444e'),'balcon',5,(-2.2,),1)
+@GP()
+def gv_blanco(s): return senorial(s,9.4,15.6,('#f0ece2','#e2ddd1','#bdb7a9'),('#5a5f66','#6b7078','#3c4046'),'mirador',8,(-2.35,2.35),tr=('#fbf8f0','#e6e1d5'))
+@GP()
+def gv_piedra(s): return senorial(s,8.6,15.6,('#c9b28f','#baa380','#917c5c'),('#4f5a56','#5f6b66','#36403c'),'balcon',11,(0,))
+@GP()
+def ayunta(s):
+    w,h=15.4,11.6; i=s.deco(w,D,0,0); f=D/2; st=xm('ay',('#dccfb4','#cfc1a5','#a09377'),1.3,'stone',wall=True); t=xm('ay2',('#f0e8d6','#ded5c0'),2); sl=('#56626e','#66737f','#3a444e'); i.box(0,0,0,w,D,h,st,0); [i.box(0,0,z,w+.2,D+.2,a,t,0) for z,a in((0,.6),(5.0,.3),(h-.4,.5))]
+    for j in range(6):
+        u=(-1 if j<3 else 1)*(3.7+1.75*(j%3)); [ (i.box(u,f+.02,z,1.05,.06,hh,lit(WARM if (j+k)%2 else '#1d2a44',0,1.7 if (j+k)%2 else .3,'#4a6d84'),0),[i.box(u+e*.58,f+.07,z-.05,.13,.12,hh+.15,t,0) for e in(-1,1)],i.box(u,f+.12,z+hh+.05,1.5,.26,.2,t,0),i.box(u,f+.07,z,.06,.06,hh,t,0)) for k,(z,hh) in enumerate(((1.3,2.4),(6.2,2.9)))]; reja(i,u,f,6.1,1.5,.5)
+    i.box(0,f+1.0,0,6.2,2.4,.45,t,0); [i.box(0,f+2.3+.3*j,0,5.4,.3,.45-.15*(j+1)+.0,t,0) for j in range(2)]; [i.cyl(-2.6+1.73*j,f+1.7,.45,.26,4.3,t,.22,n=14) for j in range(4)]; i.box(0,f+1.0,4.7,6.4,2.4,.6,t,0); reja(i,0,f+1.4,5.4,6.0,.75); puerta_doble(i,0,f,'#4a3428',2.4,3.0,.45); [i.box(u,f+.03,5.9,1.3,.06,3.2,lit('#ffe2b8',.05,2.0,'#4a6d84'),0) for u in(-1.9,0,1.9)]; [i.box(u,f+.12,9.2,1.8,.26,.2,t,0) for u in(-1.9,0,1.9)]
+    c=s.deco(4.6,4,0,-.3); c.box(0,0,h,4.4,3.6,3.6,st,0); [c.box(0,0,z,4.7,3.9,.3,t,0) for z in(h+.1,h+3.4)]; c.cyl(0,1.7,h+1.95,1.15,.2,t,ax='y',n=28); c.cyl(0,1.9,h+1.95,1.0,.05,lit('#fff2cf',.15,1.6,'#efe6d0'),ax='y',n=28); [c.box(math.sin(k*.5236)*.82,1.97,h+1.95+math.cos(k*.5236)*.82-.04,.08,.02,.08,F.INK,0) for k in range(12)]; c.box(0,1.98,h+1.95,.08,.02,.72,F.INK,0); c.box(.26,1.98,h+1.92,.55,.02,.08,F.INK,0); cu=xm('cob',('#5f9a8a','#4e8878','#7db3a2'),2); o=c.cyl(0,0,h+3.7,3.1,2.0,cu,.7,n=4); o.rotation_euler[2]=math.pi/4; o.scale[1]=.82; c.cyl(0,0,h+5.6,.55,1.2,t,n=10); c.ball(0,0,h+6.9,.6,cu,lvl=2); c.cyl(0,0,h+7.3,.06,1.6,F.BR,n=6)
+    for e in(-1,1): d=s.deco(2.8,2.8,e*(w/2-1.4),.25); d.box(0,0,0,2.8,2.8,h+1.6,st,0); [d.box(0,0,z,3.05,3.05,.3,t,0) for z in(5.0,h+1.5)]; [(d.box(0,1.42,z,1.1,.05,2.3,lit(WARM,0,1.7,'#4a6d84'),0),d.box(0,1.46,z+2.3,1.5,.16,.2,t,0),d.box(0,1.46,z,.06,.04,2.3,t,0)) for z in(1.4,6.3)]; o=d.cyl(0,0,h+1.8,2.1,2.4,xm('tj'+sl[0],sl,1,'tile'),.05,n=4); o.rotation_euler[2]=math.pi/4
+    tejado_m=xm('tj'+sl[0],sl,1,'tile'); i.box(0,f-1.0,h+.3,w-5.8,.14,2.2,tejado_m,0,rx=-.5); [i.cyl(q*2.9,f+2.0,5.4,.04,2.2,F.ST,n=6) for q in(-1,1)]; [i.box(q*2.9+.4,f+2.0,6.7,.8,.02,.5,F.fab(c_),0) for q,c_ in((-1,'#3f8f95'),(1,'#d2553f'))]; lados(s,w,h,D,'#f0e8d6',4); s.glow(i,0,f+1.4,4.2,110); return w,h+5
+def casco(s,w,h,col,tr,seed,est,puerta='#6b4330'):
+    """Casa del barrio alto: bajo de piedra con arco, contraventanas o mirador blanco y alero de teja."""
+    i=s.deco(w,D,0,0); f=D/2; r=random.Random(seed); m=xm('ca'+col[0],col,2,'noise'); t=xm('cat'+tr,(tr,motor_dark(tr,.88)),3); st=xm('cas',('#b9ab92','#a89a81','#7d715b'),1,'stone',wall=True); i.box(0,0,0,w,D,h,m,0); i.box(0,0,0,w+.08,D+.08,3.3,st,0); i.box(0,0,3.3,w+.2,D+.2,.18,t,0); sh=['#4f7a6a','#7a4a3a','#3f6b8d','#8a6a3a'][seed%4]
+    du=-w*.24 if seed%2 else w*.24; i.box(du,f+.05,0,1.75,.14,2.75,t,0); i.cyl(du,f-.02,2.55,.86,.16,t,ax='y',n=20); i.box(du,f+.15,0,1.3,.06,2.5,xm('dr'+puerta,(puerta,motor_dark(puerta,.86),motor_dark(puerta,.6)),.9,'board',wall=True),0); i.cyl(du,f+.06,2.5,.64,.1,lit(WARM,.05,1.8,'#6f97a6'),ax='y',n=18); i.ball(du+.42,f+.21,1.1,.06,F.BR,lvl=1); i.box(du,f+.4,0,2.0,.7,.12,t,0); u=-du; i.box(u,f+.08,.7,w*.36,.08,1.9,lit('#ffcf86',.05,2.0,'#5f8295'),0); [i.box(u-w*.18+w*.36*j/3,f+.14,.7,.07,.06,1.9,t,0) for j in range(4)]; [i.box(u,f+.14,z,w*.38,.08,.08,t,0) for z in(.7,2.55)]; s.lantern(i,du+1.15,f+.08,2.5)
+    for rot,W,g in((0,w,f),(90,D,w/2),(270,D,w/2)):
+        q=Item(s,0,W,1,0,0,rot); q.cx=0; q.cy=-D/2; n=max(2,round(W/2.2)); z=4.0; k=0
+        while z+2.0<h:
+            if est=='mirador' and rot==0: mw=w*.62; q.box(0,g+.4,z-.5,mw+.1,.9,.2,t,0); q.box(0,g+.4,z-.3,mw,.8,.65,t,0); q.box(0,g+.42,z+.35,mw-.06,.76,1.6,lit(WARM if k%2 else '#1d2a44',.02,1.7 if k%2 else .3,'#5a8096'),0); [q.box(-mw/2+.04+(mw-.08)*c/7,g+.82,z+.35,.07,.06,1.6,t,0) for c in range(8)]; [q.box(0,g+.82,z+y,mw,.06,.08,t,0) for y in(.35,1.4,1.92)]
+            else:
+                for j in range(n):
+                    u=-W/2+(j+.5)*W/n; q.box(u,g+.02,z,.95,.05,1.6,lit(WARM if r.random()<.45 else '#1d2a44',0,1.5,r.choice(['#46657a','#5a8096'])),0); [q.box(u+e*.53,g+.05,z-.05,.11,.1,1.72,t,0) for e in(-1,1)]; q.box(u,g+.06,z,.05,.05,1.6,t,0); q.box(u,g+.06,z+.95,.95,.05,.06,t,0); q.box(u,g+.08,z+1.62,1.25,.16,.12,t,0); ws=xm('sh'+sh,(sh,motor_dark(sh,.85),motor_dark(sh,.55)),.5,'siding',wall=True); [q.box(u+e*.84,g+.05,z-.02,.44,.07,1.66,ws,0) for e in(-1,1)] if W/n>2.0 else None
+                    if rot==0 and k==0: reja(q,u,g,z-.06,1.5,.5)
+                    elif rot==0 and (j+k)%2: X,Y=q.at(u,g+.3); q.box(u,g+.24,z-.32,1.1,.3,.22,F.wood(F.W2),0); follaje(s,X,Y,z-.02,1.0); [q.ball(u+r.uniform(-.45,.45),g+.42,z+r.uniform(-.1,.14),.05,r.choice(['#e8705a','#d987a2','#f0c65f']),lvl=1) for _ in range(8)]
+            z+=2.95; k+=1
+        [q.box(-W/2+.25+(W-.5)*j/round(W/.6),g+.32,h-.16,.12,.75,.16,F.wood(F.W2),0) for j in range(round(W/.6)+1)]
+    tejado(s,w,D,h,1.7,TE,'x',.62,m,'#6b4330'); b=xm('ch',('#9a5a47','#84493a','#c9b8a2'),1,'brick',wall=True); i.box(w*.26,-1.3,h+.6,.7,.7,1.9,b,0); return w,h+1.8
+C_=lambda f:modelo('gran',25)(f)
+@C_
+def casco_a(s): return casco(s,5.4,10.2,('#d98a5e','#cc7c50'),'#f1e6d0',1,'reja')
+@C_
+def casco_b(s): return casco(s,5.2,9.6,('#e6d3a4','#d8c491'),'#fbf6ea',2,'mirador','#3f6b78')
+@C_
+def casco_c(s): return casco(s,4.8,11.0,('#8fb0a6','#80a297'),'#f1e6d0',3,'reja','#7a3f33')
+@C_
+def casco_d(s): return casco(s,5.0,8.8,('#c96a5c','#bb5d50'),'#f6ecd8',4,'mirador','#4a3a5a')
+@modelo('gran',20)
+def iglesia(s):
+    m=xm('igl',('#d9cdb4','#cbbfa5','#9d9178'),1.2,'stone',wall=True); t=xm('bk2',('#e6ddc9','#d6ccb6'),2); i=s.deco(9,8,0,0); i.box(0,0,0,9,8,7,m,0); tejado(s,9,8,7,3.2,TE,'y',.4,m); i.cyl(0,4.05,6.6,1.5,.1,t,ax='y',n=24); i.cyl(0,4.12,6.6,1.25,.05,lit('#ffd694',.1,2.2,'#4f7a9a'),ax='y',n=24); [setattr(i.box(0,4.2,6.6-1.2,.1,.04,2.4,t,0),'rotation_euler',(0,0,0)) for _ in(0,)]; i.box(0,4.2,6.55,2.4,.04,.1,t,0); puerta_doble(i,0,4.0,'#5a3a2c',2.2,3.0); i.cyl(0,4.02,3.3,1.3,.12,t,ax='y',n=20); T=s.deco(3.4,3.4,-5.6,.3); T.box(0,0,0,3.4,3.4,14,m,0); [T.box(0,0,z,3.7,3.7,.3,t,0) for z in(7,10.4,13.9)]; [T.box(0,1.72,z,1.1,.05,2.2,'#2c3440',0) for z in(11.2,)]; T.ball(0,1.6,12.2,.5,F.BR,lvl=2); o=T.cyl(0,0,14.2,2.5,4.2,xm('tj'+TE[0],TE,1,'tile'),.05,n=4); o.rotation_euler[2]=math.pi/4; T.box(0,0,18.3,.1,.1,1.4,F.INK,0); T.box(0,0,19.1,.7,.1,.1,F.INK,0); return 13,19
+@C_
+def balaustre(s): i=s.deco(3,.34,0,0); t=xm('bal',('#d9cfbb','#c9bea9'),2); i.box(0,0,0,3,.34,.16,t,0); i.box(0,0,.82,3,.34,.14,t,0); [i.cyl(-1.32+.33*j,0,.16,.07,.33,t,.11,n=8) for j in range(9)]; [i.cyl(-1.32+.33*j,0,.49,.11,.33,t,.06,n=8) for j in range(9)]; i.box(-1.5,0,0,.4,.44,1.08,t,0); return 3.2,1.1
+@modelo('gran',30)
+def fuente_g(s):
+    i=s.deco(6.4,5.6,0,0); t=xm('ft',('#cfc8ba','#bab2a2'),2); a=lit('#69c6d8',0,.35,'#5fb0c4',.05); i.cyl(0,0,0,3.4,.18,t,n=32); i.cyl(0,0,.18,3.1,.5,t,n=32); i.cyl(0,0,.62,2.9,.08,a,n=32); [i.cyl(math.cos(k*.785+.39)*2.95,math.sin(k*.785+.39)*2.7,.68,.2,.35,t,n=10) for k in range(8)]; i.cyl(0,0,.5,.55,1.2,t,.4,n=14); i.cyl(0,0,1.7,.5,.3,t,1.6,n=24); i.cyl(0,0,1.98,1.52,.05,a,n=24); i.cyl(0,0,2.0,.3,1.0,t,.22,n=12); i.cyl(0,0,3.0,.25,.2,t,.8,n=18); i.cyl(0,0,3.19,.74,.04,a,n=18); i.cyl(0,0,3.2,.12,.6,t,.05,n=8); i.ball(0,0,3.9,.16,t,lvl=2); return 6.8,4.2
+@modelo('gran',34)
+def farola_g(s):
+    i=s.item('fg',.5,.5,0,0); d=xm('iron',('#26303a','#38444f'),4); i.cyl(0,0,0,.24,.35,d,.16,n=10); i.cyl(0,0,.35,.1,.5,d,.07,n=10); i.cyl(0,0,.85,.06,2.9,d,n=8); [i.cyl(0,0,z,.11,.08,d,n=8) for z in(.85,2.4,3.4)]; [setattr(i.box(q*.36,0,3.35,.75,.05,.06,d,0),'rotation_euler',(0,-q*.25,0)) for q in(-1,1)]; [i.ball(x,0,z,.2,lit('#ffe2ae',.35,7,'#fff6e0'),lvl=2) for x,z in((-.7,3.72),(.7,3.72),(0,4.02))]; [i.cyl(x,0,z,.09,.08,d,n=8) for x,z in((-.7,3.5),(.7,3.5),(0,3.78))]; s.glow(i,0,.4,3.6,120,'#ffd9a0'); return 1.8,4.3
+@modelo('gran',34)
+def kiosko_p(s):
+    i=s.item('kp',2.8,2.2,0,0); g=xm('kv',('#2f5a4c','#3a6a5a'),4); i.cyl(0,0,0,1.4,.2,g,n=8); i.cyl(0,0,.2,1.28,2.3,g,n=8); i.box(0,1.02,1.0,1.7,.3,1.1,lit('#ffe2ae',.2,2.4,'#5a4a3a'),0); r=random.Random(3); [i.box(-.75+.3*(j%6),1.2,1.05+.36*(j//6),.25,.04,.32,r.choice(['#e8705a','#f0c65f','#5f9ba5','#f2e6cc','#d987a2']),0) for j in range(18)]; i.box(0,1.35,.85,2.0,.45,.1,'#f2e6cc',0); [i.box(-.7+.35*j,1.36,.95,.28,.36,.1,r.choice(['#e9e4da','#cfd8dc','#f0dcae']),0) for j in range(5)]; i.cyl(0,0,2.5,1.75,.12,'#e6ddc9',n=8); i.cyl(0,0,2.62,1.7,.8,g,.35,n=8); i.ball(0,0,3.5,.2,F.BR,lvl=2); s.glow(i,0,1.7,2.2,40); return 3.4,3.7
+@modelo('gran',34)
+def terraza(s):
+    i=s.item('tz',2.4,1.6,0,0); F.round_table(s,0,-.35,.42); F.chair(s,-.8,-.35,90); F.chair(s,.8,-.35,270); i.cyl(0,-.1,0,.05,2.5,F.wood(F.W1),n=8); c=F.fab('#e9dfc8'); c2=F.fab('#c9694f')
+    for j in range(8): a,b=j*math.pi/4,(j+1)*math.pi/4; me=bpy.data.meshes.new('u'); R0=1.45; me.from_pydata([(0,0,.6),(R0*math.cos(a),R0*math.sin(a),0),(R0*math.cos(b),R0*math.sin(b),0),(R0*math.cos(a),R0*math.sin(a),-.16),(R0*math.cos(b),R0*math.sin(b),-.16)],[],[(0,1,2),(1,3,4,2)]); s.ob(me,0,-.9,2.05,m=c if j%2 else c2)
+    return 2.9,2.7
+@modelo('gran',32)
+def metro_(s): # acceso acristalado propio, con marquesina plana
+    i=s.deco(5.4,2.6,0,0); d=xm('mq',('#2b333d','#38424e'),2); g=lit('#ffe9c4',.03,1.0,'#8fb7c4'); i.box(0,0,0,5.4,2.6,.18,xm('cor',('#e6ddc9','#d6ccb6'),2),0); i.box(.4,-1.2,.18,4.4,.06,2.1,g,0); i.box(-1.0,1.2,.18,3.2,.06,1.1,g,0); [i.box(-2.55+1.7*j,k*1.2,.18,.1,.1,2.6,d,0) for j in range(4) for k in(-1,1)]; i.box(0,.1,2.75,6.0,3.0,.2,d,0); i.box(0,1.55,2.7,6.0,.1,.32,'#e07a4a',0); i.box(1.6,.3,.19,1.9,1.7,.02,'#15181e',0); [i.box(1.0+.32*j,.3,.2,.1,1.6,.03,'#6b6f76',0) for j in range(5)]; s.glow(i,0,.6,2.5,60); return 6,3
+@P
+def lancha(s):
+    i=s.item('la',4.2,1.4,0,0); w=mat('#efe9dc','gloss'); m=xm('lm',('#c9584a','#b84d40','#8f382e'),1,'siding',wall=True); P=[(-2.0,.8),(-1.8,0),(1.3,0),(2.3,.95)]; me=bpy.data.meshes.new('b'); me.from_pydata([(a,b*(.68 if j<3 else .05),z) for b in(-1,1) for j,(a,z) in enumerate(P)],[],[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3)]); s.ob(me,0,-.7,0,m=m); i.box(-.1,.66,.76,3.9,.06,.1,w,0); i.box(-.2,0,.5,3.2,1.1,.06,F.wood(F.W1),0); i.box(.3,0,.55,.9,1.0,.5,w,0); i.box(.5,.0,1.05,.06,.95,.4,lit('#cfe6ff',.05,.4,'#8fb7c4'),0); i.box(-1.0,0,.55,.5,1.0,.3,'#3f7d9a',0); return 4.4,1.5
+@P
+def noray(s): i=s.deco(.5,.4,0,0); d=xm('iron',('#26303a','#38444f'),4); i.cyl(0,0,0,.2,.1,d,n=10); i.cyl(0,0,.1,.11,.35,d,n=10); i.cyl(0,0,.42,.2,.1,d,n=10); return .5,.6
+
+for g_ in(-90,-67,-45,-22,22,45,67,90): MOD[f'coche_{g_}'.replace('-','m')]=(coche,'gran',44,g_)

@@ -1,6 +1,6 @@
 # Pixel City / Ribera — contexto de continuidad
 
-El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v168. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
+El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mareas**. `index.html` indica la versión realmente cargada; comenzar siempre revisándola antes de editar. La versión activa es v169. Los scripts activos están en src/ y el motor en lib/. El editor usa su propio entorno de prueba en editor/preview/. No confundir con demos antiguas (`pixel-high`, `jade-lab`, `ribera/origen`).
 
 ## Dirección del proyecto
 
@@ -25,6 +25,9 @@ El juego activo está en `ribera/` (GitHub Pages), título **Ribera · Entre mar
   - Motor: `src/mundo3d-v166.js` con `lib/three-ribera.min.js`. Datos generados: `src/mundo-datos.js` y `assets/mundo`. Cada zona carga solo sus atlas.
   - Todo edificio accesible lleva `puertas`; si no tiene interior propio, un texto en `dice`. No enviar tiendas ajenas a la cafetería.
   - Aceras de la ciudad: 3,8 m delante de los locales; no poner bancos, paradas ni árboles frente a una puerta. Toda puerta debe verse (revisar cada una con captura tras cambiar un modelo). El club de música solo existe en el instituto.
+  - **Relieve (v169):** cada zona puede declarar alturas en metros con `z.nivel` (rectángulos y elipses, manda el último) y escaleras con `z.esc`. De ahí salen la malla del suelo, los muros, los bordes que cortan el paso (más de 35 cm) y la altura de personas, objetos, coches y rótulos. Las calzadas van a -14 cm. La ciudad tiene tres cotas: barrio alto (+2,7), calles (0) y muelle bajo (-1,5).
+  - La ciudad es peatonal salvo la calle del muelle y el anillo de la Gran Plaza (`z.anillo`). El autor no quiere más carretera.
+  - Tras hornear, `python3 auditar.py` lista las superficies negras visibles. Ningún modelo de edificio debe pasar de unos 3 m2.
   - Se apaga en Ajustes (`record.flatCity`) y, si WebGL falla, vuelven los exteriores planos de v164 (`exteriores-v166.js`, `assets/calles`).
 - **Personajes nuevos:** `herramientas/personajes` genera hojas de 160×256 con la misma base que Zen a partir de un cuerpo 3D con esqueleto (`personaje.cpp`) y su paso a píxel (`pixel.py`). `vera-atlas.png` es una prueba pendiente de aprobación: no está en el juego.
 - No dibujar fachadas, árboles ni mobiliario con código de lienzo: eso es lo que daba aspecto de plástico.

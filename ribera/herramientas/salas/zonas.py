@@ -66,7 +66,7 @@ def edif(s,x0,w,h,y=0,d=6,wall=('#a8634c','#955541','#c9b39a'),tex='brick',sign=
             elif j0 and R.random()<.2: s.ac(i,u,f,z-.62)
         i.box(0,f+.03,z-.42,w,.08,.12,tr); z+=fh; j0+=1
     # planta calle
-    i.box(0,f+.03,0,w+.02,.1,.5,bs); i.box(0,f+.05,g0-.35,w+.06,.16,.4,bs); dw=1.15; du=door*w
+    dw=1.15; du=door*w; [i.box((p+q)/2,f+.03,0,q-p,.1,.5,bs) for p,q in((-w/2-.01,du-dw/2-.1),(du+dw/2+.1,w/2+.01)) if q-p>.1]; i.box(0,f+.05,g0-.35,w+.06,.16,.4,bs)
     if shop:
         e=lit(interior,.06,4.2,'#5a6f7c'); a=-w/2+.3; b=w/2-.3
         for (p,q) in((a,du-dw/2-.15),(du+dw/2+.15,b)):
