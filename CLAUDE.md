@@ -28,7 +28,7 @@ Party game 3D estilo Brawl Stars + Mario Party contra bots: circuito de 40 casil
 | `js/stage.js` | Duelos y todos contra todos (shooter), armas y habilidades |
 | `js/armas.js` | Las cinco armas del update 30: ataque, habilidad, munición (`NEW_AMMO`) y alcance de los bots (`REACH`) |
 | `js/mini/` | Minijuegos (`common.js` motor, `games.js` y `games2.js` reglas, `extras.js` poderes, giros y venganza, `index.js` ruleta) |
-| `js/chars.js`, `js/mago.js`, `js/rig.js` | Personajes GLB, esqueletos y animaciones |
+| `js/chars.js`, `js/motion.js`, `js/rig.js` | Personajes GLB, esqueletos y movimiento (reposo y celebraciones de `assets/anim/tripo.json`) |
 | `js/vehicles.js` | Vehículos (GLB por piezas y hechos en código) |
 | `js/world.js` | Render, calidad automática, cielo, mar |
 | `js/audio.js` | Sonido: audios de `assets/sfx/` con Howler.js y, de respaldo, sintetizado con WebAudio |

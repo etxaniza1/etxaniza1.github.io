@@ -250,6 +250,21 @@ const STYLE = {
 };
 const VICTORY = { carnero: 1, tubi: 1, cacutu: 1, calcetrol: 1, mushom: 1, pantera: 2, zora: 2, mago: 2, ladri: 2, tiburon: 2, axo: 2, pato: 1 };
 
+// ---------- movimientos de Tripo (assets/anim/tripo.json, sacados con tools/tripo-movimientos.mjs) ----------
+// giros de cada hueso en ejes del personaje respecto a la pose en T, a 20 fotogramas por segundo
+let CLIPS = null;
+export async function loadClips(url) {
+  try {
+    const j = await (await fetch(url)).json(), c = {};
+    for (const [k, e] of Object.entries(j.clips)) {
+      const s = atob(e.q), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      c[k] = { d: e.d, n: e.n, q: new Int16Array(u.buffer), p: e.p };
+    }
+    CLIPS = { bones: j.bones, c };
+  } catch (err) { console.warn('Movimientos no cargados', err); }   // sin ellos, todo se calcula
+}
+const WIN = ['victory', 'dance', 'cheer'];
+
 const ACTIONS = /^(hit|punch|cast|shoot|charge|roll|getup|tumble|sad|victory)$/;
 const BLEND = { ground: 0.085, air: 0.055, hit: 0.03, punch: 0.028, cast: 0.05, shoot: 0.035, charge: 0.03, roll: 0.03, tumble: 0.045, getup: 0.05, victory: 0.09, sad: 0.16 };   // vida media de la inercia al entrar
 const _vel = new THREE.Vector3();
@@ -269,6 +284,7 @@ export class Motion {
     this.arm = { L: { w: 0, ua: new THREE.Vector3(0, -1, 0), fa: new THREE.Vector3(0, -1, 0) }, R: { w: 0, ua: new THREE.Vector3(0, -1, 0), fa: new THREE.Vector3(0, -1, 0) } };
     this.wdir = new THREE.Vector3(0, 1, 0.2);    // hacia dónde apunta el arma de golpe
     this.combo = 0; this.stillT = 1; this.grounded = true; this.lie = 0; this.lieT = 0; this.side = 1;
+    this.layers = []; this.cw = 0; this.K = {};   // capas de clips, su peso total y su pose
     this.D = {}; this.C = {}; for (const n in PARENT) { this.D[n] = new THREE.Quaternion(); this.C[n] = new THREE.Vector3(); } this.D.hips = new THREE.Quaternion(); this.C.hips = new THREE.Vector3();
   }
   start(act, at = 0) { this.act = act; this.at = at; this.entered = true; this.hl = BLEND[act] || 0.08; }
@@ -404,8 +420,66 @@ export class Motion {
     AL.w += ((armL || 0) - AL.w) * ease(16, dt);
     if (this.melee) { const b = Math.sin(TAU * g.ph) * 0.2 * walk; if (!wd) { wd = this.wT || (this.wT = new THREE.Vector3()); if (busy && !sit) wd.set(-0.2, 1, 0.1); else wd.set(0.12, 1, 0.35 + b); } this.wdir.lerp(wd.normalize(), kA).normalize(); }
 
+    this.playClips(dt, sit, airborne);
     this.apply(F, ch);
     this.softBones(dt, F, airborne);
+  }
+
+  // elige el movimiento de Tripo que toca, lo funde con los que se apagan y deja la pose en this.K
+  playClips(dt, sit, airborne) {
+    if (!CLIPS) return;
+    const leg = this.ref.leg, V = this.g.v / leg, a = this.act;
+    let want = null;
+    if (!sit && !airborne && a === 'ground') {
+      if (V < (this.clip === 'idle' ? 0.5 : 0.3)) want = 'idle';   // andar y correr se calculan: con piernas cortas los clips patinan
+    } else if (a === 'victory') want = WIN[this.vic]; else if (a === 'sad') want = 'sad';
+    if (want && !CLIPS.c[want]) want = null;
+    if (want && want !== this.clip) this.layers.push({ c: CLIPS.c[want], n: want, t: want === 'idle' ? Math.random() * CLIPS.c[want].d : 0, w: this.cw < 0.05 ? 1 : 0 });
+    this.clip = want;
+    this.cw += ((want ? 1 : 0) - this.cw) * ease(want ? 13 : 24, dt); if (!want && this.cw < 0.02) { this.cw = 0; this.layers.length = 0; return; }
+    const L = this.layers, top = L.length - 1;
+    for (let i = 0; i <= top; i++) { const l = L[i]; l.t = (l.t + dt) % l.c.d; if (i === top) l.w = Math.min(1, l.w + dt * 5); }
+    if (L[top].w >= 1 && top > 0) L.splice(0, top);
+    // cada capa tapa a las de debajo según su peso
+    const B = CLIPS.bones, K = this.K, P = this.kp || (this.kp = new THREE.Vector3()), nb = B.length;
+    L.forEach((l, li) => {
+      const e = sm(0, 1, l.w), fade = 0.4, f = l.t / l.c.d * (l.c.n - 1), i0 = Math.floor(f), k = f - i0, end = sm(l.c.d - fade, l.c.d, l.t);
+      const rd = (i, b, q) => { const o = (Math.min(i, l.c.n - 1) * nb + b) * 4, Q = l.c.q; return q.set(Q[o] / 32767, Q[o + 1] / 32767, Q[o + 2] / 32767, Q[o + 3] / 32767); };
+      for (let b = 0; b < nb; b++) {
+        rd(i0, b, qa).slerp(rd(i0 + 1, b, qb), k); if (end > 0) qa.slerp(rd(0, b, qb), end);   // el final se funde con el principio
+        const o = K[B[b]] || (K[B[b]] = new THREE.Quaternion()); li ? o.slerp(qa, e) : o.copy(qa);
+      }
+      const p = l.c.p, at = (i, c) => p[Math.min(i, l.c.n - 1) * 3 + c], y = lerp(lerp(at(i0, 1), at(i0 + 1, 1), k), at(0, 1), end), x = clamp(lerp(lerp(at(i0, 0), at(i0 + 1, 0), k), at(0, 0), end), -0.5, 0.5);
+      v1.set(x, y, 0); li ? P.lerp(v1, e) : P.copy(v1);
+    });
+    // de «respecto a la T» a «respecto a la postura de reposo», y altura de la cadera para que el pie más bajo pise el suelo
+    // la muñeca del clip se queda en unos 25°: con guantes grandes, doblarla más parte la mano
+    for (const h of ['L', 'R']) { const A = K['forearm_' + h], M = K['hand_' + h]; if (!A || !M) continue; const g = A.angleTo(M); if (g > 0.44) M.copy(qa.copy(A).slerp(M, 0.44 / g)); }
+    const R = this.ref.b; let low = 9;
+    for (const n of B) if (R[n]) K[n].multiply(R[n].Wi || (R[n].Wi = R[n].W.clone().invert())).normalize();
+    for (const s of ['L', 'R']) {
+      v2.set(0, 0, 0); let par = 'hips';
+      for (const n of ['thigh_' + s, 'shin_' + s, 'foot_' + s, 'toe_' + s]) { if (!R[n]) break; v2.add(v3.subVectors(R[n].P, R[par].P).applyQuaternion(K[par])); par = n; if (n[0] === 'f' || n[0] === 't' && n[1] === 'o') low = Math.min(low, R.hips.P.y + v2.y - R[n].P.y); }
+    }
+    P.multiplyScalar(leg); P.y = -low;
+    // los clips son de proporciones humanas: con cabeza y barriga grandes, las manos se apartan para no atravesarlas
+    const H = this.ref.head, T = this.ref.torso; if (!H || !T) return;
+    const O = this.o3 || (this.o3 = [0, 1, 2, 3, 4].map(() => new THREE.Vector3())), [sp, hd, sh, ha, d] = O;
+    sp.subVectors(R.spine.P, R.hips.P).applyQuaternion(K.hips); hd.copy(H.c).sub(R.head.P).applyQuaternion(K.head).add(v1.subVectors(R.head.P, R.spine.P).applyQuaternion(K.spine)).add(sp);
+    for (const s of ['L', 'R']) {
+      const k = s === 'L' ? 1 : -1, U = 'upperarm_' + s, A = 'forearm_' + s, Ha = 'hand_' + s; if (!R[Ha]) continue;
+      sh.subVectors(R[U].P, R.spine.P).applyQuaternion(K.spine).add(sp);
+      for (let it = 0; it < 3; it++) {
+        ha.subVectors(R[A].P, R[U].P).applyQuaternion(K[U]).add(v1.subVectors(R[Ha].P, R[A].P).applyQuaternion(K[A])).add(sh);
+        d.copy(ha); let hit = false;
+        v1.subVectors(ha, hd).applyQuaternion(qa.copy(K.head).invert()); const e = Math.hypot(v1.x / H.r.x, v1.y / H.r.y, v1.z / H.r.z);
+        if (e < 1) { if (v1.x * k < 0.4 * H.r.x) v1.x = k * 0.4 * H.r.x; v1.multiplyScalar(1 / Math.max(0.2, Math.hypot(v1.x / H.r.x, v1.y / H.r.y, v1.z / H.r.z))); d.copy(v1.applyQuaternion(K.head).add(hd)); hit = true; }
+        v1.subVectors(d, sp).applyQuaternion(qa.copy(K.spine).invert()); const w = Math.hypot(v1.x / T.x, v1.z / T.z);
+        if (v1.y < 0.1 && w < 1) { if (v1.x * k < 0.5 * T.x) v1.x = k * 0.5 * T.x; const m = 1 / Math.max(0.2, Math.hypot(v1.x / T.x, v1.z / T.z)); v1.x *= m; v1.z *= m; d.copy(v1.applyQuaternion(K.spine).add(sp)); hit = true; }
+        if (!hit) break;
+        qa.setFromUnitVectors(ha.sub(sh).normalize(), d.sub(sh).normalize()); K[U].premultiply(qa); K[A].premultiply(qa); if (K[Ha]) K[Ha].premultiply(qa);
+      }
+    }
   }
 
   // pasa la pose a los huesos (giros en ejes del personaje; C: articulaciones, en alturas del personaje)
@@ -413,15 +487,16 @@ export class Motion {
     const R = this.ref.b, D = this.D, C = this.C, B = this.bones, leg = this.ref.leg;
     const joint = (n, par) => C[n].subVectors(R[n].P, R[par].P).applyQuaternion(D[par]).add(C[par]);
     const write = (n, par) => { const b = B[n]; if (!b) return; qa.copy(D[n]); if (par) qa.premultiply(qb.copy(D[par]).invert()); b.quaternion.copy(R[n].A).multiply(qa).multiply(R[n].W); };
-    eul(D.hips, p.hp, p.hw, p.hr);
-    v1.set(p.hx, p.hy, p.hz).multiplyScalar(leg); C.hips.copy(R.hips.P).add(v1);
+    const cw = this.cw, K = this.K, mix = n => { if (cw > 0 && K[n]) D[n].slerp(K[n], cw); };
+    eul(D.hips, p.hp, p.hw, p.hr); mix('hips');
+    v1.set(p.hx, p.hy, p.hz).multiplyScalar(leg); if (cw > 0) v1.lerp(this.kp, cw); C.hips.copy(R.hips.P).add(v1);
     B.hips.position.copy(R.hips.pos).add(v1.applyMatrix3(this.ref.toHips)); write('hips');
-    eul(D.spine, p.sp, p.sw, p.sr).premultiply(D.hips); joint('spine', 'hips'); write('spine', 'hips');
-    eul(D.head, p.np, p.nw, p.nr).premultiply(D.spine); joint('head', 'spine'); write('head', 'spine');
+    eul(D.spine, p.sp, p.sw, p.sr).premultiply(D.hips); mix('spine'); joint('spine', 'hips'); write('spine', 'hips');
+    eul(D.head, p.np, p.nw, p.nr).premultiply(D.spine); mix('head'); joint('head', 'spine'); write('head', 'spine');
     for (const s of ['R', 'L']) {
       const k = s === 'L' ? 1 : -1, U = 'upperarm_' + s, A = 'forearm_' + s, H = 'hand_' + s, arm = this.arm[s]; if (!B[U] || !B[A] || !B[H]) continue;
-      eul(D[U], -p['fwd' + s], k * p['tw' + s], k * p['out' + s]).premultiply(D.spine); joint(U, 'spine');
-      eul(D[A], -Math.max(0, p['el' + s]), 0, 0).premultiply(D[U]);
+      eul(D[U], -p['fwd' + s], k * p['tw' + s], k * p['out' + s]).premultiply(D.spine); mix(U); joint(U, 'spine');
+      eul(D[A], -Math.max(0, p['el' + s]), 0, 0).premultiply(D[U]); mix(A);
       const w = arm.w;
       if (w > 0.01) {
         const r1 = v1.subVectors(R[A].P, R[U].P), r2 = v2.subVectors(R[H].P, R[A].P);
@@ -432,7 +507,7 @@ export class Motion {
         pointTo(q1.copy(D.spine), r1, arm.ua); pointTo(q2.copy(q1), r2, arm.fa); D[U].slerp(q1, w); D[A].slerp(q2, w);
       }
       joint(A, U); write(U, 'spine');
-      eul(D[H], -p['wr' + s] * (1 - w), 0, 0).premultiply(D[A]); joint(H, A); write(A, U); write(H, A);
+      eul(D[H], -p['wr' + s] * (1 - w), 0, 0).premultiply(D[A]); if (w < 0.5) mix(H); joint(H, A); write(A, U); write(H, A);
     }
     for (const s of ['L', 'R']) {
       const k = s === 'L' ? 1 : -1, T = 'thigh_' + s, S = 'shin_' + s, Fo = 'foot_' + s, To = 'toe_' + s, ik = clamp(p['ik' + s], 0, 1), pi = p['pi' + s];
@@ -449,8 +524,8 @@ export class Motion {
         pointTo(q1.copy(D.hips), r1, d1); pointTo(q2.copy(q1), r2, d2); D[T].slerp(q1, ik); D[S].slerp(q2, ik);
         D[Fo].slerp(eul(q1, -pi, p.hw * 0.7, 0), ik);
       }
-      write(T, 'hips'); write(S, T); write(Fo, S);
-      if (B[To]) { eul(D[To], clamp(pi, -0.8, 0) * -ik * -0.8, 0, 0).premultiply(D[Fo]); write(To, Fo); }
+      mix(T); mix(S); mix(Fo); write(T, 'hips'); write(S, T); write(Fo, S);
+      if (B[To]) { eul(D[To], clamp(pi, -0.8, 0) * -ik * -0.8, 0, 0).premultiply(D[Fo]); mix(To); write(To, Fo); }
     }
   }
 

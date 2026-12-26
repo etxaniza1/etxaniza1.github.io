@@ -227,17 +227,12 @@ Escribid debajo con fecha y firma. Lo más nuevo, arriba.
   5. El bumerán que se lanza (`weaponMesh('boomer')` ×1,6) también usa el GLB, y se ve bien.
 - Firmado: Grok.
 
-## Personajes: movimiento y acabado (update 28)
+## Personajes (update 33)
 
-- **`js/motion.js`** calcula el movimiento en cada fotograma; ya no se usan los clips de los GLB (solo la primera postura de `Idle`, como reposo). Para cambiar una acción se edita su función (`gaitPose`, `airPose`, `hitPose`…); los giros van en ejes del personaje y las distancias en largos de pierna, así que valen para todos.
-- El carácter de cada uno (peso, balanceo, rebote, braceo) está en `STYLE`, y su celebración en `VICTORY`.
-- **`tools/pulir-personajes.mjs`** genera los GLB de `assets/bs` a partir de los originales de `monster-league/assets`: corrige pesos, repinta la textura (oclusión, cantos y grano del material) y deja ~12.000 triángulos. Un personaje nuevo se añade en `CFG` con su material.
-- El acabado (neón, brillo) se elige en `LOOK` de `js/chars.js`; la luz está en `js/bstoon.js`.
+Los 19 salen de Tripo con **malla smart** (`Nexus-v2.0-20260801`, quad, 7.000 caras, textura detallada, delight, sin PBR), en T y con esqueleto biped. Prompt: cabeza muy grande, cuerpo rechoncho, formas limpias, textura nítida con colores vivos y ropa de colores que contrasten; sin arma ni peana. No se repintan ni se les añade grano.
 
-## Personajes nuevos con Tripo (update 29)
-
-Dado, Axo, Cosmo y Don Pato salen de Tripo (texto a modelo, HD v3.5, 30.000 caras, brazos separados y sin arma) con su esqueleto biped.
 1. Exportar el modelo con esqueleto a GLB (textura 2048) en `<carpeta>/<clave>/<clave>.glb`.
-2. `tools/tripo-a-juego.mjs`: gira a +Z, pasa los huesos de Tripo a los del juego, iguala izquierda y derecha, crea la cola y baja los brazos.
-3. `tools/pulir-personajes.mjs`: textura, 12.000 triángulos y compresión (añadir la clave a su `CFG`).
-4. Entrada en `CHARACTERS` (data.js), carácter en `STYLE` y `VICTORY` (motion.js), acabado en `LOOK` (chars.js) y retrato 512×512 en `assets/bs/badges/`.
+2. `tools/tripo-a-juego.mjs`: gira a +Z, pasa los huesos de Tripo a los del juego, iguala izquierda y derecha, recalcula los pesos de los brazos, crea la cola, baja los brazos y comprime (textura 1024, unos 14.000 triángulos, unos 420 KB). Opciones por personaje en `CFG`: `cola`, `capa`, `muneca` y `quita`.
+3. Entrada en `CHARACTERS` (data.js), carácter en `STYLE` (motion.js) y retrato 512×512 en `assets/bs/badges/`.
+
+**Movimiento** (`js/motion.js`): andar, correr, saltar y golpes se calculan en cada fotograma (giros en ejes del personaje y distancias en largos de pierna, así que valen para todos). El reposo, las celebraciones y la derrota son animaciones de Tripo guardadas una sola vez en `assets/anim/tripo.json`; se sacan con `tools/tripo-movimientos.mjs`. Las manos se apartan solas de la cabeza y la barriga.
